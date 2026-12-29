@@ -70,16 +70,45 @@
                       (and geometry-bottom (- geometry-bottom geometry-height)))))
         (values width height left top)))))
 
+(defun layout-size-limits (pane width height)
+  "The smallest width and height and the largest ones that the layout of the top-level sheet PANE
+allows."
+  (let ((space (compose-space pane :width width :height height)))
+    (values (space-requirement-min-width space) (space-requirement-min-height space)
+            (space-requirement-max-width space) (space-requirement-max-height space))))
+
 (defun window-size-limits (pane width height)
   "The smallest width and height and the largest ones that the user can give to the window of
 the top-level sheet PANE. They include WIDTH and HEIGHT, the size that the program asks for,
 because a window manager may refuse any other size."
-  (let ((largest 65535)
-        (space (compose-space pane :width width :height height)))
-    (values (min width (space-requirement-min-width space))
-            (min height (space-requirement-min-height space))
-            (min largest (max width (space-requirement-max-width space)))
-            (min largest (max height (space-requirement-max-height space))))))
+  (let ((largest 65535))
+    (multiple-value-bind (min-width min-height max-width max-height)
+        (layout-size-limits pane width height)
+      (values (min width min-width)
+              (min height min-height)
+              (min largest (max width max-width))
+              (min largest (max height max-height))))))
+
+(defun window-size-limits-to-tell (sheet width height)
+  "The limits for the window manager when SHEET gets WIDTH and HEIGHT. A window manager can read
+them before it hears of the new size and force the window into them. So they include the size that
+the window still has, until the new one is reported. The window manager may report other sizes before
+or instead of it, and those count only as long as the window has them."
+  (flet ((same-p (x y) (< (abs (- x y)) 1)))
+    (destructuring-bind (&optional (old-width width) (old-height height)) (reported-size sheet)
+      (multiple-value-bind (min-width min-height max-width max-height)
+          (layout-size-limits sheet width height)
+        (cond ((not (and (same-p width old-width) (same-p height old-height)))
+               (setf (wider-limits-p sheet) t))
+              ((and (< (1- min-width) width (1+ max-width))
+                    (< (1- min-height) height (1+ max-height)))
+               (setf (wider-limits-p sheet) nil))))
+      (multiple-value-bind (min-width min-height max-width max-height)
+          (window-size-limits sheet width height)
+        (setf (told-limits sheet)
+              (list (min min-width old-width) (min min-height old-height)
+                    (max max-width old-width) (max max-height old-height)))
+        (values-list (told-limits sheet))))))
 
 (defclass standard-application-frame (application-frame
                                       properties-mixin
