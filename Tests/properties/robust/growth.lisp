@@ -497,6 +497,57 @@ and near zero rounding decides whether they meet."
          (holds (= (1+ before) (growth-move-count session)) "all was repainted")
          (growth-check session))))))
 
+;;; A pane that is scrolled to its end stands on whole pixels, but its place is a sum of floats: the
+;;; height of what is above it and the place that is scrolled to. An edge in the middle of a pixel
+;;; has to be rounded the same way after each step, as the pixels are copied.
+
+(defun scroll-below-a-head (session head length fraction)
+  "Give the scrolled pane HEAD pixels less at its top and rows down to LENGTH, whose edges are at
+FRACTION of a pixel, and scroll to its end."
+  (let* ((pane (find-pane-named (growth-session-frame session) 'scrolled))
+         (scroller (sheet-parent (pane-viewport pane))))
+    (move-sheet scroller 200 head)
+    (allocate-space scroller 100 (- 200 head))
+    (with-output-recording-options (pane :record t :draw nil)
+      (loop for y from (- length 400) below (- length 10) by 7
+            do (draw-rectangle* pane 5 (+ y fraction) 30 (+ y 3) :ink +red+)
+               (draw-rectangle* pane 40 (+ y fraction) 60 (+ y 4 fraction) :filled nil)
+               (draw-circle* pane 70 (+ y 3) (+ 2 fraction)))
+      (draw-rectangle* pane 0 (1- length) 90 length))
+    (change-space-requirements pane :width 90 :height length :resize-frame nil)
+    (growth-scroll pane length)
+    (finish-output pane)
+    (robust-repaint-differences (growth-session-window session))
+    pane))
+
+(defproperty repaint.edges-keep-their-pixels-when-scrolled
+    ((head (or (gen-member 0 19.498344 20.5 7.3333335 10.49999) (gen-real-in 0 40)))
+     (length (gen-member 600 1000 10000 100000))
+     (fraction (gen-member 0 1/4 1/3 1/2 0.5 2/3))
+     (distances (list (gen-member -1 -13 -30 -100 7 13) :min-length 1 :max-length 5)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  (growth-call-with-pane
+   :plain
+   (lambda (session)
+     (let ((pane (scroll-below-a-head session (float head 1f0) length fraction)))
+       (flet ((place ()
+                (nth-value 1 (transform-position (sheet-native-transformation pane) 0 0))))
+         (dolist (distance distances)
+           (let ((before (place)))
+             (growth-perform session (list :scroll distance))
+             (holds (or (= (place) before) (zerop (mod (- (rational (place)) (rational before)) 1)))
+                    "from ~S to ~S" before (place))
+             (growth-check session))))))))
+
+(define-regression repaint.edges-keep-their-pixels-when-scrolled.menu-bar
+  repaint.edges-keep-their-pixels-when-scrolled 19.498344 600 1/2 (-13 -100 7))
+
+(define-regression repaint.edges-keep-their-pixels-when-scrolled.half
+  repaint.edges-keep-their-pixels-when-scrolled 20.5 1000 0 (-13 -100 7))
+
+(define-regression repaint.edges-keep-their-pixels-when-scrolled.far
+  repaint.edges-keep-their-pixels-when-scrolled 19.498344 100000 1/2 (-13 -100 7))
+
 (define-regression repaint.grown-pane-equals-repaint.late-exposure
   repaint.grown-pane-equals-repaint
   :plain ((:lines 40) (:scroll -100) (:late-expose 50 40 30)))
