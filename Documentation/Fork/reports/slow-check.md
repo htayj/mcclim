@@ -2,10 +2,11 @@
 
     nix develop -c scripts/compare-speed master
 
-builds the merge base (or any commit or directory) and this checkout, measures 23 actions with
+builds the merge base (or any commit or directory) and this checkout, measures 28 actions with
 each of them in turn, eight rounds, and prints what needs more than before. Exit status 1: something
-needs more. 2: nothing was compared. The CI job `speed` does the same for each push, puts the table
-into its summary and keeps the numbers of each round as an artifact. It blocks nothing yet.
+needs more. 2: nothing was compared. The CI job `speed` does the same for each push, on CLX with all
+measures and on SDL2 with the steady counts only, puts the tables into its summary and keeps the
+numbers of each round as an artifact. It blocks nothing yet.
 
 ## What is measured
 
@@ -28,8 +29,8 @@ They are measured on the port `:clx-ttf`, which applications normally use, with 
 to 96 dpi, so that the fonts have the same size on every screen. `--backend clx` measures with the
 fonts of the X server, whose lines are less than half as high. A window then shows more lines,
 scrolls less and draws text in another way: opening and closing a window with 20 lines makes 91
-repaints there and 433 with `:clx-ttf`. The CI measures `:clx-ttf` only. The job took 6 minutes with
-`clx`, and both do not fit into the 10 minutes it may take.
+repaints there and 433 with `:clx-ttf`. On CLX the CI measures `:clx-ttf` only. The job took
+6 minutes with `clx`, and both do not fit into the 10 minutes it may take.
 
 The program runs in one thread and the port has no process of its own. So each exposure is handled
 at the same place in every run, and the counts do not depend on the machine. The counters slow the
@@ -127,6 +128,19 @@ alarm, and neither did ten other comparisons of a build with itself, eight of th
 **An intended price** is shown too. The report says what it is; whether it is worth it is for the
 reader.
 
+## Counts only
+
+    nix develop -c scripts/compare-speed --backend sdl2 --counts master
+
+measures one round and compares only the visited records, the repaints and the layouts, with the
+limits of the table above. Time and memory are left out of the verdict.
+
+In ten runs of the same code on SDL2 these three counts were the same for all 28 actions. The
+allocated bytes were the same for two actions only. Requests and bytes sent are always 0 there.
+Two of the runs went at a time, on a machine with 8 cores that did other builds and tests meanwhile
+(load 3.7 to 5.7), so other work does not move the counts.
+The CI does this after the comparison on CLX, also when that one found something.
+
 ## The noise on the machines of the CI
 
 A push to the branch `measure/slow-check` starts `.github/workflows/speed-noise.yml`: ten jobs that
@@ -161,12 +175,13 @@ These are the figures with `:clx-ttf`, from five rounds on a machine that is slo
 CI. There, with `clx`, the two keys took 22 to 30 ms and 36 to 53 ms.
 
 `scripts/test-compare-speed` gives the comparison invented rounds and checks its verdicts, among
-them one disturbed round and an action that fails.
+them one disturbed round, an action that fails, and seven with `--counts`.
 
 ## What it does not see
 
 - Contention between processes, as there is only one.
-- SDL2 in the CI. `--backend sdl2` works and measured all 23 actions, but its noise is not known.
+- On SDL2 in the CI: time and memory, whose noise is not known there, and what is sent to the
+  screen, which is counted on CLX only.
 - What only the X server does: only the elapsed time has it.
 - Actions that are not in the list.
 
