@@ -143,6 +143,9 @@
       (when (and window (eq window (clx-port-wake-window port)))
         (return-from event-handler :awake))
       (case event-key
+        (:configure-notify
+         (when (and window (xlib:window-equal window (clx-port-window port)))
+           (note-screen-size port width height)))
         (:destroy-notify
          (when (and (not send-event-p) (eq (type-of window) 'xlib:window))
            (forget-late-drawable display window)))

@@ -28,7 +28,8 @@ windowing abstraction Silica."
   :depends-on ("silex" "mcclim-null" "fiveam")
   :components
   ((:file "common")
-   (:file "selections"))
+   (:file "selections")
+   (:file "ports"))
   :perform (test-op (operation component)
              (uiop:symbol-call "SILEX/TESTS" "RUN-TESTS")))
 

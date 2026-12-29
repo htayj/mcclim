@@ -113,8 +113,8 @@ How Franz's Genera port does each thing is [read] in `$FRANZ/genera/genera-port.
 
 | | Today | Lacking |
 |---|---|---|
-| Which cursors | `set-sheet-pointer-cursor (port sheet cursor)`; the cursor is a keyword, or a pattern on SDL2 | the names are written down in one place only, a table of 31 names in `Backends/CLX/cursor.lisp` [read]. Franz's Genera port has 18. A new port cannot know which it must draw |
-| A port without cursors | the default method warns | by section 6.2 it returns `nil` |
+| Which cursors | `set-sheet-pointer-cursor (port sheet cursor)`; the cursor is a keyword, or a pattern on SDL2 | nothing: the 31 names are in `*pointer-cursor-names*`. Franz's Genera port has 18 |
+| A port without cursors | the default method returns `nil`, as section 6.2 asks | nothing |
 | A pattern as cursor | SDL2 only | no place for the hot spot |
 | Who draws it | the server | the port draws the image over its windows. Nothing in the contract says that the pixels of a window must not contain it. A port that reads its pixels back (6.3) can get this wrong, and the suite would compare a picture with a pointer in it |
 | During a grab | the core sets the cursor of the grabbing sheet | nothing; a test is missing |
@@ -157,9 +157,9 @@ A layer with blinkers of its own has no place to hang them in the fork.
 | A screen | the graft; one port has grafts that differ in orientation and units only | the rule is not written down: one port for each screen, with the screen in the server path. CLX has it (`:screen-id`) [read]. SDL2 always takes the first display [read: `Backends/SDL2/screen.lisp`]. Franz's Genera port takes `:screen` in the server path, and a program with a second, color screen makes a port for it |
 | The pointer | `pointer-screen-position` is `nil` when the pointer is on another screen (section 2.5) | two ports then share one mouse. No test has two ports of one backend: that exactly one answers, and that the windows of the screen it leaves get an exit event |
 | A frame that moves to another screen | `(setf frame-manager)` [read: `frames/frames.lisp`] | no test that the mirrors go and come and the picture is the same |
-| A screen that changes its size | nothing. SDL2 has `update-graft-region`, which nothing calls [read] | an event for the graft, and the core following it |
+| A screen that changes its size | `note-graft-region`, which CLX and SDL2 call [run: `screen-size` replay]; no event | SDL2 looks at the first display only |
 | A screen without colors | `make-palette (port &key color-p dynamic-p)`, `port-default-palette`, `color-stream-p` | the default colors of panes are constants. A port for a screen in black and white cannot say that the background is white and the foreground black for all its panes |
-| Which port is the default | fixed to CLX | section 6.10 |
+| Which port is the default | the loaded one with the lowest rank, `note-default-port-type` | nothing |
 
 ### 3.5 Fonts
 
@@ -226,6 +226,24 @@ work of `backend-suite` and are not listed again.
 
 Pieces 2, 3, 8, 13 and 14 can run side by side once piece 1 is there; 4, 5, 6 and 7 are one
 line of work on the keyboard; 9 to 12 and 15 are independent of each other.
+
+### State on 2026-12-29
+
+By reading, unless a run is named. "Waits" is for a decision.
+
+| # | State |
+|---|---|
+| 1, 2, 6, 8, 12 | open, for later |
+| 3 | done but for the tests on a port of its own (needs 1). `*pointer-cursor-names*` and `known-pointer-cursor` are exported from `CLIM-BACKEND`: 31 names on both backends; any other gives the arrow and one warning. A port without cursors does nothing and does not warn. `cursor-names` replay |
+| 4 | in part. Decided: CLX names a letter with Control `:a`, as SDL2 does, and gives Escape the character `#\Escape`. Not confirmed on Genera itself |
+| 5 | open, with the work on the ports |
+| 7 | waits |
+| 9 | done, without the event that the table proposes: a port calls `note-graft-region`. `screen-size` replay on both backends; the property `graft.follows-its-screen` is not written |
+| 10 | no fault found: 1,200 pastes on each backend, none lost or read by the asking process [run: a probe; `many-pastes` is its small form, with two processes that ask at once]. `request-selection` still tests `port-event-process` |
+| 11 | done. A backend calls `note-default-port-type` with a rank when it is loaded, so the order of loading does not matter. CLX stays in front of SDL2; a port of somebody else comes behind both and before Null. Unit tests `ports.default-order` and `ports.default-port` |
+| 13 | in part, for later |
+| 14 | open. A face in use goes on without its file, also in a new size; one not used before signals `file-does-not-exist` on both backends [run]. Decided: another font in its place and one warning |
+| 15 | in part, for later. A change of the cursor is noted when it becomes active, changes its state or gets the keyboard, not when it moves |
 
 Not a piece: the names of the appendix that the fork has only as internal names
 (`port-grabbed-sheet`, `port-grafts`, `port-event-process`, `port-terminated`,
