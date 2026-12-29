@@ -498,4 +498,4 @@ part does not go past the end."
             (when foreground
               (holds (eq foreground (pane-foreground button))))
             (when style
-              (holds (text-style-equalp style (pane-text-style button))))))))))
+              (holds (climi::text-style-equalp style (pane-text-style button))))))))))
