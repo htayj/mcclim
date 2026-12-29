@@ -573,10 +573,30 @@ loop displays each time keeps the output that it has until then."
     (error "There is no pane named ~S in frame ~S" pane-name frame)))
 
 
+(defun shows-nothing-p (frame sheet)
+  "Whether SHEET, such as a rack or a scroll bar, has no output of its own, and no method of the
+program displays it."
+  (and (typep sheet 'pane)
+       (not (typep sheet 'clim-stream-pane))
+       (methods-of-classes-p #'redisplay-frame-pane (list frame sheet)
+                             '(application-frame pane))))
+
+;;; SBCL compiles the check of the keywords of REDISPLAY-FRAME-PANE for each class of sheet, and
+;;; each call asks the window system for the pointer. Most sheets of a frame show nothing.
 (defmethod redisplay-frame-panes ((frame application-frame) &key force-p)
-  (map-over-sheets (lambda (sheet)
-                     (redisplay-frame-pane frame sheet :force-p force-p))
-                   (frame-top-level-sheet frame)))
+  (let ((passed-over nil))
+    (map-over-sheets (lambda (sheet)
+                       (setf passed-over nil)
+                       (cond ((not (shows-nothing-p frame sheet))
+                              (redisplay-frame-pane frame sheet :force-p force-p))
+                             ((or force-p (pane-needs-redisplay sheet))
+                              (redisplay-pane-of-frame frame sheet force-p (constantly nil)))
+                             (t
+                              (setf (pane-displayed-ahead-p sheet) nil
+                                    passed-over sheet))))
+                     (frame-top-level-sheet frame))
+    (when passed-over
+      (highlight-applicable-presentation frame passed-over *input-context*))))
 
 (defmethod frame-replay (frame stream &optional region)
   (declare (ignore frame))
@@ -743,8 +763,8 @@ and leave FRAME and the frames that called it."))
               (funcall cont))))
         (seos-paint-now pane)))))
 
-(defmethod redisplay-frame-pane :around
-    ((frame application-frame) pane &key force-p)
+(defun redisplay-pane-of-frame (frame pane force-p display)
+  "Call DISPLAY if PANE needs it, and take care of what is highlighted and of the restarts."
   (let ((pane-object (if (typep pane 'pane)
                          pane
                          (find-pane-named frame pane))))
@@ -762,7 +782,7 @@ and leave FRAME and the frames that called it."))
             (when (and (typep pane-object 'clim-stream-pane)
                        (or force-p (not (painted-by-stream-methods-p pane-object))))
               (stream-add-dirty-region pane-object +everywhere+))
-            (do-redisplay-pane pane-object #'call-next-method clearp)
+            (do-redisplay-pane pane-object display clearp)
             (unless (or (eq redisplayp :command-loop) (eq redisplayp :no-clear))
               (setf (pane-needs-redisplay pane-object) nil))))
       (clear-pane-try-again ()
@@ -774,6 +794,9 @@ and leave FRAME and the frames that called it."))
         (window-clear pane))
       (skip-redisplay ()
         :report "Skip this redisplay."))))
+
+(defmethod redisplay-frame-pane :around ((frame application-frame) pane &key force-p)
+  (redisplay-pane-of-frame frame pane force-p #'call-next-method))
 
 (defmethod run-frame-top-level ((frame application-frame)
                                 &key &allow-other-keys)
