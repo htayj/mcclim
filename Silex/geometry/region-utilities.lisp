@@ -1356,66 +1356,43 @@ only touches the other does not cross it."
       :inside
       :outside))
 
-(defvar *polygonalize-precision* 10)
+(defvar *curve-tolerance* 1/8)
 
-(defun polygonalize-ellipse (cx cy rdx1 rdy1 rdx2 rdy2
-                             start-angle end-angle
-                             &key (filled t) (precision *polygonalize-precision*))
-  (multiple-value-bind (a b theta #|cdx1 cdy1 cdx2 cdy2|#)
-      (ellipse-normalized-representation* rdx1 rdy1 rdx2 rdy2)
-    (when a
-      (collect (control-coords)
-        (labels ((value (eta)
-                   (ellipse-point (- eta theta) cx cy a b theta))
-                 (approximate-ellipse-inner (eta1 eta2)
-                   (let ((boundary (+ eta1 (/ pi 2) (* eta2 long-float-epsilon))))
-                     (when (> eta2 boundary)
-                       (approximate-ellipse-inner eta1 boundary)
-                       (approximate-ellipse-inner boundary eta2)
-                       (return-from approximate-ellipse-inner))
-                     (multiple-value-bind (x1 y1) (value eta1)
-                       (multiple-value-bind (x2 y2) (value eta2)
-                         (if (> (distance* x1 y1 x2 y2) precision)
-                             (let ((middle (/ (+ eta1 eta2) 2)))
-                               (approximate-ellipse-inner eta1 middle)
-                               (approximate-ellipse-inner middle eta2))
-                             (control-coords x2 y2)))))))
-          (when filled
-            (control-coords cx cy))
-          ;; Ellipse angles are specified CCW.
-          (let ((eta1 (- end-angle))
-                (eta2 (- start-angle)))
-            (multiple-value-bind (x0 y0) (value eta1)
-              (control-coords x0 y0))
-            (approximate-ellipse-inner eta1 eta2))
-          (control-coords))))))
-
-(defun polygonalize-ellipse* (cx cy a b theta start-angle end-angle filled)
-  (collect (control-coords)
-    (labels ((value (eta)
-               (ellipse-point (- eta theta) cx cy a b theta))
-             (approximate-ellipse-inner (eta1 eta2)
-               (let ((boundary (+ eta1 (/ pi 2) (* eta2 long-float-epsilon))))
-                 (when (> eta2 boundary)
-                   (approximate-ellipse-inner eta1 boundary)
-                   (approximate-ellipse-inner boundary eta2)
-                   (return-from approximate-ellipse-inner))
-                 (multiple-value-bind (x1 y1) (value eta1)
-                   (multiple-value-bind (x2 y2) (value eta2)
-                     (if (> (distance* x1 y1 x2 y2) *polygonalize-precision*)
-                         (let ((middle (/ (+ eta1 eta2) 2)))
-                           (approximate-ellipse-inner eta1 middle)
-                           (approximate-ellipse-inner middle eta2))
-                         (control-coords x2 y2)))))))
-      (when filled
-        (control-coords cx cy))
+(defun polygonalize-ellipse* (cx cy a b theta start-angle end-angle filled
+                              &key (tolerance *curve-tolerance*))
+  "The coordinates of lines that are nowhere further than TOLERANCE from an arc of an ellipse, and
+its center before them when it is FILLED."
+  (let* ((full (* 2 pi))
+         (a (float a 1d0))
+         (b (float b 1d0))
+         (cos (cos (float theta 1d0)))
+         (sin (sin (float theta 1d0))))
+    (flet ((parameter (angle)
+             "The ellipse is a circle of radius 1, stretched. The angle there."
+             (let* ((angle (- angle theta))
+                    (stretched (atan (* a (sin angle)) (* b (cos angle))))
+                    (off (- stretched angle)))
+               (+ angle (- off (* full (fround off full)))))))
       ;; Ellipse angles are specified CCW.
-      (let ((eta1 (- end-angle))
-            (eta2 (- start-angle)))
-        (multiple-value-bind (x0 y0) (value eta1)
-          (control-coords x0 y0))
-        (approximate-ellipse-inner eta1 eta2))
-      (control-coords))))
+      (let* ((start (parameter (- end-angle)))
+             (sweep (- (parameter (- start-angle)) start))
+             (flatness (/ tolerance (max a b tolerance)))
+             (step (min (/ pi 2) (* 2 (acos (- 1 (float flatness 1d0))))))
+             (count (max 1 (ceiling (- (abs sweep) 1d-9) step))))
+        (append (when filled
+                  (list cx cy))
+                (loop for index from 0 to count
+                      for parameter = (+ start (* sweep (/ index count)))
+                      for x = (* a (cos parameter))
+                      for y = (* b (sin parameter))
+                      collect (+ cx (- (* cos x) (* sin y)))
+                      collect (+ cy (+ (* sin x) (* cos y)))))))))
+
+(defun polygonalize-ellipse (cx cy rdx1 rdy1 rdx2 rdy2 start-angle end-angle
+                             &key (filled t) (tolerance *curve-tolerance*))
+  (multiple-value-bind (a b theta) (ellipse-normalized-representation* rdx1 rdy1 rdx2 rdy2)
+    (when a
+      (polygonalize-ellipse* cx cy a b theta start-angle end-angle filled :tolerance tolerance))))
 
 ;;; Bezier utilities
 
@@ -1757,8 +1734,6 @@ and RADIUS2-DY"
           then (* float (- 1 negative-epsilon))
         when (<= (rational float) (rational number))
           return float))
-
-(defvar *curve-tolerance* 1/8)
 
 (defun curve-places (x0 y0 x1 y1 x2 y2 x3 y3 limit single-limit double-limit lines)
   "Put the places between the lines of a curve in front of LINES. Halving makes single floats of

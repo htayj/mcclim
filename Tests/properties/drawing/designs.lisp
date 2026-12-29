@@ -143,6 +143,35 @@ and the ends."
     (dolist (place (drawing-curve-places points 100))
       (holds (<= (drawing-distance-to-lines place lines) 13/100) "at ~S" place))))
 
+(defun arc-places (a b theta start end steps)
+  "Places on the arc from its end to its start, as the lines go."
+  (loop for step from 0 to steps
+        for angle = (- (+ start (* (- end start) (/ step steps))))
+        collect (multiple-value-list (climi::ellipse-point (- angle theta) 5 7 a b theta))))
+
+(defproperty drawing.design.lines-stay-near-the-ellipse
+    ((a (gen-integer-in 1 60)) (b (gen-integer-in 1 60)) (theta (gen-integer-in -31 31))
+     (start (gen-integer-in 0 62)) (sweep (gen-integer-in 1 62)) (filled (gen-boolean)))
+    (:suite :mcclim.properties.drawing)
+  (let* ((theta (/ theta 10d0)) (start (/ start 10d0))
+         (end (+ start (if (= sweep 62) (* 2 pi) (/ sweep 10d0))))
+         (lines (loop for (x y) on (climi::polygonalize-ellipse* 5 7 a b theta start end filled)
+                        by #'cddr
+                      collect (list x y)))
+         (arc (if filled (rest lines) lines))
+         (places (arc-places a b theta start end 200)))
+    (when filled
+      (holds (equal '(5 7) (first lines))))
+    (loop for (x y) in (list (first arc) (first (last arc)))
+          for (expected-x expected-y) in (list (first (last places)) (first places))
+          do (holds (< (+ (abs (- x expected-x)) (abs (- y expected-y))) 1d-6)))
+    (dolist (place places)
+      (holds (<= (drawing-distance-to-lines place arc) 13/100) "at ~S" place))
+    (loop for (x y) in arc
+          for along = (+ (* (cos theta) (- x 5)) (* (sin theta) (- y 7)))
+          for across = (- (* (cos theta) (- y 7)) (* (sin theta) (- x 5)))
+          do (holds (< (abs (- 1 (expt (/ along a) 2) (expt (/ across b) 2))) 1d-9)))))
+
 (defproperty drawing.design.rectangle-set
     ((region (map (lambda (first others) (list* :rectangle-set first others))
                   (gen-canvas-rectangle) (list (gen-canvas-rectangle) :max-length 4)))

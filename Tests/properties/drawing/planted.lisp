@@ -248,3 +248,9 @@
      (lambda (x y x1 y1 x2 y2)
        (<= (expt (- (* (- x x1) (- y2 y1)) (* (- y y1) (- x2 x1))) 2)
            (* (expt (* 4/3 tolerance) 2) (+ (expt (- x2 x1) 2) (expt (- y2 y1) 2))))))))
+
+(define-planted-defect drawing.ellipses-have-long-sides
+    (:suite :mcclim.properties.drawing :function climi::polygonalize-ellipse*)
+  (lambda (cx cy a b theta start end filled &key tolerance)
+    (declare (ignore tolerance))
+    (call-original cx cy a b theta start end filled :tolerance (/ 25/2 (max a b)))))

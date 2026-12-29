@@ -266,6 +266,12 @@
 (define-regression drawing.design.curve-stays-a-curve-in-a-document.pdf
   drawing.design.curve-stays-a-curve-in-a-document :pdf ((60 0 60 0 10 0)) :path 3)
 
+(define-regression drawing.design.lines-stay-near-the-ellipse.small-and-slanted
+  drawing.design.lines-stay-near-the-ellipse 7 3 5 0 62 t)
+
+(define-regression drawing.design.lines-stay-near-the-ellipse.arc
+  drawing.design.lines-stay-near-the-ellipse 12 5 21 60 40 nil)
+
 (define-regression drawing.design.elliptical-arc.part-of-a-circle
     drawing.design.elliptical-arc
   (:ellipse 32 32 20 0 0 20 0 1.5707963267948966d0) (:rgb 0 0 0) 4 (:tr 0 -1 1 0 0 64))
