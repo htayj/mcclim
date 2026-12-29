@@ -921,3 +921,27 @@
 (define-regression redisplay.line.text-follows-a-border-that-grows.both-kept
     redisplay.line.text-follows-a-border-that-grows
   ("x" "xwwwwwwww" "x") t t)
+
+(define-regression redisplay.layout.an-inner-body-ends-elsewhere-by-itself.tab
+    redisplay.layout.an-inner-body-ends-elsewhere-by-itself
+  (1 2 4) #.(format nil "a~Cb" #\tab) nil nil)
+
+(define-regression redisplay.layout.an-inner-body-ends-elsewhere-by-itself.break
+    redisplay.layout.an-inner-body-ends-elsewhere-by-itself
+  (1 2 4) #.(format nil "a~%b") nil nil)
+
+(define-regression redisplay.layout.an-inner-body-ends-elsewhere-by-itself.break-in-a-cell
+    redisplay.layout.an-inner-body-ends-elsewhere-by-itself
+  (1 2 4) #.(format nil "a~%b") t nil)
+
+(define-regression redisplay.layout.an-inner-body-ends-elsewhere-by-itself.text-behind-a-break
+    redisplay.layout.an-inner-body-ends-elsewhere-by-itself
+  (1 1 1) #.(format nil "a~%b") nil t)
+
+(define-regression redisplay.layout.an-inner-body-ends-elsewhere-by-itself.text-behind-another-width
+    redisplay.layout.an-inner-body-ends-elsewhere-by-itself
+  (1 1 1) "ab" nil t)
+
+(define-regression redisplay.layout.an-inner-body-ends-elsewhere-by-itself.text-behind-in-a-cell
+    redisplay.layout.an-inner-body-ends-elsewhere-by-itself
+  (1 1 1) "ab" t t)
