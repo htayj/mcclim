@@ -95,6 +95,9 @@
 (defun windows ()
   (request :windows))
 
+(defun open-p (window)
+  (find (getf window :serial) (windows) :key (lambda (other) (getf other :serial))))
+
 (defun menu-p (window)
   (string= (getf window :kind) "MENU"))
 
@@ -211,9 +214,7 @@
   "Close WINDOW and fail if it stays."
   (let ((serial (getf window :serial)))
     (request :close serial)
-    (unless (wait-until (lambda ()
-                          (not (find serial (windows) :key (lambda (other) (getf other :serial)))))
-                        :timeout 8)
+    (unless (wait-until (lambda () (not (open-p window))) :timeout 8)
       (request :ping serial)
       (find-wrong "does not close: ~A" (getf window :kind))
       nil)))
@@ -261,9 +262,7 @@
                     (when owner
                       (go-to-window owner)))
                   (send-input "key" "Escape")
-                  (settle)
-                  (when (find (getf window :serial) (windows)
-                              :key (lambda (other) (getf other :serial)))
+                  (unless (wait-until (lambda () (not (open-p window))) :timeout 5)
                     (find-wrong "Escape does not close a menu: ~S" window)
                     (send-input "mousemove" 1270 890 "click" 1)))
                  (t (close-frame window)))

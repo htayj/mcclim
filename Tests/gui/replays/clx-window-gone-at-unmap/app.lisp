@@ -21,7 +21,10 @@
 (let* ((port (find-port :server-path '(:clx-ttf)))
        (frame (make-application-frame 'gone-window :frame-manager (find-frame-manager :port port))))
   (enable-frame frame)
-  (sleep 1/2)
+  (loop with seen = (concatenate 'string (uiop:getenv "GUI_OUTPUT") "/seen.txt")
+        repeat 6000
+        until (probe-file seen)
+        do (sleep 1/100))
   (setf *window* (clim-clx::window (sheet-mirror (frame-top-level-sheet frame))))
   (gui-log:note "UNMAP")
   (xlib:unmap-window *window*)

@@ -1,6 +1,8 @@
 (in-package "GUI-DRIVER")
 
 (defun exercise ()
+  (with-open-file (stream (path "seen" "txt") :direction :output)
+    (write-line "The first picture is taken" stream))
   (wait-for-log "WINDOW ERROR")
   (let* ((log (app-log))
          (unexpected (search "UNEXPECTED" log))
