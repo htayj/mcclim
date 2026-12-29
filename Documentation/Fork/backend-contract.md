@@ -203,9 +203,13 @@ The coordinates a backend gets: `transform-coordinates-mixin`, which is in
 `basic-medium`, has applied the medium's transformation, so the arguments are in
 the coordinates of the sheet, and the backend applies
 `medium-native-transformation` (CLX) or `medium-device-transformation` and clips
-to `medium-device-region`. A position is rounded to a pixel with
-`climi::round-coordinate`, half up, an internal name that the backends use 28
-times [read].
+to `medium-device-region`.
+
+A position is rounded to a pixel with `climi::round-coordinate`, half up, an internal name that the
+backends use. A filled shape with an edge on the center of a pixel follows it on all four sides:
+from 0.5 to 8.5 are pixels 1 to 8. This is as on Genera (CLIM 72.0) and unlike
+`Documentation/Specification/graphics.tex`, lines 203 to 212, which would give pixels 0 to 7. CLX
+does it; the renderer fills and clips half down, which is a known failure of the suite in section 7.
 
 An output-recording stream answers `sheet-medium` with a medium of the core
 (`basic-medium`, or `output-copying-context-medium` on the document backends) while
@@ -670,9 +674,9 @@ first and becomes `medium-pixels` of the product (proposal 3).
 
 What is compared:
 
-- **Exact:** clearing, filled rectangles on whole and half pixels, the clipping
-  region, an opaque ink, a translation of the medium, `medium-copy-area`,
-  `copy-from-pixmap`, the BOOLE operations, `move-mirror-pixels`.
+- **Exact:** clearing, filled rectangles, an edge on the center of a pixel being rounded
+  half up (2.6), the clipping region, an opaque ink, a translation of the medium,
+  `medium-copy-area`, `copy-from-pixmap`, the BOOLE operations, `move-mirror-pixels`.
 - **Against RasterImage, with a tolerance:** random scenes of the existing generators
   (`Tests/properties/generators/scene.lisp`) drawn on the subject and on `:raster`.
   The measure and the tolerance are those of `Tests/properties/drawing/oracle.lisp`.
@@ -728,8 +732,8 @@ write a property or a subject is in `Tests/properties/README.md`.
 2. **Display** (built). `scripts/conformance`; subjects `clx`, `clx-fb`, `sdl2`, `raster`,
    `ps`, `pdf`, `svg` with their lists of lacks taken from section 4. Port and graft
    properties on all nine.
-3. **Text.** The text properties on all nine.
-4. **Reading pixels.** The two ways of 7.3 in the suite's support, checked against
+3. **Text** (built). The text properties on all nine.
+4. **Reading pixels** (built). The two ways of 7.3 in the suite's support, checked against
    each other on `clx-fb`, which has both. The exact pixel properties.
 5. **Pixmaps and copies.** Pixmaps, the four copies, BOOLE operations,
    `move-mirror-pixels`.

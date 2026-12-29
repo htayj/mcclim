@@ -90,3 +90,18 @@
   backend.text.ink-has-a-height "" (:text-style :fix :roman :normal))
 (define-backend-regression backend.text.character-is-a-string.pin-1
   backend.text.character-is-a-string #\a (:text-style :fix :roman :normal))
+(define-backend-regression backend.pixels.rectangles-are-exact.pin-1
+  backend.pixels.rectangles-are-exact
+  ((:draw 3 1 2 30 31 :red (0 0) nil)))
+(define-backend-regression backend.pixels.rectangles-are-exact.clipped-and-moved
+  backend.pixels.rectangles-are-exact
+  ((:draw 3 4 4 60 45 :mixed (3 -2) (5 5 12 6)) (:clear 3 0 0 90 60 :blue (0 0) (8 2 4 20))))
+(define-backend-regression backend.pixels.halves-are-rounded-up.pin-1
+  backend.pixels.halves-are-rounded-up ((:draw 2 1 1 20 20 :red (0 0) nil)))
+(define-backend-regression backend.pixmap.output-can-be-finished.pin-1
+  backend.pixmap.output-can-be-finished :finish)
+(define-backend-regression backend.window.starts-as-its-sheet.pin-1
+  backend.window.starts-as-its-sheet t)
+(define-backend-regression backend.window.pixels-reach-the-screen.pin-1
+  backend.window.pixels-reach-the-screen
+  ((:draw 3 1 1 30 30 :red (0 0) nil) (:clear 3 10 10 45 31 :green (0 0) nil)))

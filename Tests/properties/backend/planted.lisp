@@ -221,3 +221,16 @@
   (lambda (port text-style &rest arguments)
     (unless (eql 17 (text-style-size text-style))
       (apply #'call-original port text-style arguments))))
+
+(define-planted-defect backend.rectangles-are-a-pixel-too-wide
+    (:suite :mcclim.properties.backend.raster
+     :method (medium-draw-rectangle* (mcclim-render:render-medium-mixin t t t t t)))
+  (lambda (medium x1 y1 x2 y2 filled)
+    (call-original medium x1 y1 (1+ x2) y2 filled)))
+
+(define-planted-defect backend.clearing-ignores-the-clip
+    (:suite :mcclim.properties.backend.raster
+     :method (medium-clear-area (mcclim-render:render-medium-mixin t t t t)))
+  (lambda (medium x1 y1 x2 y2)
+    (climi::letf (((medium-clipping-region medium) +everywhere+))
+      (call-original medium x1 y1 x2 y2))))

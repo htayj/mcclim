@@ -394,6 +394,7 @@ interface management system."
                                            (:file "refusals")
                                            (:file "windows")
                                            (:file "text")
+                                           (:file "pixels")
                                            (:file "planted")
                                            (:file "regressions"))))))
   :perform (test-op (operation component)
