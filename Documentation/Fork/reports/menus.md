@@ -18,7 +18,8 @@ documentation only.
 
 ## The rules now
 
-- The highlighted item is the one that a click or a key chooses.
+- The highlighted item is the one that Return chooses. A click chooses the item under the pointer, and the
+  press highlights it first.
 - A press in a menu on no item does nothing. A press beside all open menus, Escape and an abort gesture
   close them all, and the value is `nil`.
 - The release of the button that opened a menu neither chooses nor closes.
@@ -116,6 +117,50 @@ random.
   column of `draw-standard-menu` there, items of 20, 22 and 24 have sensitive parts of 20, 22 and 24. A press
   in the rest of the cell does nothing.
 
+## A menu of a menu bar that is higher than the screen
+
+A menu with 60 items was 1844 pixels high on a screen of 480 lines, and its last items could not be reached.
+Now a menu or submenu of a menu bar is at most as high as its place: a menu below or above its button, the
+larger of the two, and a submenu the whole screen. If the items do not fit, they scroll between two strips
+with an arrow, 12 pixels high. An arrow shows only where items are hidden. It is no item.
+
+- The wheel scrolls three items at a time. The item that is then under the pointer is highlighted.
+- Staying on an arrow scrolls on, one item at a time, and a click on it scrolls by one item. A release there
+  neither chooses nor closes.
+- The arrow keys scroll to the item that they reach.
+- An open submenu moves with its item and closes when the item is hidden.
+- A menu that fits has no strips. The viewport and the arrows are made when a menu does not fit for the
+  first time. The menu is laid out anew each time it opens, so it gets its full height back, without arrows, when
+  there is room again.
+
+A menu that fits on the screen but neither below nor above its button scrolls too. Before, it covered its
+button.
+
+`RESIZE-SHEET` scales the present region, which can leave a height a little above the one asked for. SDL2 made
+a window of 481 lines from it. `place-menu-window` now takes the size and sets it exactly.
+
+Properties: `long-bar-menus-reach-every-item` (five pins) and `open-submenus-follow-their-item` (two pins), with
+three planted defects. Replay: `menu-bar-long`, with a screen of 800x480 from its file `screen`. The staying on
+an arrow is tested by the replay only, and so is the exact height on SDL2.
+
+## The keys of `menu-choose`
+
+The specification and Franz CLIM say nothing about keys in a menu, and Genera was not asked. The rules follow the
+menus of a menu bar:
+
+- The arrow keys go to the next item in the same row or column and pass inactive items. After the last one comes
+  the first. Home and End go to the first and the last item, a letter to the next item that starts with it.
+- Return and Space choose the highlighted item, also one of a menu that was open before. Escape closes all.
+- A menu scrolls to the item that a key reaches.
+- The keys do not move the pointer. The highlight follows the pointer again when that moves over a menu or out
+  of it. Scrolling, or a menu that opens under the pointer, changes nothing.
+
+Before, the highlight was set from the place of the pointer each time the menu waited for input, also before each
+key. For a key too the returned event is a pointer event, at the middle of the item.
+
+Properties: `menu-keys-go-by-place` (four pins), and keys and presses without a motion in `menus-follow-the-model`
+(two pins), with three planted defects. Both fail on the old code. Replay: `menu-keys`.
+
 ## Not done, not tested
 
 - The window of a menu still gets four or five geometries before it is shown, and its panes are laid out for
@@ -124,8 +169,6 @@ random.
 - No whole suite and no other replay was run.
 - Not asked on Genera, as it needs the mouse there: does a press on an inactive item or a divider leave
   a menu open?
-- A menu of a menu bar that is higher than the screen does not scroll.
-- `menu-choose` has no arrow keys.
 - A menu that scrolls can not be lower than the shortest scroll bar with the label and the border: 82
   with a title on the test port. A smaller `:max-height` gives that height.
 - With `:max-width` an item that is wider is cut off at the right, as a menu has only a vertical scroll

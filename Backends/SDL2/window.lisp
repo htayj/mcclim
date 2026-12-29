@@ -397,7 +397,10 @@ window belongs until then."
 ;;; window for a brief period, so i.e a window event may sneak in. The window
 ;;; event handler should ignore events to windows that are already destroyed.
 
+;;; SDL2 sends no event when the screen changes its size, so we ask with each window event and
+;;; before a new window needs the size.
 (define-sdl2-handler (ev :windowevent) (event window-id timestamp data1 data2)
+  (update-screen-size)
   (with-sdl2-window (mirror port) window-id
     (declare (ignore port))
     (let ((sheet (sdl2-mirror-sheet mirror))

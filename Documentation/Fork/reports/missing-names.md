@@ -238,8 +238,7 @@ so nothing can clash.
 | `(setf bounding-rectangle*)`, `(setf rectangle-min-x)` and the others of a box | a new box from `make-bounding-rectangle`; for a record `(setf output-record-position)`; for a sheet `move-and-resize-sheet` |
 
 `(setf rectangle-edges*)` exists in the fork and changes a box in place. Use it only on a box that
-nothing else holds: the region of a sheet would change without a notification. In the fork itself
-`update-graft-region` of the SDL2 backend does that, but nothing calls it.
+nothing else holds: the region of a sheet would change without a notification.
 
 ## Points and boxes that change in place: left out
 

@@ -14,6 +14,8 @@
 (defmethod find-port-type ((port (eql :sdl2)))
   (values 'sdl2-sw-port 'parse-server-path))
 
+(note-default-port-type :sdl2 20)
+
 (defmethod realize-mirror ((port sdl2-sw-port) (sheet unmanaged-sheet-mixin))
   (with-bounding-rectangle* (x y :width w :height h) sheet
     (let* ((title "(McCLIM)")
@@ -118,9 +120,11 @@ pixels begin PITCH bytes apart. The rectangle has to be inside both."
   (climi::make-instance-for-setup 'sdl2-sw-medium :port port :sheet sheet))
 
 (defmethod medium-finish-output :before ((medium sdl2-sw-medium))
-  (alx:when-let ((mirror (medium-drawable medium)))
-    (%mirror-force-output mirror :synchronize t)))
+  (let ((drawable (medium-drawable medium)))
+    (when (typep drawable 'sdl2-mirror)
+      (%mirror-force-output drawable :synchronize t))))
 
 (defmethod medium-force-output :before ((medium sdl2-sw-medium))
-  (alx:when-let ((mirror (medium-drawable medium)))
-    (%mirror-force-output mirror :synchronize nil)))
+  (let ((drawable (medium-drawable medium)))
+    (when (typep drawable 'sdl2-mirror)
+      (%mirror-force-output drawable :synchronize nil))))

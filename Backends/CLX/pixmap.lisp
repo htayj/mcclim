@@ -32,6 +32,13 @@
     :reader pixmap-depth
     :reader mirror-depth)))
 
+(defmethod buffering-p ((pixmap clx-pixmap))
+  "What is drawn on a pixmap is never held back."
+  nil)
+
+(defmethod (setf buffering-p) (new-value (pixmap clx-pixmap))
+  new-value)
+
 (defmethod allocate-pixmap ((medium clx-medium) width height)
   (when-let ((mirror (clx-drawable medium)))
     (let* ((width (ceiling width))

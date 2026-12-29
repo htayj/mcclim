@@ -96,12 +96,12 @@ interface management system."
 (defsystem "mcclim/light-clx"
   :description "CLX with TrueType fonts and default icons, without the output extensions."
   :depends-on ("mcclim-clx" "mcclim/light")
-  :perform (load-op (op c) (uiop:symbol-call :clim-internals :finish-light-start :clx-ttf)))
+  :perform (load-op (op c) (uiop:symbol-call :clim-internals :finish-light-start)))
 
 (defsystem "mcclim/light-sdl2"
   :description "SDL2 with TrueType fonts and default icons, without the output extensions."
   :depends-on ("mcclim-sdl2" "mcclim/light")
-  :perform (load-op (op c) (uiop:symbol-call :clim-internals :finish-light-start :sdl2)))
+  :perform (load-op (op c) (uiop:symbol-call :clim-internals :finish-light-start)))
 
 (defsystem "mcclim/prepare-image"
   :description "Exercise common CLIM operations before saving an image."
@@ -375,6 +375,7 @@ interface management system."
                                            (:file "threads")
                                            (:file "thread-planted")
                                            (:file "thread-regressions")
+                                           (:file "dynamic-slots")
                                            (:file "lock-order")
                                            (:file "shown")
                                            (:file "thread-repaint")
@@ -394,6 +395,7 @@ interface management system."
                                            (:file "refusals")
                                            (:file "windows")
                                            (:file "text")
+                                           (:file "pixels")
                                            (:file "planted")
                                            (:file "regressions"))))))
   :perform (test-op (operation component)
