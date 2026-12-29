@@ -204,11 +204,12 @@
              (climi::%entry-in-children-cache record child))
             nil))))
 
+(defvar *records-kept-media* (make-hash-table :weakness :key :synchronized t))
+
 (define-planted-defect records.one-medium-for-all-records
     (:suite :mcclim.properties.records :method (climi::make-context-medium (t)))
-  (let ((media (make-hash-table)))
-    (lambda (stream)
-      (alexandria:ensure-gethash stream media (call-original stream)))))
+  (lambda (stream)
+    (alexandria:ensure-gethash stream *records-kept-media* (call-original stream))))
 
 (define-planted-defect records.medium-forgets-the-state-around-it
     (:suite :mcclim.properties.records
