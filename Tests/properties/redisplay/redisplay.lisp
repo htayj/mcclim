@@ -224,11 +224,10 @@ another string by redisplay."
 ;;; The columns and rows that a repaint may touch
 
 (defun redisplay-inside-p (rectangle column row)
-  "The rule of the rendering conventions: the center decides, and an edge belongs
-to the right and lower side."
+  "The center of a pixel decides. A center on an edge belongs to the left and upper side."
   (destructuring-bind (x y width height) rectangle
-    (and (<= x (+ column 1/2)) (< (+ column 1/2) (+ x width))
-         (<= y (+ row 1/2)) (< (+ row 1/2) (+ y height)))))
+    (and (< x (+ column 1/2)) (<= (+ column 1/2) (+ x width))
+         (< y (+ row 1/2)) (<= (+ row 1/2) (+ y height)))))
 
 (defun redisplay-draw-sample (stream kind)
   (ecase kind
