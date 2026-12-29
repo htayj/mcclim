@@ -403,3 +403,48 @@ action of the latest pass."
       (is (< 100 (bounding-rectangle-min-y (window-viewport stream))))
       (climi::scroll-to-query (climi::find-av-query "Number" stream))
       (is (> 100 (bounding-rectangle-min-y (window-viewport stream)))))))
+
+(defun display-ledger-dialog-table (frame stream)
+  (declare (ignore frame))
+  (write-line "Fields" stream)
+  (formatting-table (stream :x-spacing 28)
+    (formatting-row (stream)
+      (formatting-cell (stream) (write-string "First" stream))
+      (formatting-cell (stream) (write-string "Second" stream)))
+    (formatting-row (stream)
+      (loop for name in '("First" "Second")
+            do (formatting-cell (stream :align-y :top)
+                 (accept '((completion (("Ada" "A") ("Lisp" "L")) :value-key cadr) :name-key car)
+                         :stream stream :prompt nil :query-identifier name
+                         :view '(climi::list-pane-view :visible-items 3))
+                 (fresh-line stream)
+                 (accept-values-command-button (stream :query-identifier (list name 'button)) "Go"
+                   nil))))))
+
+(define-application-frame ledger-dialog-table-frame ()
+  ()
+  (:menu-bar nil)
+  (:command-table (ledger-dialog-table-frame :inherit-from (climi::accept-values-pane)))
+  (:panes (dialog climi::accept-values-pane
+                  :display-function '(climi::accept-values-pane-displayer
+                                      :displayer display-ledger-dialog-table)))
+  (:layouts (default dialog)))
+
+(test ledger.accepting-values.selected-gadget-in-a-table
+  "A field in a table that is displayed again by itself keeps its place."
+  (with-ledger-frame (frame 'ledger-dialog-table-frame)
+    (let ((stream (find-pane-named frame 'dialog)))
+      (redisplay-frame-pane frame stream :force-p t)
+      (labels ((query (name) (climi::find-av-query name stream))
+               (gadget-place (name)
+                 (multiple-value-list
+                  (transform-position (sheet-transformation (climi::query-gadget (query name)))
+                                      0 0)))
+               (places () (mapcar #'gadget-place '("First" "Second"))))
+        (let ((places (places)))
+          (is (every (lambda (place) (< 0 (second place))) places))
+          (dolist (name '("First" "Second" "First"))
+            (climi::accept-values-resynchronize stream)
+            (is (equal places (places)))
+            (climi::av-select-query (query name))
+            (is (equal places (places)))))))))
