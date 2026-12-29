@@ -799,6 +799,8 @@ and raster images are for output.
   1 of 100 ends while it was drawing. The ports delay the end by two seconds at most, or by four
   if another process than the main one calls `exit`, for example if the server does not answer. A
   frame that calls `exit` leaves its top level before that, without this limit.
+- A top-level sheet that is enabled when `sheet-adopt-child` puts it on the graft appears straight in its
+  place. It appeared at -5 -5 before and then moved. Frames are as before.
 - A window that gets a new width and height is laid out once. It had the new width with the old height
   in between.
 - The window manager hears the limits of a new layout at once. It kept to those of the old one, unless
