@@ -2822,6 +2822,10 @@ shape that covers it in part if the center of the pixel is in the clipping regio
    (end-line-texts
     :accessor output-record-end-line-texts :initform '()
     :documentation "The text records of the body on the line where it ends, latest first.")
+   (start-offset
+    :accessor output-record-start-offset :initform 0
+    :documentation "How far from the margin of its line the body began. A table that moves the
+                    record does not change this.")
    (first-baseline
     :accessor output-record-first-baseline :initform nil
     :documentation "The baseline of the first line that ended in the body, or NIL.")

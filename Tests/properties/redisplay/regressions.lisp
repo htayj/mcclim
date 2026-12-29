@@ -817,3 +817,15 @@
 (define-regression redisplay.a-gadget-is-no-line-break.border-on-an-empty-line
     redisplay.a-gadget-is-no-line-break
   :rounded 3 20 (-1 10) nil 10)
+
+(define-regression redisplay.layout.a-break-in-a-cell-counts-from-the-cell.eight-to-nine
+    redisplay.layout.a-break-in-a-cell-counts-from-the-cell
+  (8 9) 60 :break)
+
+(define-regression redisplay.layout.a-break-in-a-cell-counts-from-the-cell.three-to-four
+    redisplay.layout.a-break-in-a-cell-counts-from-the-cell
+  (3 4) 60 :break)
+
+(define-regression redisplay.layout.a-break-in-a-cell-counts-from-the-cell.tab
+    redisplay.layout.a-break-in-a-cell-counts-from-the-cell
+  (2 5) 10 :tab)
