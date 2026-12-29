@@ -70,7 +70,16 @@ style reaches the medium."
                        (list "assigned to the stream"
                              (lambda (stream)
                                (setf (medium-text-style stream) (funcall style stream 40))
-                               (draw-text* stream "ab" 20 100))))))
+                               (draw-text* stream "ab" 20 100)))
+                       (list "stream output"
+                             (lambda (stream)
+                               (setf (stream-cursor-position stream) (values 20 68))
+                               (with-text-style (stream (funcall style stream 40))
+                                 (write-string "ab" stream))))
+                       (list "aligned lines"
+                             (lambda (stream)
+                               (draw-text* stream (format nil "ab~%") 20 68 :align-y :top
+                                           :text-style (funcall style stream 40)))))))
            (loop for (name drawer) in drawings
                  for (picture) = (document-pictures :ps (list drawer))
                  for count = (count-unlike-pixels expected picture)

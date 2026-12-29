@@ -126,6 +126,13 @@ possibilities. The presentation action POSSIBILITIES-MENU calls it.")
   "A function of a stream. If an ACCEPT with a default has got no input from the
 stream, it returns a function that makes this ACCEPT return the default.")
 
+(defun invalid-completion (function so-far)
+  (let ((possibilities (nth-value 4 (funcall function so-far :possibilities))))
+    (error 'simple-completion-error
+           :input-so-far so-far
+           :format-control "Invalid completion: ~A~@[ (the possibilities are ~{~A~^, ~})~]"
+           :format-arguments (list so-far (mapcar #'first possibilities)))))
+
 (defgeneric complete-input (stream function &key partial-completers
                                                  allow-any-input
                                                  possibility-printer
@@ -138,32 +145,76 @@ stream, it returns a function that makes this ACCEPT return the default.")
         (apply #'complete-input stream function args))
       (complete-input-by-character stream function allow-any-input)))
 
+(defun read-longest-choice (stream completer)
+  "Read the longest choice at the scan pointer of STREAM, which reads a string. A choice may
+contain blanks and each of its words may be abbreviated. Words may be missing only at
+the end of the input. Return the same values as COMPLETE-INPUT."
+  (let ((so-far (make-array 0 :element-type 'character :adjustable t :fill-pointer t))
+        (choice nil)
+        (line-name nil)
+        (position nil))
+    (flet ((match-name (name finishedp)
+             (multiple-value-bind (string successp object match-count)
+                 (funcall completer name :complete-maximal)
+               ;; "Se" stands for "Set" even if there is "Set Colour" too.
+               (unless successp
+                 (setf (values string successp object)
+                       (funcall completer string :complete)))
+               (when (and successp
+                          (or finishedp
+                              (= (count #\Space name) (count #\Space string))))
+                 (setf choice object
+                       line-name string
+                       position (1- (stream-scan-pointer stream))))
+               (and match-count (plusp match-count)))))
+      (loop for gesture = (read-gesture :stream stream)
+            for finishedp = (or (null gesture)
+                                (activation-gesture-p gesture)
+                                (and (delimiter-gesture-p gesture)
+                                     (not (eql gesture #\Space))))
+            for name = (string-left-trim " " so-far)
+            do (when (and (plusp (length name))
+                          (or finishedp
+                              (and (delimiter-gesture-p gesture)
+                                   (char/= (last-elt so-far) #\Space)))
+                          (not (match-name name finishedp)))
+                 (return))
+               (when finishedp
+                 (return))
+               (vector-push-extend gesture so-far)))
+    (when position
+      (setf (stream-scan-pointer stream) position))
+    (values choice (and position t) (or line-name so-far))))
+
+(defun choice-may-continue-p (stream partial-completers)
+  "Does a blank separate the words of a choice in STREAM as well as the arguments?"
+  (let ((next (read-gesture :stream stream :peek-p t)))
+    (and (member #\Space partial-completers)
+         (delimiter-gesture-p #\Space)
+         (characterp next)
+         (not (eql next #\"))
+         (not (delimiter-gesture-p next))
+         (not (activation-gesture-p next)))))
+
 (defmethod complete-input ((stream string-input-stream) function
-                           &key allow-any-input &allow-other-keys)
-  (complete-input-by-character stream function allow-any-input))
+                           &key allow-any-input partial-completers &allow-other-keys)
+  (if (or allow-any-input (not (choice-may-continue-p stream partial-completers)))
+      (complete-input-by-character stream function allow-any-input)
+      (multiple-value-bind (object successp string)
+          (with-partial-completion-gestures (partial-completers :override t)
+            (read-longest-choice stream function))
+        (unless successp
+          (invalid-completion function string))
+        (values object successp string))))
 
 ;;; The stream is not interactive, but we still need to go by character to allow
-;;; completing input for substrings, for example "ye, 42". Furthermore we need to
-;;; call STREAM-READ-GESTURE to ensure that scan pointer is updated.
+;;; completing input for substrings, for example "ye, 42".
 (defun complete-input-by-character (stream function &optional allow-any-input)
-  (let ((so-far (create-string "" 0 0)))
-    (loop for ch = (read-gesture :stream stream)
-          do (cond ((null ch)
-                    (loop-finish))
-                   ((or (delimiter-gesture-p ch)
-                        (activation-gesture-p ch))
-                    (unread-gesture ch :stream stream)
-                    (loop-finish))
-                   (t
-                    (vector-push-extend ch so-far))))
+  (let ((so-far (read-token stream)))
     (multiple-value-bind (string successp object)
         (funcall function so-far :complete)
       (unless (or successp allow-any-input)
-        (let ((possibilities (nth-value 4 (funcall function so-far :possibilities))))
-          (error 'simple-completion-error
-                 :input-so-far so-far
-                 :format-control "Invalid completion: ~A~@[ (the possibilities are ~{~A~^, ~})~]"
-                 :format-arguments (list so-far (mapcar #'first possibilities)))))
+        (invalid-completion function so-far))
       (values object successp string))))
 
 (defmethod complete-input :around ((stream input-editing-stream) function
@@ -203,6 +254,7 @@ stream, it returns a function that makes this ACCEPT return the default.")
   (symbol-macrolet ((possibilities-displayed-p
                       (ref-property stream :show-possibilities)))
     (let ((activated nil)
+          (quotation nil)
           (so-far (create-string "" 0 0)))
       (loop
         (block process-gesture
@@ -216,10 +268,15 @@ stream, it returns a function that makes this ACCEPT return the default.")
                          (print-possibilities function so-far possibilities-displayed-p
                                               stream possibility-printer)
                          (redraw-input-buffer stream)))
-                   (replace-input-string (string)
+                   (replace-input-string (string action)
                      (adjust-array so-far (length string) :fill-pointer t)
                      (replace so-far string)
-                     (replace-input stream string))
+                     (replace-input stream
+                                    (if quotation
+                                        (quoted-token string
+                                                      :open (and (eq quotation :open)
+                                                                 (eq action :complete-maximal)))
+                                        string)))
                    (update-input-string (action)
                      (multiple-value-bind (string successp object nmatches)
                          (funcall function so-far action)
@@ -227,7 +284,7 @@ stream, it returns a function that makes this ACCEPT return the default.")
                            (when (and nmatches (> nmatches 1))
                              (unless possibilities-displayed-p
                                (toggle-possibilities)))
-                           (replace-input-string string))
+                           (replace-input-string string action))
                        (values string successp object)))
                    (finish-input-string (object success string)
                      (setf activated (list object success string)))
@@ -267,6 +324,10 @@ stream, it returns a function that makes this ACCEPT return the default.")
                          ((completion-gesture-p gesture)
                           (update-input-string :complete-maximal)
                           (immediate-rescan stream))
+                         ((and (eq quotation :open)
+                               (not (activation-gesture-p gesture))
+                               (or (delimiter-gesture-p gesture)
+                                   (partial-completion-gesture-p gesture))))
                          ((and (delimiter-gesture-p gesture)
                                (emptyp so-far)
                                (not (stream-rescanning-p stream))
@@ -316,7 +377,11 @@ stream, it returns a function that makes this ACCEPT return the default.")
                    (return-from complete-input
                      (apply #'values activated)))
                   ((characterp gesture)
-                   (vector-push-extend gesture so-far)))))))))))
+                   (multiple-value-bind (state part-of-token-p)
+                       (next-quotation quotation gesture so-far)
+                     (setf quotation state)
+                     (when part-of-token-p
+                       (vector-push-extend gesture so-far)))))))))))))
 
 ;;; Here we can decide whether we the character case matters.
 (defparameter *match-test* #'char-equal)

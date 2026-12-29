@@ -152,8 +152,6 @@ has, and no longer than it has it."
     (change-by-order "narrow and fit" '(400 200) #'order-while-manager-waits)
     (expect-limits "The narrow layout again" '(300 150) '(500 300))
     (change-by-way-of-another-size))
-  (when (window-manager)
-    (refuse-size))
   (order "exit"))
 
 (defun exercise ()

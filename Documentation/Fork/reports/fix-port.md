@@ -1484,6 +1484,7 @@ AltGr as Control and Alt, a press with Control comes as well, as before.
 - On SDL2 the replays `key-names`, `sdl2-text-focus-change`, `sdl2-text-ignored`, `app-text-field`,
   `escape-prefix`, `app-esa` and `keyboard-between-frames`. No input method was used.
 
+<<<<<<< HEAD
 ## The limits of a window while its size changes
 
 A new layout with a new size sent three requests: limits that hold both sizes, the size, and at once the
@@ -1497,3 +1498,31 @@ limits are told again for that size.
 
 A window manager that never answers a request would leave the limits too wide. The X conventions ask for an
 answer also to a refusal, so nothing is done about that.
+=======
+## A press after a lost release
+
+The pane that got a press also gets the release, wherever the pointer is then. The port noted it with a
+press only when it had noted none. When a window was hidden with a button held, the release never came and
+the note stayed: the next press in another pane did not replace it, and its release went to the old pane.
+
+Now a press while no other button is held always sets the pane, whatever was lost before. A hidden or
+iconified window gives up the note. With two buttons held, the pane of the first one keeps it until the last
+is released; before, any release ended it.
+
+The button state of SDL2 events had only one of the held buttons. It has all of them now, as on CLX and as
+the contract says.
+
+### Behaviour changes that applications will notice
+
+- `pointer-button-state` of an event on SDL2 is the sum of all held buttons.
+- After a press with a second button, the pane of the first press gets both releases.
+
+### What was run
+
+- The property `sheets.events.press-gets-its-release` with its pins and 3 planted defects: random presses
+  and releases of two buttons, lost releases, and windows that another program hides and shows.
+- The replay `press-after-hiding` on CLX and SDL2: a drag, two buttons, and a drag after hiding. Without the
+  change only the first is right.
+- The replays `closed-while-pressed`, `app-button-drift`, `pick-and-drag`, `press-beside-menu` and
+  `menu-closed-by-key` on both.
+>>>>>>> 494e4f6ae
