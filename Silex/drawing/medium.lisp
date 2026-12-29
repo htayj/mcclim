@@ -477,24 +477,33 @@ not return, nobody gets the pixmap, and it is deallocated."
     (medium-draw-text* string x y start end align-x align-y toward-x toward-y
                        transform-glyphs)))
 
+;;; A sheet is passed on as it is: its primary method calls again with its medium, which can be
+;;; the medium of the other argument. Both positions are transformed then.
 (defmethod medium-copy-area :around ((from-drawable transform-coordinates-mixin)
                                      from-x from-y width height
                                      (to-drawable transform-coordinates-mixin) to-x to-y)
-  (with-identity-transformation* (from-drawable from-x from-y)
-    (with-identity-transformation* (to-drawable to-x to-y)
-      (call-next-method from-drawable from-x from-y width height to-drawable to-x to-y))))
+  (if (eq from-drawable to-drawable)
+      (with-identity-transformation* (from-drawable from-x from-y to-x to-y)
+        (call-next-method from-drawable from-x from-y width height to-drawable to-x to-y))
+      (with-identity-transformation* (from-drawable from-x from-y)
+        (with-identity-transformation* (to-drawable to-x to-y)
+          (call-next-method from-drawable from-x from-y width height to-drawable to-x to-y)))))
 
 (defmethod medium-copy-area :around ((from-drawable transform-coordinates-mixin)
                                      from-x from-y width height
                                      to-drawable to-x to-y)
-  (with-identity-transformation* (from-drawable from-x from-y)
-    (call-next-method from-drawable from-x from-y width height to-drawable to-x to-y)))
+  (if (sheetp to-drawable)
+      (call-next-method)
+      (with-identity-transformation* (from-drawable from-x from-y)
+        (call-next-method from-drawable from-x from-y width height to-drawable to-x to-y))))
 
 (defmethod medium-copy-area :around (from-drawable from-x from-y width height
                                      (to-drawable  transform-coordinates-mixin)
                                      to-x to-y)
-  (with-identity-transformation* (to-drawable to-x to-y)
-    (call-next-method from-drawable from-x from-y width height to-drawable to-x to-y)))
+  (if (sheetp from-drawable)
+      (call-next-method)
+      (with-identity-transformation* (to-drawable to-x to-y)
+        (call-next-method from-drawable from-x from-y width height to-drawable to-x to-y))))
 
 ;;; Fallback methods relying on MEDIUM-DRAW-POLYGON*
 

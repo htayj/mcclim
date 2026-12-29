@@ -1131,11 +1131,47 @@ is still drawing. If that one ends meanwhile, it leaves the plain options to thi
   (with-output-recording-options (self :record nil :draw t)
     (call-next-method)))
 
+(defvar *unrecorded-streams* '()
+  "The streams for which this process is inside of a body that does not record.")
+
+(defmethod invoke-with-output-recording-options :around
+    ((stream standard-output-recording-stream) continuation save draw)
+  (declare (ignore continuation draw))
+  (if save
+      (call-next-method)
+      (let ((*unrecorded-streams* (cons stream *unrecorded-streams*)))
+        (call-next-method))))
+
+(defun invoke-with-copying-medium (continuation stream)
+  (if (and (stream-drawing-p stream) (not (stream-recording-p stream)))
+      (funcall continuation)
+      (let ((options (window-options stream stream))
+            ;; What an unrecorded body has set belongs to the program and comes back.
+            (*streams-with-window-options*
+              (if (member stream *unrecorded-streams*)
+                  (cons stream *streams-with-window-options*)
+                  *streams-with-window-options*)))
+        (flet ((copy ()
+                 (with-output-recording-options (stream :record nil :draw t)
+                   (funcall continuation))))
+          (declare (dynamic-extent #'copy))
+          (with-window-history (stream)
+            (call-with-window-options #'copy stream options))))))
+
+(defmacro with-copying-medium ((stream) &body body)
+  "Evaluate BODY with the medium of the window in place of the one that records. It has the
+transformation and the clipping region of STREAM. A repaint sets them on the same medium, so
+the lock of the history keeps it out."
+  (with-gensyms (continuation)
+    `(flet ((,continuation () ,@body))
+       (declare (dynamic-extent #',continuation))
+       (invoke-with-copying-medium #',continuation ,stream))))
+
 (defmethod copy-from-pixmap (pixmap pixmap-x pixmap-y width height
                              (self standard-output-recording-stream)
                              sheet-x sheet-y &optional (function boole-1))
   (declare (ignore pixmap pixmap-x pixmap-y width height sheet-x sheet-y function))
-  (with-output-recording-options (self :record nil :draw t)
+  (with-copying-medium (self)
     (call-next-method)))
 
 (defmethod copy-to-pixmap ((self standard-output-recording-stream)
@@ -1143,35 +1179,42 @@ is still drawing. If that one ends meanwhile, it leaves the plain options to thi
                            &optional pixmap (pixmap-x 0) (pixmap-y 0)
                                      (function boole-1))
   (declare (ignore sheet-x sheet-y width height pixmap pixmap-x pixmap-y function))
-  (with-output-recording-options (self :record nil :draw t)
+  (with-copying-medium (self)
     (call-next-method)))
 
 ;;; Self-copy
 (defmethod copy-area ((self standard-output-recording-stream) src-x src-y
                       copy-ws copy-hs dst-x dst-y &optional (function boole-1))
   (declare (ignore src-x src-y copy-ws copy-hs dst-x dst-y function))
-  (with-output-recording-options (self :record nil :draw t)
+  (with-copying-medium (self)
     (call-next-method)))
 
 (defmethod medium-copy-area ((self standard-output-recording-stream) src-x src-y
                              copy-ws copy-hs destination dst-x dst-y)
   (declare (ignore src-x src-y copy-ws copy-hs destination dst-x dst-y))
-  (with-output-recording-options (self :record nil :draw t)
+  (with-copying-medium (self)
     (call-next-method)))
 
-(defmethod medium-copy-area (source src-x src-y copy-ws copy-hs
-                             (self standard-output-recording-stream) dst-x dst-y)
-  (declare (ignore source src-x src-y copy-ws copy-hs dst-x dst-y))
-  (with-output-recording-options (self :record nil :draw t)
-    (call-next-method)))
+(macrolet ((define-copy-to-stream (&rest source-classes)
+             `(progn
+                ,@(loop for class in source-classes
+                        collect `(defmethod medium-copy-area
+                                     ((source ,class) src-x src-y copy-ws copy-hs
+                                      (self standard-output-recording-stream) dst-x dst-y)
+                                   (declare (ignore src-x src-y copy-ws copy-hs dst-x dst-y))
+                                   (with-copying-medium (self)
+                                     (call-next-method)))))))
+  ;; The class of the source decides before that of the target, so a method for any source
+  ;; would come after those for a sheet and a medium.
+  (define-copy-to-stream t sheet basic-medium))
 
 (defmethod medium-copy-area ((self1 standard-output-recording-stream)
                              src-x src-y copy-ws copy-hs
                              (self2 standard-output-recording-stream)
                              dst-x dst-y)
   (declare (ignore src-x src-y copy-ws copy-hs dst-x dst-y))
-  (with-output-recording-options (self1 :record nil :draw t)
-    (with-output-recording-options (self2 :record nil :draw t)
+  (with-copying-medium (self1)
+    (with-copying-medium (self2)
       (call-next-method))))
 
 (defmethod medium-clear-area ((stream output-recording-stream) left top right bottom)

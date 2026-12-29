@@ -1221,6 +1221,7 @@ cell.
 @menu
 * What is a presentation type::
 * A simple example::
+* An object for another frame::
 @end menu
 
 @node What is a presentation type
@@ -1292,6 +1293,65 @@ not.
 The @t{get-date} command will acquire the underlying objects.  What is
 finally displayed (in the interactor pane, which is the standard input
 of the frame), is @samp{the 15 of The third month}.
+
+@node An object for another frame
+@subsubsection An object for another frame
+@cindex input context, of another frame
+@findex throw-highlighted-presentation
+
+An input context belongs to the process that has established it.  While one
+frame is in @code{accept}, a click on a presentation in another frame with a
+process of its own does not answer it.  To hand the object over, the frame with
+the presentation queues an event of your program to the frame that waits:
+
+@lisp
+(defclass object-event (window-manager-event)
+  ((object :initarg :object :reader object-event-object)
+   (type :initarg :type :reader object-event-type)))
+
+(defun hand-object (frame object type)
+  (let ((sheet (frame-top-level-sheet frame)))
+    (queue-event sheet (make-instance 'object-event
+                                      :sheet sheet
+                                      :object object
+                                      :type type))))
+
+(defmethod handle-event (sheet (event object-event))
+  (throw-highlighted-presentation
+   (make-instance 'standard-presentation
+                  :object (object-event-object event)
+                  :type (object-event-type event)
+                  :single-box t)
+   *input-context*
+   (make-instance 'pointer-button-press-event
+                  :sheet sheet :x 0 :y 0
+                  :modifier-state 0
+                  :button +pointer-left-button+)))
+@end lisp
+
+The process of the waiting frame handles the event inside of its
+@code{accept}, which returns the object.  If nothing there accepts the type,
+@code{throw-highlighted-presentation} returns and the object is dropped.  A
+frame that is busy handles the event when it reads its input again, so the
+object can then answer a later @code{accept}.
+
+@code{execute-command-in-frame} with a @code{:presentation-type} answers the
+@code{accept} too, but it is meant for commands.  If nothing accepts the type,
+the object stays in the queue for commands, and the frame signals an error when
+it reads its next command.
+
+A command calls @code{hand-object}, and a translator gives it the
+presentation.  Here the frame @code{giver} has the other one in a slot:
+
+@lisp
+(define-giver-command com-give ((file 'pathname))
+  (hand-object (giver-asker *application-frame*) file 'pathname))
+
+(define-presentation-to-command-translator give
+    (pathname com-give giver)
+    (object)
+  (list object))
+@end lisp
 
 @node Using views
 @subsection Using views
