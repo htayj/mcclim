@@ -732,6 +732,32 @@ that the user types to the frame."
       (is (null signals) "~S" signals)
       (is (equal "Four" (climi::query-current-value (climi::find-av-query "Title" pane)))))))
 
+(define-application-frame ledger-reader-frame ()
+  ()
+  (:menu-bar nil)
+  (:panes (interactor :interactor))
+  (:layouts (default interactor)))
+
+(test ledger.read-command.beside-another-editor
+  "The reader of a command name goes on when a gesture ends the line of another editor meanwhile, such
+as a field of a dialog pane."
+  (dolist (gesture '(#\Newline #\Space #\Tab))
+    (with-ledger-frame (frame 'ledger-reader-frame)
+      (let ((pane (find-pane-named frame 'interactor)))
+        (flet ((run-in-reader (function)
+                 (queue-event pane (make-instance 'climi::lambda-event
+                                                  :sheet pane :thunk function))))
+          (run-in-reader (lambda ()
+                           (let ((climi::*input-editing-stream* pane))
+                             (with-activation-gestures (#\Newline)
+                               (signal 'accelerator-gesture :event gesture)))))
+          (run-in-reader (lambda () (throw 'reader :reading)))
+          (is (eq :reading
+                  (catch 'reader
+                    (handler-case (read-command (frame-command-table frame) :stream pane)
+                      (error (condition) condition))))
+              "~S" gesture))))))
+
 (defun prompt-inks (query)
   "The inks of the texts in the record of QUERY."
   (let ((inks '()))
