@@ -732,6 +732,10 @@ cursor motion of the whole line."
                        (multiple-value-bind (dx dy)
                            (map-over-text-between-tabs #'handle-piece medium string text-style
                                                        idx0 idx1)
+                         (multiple-value-bind (left top right bottom)
+                             (text-bounding-rectangle* medium " " :text-style text-style)
+                           (declare (ignore left right))
+                           (extend 0 0 0 top 0 bottom))
                          (extend dx dy 0 0 0 0)
                          (values dx dy))
                        (handle-piece idx0 idx1 0 0))

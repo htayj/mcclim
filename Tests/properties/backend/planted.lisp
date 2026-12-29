@@ -227,6 +227,16 @@
         distance
         (call-original distance column-width))))
 
+(define-planted-defect backend.a-tab-has-no-height
+    (:suite :mcclim.properties.backend.scripted
+     :method (climb:text-bounding-rectangle* :around (climi::multiline-medium-mixin t)))
+  (lambda (medium string &rest arguments)
+    (multiple-value-bind (left top right bottom x y)
+        (apply #'call-original medium string arguments)
+      (if (every (lambda (character) (char= character #\Tab)) (string string))
+          (values left 0 right 0 x y)
+          (values left top right bottom x y)))))
+
 (define-planted-defect backend.ink-after-a-tab-is-at-the-start
     (:suite :mcclim.properties.backend.scripted
      :method (climb:text-bounding-rectangle* :around (climi::multiline-medium-mixin t)))

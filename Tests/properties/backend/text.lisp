@@ -193,6 +193,24 @@
                        x (motion text))
                  (holds (backend-near x (+ stop (motion piece)))))))))
 
+(define-backend-property backend.text.a-tab-is-as-high-as-a-space
+    ((count (gen-integer-in 1 3)) (style (gen-backend-text-style)))
+    (:needs (:text-metrics))
+  (with-backend-text-medium (medium)
+    (let ((style (realize style))
+          (tabs (make-string count :initial-element #\Tab)))
+      (multiple-value-bind (left top right bottom x)
+          (climb:text-bounding-rectangle* medium tabs :text-style style)
+        (multiple-value-bind (space-left space-top space-right space-bottom)
+            (climb:text-bounding-rectangle* medium " " :text-style style)
+          (declare (ignore space-left space-right))
+          (holds (backend-near left 0))
+          (holds (backend-near top space-top))
+          (holds (backend-near right x))
+          (holds (backend-near bottom space-bottom))))
+      (holds (backend-near (nth-value 1 (text-size medium tabs :text-style style))
+                           (nth-value 1 (text-size medium " " :text-style style)))))))
+
 (define-backend-property backend.text.ink-after-a-tab-is-behind-the-stop
     ((before (gen-backend-line)) (after (gen-backend-line)) (style (gen-backend-text-style)))
     (:needs (:text-metrics))
