@@ -221,7 +221,8 @@
                         (:map-notify (window) window)
                         (t () nil))
           until (or shown (> (backend-now) deadline))
-          finally (return (rest (assoc shown places :test #'xlib:window-equal))))))
+          finally (return (when shown
+                            (rest (assoc shown places :test #'xlib:window-equal)))))))
 
 (define-backend-property backend.window.starts-at-its-place
     ((x (gen-integer-in 0 300)) (y (gen-integer-in 0 300)))

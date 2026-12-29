@@ -194,6 +194,7 @@ What they found, listed as known failures:
 | raster, clx-fb, sdl2 | The renderer rounds an edge on the center of a pixel down. The rule is half up, as on CLX and on Genera, see section 2.6 of the contract. Mended, see below |
 | clx, clx-fb, sdl2 | Finishing or forcing the output to a pixmap is an error. Each has a method that takes the pixmap for a window. Mended, see below |
 | sdl2 | A top-level sheet that is enabled when it gets its window is not shown. Frames do not meet this: they enable the sheet afterwards. Mended, see below |
+| clx, clx-fb | The window of a sheet that is enabled from the start is seen at (-5 -5) first and then moved to its place. Frames do not meet this either |
 
 Two planted defects on raster, a rectangle that is a pixel too wide and a clearing that ignores
 the clip, are caught by `backend.pixels.rectangles-are-exact`. The properties about windows have
@@ -207,6 +208,9 @@ so it could have jumped. Now `note-sheet-grafted-internal` has an `:after` metho
 runs when the window is made and placed, and shows it through `enable-mirror`. This also tells the
 window manager the limits of the size. Frames and menus of CLIM enable their sheets later, so
 they are not concerned.
+
+Planted defects are not checked on a display. Instead both properties ran with the old code:
+the window stayed unmapped and both failed, on their pins and on random cases.
 
 ## Finishing the output to a pixmap
 
