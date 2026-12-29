@@ -108,3 +108,31 @@
 (define-regression commands.parser.keyword-arguments-as-typed.erased-before-another-accept
     commands.parser.keyword-arguments-as-typed
   ((:full 3)) nil t nil t)
+
+(define-regression commands.parser.keyword-after-defaulted-arguments.completed
+    commands.parser.keyword-after-defaulted-arguments
+  (2) nil nil)
+
+(define-regression commands.parser.keyword-after-defaulted-arguments.read
+    commands.parser.keyword-after-defaulted-arguments
+  (8 5 0) t nil)
+
+(define-regression commands.parser.keyword-after-defaulted-arguments.typed
+    commands.parser.keyword-after-defaulted-arguments
+  (0 2 7) nil t)
+
+(define-regression commands.strings.default-at-a-delimiter.member
+    commands.strings.default-at-a-delimiter
+  2 " x")
+
+(define-regression commands.strings.default-at-a-delimiter.expression
+    commands.strings.default-at-a-delimiter
+  7 " x")
+
+(define-regression commands.parser.argument-without-default-is-required.member
+    commands.parser.argument-without-default-is-required
+  2 "  :Style List")
+
+(define-regression commands.strings.default-at-a-delimiter.position
+    commands.strings.default-at-a-delimiter
+  0 " ")

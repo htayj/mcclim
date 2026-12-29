@@ -169,8 +169,20 @@
                        (accept-reads-input-p stream))
               (eat-blank-after-object stream))))))))
 
+(defun string-ended-without-input-p (stream start delimiter-gestures)
+  "The same for a STREAM that reads a string. The end of the string is no delimiter."
+  (and (<= start (stream-scan-pointer stream))
+       (every #'whitespace-character-p
+              (subseq (stream-input-buffer stream) start (stream-scan-pointer stream)))
+       (stream-listen stream)
+       (let ((*delimiter-gestures* delimiter-gestures))
+         (delimiter-gesture-p (read-gesture :stream stream :peek-p t)))))
+
 (defun ended-without-input-p (stream start delimiter-gestures)
   "Did an ACCEPT that began at START with DELIMITER-GESTURES get no input but blanks?"
+  (when (typep stream 'string-input-stream)
+    (return-from ended-without-input-p
+      (string-ended-without-input-p stream start delimiter-gestures)))
   (and (every (lambda (item)
                 (or (noise-record-p item) (whitespace-character-p item)))
               (slide-items (find-slide stream :replace start
@@ -236,8 +248,12 @@
                 (return-from accept-1
                   (values accepted-object accepted-type)))
               (call-with-enclosing-default (continuation)
-                (if (and defaultp (typep stream 'standard-input-editing-stream))
-                    (let* ((start (stream-zero-pointer stream))
+                (if (and defaultp
+                         (or (typep stream 'standard-input-editing-stream)
+                             (typep stream 'string-input-stream)))
+                    (let* ((start (if (typep stream 'string-input-stream)
+                                      (stream-scan-pointer stream)
+                                      (stream-zero-pointer stream)))
                            (enclosing-default *default-for-empty-input*)
                            (*default-for-empty-input*
                              (lambda (inner-stream)
@@ -322,7 +338,7 @@
 (defun accept-from-string (type string
                            &rest args
                            &key view
-                                default
+                                (default nil defaultp)
                                 default-type
                                 activation-gestures
                                 additional-activation-gestures
@@ -330,7 +346,7 @@
                                 additional-delimiter-gestures
                                 (start 0)
                                 (end (length string)))
-  (declare (ignore view default default-type
+  (declare (ignore view default-type
                    activation-gestures additional-activation-gestures
                    delimiter-gestures additional-delimiter-gestures))
   (let ((stream (make-instance 'string-input-stream :string (subseq string 0 end)
@@ -339,14 +355,22 @@
         (with-keywords-removed (args (:start :end))
           (apply #'accept type :stream stream args))
       ;; The activation gesture that ends the string is not part of it.
-      (values object type (min (stream-scan-pointer stream)
-                               (length (stream-input-buffer stream)))))))
+      (let ((position (min (stream-scan-pointer stream) (length (stream-input-buffer stream)))))
+        (values object type
+                (if (and defaultp
+                         (eql object default)
+                         (every #'whitespace-character-p (subseq string start position)))
+                    start
+                    position))))))
 
 (defun check-for-empty-input (type stream)
-  "Make ACCEPT return its default when STREAM reads a string and is at its end."
-  (when (and (typep stream 'string-input-stream)
-             (not (stream-listen stream)))
-    (empty-input-for-type type)))
+  "Make ACCEPT return its default when STREAM reads a string and is at its end or at a
+delimiter."
+  (when (typep stream 'string-input-stream)
+    (cond ((not (stream-listen stream))
+           (empty-input-for-type type))
+          ((delimiter-gesture-p (read-gesture :stream stream :peek-p t))
+           (maybe-funcall (funcall *default-for-empty-input* stream))))))
 
 (defun read-or-take-default (reader stream)
   "Call READER with STREAM. If there is no input, the ACCEPT returns its default."
