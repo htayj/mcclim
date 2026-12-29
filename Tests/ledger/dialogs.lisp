@@ -827,6 +827,81 @@ answered. It reads the next command of the frame."
                       (call-with-choices (lambda (buttons) (mapcar #'gadget-label buttons))
                                          `(,type ("Ada" "Lisp")) (list view))))))
 
+(defun places-of-choices (names options)
+  "For each kind of box the places of its buttons, in the order of NAMES."
+  (loop for (type view) in *boxes-of-choices*
+        collect (ignore-errors
+                 (call-with-choices
+                  (lambda (buttons)
+                    (loop for button in buttons
+                          for region = (transform-region (sheet-transformation button)
+                                                         (sheet-region button))
+                          collect (mapcar #'round (multiple-value-list
+                                                   (bounding-rectangle* region)))))
+                  `(,type ,names) (list* view options)))))
+
+(test ledger.accepting-values.choices-in-rows-and-columns
+  "The boxes take :ROWS, :COLUMNS and :SPACING from their view. The choices fill row after row."
+  (loop with names = '("Ada" "Lisp" "C" "Cobol" "Forth")
+        for (options columns) in '(((:columns 2) 2) ((:rows 2) 3) ((:rows 9 :columns 2) 2)
+                                   ((:rows 1 :columns 3) 3) ((:columns 9) 5) ((:rows 9) 1)
+                                   ((:columns 2 :spacing 7) 2) ((:columns 1 :spacing 7) 1))
+        do (loop with gap = (getf options :spacing 0)
+                 for places in (places-of-choices names options)
+                 for rows = (loop for rest = places then (nthcdr columns rest)
+                                  while rest
+                                  collect (subseq rest 0 (min columns (length rest))))
+                 do (is (= 5 (length places)) "~S: ~S" options places)
+                    (is (every (lambda (row)
+                                 (loop for (left right) on row
+                                       always (or (null right)
+                                                  (and (= (second left) (second right))
+                                                       (= (+ gap (third left)) (first right))))))
+                               rows)
+                        "~S: ~S" options places)
+                    (is (loop for (upper lower) on rows
+                              always (every (lambda (above below)
+                                              (and (= (first above) (first below))
+                                                   (= (+ gap (fourth above)) (second below))))
+                                            upper lower))
+                        "~S: ~S" options places))))
+
+(defun width-of-field (options)
+  (call-with-pane-of-choices
+   (lambda (gadget)
+     (list (space-requirement-width (compose-space gadget))
+           (text-style-width (medium-text-style gadget) gadget)))
+   'string (list* 'climi::text-field-view options)))
+
+(test ledger.accepting-values.width-of-a-text-field
+  "The :WIDTH of a TEXT-FIELD-VIEW can be a number of characters, also a small one."
+  (dolist (count '(4 40))
+    (destructuring-bind (width character) (width-of-field `(:width (,count :character)))
+      (is (= width (* count character)) "~D: ~S of ~S" count width character)))
+  (is (= 60 (first (width-of-field '(:width 60)))))
+  (is (<= 200 (first (width-of-field '())))))
+
+(test ledger.accepting-values.slider-without-its-value
+  "The :SHOW-VALUE-P of a SLIDER-VIEW counts. Without one the value is shown."
+  (dolist (type '((integer 0 10) (real 0 10)))
+    (flet ((shown-p (&rest options)
+             (and (call-with-pane-of-choices #'climi::gadget-show-value-p
+                                             type (list* 'climi::slider-view options))
+                  t)))
+      (is (equal '(t nil t) (list (shown-p) (shown-p :show-value-p nil) (shown-p :show-value-p t)))
+          "~S" type))))
+
+(test ledger.gadget-views-keep-every-option
+  "A gadget view takes each option for its gadget. Which ones there are is known only to the gadget
+that the frame manager chooses."
+  (dolist (view '(climi::toggle-button-view climi::push-button-view climi::radio-box-view
+                  climi::check-box-view climi::slider-view climi::text-field-view
+                  climi::text-editor-view climi::list-pane-view climi::option-pane-view))
+    (is (equal '(:of-a-backend 1)
+               (ignore-errors
+                (climi::view-gadget-initargs (make-instance view :of-a-backend 1))))
+        "~S" view)))
+
 (defparameter *panes-of-choices*
   '((completion climi::option-pane-view) (completion climi::list-pane-view)
     (subset-completion climi::list-pane-view)))
