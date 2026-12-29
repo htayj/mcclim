@@ -58,8 +58,19 @@ On SDL2 the copy between two raster media called `medium-finish-output` for the 
 process of SDL. The pixels are read from the image in the Lisp, which is up to date without that, so the call
 is gone: 200 copies wait 0 times and not 200 times, and take 1.67 ms and not 18.4 ms. Do not put it back.
 
-On CLX a copy costs about 6 and not 3.7 microseconds of processor time, for the options of the window, the
-lock and the switch of the recording. Measured with `Copy 200 small areas`, 345315086 against 4f52c8175.
+On CLX a copy that takes the options of the window, the lock and the switch of the recording cost about 6 and
+not 3.7 microseconds of processor time (`Copy 200 small areas`, 345315086 against 4f52c8175). Most of it was
+for reading, setting and putting back the options. If those of the stream and of its window are the plain
+ones, nothing is read or put back now. The lock stays, because a repaint of another process could come between.
+Instructions for the 200 copies on CLX, median of three runs:
+
+| Version | Million instructions | Against the first |
+|---|---|---|
+| 4f52c8175, before copies followed the options | 5.57 | |
+| c0771310c, all options each time | 9.45 | +70 % |
+| with the short way for plain options | 5.88 | +6 % |
+
+A copy inside a translation, a clipping region or other options still takes the long way.
 
 ## Left
 
