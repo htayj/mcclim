@@ -180,6 +180,12 @@ and raster images are for output.
   - Now: text after the object is a `parse-error`.
   - Do: cut the text yourself, or handle `parse-error`. Empty text now takes the `:default`, also
     before a delimiter; it was an error. So does an argument of a command that is read from a string.
+- **Names with blanks can be given in quotation marks.** (S, F)
+  - Before: `"sub dir"` was read as `"sub` by types that complete, such as `pathname` and `member`.
+  - Now: the word ends at the closing mark, typed and in a string. `present` with `:acceptably`
+    writes pathnames with a delimiter in marks.
+  - A quotation mark in such a word is written twice, and two are read as one. `present` of a string
+    with `:acceptably` no longer writes backslashes. (own) Do: use `prin1` if Lisp has to read it.
 - **`accept` on a string stream stops at the end of the line** and leaves the newline or the delimiter
   in the stream. (G) Do: read that character before you read on with other functions.
 - **Types of what is presented without a type.** (G) Lists and vectors have the type `expression`, not
