@@ -149,6 +149,12 @@ and raster images are for output.
   class keeps its children itself and is no `compound-output-record`, the cell around it does not hear of
   that, and the text after the table can stand too high or too low. Do: inherit from
   `standard-sequence-output-record`, or display the table again.
+- **A table does not move a cell that is at its place.** (own) This holds for item lists too.
+  - Before: each layout, also in a redisplay without a change, called `(setf output-record-position)`
+    for each cell, with the place that the cell had.
+  - Now: it calls it only for a cell whose place changes.
+  - Do: nothing, unless your method on `(setf output-record-position)` for a class of cells counts on
+    being called each time. Do that work where the contents are drawn.
 - **`cache-output-record` signals a continuable error** if the cache has another record with that
   `:unique-id`. (G)
 
@@ -275,6 +281,16 @@ and raster images are for output.
   - Before: it also returned each motion of the pointer and the release after a click.
   - Now: it skips them, and the `:timeout` goes on meanwhile.
   - Do: use `tracking-pointer` or `event-read` for motions and releases.
+- **`read-line` on a pane waits for a whole line.** (S)
+  - Before: it returned what was typed so far, `""` if that was nothing. The second value was the wrong
+    way round, true for a line that ended with a newline, and an empty line was an end of file.
+  - Now: it waits until the user presses Return or Enter. The second value is true only if the input
+    ended before that. An empty line gives `""`. The same holds for `stream-read-line` and for streams
+    around a pane. Backspace takes the last character away; the pane shows nothing of the typed text.
+  - Do: if you worked round this, take that out, above all a `not` round the second value, a handler for
+    the end of file after an empty line, and a loop that calls `read-line` until it has a text. To read
+    only what is there, use `read-char-no-hang`.
+    For a line that the user sees and edits, use `(accept 'string :stream pane)`.
 - **Keys have the same names on CLX and SDL2.** (own)
 
   | Key | Before, CLX and SDL2 | Now |
@@ -289,6 +305,11 @@ and raster images are for output.
 - **Control-V scrolls in the input editor and in text gadgets.** (G) Control-Y pastes. Meta-T,
   Meta-U, Meta-L, Meta-C, Meta-( and digits with Control or Meta are taken too, while an editor
   reads. Do: choose other keystrokes for your commands.
+- **Shift+Return and Shift+Enter do what Return does.** (own) They make a new line in a text editor, activate a
+  text field and end an input line. Before, they inserted a carriage return. The gesture `:newline` matches
+  them too. Do: give a command that you put on Shift+Return another key, if it is read on an input line.
+- **An open menu comes back onto a screen that gets smaller.** (own) It stayed where it was, which could be
+  outside. Windows and dialogs stay where they are; the window manager can move them.
 - **A field loses the keyboard when the user goes to another program,** and gets it back on return. (F)
   - Before: nothing in the program heard of it, and the cursor stayed red.
   - Now: the cursor is blue meanwhile. `note-input-focus-changed` and `:focus-out-callback` are called
@@ -307,9 +328,28 @@ and raster images are for output.
     To mark a wrong value in the field itself is right in both cases.
 - **Drawing on a sheet that is not grafted signals `climi::sheet-is-not-grafted`,** not a
   `simple-error`. (own) Do: handle `error`.
+- **Letters and Escape on CLX** are named as on SDL2. `keyboard-event-key-name` gives `:a` for a letter,
+  with or without Shift; it gave `:|a|` without. `keyboard-event-character` still has the case.
+  Escape has the character `#\Escape`; it had none. So `read-gesture` returns that character for a
+  plain Escape and not the event. Gestures on `:escape` or `#\Escape`, `#\a` or `:a` match as before. A
+  method that compares the key name with `:|a|` has to compare with `:a`.
+- **A key puts no control character into a text field or an input line,** apart from a newline. (own)
+  Shift+Tab inserted a tab, and on SDL2 Escape inserted its character. They insert nothing now. Text that is pasted or set by the program may still have them.
 
 ## Drawing and text
 
+- **A font whose file cannot be opened is replaced.** (own)
+  - Before: drawing or measuring text in it signalled an error.
+  - Now: another face of the same family is used, then the default family, then any other font. One
+    warning for each file names the file and the face. `text-style-mapping-exists-p` returns `nil`. This also
+    holds for a font that a program names by its file.
+  - A text style keeps its replacement. When the file is back, a style or a size that was not used before gets
+    its own font. `port-all-font-families` with `:invalidate-cache t` looks again for all.
+- **A function given as a spacing gets the stream.** (S) This is for `:x-spacing`, `:y-spacing` and
+  `:multiple-columns-x-spacing` of tables and item lists, the separations of graphs, and margins.
+  - Before: it was called without arguments, so one that takes the stream was an error.
+  - Now: it is called on the stream, and the space is what its output takes.
+  - Do: give a function without arguments a parameter for the stream.
 - **`make-rgb-color` makes a new color each time.** (G)
   - Before: `(eq (make-rgb-color 1 0 0) +red+)` was true.
   - Now: it is false, also in `case`, `member` and `assoc`.
@@ -378,7 +418,9 @@ and raster images are for output.
 
 ## CLX
 
-- See "Keys have the same names" above. Nothing else in the backend needs a change.
+- **A held key sends no releases until it comes up.** (own) Before, each repeat was a release and a press.
+  Do: if you counted the releases as key strokes, count the presses.
+- See "Keys have the same names" above.
 
 ## Ports
 
@@ -743,6 +785,7 @@ and raster images are for output.
 
 All are in `CLIM` unless a package is named.
 
+- **`clim-extensions:keyboard-event-repeat-p`** is true for a press that comes because the key is held. (own)
 - **Setters that show at once:** `(setf gadget-label)`, `(setf pane-foreground)`,
   `(setf pane-text-style)`, `(setf stream-output-history)`, `(setf gadget-active-p)`,
   `(setf gadget-orientation)`, `(setf displayed-output-record-ink)`, `(setf clim-silica:gadget-editable-p)`,

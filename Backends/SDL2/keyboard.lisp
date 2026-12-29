@@ -94,7 +94,8 @@ modified key presses handled by SDL."
                          ;; :scan-name scanname
                          :key-code key-code
                          :key-name key-name
-                         :key-character character))))))
+                         :key-character character
+                         :repeat-p repeatp))))))
 
 (define-sdl2-handler (ev :keydown) (window-id keysym repeat)
   (process-keyboard-event window-id keysym 'key-press-event (plusp repeat)))

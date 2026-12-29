@@ -190,3 +190,6 @@
 (define-regression render.text-with-tabs-is-its-pieces-at-the-stops.between-pixels
   render.text-with-tabs-is-its-pieces-at-the-stops
   ("W" "") (:fix :roman 6) :right :center :mirrored nil)
+
+(define-regression render.a-single-piece-of-text-takes-no-detour.pin
+  render.a-single-piece-of-text-takes-no-detour "abc 12" #\Tab)

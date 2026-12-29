@@ -34,7 +34,9 @@
     (write-line "started" stream))
   (push (lambda ()
           (sb-cover:save-coverage-in-file (process-file "part"))
-          (rename-file started (make-pathname :type "ended" :defaults started)))
+          ;; A program may call the exit hooks itself, so this can run more than once.
+          (when (probe-file started)
+            (rename-file started (make-pathname :type "ended" :defaults started))))
         sb-ext:*exit-hooks*))
 
 (in-package "COMMON-LISP-USER")

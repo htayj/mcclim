@@ -43,6 +43,129 @@
           (style (make-text-style family face size)))
       (holds (eq device (merge-text-styles device style))))))
 
+;;; Fonts whose file is gone
+
+(defparameter *gone-font-families* '(:fix :serif :sans-serif))
+(defparameter *gone-font-faces* '(:roman :italic (:bold :italic) :bold))
+
+(defun font-file-style (file)
+  "The first style that has FILE. Bold italic is in the table in two spellings."
+  (car (rassoc file mcclim-truetype:*families/faces* :test #'equal)))
+
+(defun call-without-font-files (gone function)
+  "Call FUNCTION with a port and a directory, in which the files of the styles GONE should be."
+  (with-raster-image (stream :width 64 :height 64)
+    (let* ((port (port stream))
+           (directory (uiop:ensure-directory-pathname
+                       (format nil "~Agone-~36R" (uiop:temporary-directory)
+                               (random (expt 36 10) (make-random-state t)))))
+           (mcclim-truetype:*families/faces*
+             (loop for entry in mcclim-truetype:*families/faces*
+                   for (style . file) = entry
+                   collect (if (member (font-file-style file) gone :test #'equal)
+                               (cons style (merge-pathnames (file-namestring file) directory))
+                               entry))))
+      (mcclim-truetype::invalidate-port-font-cache port)
+      (unwind-protect (funcall function stream port directory)
+        (mcclim-truetype::invalidate-port-font-cache port)
+        (uiop:delete-directory-tree directory :validate t :if-does-not-exist :ignore)))))
+
+(defun replacement-style (style gone)
+  "The family and face that should come instead of STYLE while the files of GONE are away."
+  (destructuring-bind (family face) style
+    (flet ((faces-of (families)
+             (loop for other in families
+                   append (loop for other-face in *gone-font-faces*
+                                collect (list other other-face)))))
+      (find-if-not (lambda (other) (member other gone :test #'equal))
+                   (append (list style) (faces-of (list family))
+                           (list (list :sans-serif face)) (faces-of '(:sans-serif))
+                           (loop for other in *gone-font-families* collect (list other face))
+                           (faces-of *gone-font-families*))))))
+
+(defun font-file-name (font)
+  (let ((face (clime:font-face font)))
+    (list (clime:font-family-name (clime:font-face-family face)) (clime:font-face-name face))))
+
+(defun indexed-style (index)
+  (multiple-value-bind (family face) (floor index 4)
+    (list (nth family *gone-font-families*) (nth face *gone-font-faces*))))
+
+(defproperty drawing.gone-font.another-one-and-one-warning
+    ((asked (gen-integer-in 0 11)) (others (list (gen-integer-in 0 11) :max-length 11)))
+    (:suite :mcclim.properties.drawing :cost :stateful)
+  "A style whose font file is gone is drawn with the nearest font that is there."
+  (let* ((style (indexed-style asked))
+         (gone (remove-duplicates (cons style (mapcar #'indexed-style others)) :test #'equal))
+         (expected (replacement-style style gone))
+         (warnings '()))
+    (unless expected (discard))
+    (classify (if (eq (first expected) (first style)) :same-family :other-family))
+    (call-without-font-files
+     gone
+     (lambda (stream port directory)
+       (flet ((font (style size)
+                (climb:text-style-mapping port (apply #'make-text-style (append style (list size))))))
+         (handler-bind ((warning (lambda (condition)
+                                   (text-size stream "In the handler")
+                                   (push (princ-to-string condition) warnings)
+                                   (muffle-warning condition))))
+           (dolist (size '(13 17))
+             (let ((font (font style size))
+                   (wanted (font expected size)))
+               (holds (equal (font-file-name font) (font-file-name wanted)))
+               (holds (= (mcclim-truetype:font-ascent font) (mcclim-truetype:font-ascent wanted)))
+               (draw-text* stream "Hello" 5 20
+                           :text-style (apply #'make-text-style (append style (list size)))))))
+         (holds (= 1 (length warnings)))
+         (let ((file (cdr (assoc style mcclim-truetype:*families/faces* :test #'equal))))
+           (holds (search (namestring file) (first warnings)))
+           (holds (not (text-style-mapping-exists-p port (append style '(13)))))
+           (ensure-directories-exist directory)
+           (uiop:copy-file (cl-dejavu:font-pathname (file-namestring file)) file)
+           (holds (typep (font style 19) 'mcclim-truetype:cached-truetype-font))
+           (holds (text-style-mapping-exists-p port (append style '(19))))))))))
+
+(defproperty drawing.gone-font.named-by-its-file
+    ((damaged (gen-boolean)) (size (gen-integer-in 6 40)))
+    (:suite :mcclim.properties.drawing :cost :light)
+  "A font named by a file that is away or damaged is replaced by one of the default family."
+  (call-without-font-files
+   '()
+   (lambda (stream port directory)
+     (let ((file (merge-pathnames "Some-Font.ttf" directory))
+           (warnings '()))
+       (when damaged
+         (ensure-directories-exist directory)
+         (alexandria:write-string-into-file "This is no font." file))
+       (handler-bind ((warning (lambda (condition)
+                                 (push (princ-to-string condition) warnings)
+                                 (muffle-warning condition))))
+         (let ((style (make-device-font-text-style port (list file :size size))))
+           (holds (equal (multiple-value-list (text-size stream "Hello" :text-style style))
+                         (multiple-value-list
+                          (text-size stream "Hello" :text-style
+                                     (make-text-style :sans-serif :roman size)))))))
+       (holds (= 1 (length warnings)))
+       (holds (search "Some-Font.ttf" (first warnings)))))))
+
+(defproperty drawing.gone-font.no-font-left
+    ((asked (gen-integer-in 0 11)))
+    (:suite :mcclim.properties.drawing :cost :light)
+  "Without any font the error names the file of the style."
+  (call-without-font-files
+   (loop for index below 12 collect (indexed-style index))
+   (lambda (stream port directory)
+     (declare (ignore stream))
+     (let* ((mcclim-truetype:*truetype-font-path* directory)
+            (style (indexed-style asked))
+            (file (cdr (assoc style mcclim-truetype:*families/faces* :test #'equal))))
+       (holds (search (namestring file)
+                      (handler-case (progn (climb:text-style-mapping
+                                            port (apply #'make-text-style (append style '(13))))
+                                           "no error")
+                        (error (condition) (princ-to-string condition)))))))))
+
 ;;; PostScript takes the widths from a file of metrics and puts the font into the document.
 
 (defun write-font-metrics (file name widths)
@@ -262,3 +385,28 @@
     (:suite :mcclim.properties.drawing
      :function clim-postscript::write-font-to-postscript-stream)
   (constantly nil))
+
+(define-regression drawing.gone-font.another-one-and-one-warning.same-family
+    drawing.gone-font.another-one-and-one-warning
+  1 ())
+
+(define-regression drawing.gone-font.another-one-and-one-warning.whole-family
+    drawing.gone-font.another-one-and-one-warning
+  0 (1 2 3))
+
+(define-regression drawing.gone-font.named-by-its-file.away
+    drawing.gone-font.named-by-its-file
+  nil 12)
+
+(define-regression drawing.gone-font.named-by-its-file.damaged
+    drawing.gone-font.named-by-its-file
+  t 12)
+
+(define-regression drawing.gone-font.no-font-left.pin
+    drawing.gone-font.no-font-left
+  0)
+
+(define-planted-defect drawing.gone-font-takes-any-font
+    (:suite :mcclim.properties.drawing :function mcclim-truetype::replacement-sources)
+  (lambda (port family face)
+    (reverse (call-original port family face))))
