@@ -140,7 +140,7 @@
   (backend-check-rectangles-on-pixmap rectangles))
 
 (define-backend-property backend.pixmap.output-can-be-finished
-    ((function (gen-member :finish :force)))
+    ((function (gen-member :finish :force :buffer)))
     (:needs (:pixmaps :pixels) :cost :heavy)
   (call-with-backend-drawing-medium
    (lambda (medium)
@@ -148,6 +148,8 @@
       (with-output-to-pixmap (pixmap-medium medium :width 10 :height 10)
         (draw-rectangle* pixmap-medium 0 0 5 5)
         (ecase function
+          (:buffer (with-output-buffered (pixmap-medium)
+                     (draw-rectangle* pixmap-medium 0 0 5 5)))
           (:finish (medium-finish-output pixmap-medium))
           (:force (medium-force-output pixmap-medium))))))))
 

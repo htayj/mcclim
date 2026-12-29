@@ -234,3 +234,10 @@
   (lambda (medium x1 y1 x2 y2)
     (climi::letf (((medium-clipping-region medium) +everywhere+))
       (call-original medium x1 y1 x2 y2))))
+
+(define-planted-defect backend.finishing-takes-a-pixmap-for-a-mirror
+    (:suite :mcclim.properties.backend.raster
+     :method (medium-finish-output (climi::basic-medium)))
+  (lambda (medium)
+    (check-type (medium-drawable medium) (not mcclim-render::image-pixmap-mixin))
+    (call-original medium)))
