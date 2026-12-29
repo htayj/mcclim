@@ -82,6 +82,30 @@ makes a window larger in one direction before it makes it smaller in the other o
   (resize width height .3)
   (expect-size (format nil "~Dx~D by the user" width height) size))
 
+(defun refuse-size ()
+  "A full-screen window does not get the size of the new layout. Its limits include the size that it
+has, and no longer than it has it."
+  (flet ((screen-sized-p ()
+           (equal (window-size) '(1280 900)))
+         (expect-wide-limits (what)
+           (destructuring-bind (width height) (window-size)
+             (expect-limits what (list (min 600 width) (min 100 height))
+                            (list (max 800 width) (max 140 height))))))
+    (xd "windowstate" "--add" "FULLSCREEN" *win*)
+    (unless (wait-until #'screen-sized-p)
+      (error "The full-screen window is ~A" (window-size)))
+    (settle)
+    (order "wide")
+    (order "fit")
+    (expect-size "A new layout of a full-screen window" '(1280 900))
+    (expect-wide-limits "The full-screen window")
+    (xd "windowstate" "--remove" "FULLSCREEN" *win*)
+    (unless (wait-until (lambda () (not (screen-sized-p))))
+      (error "The window stays full-screen"))
+    (settle)
+    (format t "~&The window is ~A again~%" (window-size))
+    (expect-wide-limits "The window after that")))
+
 ;;; The limits always include the present size, which a new layout leaves alone.
 (defun exercise ()
   (expect-size "The start" '(400 200))
@@ -107,4 +131,6 @@ makes a window larger in one direction before it makes it smaller in the other o
     (drag-to 100 700 '(600 140))
     (change-by-order "narrow and fit" '(400 200) #'order-while-manager-waits)
     (expect-limits "The narrow layout again" '(300 150) '(500 300)))
+  (when (window-manager)
+    (refuse-size))
   (order "exit"))
