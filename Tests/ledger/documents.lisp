@@ -70,7 +70,8 @@
 
 (defun document-pictures (type drawers)
   (let ((directory (uiop:ensure-directory-pathname
-                    (merge-pathnames (format nil "mcclim-documents-~36R" (random (expt 36 8)))
+                    (merge-pathnames (format nil "mcclim-documents-~36R"
+                                             (random (expt 36 8) (make-random-state t)))
                                      (uiop:temporary-directory)))))
     (ensure-directories-exist directory)
     (unwind-protect
