@@ -549,6 +549,15 @@ and raster images are for output.
 - `menu-choose` and `hierarchical-menu-choose` have keys: the arrow keys, Home, End and first letters go to an
   item, Return and Space choose it. The event that is returned is a pointer event also then. A menu that opens
   under the pointer highlights an item only when the pointer moves. (own)
+- In a frame without an interactor the abort gesture, Control-c, leaves a command that waits for a click on
+  an argument. There was no key for it. (F)
+- The abort gesture leaves only the field while one is edited, and a second press leaves the dialog, as Cancel
+  does. It had no effect outside of a field. The keys of the buttons OK and Cancel act on the whole dialog at
+  once, also while a field is edited. (S, F)
+- `menu-choose-command-from-command-table` shows the menu in the order of the table, with its dividers and
+  its `:function` items. All submenus came last, below headings that could be chosen. A disabled command is
+  inactive. The answer is always a command, `(com-plain)` and no longer `com-plain`, and arguments that are
+  missing are marked in it. (S, F)
 - `:n-rows`, `:max-width` and `:max-height` of `menu-choose` had no effect. Now `:n-rows` sets the number
   of rows, and the other two limit the whole window, which scrolls if need be. `:n-columns nil` is the same as no
   `:n-columns`: one column, unless `:n-rows` or `:max-height` is given. (S, G) Several columns are filled
