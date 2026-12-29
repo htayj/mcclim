@@ -79,7 +79,7 @@
         (:property-notify (atom state)
           (when (and asker (eq atom reply) (eq state :deleted))
             (when (minusp (decf pieces))
-              (return (funcall function)))
+              (return-from offer-in-pieces (funcall function)))
             (xlib:change-property asker reply (make-array 1000 :initial-element 97) :utf8_string 8)
             (xlib:display-force-output display))
           t)))))
@@ -97,6 +97,7 @@
                       (unless dies
                         (sb-thread:wait-on-semaphore stop :timeout 60)))))))
     (sb-thread:wait-on-semaphore ready :timeout 10)
+    (sleep 1/2)
     (unwind-protect (funcall function)
       (sb-thread:signal-semaphore stop)
       (sb-thread:join-thread thread))))
@@ -119,6 +120,26 @@
 (defun transfers (frame)
   (length (climi::get-property (port frame) (find-symbol "OUTGOING-TRANSFERS" "CLIM-CLX"))))
 
+(defun check-partners (frame sheet)
+  (setf (symbol-value (find-symbol "*SELECTION-PATIENCE*" "CLIM-CLX")) 2)
+  (dolist (pieces '(nil 0 1 3))
+    (dolist (dies '(t nil))
+      (call-with-stopping-owner
+       pieces dies
+       (lambda ()
+         (let ((failure (failure-of-paste sheet)))
+           (gui-log:note "~S" (if (stringp failure) (length failure) failure))
+           (check (format nil "Owner ~:[is silent~;dies~] after ~A pieces" dies pieces)
+                  (member failure (if pieces '(:timeout) '(:timeout :unavailable)))))))))
+  (call-with-stopping-owner
+   1 nil (lambda () (check "The time of the asker" (eq :timeout (failure-of-paste sheet :timeout 1/2)))))
+  (let ((text (large-text 1000000)))
+    (clime:publish-selection sheet :clipboard text 'string)
+    (checking ("A large text is announced as pieces") (eq :incr (stop-asking)))
+    (checking ("The next one gets all") (equal text (xclip-paste)))
+    (sleep 3)
+    (check "Nothing is kept for the dead one" (zerop (transfers frame)))))
+
 (defun check-large (frame)
   (let ((one (find-pane-named frame 'one)) (other (find-pane-named frame 'other)))
     (dolist (bytes '(1000000 10000000))
@@ -134,25 +155,6 @@
           (equal text (paste other)))))
     (when *clx-p*
       (check-partners frame one))))
-
-(defun check-partners (frame sheet)
-  (setf (symbol-value (find-symbol "*SELECTION-PATIENCE*" "CLIM-CLX")) 2)
-  (dolist (pieces '(nil 0 1 3))
-    (dolist (dies '(t nil))
-      (call-with-stopping-owner
-       pieces dies
-       (lambda ()
-         (let ((failure (failure-of-paste sheet)))
-           (check (format nil "Owner ~:[is silent~;dies~] after ~A pieces" dies pieces)
-                  (member failure (if pieces '(:timeout) '(:timeout :unavailable)))))))))
-  (call-with-stopping-owner
-   1 nil (lambda () (check "The time of the asker" (eq :timeout (failure-of-paste sheet :timeout 1/2)))))
-  (let ((text (large-text 1000000)))
-    (clime:publish-selection sheet :clipboard text 'string)
-    (checking ("A large text is announced as pieces") (eq :incr (stop-asking)))
-    (checking ("The next one gets all") (equal text (xclip-paste)))
-    (sleep 3)
-    (check "Nothing is kept for the dead one" (zerop (transfers frame)))))
 
 (define-large-clipboard-command (com-check) ()
   (check-large *application-frame*)
