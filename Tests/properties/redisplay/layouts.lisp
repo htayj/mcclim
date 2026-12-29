@@ -601,11 +601,19 @@ no place."
                          (loop for (length size) in lines collect (list (max 1 length) size))
                          lines)))
 
+;;; The law above has 70 in place of 59 and 60 only until these two are mended: with those sizes a
+;;; letter is as wide as the first column of the table, and the law finds them again by chance.
 (defproperty redisplay.break-in-a-cell-at-the-column-of-the-pane
     ((table-p (gen-member t)))
     (:suite :mcclim.properties.redisplay
      :known-failure "The column of a kept body in a cell is compared with its column on the pane")
   (check-kept-gadget :break-before table-p '((8 60) (9 60))))
+
+(defproperty redisplay.border-in-a-cell-at-the-column-of-the-pane
+    ((table-p (gen-member t)))
+    (:suite :mcclim.properties.redisplay
+     :known-failure "The text behind a border in a cell is too low when an empty text gets a letter")
+  (check-kept-gadget :border table-p '((0 59) (1 59))))
 
 ;;; A body that shows one gadget moves as a whole with any border on any line. With a line break it
 ;;; never does, however small the text style of the break is.
