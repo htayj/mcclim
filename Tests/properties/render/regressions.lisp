@@ -202,6 +202,34 @@
 (define-regression render.a-single-piece-of-text-takes-no-detour.pin
   render.a-single-piece-of-text-takes-no-detour "abc 12" #\Tab)
 
+(define-regression render.upright-strokes-have-whole-pixels.level-at-a-half
+    render.upright-strokes-have-whole-pixels
+  :level 40 58 32 32 1 :butt :miter)
+
+(define-regression render.upright-strokes-have-whole-pixels.upright-at-a-whole-place
+    render.upright-strokes-have-whole-pixels
+  :upright 56 40 32 32 1 :butt :miter)
+
+(define-regression render.upright-strokes-have-whole-pixels.outline
+    render.upright-strokes-have-whole-pixels
+  :outline 42 42 32 32 3 :butt :miter)
+
+(define-regression render.upright-strokes-have-whole-pixels.half-a-thickness
+    render.upright-strokes-have-whole-pixels
+  :level 40 56 32 32 5/2 :square :miter)
+
+(define-regression render.upright-strokes-have-whole-pixels.thin-bevel
+    render.upright-strokes-have-whole-pixels
+  :outline 40 40 32 32 1 :butt :bevel)
+
+(define-regression render.open-corners-end-on-whole-pixels.odd-round
+    render.open-corners-end-on-whole-pixels
+  5 :round :butt)
+
+(define-regression render.open-corners-end-on-whole-pixels.odd-bevel
+    render.open-corners-end-on-whole-pixels
+  3 :bevel :butt)
+
 (define-regression render.lines-of-a-text-are-parallel.turned
   render.lines-of-a-text-are-parallel
   ("WWWWWWWW" "WWWWWWWW" "WWWWWWWW" "WWWWWWWW") (:sans-serif :roman 10) :baseline :baseline
