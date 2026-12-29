@@ -700,3 +700,21 @@
 (define-regression layout.scroller.small-steps-of-the-wheel-go-as-far-as-a-large-one.left
   layout.scroller.small-steps-of-the-wheel-go-as-far-as-a-large-one
   1/3 400 (1 1 1 1 1 1 1 1 1 1) t :single t)
+
+(define-regression layout.dialog.buttons-of-choices.drawn layout.dialog.buttons-of-choices
+  (completion climi::radio-box-view) ("a" "bcd") t nil nil nil)
+
+(define-regression layout.dialog.buttons-of-choices.options layout.dialog.buttons-of-choices
+  (subset-completion climi::check-box-view) ("a" "bcd") nil #.+red+ #.+blue+ (:fix :bold 20))
+
+(define-regression layout.gadget.room-for-an-indicator.low-picture
+    layout.gadget.room-for-an-indicator
+  :pattern 40 1)
+
+(define-regression layout.colors.inactive-pictures-are-faded.record
+    layout.colors.inactive-pictures-are-faded
+  toggle-button :record 40 20 nil)
+
+(define-regression layout.colors.inactive-pictures-are-faded.pattern
+    layout.colors.inactive-pictures-are-faded
+  push-button :pattern 40 20 nil)

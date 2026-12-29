@@ -295,7 +295,20 @@ in the buffer of STREAM. To change the buffer set the place.")
   (declare (ignore start-position))
   (erase-output-record (%stream-editor-record stream) stream nil))
 
-(defun replay-typeout (stream)
+(defun call-with-typeout-width (drawer stream width)
+  "Break the lines that DRAWER writes between words, so that they are not wider than WIDTH."
+  (stream-close-text-output-record stream)
+  (with-temporary-margins (stream :right `(:absolute ,width))
+    (with-end-of-line-action (stream :wrap*)
+      (funcall drawer stream)
+      (stream-close-text-output-record stream))))
+
+(defun typeout-width (stream)
+  "The width of the page of STREAM without the border around a typeout."
+  (max 1 (- (bounding-rectangle-width (stream-page-region stream))
+            (* 2 *border-default-padding*))))
+
+(defun replay-typeout (stream &aux (width (typeout-width stream)))
   (when-let ((drawer (typeout-drawer stream)))
     (increment-cursor-position (stream-text-cursor stream) 0 10)
     (terpri stream)
@@ -308,7 +321,7 @@ in the buffer of STREAM. To change the buffer set the place.")
             (surrounding-output-with-border
                 (stream :filled t :ink *default-pointer-documentation-background*)
               (with-drawing-options (stream :ink *default-pointer-documentation-foreground*)
-                (funcall drawer stream)))
+                (call-with-typeout-width drawer stream width)))
             (fresh-line stream)))))
 
 (defun erase-typeout (stream)

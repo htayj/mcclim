@@ -395,6 +395,15 @@
       (unless (and (< (abs (- x old-x)) 3) (< (abs (- y old-y)) 3))
         (call-original cell x y moved)))))
 
+(define-planted-defect redisplay.empty-output-is-painted
+    (:suite :mcclim.properties.redisplay :function climi::draws-nothing-p)
+  (constantly nil))
+
+(define-planted-defect redisplay.points-are-not-painted
+    (:suite :mcclim.properties.redisplay :function climi::draws-nothing-p)
+  (lambda (record)
+    (climi::null-bounding-rectangle-p record)))
+
 (define-planted-defect redisplay.tabs-are-not-looked-for
     (:suite :mcclim.properties.redisplay :function climi::text-with-tab-p)
   (constantly nil))
@@ -424,6 +433,10 @@
     (:suite :mcclim.properties.redisplay :function climi::few-rectangles)
   (lambda (places)
     (subseq places 0 (min 8 (length places)))))
+
+(define-planted-defect redisplay.an-empty-border-goes-to-the-origin
+    (:suite :mcclim.properties.redisplay :function climi::return-empty-contents)
+  (constantly nil))
 
 (define-planted-defect redisplay.a-gadget-is-like-a-line-break
     (:suite :mcclim.properties.redisplay :function climi::one-gadget-p)
@@ -463,3 +476,7 @@
   (lambda (record stream &optional (dx 0) (dy 0))
     (declare (ignore dx))
     (call-original record stream 0 dy)))
+
+(define-planted-defect redisplay.bodies-around-do-not-hear-of-another-ending
+    (:suite :mcclim.properties.redisplay :function climi::run-bodies-around-again)
+  (constantly nil))
