@@ -51,16 +51,9 @@
   (loop for line in (uiop:split-string (app-log) :separator '(#\Newline))
         when (uiop:string-prefix-p "LAYOUT " line) collect (numbers line)))
 
-(defun manager-process ()
-  (let ((display (format nil "DISPLAY=~A" (uiop:getenv "DISPLAY"))))
-    (find-if (lambda (process)
-               (ignore-errors
-                (search display (uiop:read-file-string (format nil "/proc/~A/environ" process)))))
-             (uiop:run-program '("pgrep" "-x" "openbox") :output :lines))))
-
 (defun order-while-manager-waits (name)
   "Openbox hears of all requests at once and reads the last limits before the first request."
-  (let ((process (manager-process)))
+  (let ((process (princ-to-string (uiop:process-info-pid *window-manager-process*))))
     (uiop:run-program (list "kill" "-STOP" process))
     (unwind-protect (order name)
       (uiop:run-program (list "kill" "-CONT" process)))))
@@ -82,15 +75,16 @@ makes a window larger in one direction before it makes it smaller in the other o
   (resize width height .3)
   (expect-size (format nil "~Dx~D by the user" width height) size))
 
+(defun expect-wide-limits (what)
+  (destructuring-bind (width height) (window-size)
+    (expect-limits what (list (min 600 width) (min 100 height))
+                   (list (max 800 width) (max 140 height)))))
+
 (defun refuse-size ()
   "A full-screen window does not get the size of the new layout. Its limits include the size that it
 has, and no longer than it has it."
   (flet ((screen-sized-p ()
-           (equal (window-size) '(1280 900)))
-         (expect-wide-limits (what)
-           (destructuring-bind (width height) (window-size)
-             (expect-limits what (list (min 600 width) (min 100 height))
-                            (list (max 800 width) (max 140 height))))))
+           (equal (window-size) '(1280 900))))
     (xd "windowstate" "--add" "FULLSCREEN" *win*)
     (unless (wait-until #'screen-sized-p)
       (error "The full-screen window is ~A" (window-size)))
@@ -107,7 +101,17 @@ has, and no longer than it has it."
     (expect-wide-limits "The window after that")))
 
 ;;; The limits always include the present size, which a new layout leaves alone.
-(defun exercise ()
+(defun exercise-tiled ()
+  "I3 gives a window the size of its place and refuses any other."
+  (let ((size (window-size)))
+    (order "wide")
+    (order "fit")
+    (expect-size "A new layout of a tiled window" size)
+    (expect-wide-limits "The tiled window")
+    (refuse-size)
+    (order "exit")))
+
+(defun exercise-floating ()
   (expect-size "The start" '(400 200))
   (expect-limits "The start" '(300 150) '(500 300))
   (when (equal (window-manager) "openbox")
@@ -134,3 +138,8 @@ has, and no longer than it has it."
   (when (window-manager)
     (refuse-size))
   (order "exit"))
+
+(defun exercise ()
+  (if (equal (window-manager) "i3")
+      (exercise-tiled)
+      (exercise-floating)))
