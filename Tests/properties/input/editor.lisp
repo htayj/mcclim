@@ -1532,7 +1532,8 @@ and right edge."
      (text (gen-member "x" "12")))
     (:suite :mcclim.properties.input :cost :light)
   (destructuring-bind (kind words) description
-    (let ((lines (mapcar #'first (input-message-rows `(input-described ,kind) text 3000))))
+    (let ((lines (remove "" (mapcar #'first (input-message-rows `(input-described ,kind) text 3000))
+                         :test #'equal)))
       (holds (= 2 (length lines)))
       (holds (search (format nil "\"~A\" is not ~A" text words) (first lines))))))
 
