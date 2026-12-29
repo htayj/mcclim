@@ -700,6 +700,22 @@ SHEET loses its port and its mirror afterwards, so that the drawing of that proc
   (when-let ((port (port sheet)))
     (focus-sheet port nil)))
 
+(defun other-button-held-p (event)
+  "Whether a button is held after EVENT, apart from the one that EVENT is about."
+  (/= 0 (logandc2 (pointer-button-state event) (pointer-event-button event))))
+
+(defun forget-pressed-sheet (port window)
+  "The release may never come when WINDOW is hidden."
+  (when-let ((pressed-sheet (port-pressed-sheet port)))
+    (when (sheet-ancestor-p pressed-sheet window)
+      (setf (port-pressed-sheet port) nil))))
+
+(defmethod distribute-event :before ((port basic-port) (event window-unmap-event))
+  (forget-pressed-sheet port (event-sheet event)))
+
+(defmethod distribute-event :before ((port basic-port) (event window-manager-iconify-event))
+  (forget-pressed-sheet port (event-sheet event)))
+
 ;;; In the most general case we can't tell whether all sheets are mirrored or
 ;;; not. So this default method for pointer-events operates under the
 ;;; assumption that we must deliver events to sheets which doesn't have a
@@ -709,7 +725,7 @@ SHEET loses its port and its mirror afterwards, so that the drawing of that proc
   ;; When we receive pointer event we need to take into account
   ;; unmirrored sheets and grabbed/pressed sheets.
   ;;
-  ;; - Grabbed sheet steals all pointer events, but a release ends the press
+  ;; - Grabbed sheet steals all pointer events, but the last release ends the press
   ;; - Pressed sheet receives replicated motion events
   ;; - Pressing/releasing the button assigns pressed-sheet
   ;; - Pressing the button sends the focus event
@@ -731,7 +747,8 @@ SHEET loses its port and its mirror afterwards, so that the drawing of that proc
         (update-pointer-cursor grabbed-sheet)
         (unless (typep event 'pointer-boundary-event)
           (dispatch-event-copy grabbed-sheet event)))
-      (when (typep event 'pointer-button-release-event)
+      (when (and (typep event 'pointer-button-release-event)
+                 (not (other-button-held-p event)))
         (setf (port-pressed-sheet port) nil))
       (return-from distribute-event))
     ;; Synthesize boundary events and update the port-pointer-sheet.
@@ -742,20 +759,22 @@ SHEET loses its port and its mirror afterwards, so that the drawing of that proc
       ;; Handle some events specially.
       (typecase event
         ;; Pressing the pointer button over a sheet makes a sheet pressed and
-        ;; focused. The pressed sheet is assigned only when there is currently
-        ;; none, while the event for focusing the sheet is always dispatched.
+        ;; focused. The first button that is held assigns the pressed sheet, also
+        ;; when the release of an earlier press was lost. The event for focusing
+        ;; the sheet is always dispatched.
         (pointer-button-press-event
-         (when (null pressed-sheet)
+         (when (or (null pressed-sheet) (not (other-button-held-p event)))
            (setf (port-pressed-sheet port) pointer-sheet))
          (when pointer-sheet
            (dispatch-event-copy pointer-sheet event 'window-manager-focus-event)))
-        ;; Releasing the button sets the pressed sheet to NIL without changing
-        ;; the focus.
+        ;; Releasing the last button sets the pressed sheet to NIL without
+        ;; changing the focus.
         (pointer-button-release-event
          (when pressed-sheet
            (unless (eql pressed-sheet pointer-sheet)
              (dispatch-event-copy pressed-sheet event))
-           (setf (port-pressed-sheet port) nil)))
+           (unless (other-button-held-p event)
+             (setf (port-pressed-sheet port) nil))))
         ;; Boundary events are dispatched in SYNTHESIZE-BOUNDARY-EVENTS.
         (pointer-boundary-event
          (return-from distribute-event))

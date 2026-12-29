@@ -116,7 +116,8 @@ produces "text that is recognized by the `accept` method".
      `(string 1)`.
    - Spec: §23.8.3 (2081), "The type that represents a character object". Franz:
      returns `read-char`.
-5. **Strings with `"` or `\` gain backslashes.** `round-trip.string-with-quotes`.
+5. **Strings with `"` or `\` gain backslashes.** `round-trip.string-with-quotes`. Mended since:
+   a quotation mark is written twice and read as one, a backslash stays as it is.
    The string of one quote comes back as a backslash and a quote.
    - Cause: `present` uses `prin1` (`standard-presentations.lisp`, method for
      `string`), but `read-token` (`input-editor/input-editing.lisp:384-393`) does
@@ -222,7 +223,7 @@ produces "text that is recognized by the `accept` method".
 | `number`, `complex` | covered; `complex` with a nonzero imaginary part |
 | `real`, `rational`, `integer`, `ratio`, `float` | covered, with bounds; `:base` and `:radix` for `rational`, `integer` and `ratio` |
 | `character` | covered, fails (4) |
-| `string` | covered; fails with quotes or backslashes (5) |
+| `string` | covered |
 | `pathname` | covered for relative names in portable characters, with and without `:merge-default` |
 | `completion` | covered through its abbreviations |
 | `member`, `member-sequence`, `member-alist` | covered; fails inside a sequence if a name contains the separator (8) |

@@ -1496,3 +1496,19 @@ several pages long and shows its start."
                        :help-displays-possibilities))
       (holds (expands-p keyword)))
     (holds (not (expands-p :no-such-keyword)))))
+
+(defproperty input.editor.a-line-is-written-at-once
+    ((length (gen-integer-in 1 300)))
+    (:suite :mcclim.properties.input)
+  (input-call-with-editor
+   (lambda (editor)
+     (replace-input editor (make-string length :initial-element #\a))
+     (input-redraw editor)
+     (input-forget-what-is-shown editor)
+     (let ((written (formatting-count-calls 'climi::stream-add-text-output (constantly t)
+                                            (lambda () (input-redraw editor)))))
+       (holds (<= 1 written 3) "~D pieces for ~D characters" written length)))))
+
+(define-regression input.editor.a-line-is-written-at-once.pin
+    input.editor.a-line-is-written-at-once
+  40)
