@@ -404,7 +404,7 @@
 (define-planted-defect redisplay.a-line-break-beside-a-gadget-is-not-seen
     (:suite :mcclim.properties.redisplay :function climi::one-gadget-p)
   (lambda (record)
-    (climi::shown-gadget-record (climi::sub-record record))))
+    (and (climi::shown-gadget-record (climi::sub-record record)) t)))
 
 (define-planted-defect redisplay.the-last-line-of-a-high-border-stays
     (:suite :mcclim.properties.redisplay :function climi::ends-on-same-line-p)

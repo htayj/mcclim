@@ -523,8 +523,9 @@ no place."
   "Text as BEFORE says, a body that is kept and shows a gadget as CONTENT says, and more text."
   (destructuring-bind (length size) before
     (flet ((show ()
-             (with-text-style (stream (make-text-style :sans-serif :roman size))
-               (write-string (make-string length :initial-element #\m) stream))
+             (unless (zerop length)
+               (with-text-style (stream (make-text-style :sans-serif :roman size))
+                 (write-string (make-string length :initial-element #\m) stream)))
              (updating-output (stream :unique-id :gadget :cache-value content)
                (when (eq content :break-before)
                  (terpri stream))
@@ -615,7 +616,8 @@ no place."
                  (terpri stream))))
         (destructuring-bind (length size) before
           (with-text-style (stream (make-text-style :sans-serif :roman size))
-            (write-string (make-string length :initial-element #\m) stream)
+            (unless (zerop length)
+              (write-string (make-string length :initial-element #\m) stream))
             (let ((record (updating-output (stream :unique-id :gadget)
                             (when (eq break :before)
                               (break-line))

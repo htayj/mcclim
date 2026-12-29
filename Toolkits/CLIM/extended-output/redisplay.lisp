@@ -1348,8 +1348,7 @@ close together share one, as a region of hundreds of parts costs more than what 
     (flet ((add-region (region)
              (setf regions (region-union regions region))))
       (loop for (record bbox) in erases
-            do (unless (eq stream (find-output-record-sheet record))
-                 (note-output-record-lost-sheet record stream))
+            do (note-output-record-lost-sheet record stream)
                (add-region bbox))
       (loop for (record old-bbox) in moves
             do (add-region old-bbox)
@@ -1358,8 +1357,7 @@ close together share one, as a region of hundreds of parts costs more than what 
             do (note-output-record-got-sheet record stream)
                (add-region bbox))
       (loop for (record bbox) in erase-overlapping
-            do (unless (eq stream (find-output-record-sheet record))
-                 (note-output-record-lost-sheet record stream))
+            do (note-output-record-lost-sheet record stream)
                (add-region bbox))
       (loop for (nil bbox) in move-overlapping
             do (add-region bbox)))

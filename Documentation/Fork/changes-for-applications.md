@@ -905,6 +905,10 @@ All are in `CLIM` unless a package is named.
   `:resynchronize`, it runs twice. A body must be able to run at any time. (S)
   What is slow in the body is felt at every change, in a text gadget at every key: compute it
   outside, or keep it from one run to the next.
+- **A gadget that a kept `updating-output` body shows stays the same gadget when it moves,** also in a
+  table. It was made again at each redisplay of the table and lost the keyboard and its state. In a
+  dialog a text gadget keeps its cursor and its selection when another field changes. It is still
+  made again if it has a border and the text before it on its line gets another height.
 - **A dialog can end with a default that is not of the type of its field,** as long as the user leaves it
   alone, like `accept` outside of a dialog. That includes `:default nil`, as in Franz. The label turned
   red and the dialog could only be cancelled. A program that needs a value checks for `nil`, or leaves
