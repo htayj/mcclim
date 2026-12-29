@@ -102,14 +102,14 @@
 
 (define-planted-defect formatting.item-list-slices-too-long
     (:suite :mcclim.properties.formatting :function climi::adjust-item-list-1)
-  (lambda (record cells columns rows)
-    (call-original record cells (1+ columns) rows)))
+  (lambda (record cells columns rows moved)
+    (call-original record cells (1+ columns) rows moved)))
 
 (define-planted-defect formatting.equal-column-widths-ignored
     (:suite :mcclim.properties.formatting :function climi::adjust-item-list-1)
-  (lambda (record cells columns rows)
+  (lambda (record cells columns rows moved)
     (setf (slot-value record 'climi::equalize-column-widths) nil)
-    (call-original record cells columns rows)))
+    (call-original record cells columns rows moved)))
 
 (define-planted-defect formatting.border-padding-dropped
     (:suite :mcclim.properties.formatting
@@ -205,7 +205,8 @@
 
 (define-planted-defect formatting.cells-tell-the-table-when-they-move
     (:suite :mcclim.properties.formatting :function climi::move-cell)
-  (lambda (cell x y)
+  (lambda (cell x y moved)
+    (declare (ignore moved))
     (setf (output-record-position cell) (values x y))))
 
 (define-planted-defect formatting.table-keeps-its-first-extent
