@@ -101,6 +101,13 @@
     (apply #'call-original sheet x1 y1 (+ x2 (* 1/2 (- x2 x1))) (+ y2 (* 1/2 (- y2 y1)))
            options)))
 
+(define-planted-defect drawing.arrow-heads-grow-with-the-line
+    (:suite :mcclim.properties.drawing :function draw-arrow*)
+  (lambda (sheet x1 y1 x2 y2 &rest options
+           &key (head-width 5) (line-thickness 1) &allow-other-keys)
+    (apply #'call-original sheet x1 y1 x2 y2 :head-width (+ head-width (* 3 line-thickness))
+           options)))
+
 (define-planted-defect drawing.painters-order-reversed
     (:suite :mcclim.properties.drawing :function draw-scene)
   (lambda (stream scene)
