@@ -1,7 +1,7 @@
 # Functions that nothing reaches
 
 From the 412 functions that no test enters, see [coverage.md](coverage.md): those that could be removed.
-Nothing has been removed.
+The first table, `make-regular-polygon` and three of the files have been removed since; the rest stays.
 
 A name is in this list if it is not exported, is not in the specification, and no code in the repository
 mentions it outside of its own definition or of another function in the list. The branches that are not
@@ -12,7 +12,7 @@ As a check the functions of the first table were cut out of a copy. `mcclim`, `m
 build without an undefined function, and the ledger tests pass. The properties, the replays, the examples and
 the applications were not run on the copy.
 
-## Can be removed: 56 functions, 408 lines
+## Removed: 56 functions, 408 lines
 
 | File | Functions | Lines |
 |---|---|---|
@@ -48,7 +48,7 @@ the applications were not run on the copy.
 `graphics-state-line-style-border` and `pane-border` go with their generic functions, and
 `transformation-transformator` with its comment, which says itself that it is used nowhere.
 
-## A decision first: 11 functions, 41 lines
+## To be decided: 11 functions, 41 lines
 
 | File | Functions | Lines |
 |---|---|---|
@@ -62,10 +62,11 @@ the applications were not run on the copy.
 
 - The requests of the SDL2 port wrap functions of the library. They are small, and a next piece on
   screens, grabs or cursors may want them.
-- `schedule-command` does something that no exported function does, a command after a delay. Export and
-  test it, or remove it.
+- `schedule-command` does something that no exported function does, a command after a delay. Franz has
+  `make-command-timer` for it, with a repetition and a timer that can be taken away again. It is not
+  exported there either, but the process browser among its examples uses it.
 - `bitmap-output-supported-p` belongs to its counterpart for reading.
-- `make-regular-polygon` was added as a help for examples, and none uses it.
+- `make-regular-polygon` was added as a help for examples, and none used it. Removed.
 
 ## Files that no system loads
 
