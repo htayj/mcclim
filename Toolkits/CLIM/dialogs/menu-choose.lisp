@@ -213,6 +213,15 @@ was nothing to scroll.")))
                 (find-frame-manager :port (port window))
                 (frame-manager frame)))))
 
+(defun menu-label (label container)
+  "CONTAINER with LABEL, which can also be a list of the label and its options."
+  (destructuring-bind (label &key text-style) (ensure-list label)
+    (labelling (:label label
+                :name 'label
+                :label-alignment :top
+                :text-style (merge-text-styles text-style '(:sans-serif nil nil)))
+      container)))
+
 (defun invoke-with-menu (continuation associated-window deexpose
                          label scroll-bars)
   (multiple-value-bind (associated-frame fm) (menu-associated-frame associated-window)
@@ -222,10 +231,7 @@ was nothing to scroll.")))
                           menu-stream))
              (frame (make-menu-frame (raising ()
                                        (if label
-                                           (labelling (:label label
-                                                       :name 'label
-                                                       :label-alignment :top)
-                                             container)
+                                           (menu-label label container)
                                            container))
                                      :left nil
                                      :top nil)))

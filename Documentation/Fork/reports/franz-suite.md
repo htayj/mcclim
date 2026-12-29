@@ -32,6 +32,7 @@ picture with that of a full refresh. The frames ran on the null port and on the 
 | dialogs | The cursor of the stream of a dialog could not be set | `ledger.accepting-values.cursor-of-the-stream` |
 | dialogs | `present` refused a view written as a list | `ledger.present-with-a-listed-view` |
 | menus | `menu-choose` refused a text style written as a list, and items were always sans serif | `ledger.text-style-of-a-menu` |
+| menus | The label of a menu could not have a text style | `ledger.label-of-a-menu` |
 | gallery | An output history given to a pane got no stream, and `window-clear` failed | `ledger.output-record-of-a-pane` |
 | gallery, frames | A text style given as a list was refused as a pane option | `ledger.pane-text-style-as-a-list` |
 | frames | `(:command-table name)` was refused | in the frames of `Tests/ledger/franz-suite.lisp` |

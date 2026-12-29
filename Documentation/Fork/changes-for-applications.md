@@ -772,7 +772,7 @@ All are in `CLIM` unless a package is named.
   such as "Number: a value is missing", until that field is changed. The field is scrolled into view and
   gets the keyboard. The fields only turned red. A method of `display-invalid-queries` replaces this.
 - **`:text-style` of `menu-choose`** can be a list, and its family is the one of the items. They were
-  always sans serif. (F)
+  always sans serif. `:label` can be a list of the text and `:text-style`. (F)
 - **`:orientation` of a slider view** counts in a dialog. (F)
 - **`present` takes a view as `accept` does:** also the name of a class, or a list of one and its
   options. (F)

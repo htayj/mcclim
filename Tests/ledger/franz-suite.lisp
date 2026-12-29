@@ -435,6 +435,20 @@ a record that ends before that leaves pixels behind when it is erased."
       (is (equal '(:fix :bold :huge) (style :text-style (make-text-style :fix :bold :huge))))
       (is (equal '(:sans-serif :bold) (subseq (style :text-style '(nil :bold nil)) 0 2))))))
 
+(test ledger.label-of-a-menu
+  "The label of a menu can be a list of the text and its text style, as in Franz."
+  (with-ledger-frame (frame 'drawn-menu-frame)
+    (flet ((label (label)
+             (with-menu (menu (find-pane-named frame 'pane) :label label)
+               (let ((pane (loop for sheet = menu then (sheet-parent sheet)
+                               when (typep sheet 'climi::label-pane)
+                                 return sheet)))
+                 (list (clime:label-pane-label pane)
+                       (multiple-value-list (text-style-components (pane-text-style pane))))))))
+      (is (equal '("Foo" (:serif :bold :huge))
+                 (label '("Foo" :text-style (:serif :bold :huge)))))
+      (is (equal (label "Foo") (label '("Foo")))))))
+
 (test ledger.present-with-a-listed-view
   "PRESENT takes the same views as ACCEPT: the name of a class, or a list with its options."
   (dolist (view (list 'climi::text-editor-view '(climi::text-editor-view :nlines 5)
