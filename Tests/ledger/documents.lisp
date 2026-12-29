@@ -393,6 +393,17 @@ distance of at most 2, so that smooth and sharp edges agree."
                  (draw-rectangle* stream 0 0 10 10))
                :device-type :a4))
 
+(test ledger.documents.no-drawing-options-at-first
+  "The place of the page is not a drawing option of the stream."
+  (dolist (type '(:pdf :ps :svg))
+    (uiop:with-temporary-file (:pathname file :type (string-downcase type))
+      (climi::invoke-with-output-to-drawing-stream
+       (lambda (stream)
+         (is (region-equal +everywhere+ (medium-clipping-region stream)) "~A" type)
+         (is (transformation-equal +identity-transformation+ (medium-transformation stream))
+             "~A" type))
+       type file))))
+
 (test ledger.documents.landscape
   "A page in landscape orientation is as wide as the paper is high."
   (check-pages '((800 5 830 35))

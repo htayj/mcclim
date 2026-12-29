@@ -43,10 +43,23 @@ does not any more.
 - Section C of the divergences had 29 names that `CLIM-SILICA` of the fork exports, because the ledger
   did not count that package. It has 170 names now, not 199.
 
-## Open
+## A pane without a display function
 
-Read, not tested: `redisplay-frame-pane` clears a pane with the display time `:command-loop` before each
-command also if it has no display function. Franz leaves its output there.
+`redisplay-frame-pane` cleared a pane with the display time `:command-loop` before each command also if
+it had no display function. CLIM on Genera was asked for the number of records in the history, in a frame
+that was not opened: after two shapes, a redisplay, two more shapes, a redisplay, two more, and a forced
+redisplay.
+
+| Pane | Genera, and the fork now |
+| --- | --- |
+| no display function, display time `:command-loop`, `t` or the default | 2, 2, 4, 4, 6, 6 |
+| with a display function that draws one shape | 2, 1, 3, 1, 3, 1 |
+
+A program can also display a pane by a method on `redisplay-frame-pane`, as the inspector and the
+debugger do. The method relies on an empty pane, so such a pane is still cleared.
+
+Test: `ledger.redisplay-without-display-function`; six of its nine checks, with those of the place of a
+scrolled pane, fail when the old behaviour is put back. The command loop itself was not run on Genera.
 
 ## What applications notice
 

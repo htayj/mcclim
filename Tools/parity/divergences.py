@@ -236,6 +236,12 @@ notes for applications are in `../../reports/missing-names.md`.
 - **A `:min-width` or `:min-height` of a stream pane with scroll bars holds for the box around
   it.** On Genera only the scroller's own minimum counts there, and a minimum that the program
   gives has no effect. Measured with the same probe.
+- **An argument of a command read from a string takes its default,** as in a typed line, if only its
+  delimiter or nothing stands there. On Genera `accept-from-string` of a command signals a parse
+  error for every such argument, though it takes the default of a type that is read alone. Franz takes
+  it at a delimiter too. An argument without a default is an error everywhere.
+- **`accept-from-string` of a `string` with a default gives the default for no input.** On Genera it
+  is the empty string. Both measured with `Tests/properties/commands/genera/12-defaults.lisp`.
 
 ## As on Genera, unlike the specification and Franz
 

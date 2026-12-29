@@ -1499,6 +1499,16 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
 (defun align-subpixel (pos ref)
   (+ (truncate pos) (nth-value 1 (truncate ref))))
 
+(defun scroll-bar-place (bar value)
+  "VALUE, or if BAR scrolls a pane the place near VALUE that the pane can take."
+  (let* ((client (gadget-client bar))
+         (scroller (and (sheetp client) (pane-scroller client))))
+    (if (and scroller (eq (sheet-parent bar) scroller))
+        (multiple-value-bind (x y)
+            (transform-position (sheet-transformation (pane-contents scroller)) 0 0)
+          (- (align-subpixel (- value) (if (eq (gadget-orientation bar) :vertical) y x))))
+        value)))
+
 (defun scroller-pane/vertical-drag-callback (pane new-value)
   "Callback for the vertical scroll-bar of a scroller-pane. The pane moves by whole pixels,
 and the scroll bar shows where it is then."
