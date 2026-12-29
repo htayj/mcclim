@@ -1335,6 +1335,11 @@ The process of the waiting frame handles the event inside of its
 frame that is busy handles the event when it reads its input again, so the
 object can then answer a later @code{accept}.
 
+@code{execute-command-in-frame} with a @code{:presentation-type} answers the
+@code{accept} too, but it is meant for commands.  If nothing accepts the type,
+the object stays in the queue for commands, and the frame signals an error when
+it reads its next command.
+
 A command calls @code{hand-object}, and a translator gives it the
 presentation.  Here the frame @code{giver} has the other one in a slot:
 
