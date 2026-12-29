@@ -550,6 +550,10 @@ and raster images are for output.
   If only the baseline of its line changes, a body that writes nothing but text moves and does not
   run. A body runs again if it draws, sets the cursor or the baseline, holds a presentation, a
   table or another body, or if its lines would not all move by the same distance.
+- An `updating-output` body runs again, also with the same `:cache-value`, if a body inside of it has
+  been redisplayed by itself and ends somewhere else since. Before, its next redisplay kept the text
+  behind the inner body where it was, or moved a new second line sideways. A body around a table does
+  not run again for a body inside a cell.
 - A line break in `updating-output` or in a presentation passes all that is on the line, also a border,
   graphics or larger text. It passed one line of text, and the next line was drawn over the rest.
 - After `indenting-output`, text goes on where it was, also if it ended exactly at the indentation. It
