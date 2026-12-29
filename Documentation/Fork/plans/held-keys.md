@@ -93,6 +93,9 @@ question takes the keyboard. `port-discard-composition port`, exported from `CLI
 method forgets the open text, no commit comes for it, and the pane hears of an empty composition. It does
 nothing where the port has no input method.
 
+`set-mirror-ime` with `nil` does the same. By reading, today it only makes the SDL2 port ignore the texts: the
+input method goes on, and can commit the old text when text input is on again.
+
 Another way is a class of its own for these presses, which no pane handles. Then nobody has to ask for them.
 But every character typed anywhere would send two events more, a program that reads events itself would meet
 a class it does not know, and a terminal would have to handle two classes for one keyboard.
