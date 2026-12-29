@@ -556,6 +556,8 @@ and raster images are for output.
 - **A row, column or cell in a border stays where it was written.** With one line of text in the
   border it came after the next row, column or cell that had none. The same held for a border with
   `:move-cursor nil`, which came before text and borders written earlier on its line. (own)
+- **A border around nothing stands at the cursor**, also on the first display. Outside of tables it was
+  drawn in the upper left corner of the pane. (F)
 
 ## Commands and dialogs
 
