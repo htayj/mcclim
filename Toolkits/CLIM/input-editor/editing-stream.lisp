@@ -987,9 +987,12 @@ at once."
   (when (typep stream 'standard-input-editing-stream)
     (setf (stream-separator-end stream) (stream-scan-pointer stream))))
 
-(defun blank-behind-separator-p (stream)
+(defun directly-behind-separator-p (stream)
   (and (typep stream 'standard-input-editing-stream)
-       (eql (stream-separator-end stream) (stream-zero-pointer stream))
+       (eql (stream-separator-end stream) (stream-zero-pointer stream))))
+
+(defun blank-behind-separator-p (stream)
+  (and (directly-behind-separator-p stream)
        (eql (item-at-position stream (stream-zero-pointer stream)) #\Space)))
 
 (defun skip-left-blank (stream type)

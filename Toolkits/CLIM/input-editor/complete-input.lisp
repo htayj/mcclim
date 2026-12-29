@@ -158,6 +158,11 @@ stream, it returns a function that makes this ACCEPT return the default.")
         (apply #'complete-input stream function args))
       (complete-input-by-character stream function allow-any-input)))
 
+(defun blank-gesture-p (gesture)
+  (eql #\Space (if (typep gesture 'key-press-event)
+                   (event-char gesture)
+                   gesture)))
+
 (defun count-blanks (text)
   (count #\Space text))
 
@@ -225,7 +230,9 @@ the end of the input. Return the same values as COMPLETE-INPUT."
                                 (and (delimiter-gesture-p gesture)
                                      (not (eql gesture #\Space))))
             for name = (string-left-trim " " so-far)
-            do (when (and (plusp (length name))
+            do (when (and finishedp position (char= (last-elt so-far) #\Space))
+                 (return))
+               (when (and (plusp (length name))
                           (or finishedp
                               (and (delimiter-gesture-p gesture)
                                    (char/= (last-elt so-far) #\Space)))
@@ -399,6 +406,9 @@ the end of the input. Return the same values as COMPLETE-INPUT."
                          ((completion-gesture-p gesture)
                           (update-input-string :complete-maximal)
                           (immediate-rescan stream))
+                         ((and (emptyp so-far)
+                               (blank-gesture-p gesture)
+                               (directly-behind-separator-p stream)))
                          ((and (only-blank-after-shorter-p)
                                (activation-gesture-p gesture))
                           (setf (stream-activator stream) gesture)

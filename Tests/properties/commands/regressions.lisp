@@ -268,3 +268,11 @@
 (define-regression commands.accept.blank-behind-a-separator.integer-argument
     commands.accept.blank-behind-a-separator
   0 t t nil)
+
+(define-regression commands.accept.blank-behind-a-separator.single-choice
+    commands.accept.blank-behind-a-separator
+  7 t nil nil)
+
+(define-regression commands.parser.string-gives-what-the-line-gives.blank-at-the-end
+    commands.parser.string-gives-what-the-line-gives
+  ("a" "a b") "a " nil)
