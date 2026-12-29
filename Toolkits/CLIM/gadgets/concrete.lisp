@@ -127,22 +127,13 @@
 (defmethod compose-space ((pane toggle-button-pane) &key width height)
   (declare (ignore width height))
   (let* ((indicator (toggle-button-indicator-size pane))
-         (sr (space-requirement-combine
-              #'max (compose-label-space pane)
-              (make-space-requirement :width 0 :min-width 0 :max-width 0 :height indicator
-                                      :min-height indicator :max-height indicator))))
-    (space-requirement+*
-     (space-requirement+* sr
-                          :min-width  (* 3 (pane-x-spacing pane))
-                          :width      (* 3 (pane-x-spacing pane))
-                          :max-width  +fill+
-                          :min-height (* 2 (pane-y-spacing pane))
-                          :height     (* 2 (pane-y-spacing pane))
-                          :max-height +fill+)
-     :min-width indicator
-     :width     indicator
-     :min-height 0
-     :height 0)))
+         (sr (compose-label-space pane))
+         (width (+ indicator (* 3 (pane-x-spacing pane))))
+         (height (+ (max 0 (- indicator (space-requirement-height sr)))
+                    (* 2 (pane-y-spacing pane)))))
+    (space-requirement+* sr
+                         :min-width width :width width :max-width +fill+
+                         :min-height height :height height :max-height +fill+)))
 
 (defgeneric draw-toggle-button-indicator (gadget type value x1 y1 x2 y2)
   (:method ((gadget toggle-button-pane) (type (eql :one-of)) value x1 y1 x2 y2)

@@ -315,7 +315,9 @@
   (if (member printer (list 'write-token #'write-token))
       name
       (with-output-to-output-record (stream)
-        (with-drawing-options (stream :ink +foreground-ink+ :text-style text-style)
+        (with-drawing-options (stream :ink +foreground-ink+
+                                      :text-style (or text-style
+                                                      (make-text-style :sans-serif nil nil)))
           (funcall printer name stream)
           (stream-close-text-output-record stream)))))
 
@@ -325,9 +327,7 @@
                          append (list option value))))
     (apply #'make-pane 'toggle-button
            :indicator-type indicator-type :id id
-           :label (choice-label stream name printer
-                                (or (getf options :text-style)
-                                    (make-text-style :sans-serif nil nil)))
+           :label (choice-label stream name printer (getf options :text-style))
            options)))
 
 (define-dialog-accept-methods (completion radio-box-view)
