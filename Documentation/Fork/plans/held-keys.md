@@ -1,8 +1,8 @@
 # Held keys, and keys beside text
 
-Nothing here is built. The rule, the names and the order of the steps are decided. It has three parts: a rule for what a port sends while a key is held, a
-mark on repeated presses, and presses and releases of keys that also give text. The mark and the last part
-are extensions of this fork. The rule is point 5 of [silica-contract.md](../reports/silica-contract.md).
+Steps 1 to 3 are built: the rule for a held key and the mark on a repeated press. Step 4, presses and
+releases of keys that also give text, is decided and not built. The rule is point 5 of
+[silica-contract.md](../reports/silica-contract.md).
 
 ## The case that asks for it
 
@@ -43,29 +43,26 @@ So no reference decides this.
 > A held key gives one press, then further presses while the server repeats it, and one release at the end.
 > A modifier key does not repeat. No release is promised once the keyboard has gone to another window.
 
-SDL2 does this for every key that comes as a press. CLX has to drop the release before a repeated press.
-Two ways:
+SDL2 does this for every key that comes as a press. CLX drops the release before a repeated press.
+The XKB extension could turn these releases off, but our CLX library does not have it. So the port looks at
+the event after a release. If that is a press of the same key with the same time stamp, it leaves the
+release out.
 
-- Ask the X server for it. The XKB extension has a setting for this, *detectable auto-repeat*, for one
-  client. Whether our CLX library can make this request has to be looked up.
-- Keep a release back until the next event is read. If that is a press of the same key with the same time
-  stamp, drop the release. That the time stamps are equal has to be measured first.
-
-The first is better, because it needs no guess. What can break: a program on CLX that takes each release for
-the end of a key gets fewer of them, which is what it wanted.
+What can break: a program on CLX that takes each release for the end of a key gets fewer of them, which is
+what it wanted.
 
 ## 2. The mark on a repeated press
 
 `keyboard-event-repeat-p event`, exported from `CLIM-EXTENSIONS`. True for a press that the server repeats,
 false for everything else.
 
-Where the port has a mark of its own, as SDL has, that decides, both ways. A repeat that SDL marks is never
-taken for new, also right after the keyboard came back. A press that SDL does not mark is always new, also
-when a release was lost, for example to a menu, or when a second keyboard has the same key.
+The port gives the mark with the event. SDL has one. On CLX a repeat is known by the release before it,
+which has the same time stamp, so the port marks the press after a release that it has left out. Neither
+port counts which keys are down. So a release that was lost, for example to a menu, or a second keyboard
+with the same key does not make a new press a repeat.
 
-For a port without a mark the core reckons: with the rule above, a press of a key that is already down is a
-repeat. The core forgets which keys are down when the keyboard leaves the window. The first press after that
-counts as new, although the key may have been held all the time.
+A key that is held while the keyboard goes to another window and comes back is marked as a repeat on both.
+SDL2 also sends a release when the keyboard leaves. A port that gives no mark has no repeats to tell.
 
 ## 3. Presses and releases beside text
 
@@ -142,9 +139,7 @@ text input, where a program has only the press.
 
 ## Time stamps on CLX
 
-In all the repeats of the measurement, the release and the press of a repeat had the same time stamp. Our
-CLX library has no XKB extension, so there is no request for detectable repeat. So a release is held back
-until the next event is read, and dropped if that is a press of the same key with the same time stamp.
+In all the repeats of the measurement, the release and the press of a repeat had the same time stamp.
 
 ## Open
 

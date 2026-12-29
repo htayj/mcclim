@@ -357,7 +357,9 @@ and raster images are for output.
 
 ## CLX
 
-- See "Keys have the same names" above. Nothing else in the backend needs a change.
+- **A held key sends no releases until it comes up.** (own) Before, each repeat was a release and a press.
+  Do: if you counted the releases as key strokes, count the presses.
+- See "Keys have the same names" above.
 
 ## Ports
 
@@ -695,6 +697,7 @@ and raster images are for output.
 
 All are in `CLIM` unless a package is named.
 
+- **`clim-extensions:keyboard-event-repeat-p`** is true for a press that comes because the key is held. (own)
 - **Setters that show at once:** `(setf gadget-label)`, `(setf pane-foreground)`,
   `(setf pane-text-style)`, `(setf stream-output-history)`, `(setf gadget-active-p)`,
   `(setf gadget-orientation)`, `(setf displayed-output-record-ink)`, `(setf clim-silica:gadget-editable-p)`,
