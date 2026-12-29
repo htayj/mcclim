@@ -489,7 +489,8 @@ and raster images are for output.
 - `hierarchical-menu-choose` keeps a menu open while the menu of one of its items is, and opens that
   beside it. The title stays with the first menu. It was the same as `menu-choose`. (F)
 - `menu-choose` and `hierarchical-menu-choose` have keys: the arrow keys, Home, End and first letters go to an
-  item, Return and Space choose it. The event that is returned is a pointer event also then. A menu that opens
+  item, Return and Space choose it. In `hierarchical-menu-choose` Right opens and Left closes the menu of an
+  item. The event that is returned is a pointer event also then. A menu that opens
   under the pointer highlights an item only when the pointer moves. (own)
 - `:n-rows`, `:max-width` and `:max-height` of `menu-choose` had no effect. Now `:n-rows` sets the number
   of rows, and the other two limit the whole window, which scrolls if need be. `:n-columns nil` is the same as no
