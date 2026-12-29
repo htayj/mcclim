@@ -127,7 +127,8 @@ modified key presses handled by SDL."
 (define-sdl2-handler (ev :textinput) (window-id text)
   (with-sdl2-window (mirror port) window-id
     (when (ime-enabled-p port)
-      (alx:when-let* ((focused-sheet (climi::keyboard-input-target port))
+      (alx:when-let* ((focused-sheet (climi::window-keyboard-input-target
+                                      port (sdl2-resource-clim-object mirror)))
                       (string (cffi:foreign-string-to-lisp
                                (plus-c:c-ref ev sdl2-ffi:sdl-event :text :text plus-c:&))))
         (unless (text-of-command-p string (shiftf (command-characters port) '()))
@@ -141,7 +142,8 @@ modified key presses handled by SDL."
 ;;; CMM 2026-10-18
 (define-sdl2-handler (ev :textediting) (window-id text start length)
   (with-sdl2-window (mirror port) window-id
-    (alx:when-let ((focused-sheet (climi::keyboard-input-target port)))
+    (alx:when-let ((focused-sheet (climi::window-keyboard-input-target
+                                    port (sdl2-resource-clim-object mirror))))
       (let ((string (cffi:foreign-string-to-lisp
                      (plus-c:c-ref ev sdl2-ffi:sdl-event :edit :text plus-c:&))))
         (distribute-event port

@@ -388,7 +388,8 @@ interface management system."
                                            (:file "dialogs")
                                            (:file "menus")
                                            (:file "processes")
-                                           (:file "timers")))
+                                           (:file "timers")
+                                           (:file "keyboard")))
                              (:module "backend"
                               :serial t
                               :components ((:file "subjects")

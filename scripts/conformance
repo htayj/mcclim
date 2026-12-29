@@ -52,7 +52,7 @@ lisp=(sbcl --noinform --no-sysinit --no-userinit --non-interactive
 log="$scratch/build.log"
 MCCLIM_BACKEND="$*" MCCLIM_PROPERTY_STAGE=build run_to_end \
   flock "$build_cache/$checkout_id.lock" "${lisp[@]}" > "$log" 2>&1 || {
-  grep -vE '^[0-9]+: ' "$log" | tail -n 80
+  grep -avE '^[0-9]+: ' "$log" | tail -n 80
   echo "FAIL: the property system did not build without warnings"
   exit 1
 }

@@ -135,12 +135,6 @@ ARRAY-DIMENSION-LIMIT."
 (deftype function-designator ()
   `(or function symbol (cons (eql setf) (cons symbol null))))
 
-(defun 2+ (x)
-  (+ x 2))
-
-(defun 2- (x)
-  (- x 2))
-
 (declaim (inline lerp unlerp))
 
 (defun lerp (v a b)
@@ -547,9 +541,6 @@ in KEYWORDS preserved (other keywords are removed)."
 
 (defun symbol-concat (&rest symbols)
   (intern (apply #'string-concat symbols)))
-
-(defun protocol-predicate-name (name)
-  (symbol-concat name (if (find #\- (string name)) "-" "") '#:p))
 
 ;;; This macro may be used in WITH-... macros to map T to DEFAULT;
 ;;;    (with-stream-designator (medium '*standard-output*) ...)

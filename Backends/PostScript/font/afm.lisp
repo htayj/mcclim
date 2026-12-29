@@ -30,10 +30,6 @@
         (setq *position* pos)
         (setq *position* *line-length*))))
 
-(defun assert-whitespace ()
-  (or (= *line-length* *position*)
-      (space-char-p (aref *line* *position*))))
-
 (defun end-of-line-p ()
   (skip-whitespaces)
   (= *line-length* *position*))
@@ -55,14 +51,6 @@
     (setq *position* end)
     (subseq *line* start end)))
 
-(defun take-integer ()
-  (skip-whitespaces)
-  (let ((start *position*)
-        (end (or (position-if #'space-char-p *line* :start *position*)
-                 *line-length*)))
-    (setq *position* end)
-    (parse-integer *line* :start start :end end)))
-
 (defun take-number ()
   (skip-whitespaces)
   ;; FIXME
@@ -83,11 +71,6 @@
 
 (defun take-delimiter ()
   (assert (string= (take-name) ";")))
-
-(defun skip-until-delimiter ()
-  (let ((pos (position #\; *line* :start *position*)))
-    (assert pos)
-    (setq *position* pos)))
 
 ;;;
 (defparameter *font-metrics-keywords*

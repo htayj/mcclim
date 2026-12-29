@@ -20,21 +20,8 @@
 (defun input-context-type (context-entry)
   (car context-entry))
 
-(defun input-context-cont (context-entry)
-  (cdr context-entry))
-
 (defun make-input-context-entry (ptype cont)
   (cons (expand-presentation-type-abbreviation ptype) cont))
-
-;;; Many presentation functions, internal and external, take an input context as
-;;; an argument, but they really only need to look at one presentation type.
-(defun make-fake-input-context (ptype)
-  (flet ((input-context-fake-continuation (object type event options)
-           (declare (ignore event options))
-           (error "Fake input context called with object ~S type ~S. ~
-                   This shouldn't happen!"
-                  object type)))
-    (list ptype #'input-context-fake-continuation)))
 
 (defun input-context-wait-test (stream)
   (when-let* ((gesture (stream-gesture-available-p stream))

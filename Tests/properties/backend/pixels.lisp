@@ -210,6 +210,39 @@
                finally (holds (eq wanted state) "the window is ~A instead of ~A"
                               state wanted)))))))
 
+(defun backend-place-of-first-shown-window (display)
+  "The place at which the X server shows a window for the first time, or NIL after 5 seconds."
+  (let ((places '()))
+    (loop with deadline = (+ (backend-now) 5)
+          for shown = (xlib:event-case (display :timeout 1/10 :discard-p t)
+                        ((:create-notify :configure-notify) (window x y)
+                         (push (list window x y) places)
+                         nil)
+                        (:map-notify (window) window)
+                        (t () nil))
+          until (or shown (> (backend-now) deadline))
+          finally (return (when shown
+                            (rest (assoc shown places :test #'xlib:window-equal)))))))
+
+(define-backend-property backend.window.starts-at-its-place
+    ((x (gen-integer-in 0 300)) (y (gen-integer-in 0 300)))
+    (:needs (:mirrors :x-windows) :cost :heavy)
+  (with-backend-port (port)
+    (let ((display (xlib:open-default-display)))
+      (unwind-protect
+           (progn
+             (setf (xlib:window-event-mask
+                    (xlib:screen-root (xlib:display-default-screen display)))
+                   (xlib:make-event-mask :substructure-notify))
+             (xlib:display-finish-output display)
+             (with-backend-window (window port :x x :y y)
+               (declare (ignore window))
+               (backend-check-port-lives port)
+               (let ((place (backend-place-of-first-shown-window display)))
+                 (holds place "the window is not shown")
+                 (holds (equal (list x y) place) "the window is shown at ~A first" place))))
+        (xlib:close-display display)))))
+
 (define-backend-property backend.window.pixels-reach-the-screen
     ((rectangles (list (gen-backend-rectangle) :min-length 1 :max-length 6)))
     (:needs (:mirrors :x-windows :pixels :read-pixels) :cost :heavy)

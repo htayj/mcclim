@@ -76,10 +76,18 @@ notes for applications are in `../../reports/missing-names.md`.
 - **A word of two text sizes stays whole in `filling-output`.** Genera breaks it where the size
   changes. Franz keeps it whole too. See `mixed-sizes.lisp` in
   `Tests/properties/formatting/genera/`.
+- **A word wider than the line does not end the line in `filling-output`.** On Genera the cursor is
+  at the start of the next line behind such a word, so what follows the body begins there. Here it
+  stays behind the word, as in the source of Franz. Do: call `fresh-line` after the body if what
+  follows shall begin on a new line. See `filled-tabs.lisp` in `Tests/properties/render/genera/`.
 - **`command-callback` waits** until the frame reads its next command. In Franz the gadget beeps
   when the frame is busy.
-- **`display-invalid-queries` does nothing by default;** the fields turn red. Franz shows a
-  window.
+- **`display-invalid-queries` shows a line in the dialog by default,** above the buttons, with the first
+  field that is wrong, and that field gets the keyboard. Franz shows a window that lists all of them.
+- **A field of a dialog without `:default` must be filled** before the dialog can end. In Franz it can
+  stay empty, and its value is `nil`. With `:default nil` it can stay empty in both. That is from the
+  source of Franz. Genera was not asked, as that needs an open dialog. See
+  `ledger.accepting-values.nothing-in-a-field`.
 - **A closed window gives up the keyboard and the pointer.** On Genera the port keeps the sheet
   that had them, and with it the frame. A pane that is taken out of an open window keeps them, as
   on Genera.
@@ -143,6 +151,13 @@ notes for applications are in `../../reports/missing-names.md`.
   accepted. A text that fits several choices is an error; on Genera nothing came back when it was
   the whole string. The returned position is the end of the text that was read. Measured with
   `Tests/properties/commands/genera/14-choices-with-blanks.lisp`.
+- **An expression reads its own blanks as the last argument of a command in a string.** With an
+  argument of type `expression`, `(a b)` gives that list, as in a typed line. On Genera it is an error.
+  A rest that nothing reads is an error behind every command, as there. Measured with
+  `Tests/properties/commands/genera/15-unread-rest.lisp`.
+- **A blank does not finish a choice in a typed line while a longer one begins with it.** With `red`
+  and `red wine` both can be typed, and the string gives what the line gives. How Genera reads this
+  typed line was not measured.
 
 ## As on Genera, unlike the specification and Franz
 

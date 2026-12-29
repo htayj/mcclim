@@ -133,6 +133,19 @@ stream, it returns a function that makes this ACCEPT return the default.")
            :format-control "Invalid completion: ~A~@[ (the possibilities are ~{~A~^, ~})~]"
            :format-arguments (list so-far (mapcar #'first possibilities)))))
 
+(defun without-blanks-at-the-end (function text)
+  "TEXT without the blanks at its end if FUNCTION completes that, unless a choice has them."
+  (let ((trimmed (string-right-trim " " text)))
+    (flet ((completion (text)
+             (multiple-value-bind (string successp) (funcall function text :complete)
+               (and successp string))))
+      (if (or (emptyp trimmed)
+              (= (length trimmed) (length text))
+              (equalp (completion text) text)
+              (null (completion trimmed)))
+          text
+          trimmed))))
+
 (defgeneric complete-input (stream function &key partial-completers
                                                  allow-any-input
                                                  possibility-printer
@@ -145,6 +158,54 @@ stream, it returns a function that makes this ACCEPT return the default.")
         (apply #'complete-input stream function args))
       (complete-input-by-character stream function allow-any-input)))
 
+(defun blank-gesture-p (gesture)
+  (eql #\Space (if (typep gesture 'key-press-event)
+                   (event-char gesture)
+                   gesture)))
+
+(defun count-blanks (text)
+  (count #\Space text))
+
+(defun complete-each-word (function text)
+  "Complete TEXT with each of its words as an abbreviation. \"Se\" stands for \"Set\" even if
+there is \"Set Colour\" too, but words are added only if a single choice fits."
+  (multiple-value-bind (string successp object match-count)
+      (funcall function text :complete-maximal)
+    (if successp
+        (values string t object match-count)
+        (multiple-value-bind (string successp object)
+            (funcall function string :complete)
+          (if (and successp (<= (count-blanks string) (count-blanks text)))
+              (values string t object match-count)
+              (values text nil nil match-count))))))
+
+(defun words-completer (function)
+  "As FUNCTION, but the whole text is completed word by word, and so is the beginning of a
+choice if nothing begins with it as it stands."
+  (flet ((first-words (string count)
+           (loop for start = 0 then (1+ end)
+                 for end = (position #\Space string :start start)
+                 repeat count
+                 finally (return (subseq string 0 end)))))
+    (lambda (text action)
+      (multiple-value-bind (string successp object match-count possibilities)
+          (funcall function text action)
+        (if (or (and (eq action :complete)
+                     (plusp (length text)))
+                (and (eq action :complete-limited)
+                     (eql match-count 0)
+                     (find #\Space text)))
+            (multiple-value-bind (words words-successp object match-count)
+                (complete-each-word function text)
+              (cond ((and (eq action :complete-limited)
+                          (> (count-blanks words) (count-blanks text)))
+                     (values (first-words words (count-blanks text)) nil nil match-count nil))
+                    (words-successp
+                     (values words t object match-count nil))
+                    (t
+                     (values (if successp text string) nil nil match-count nil))))
+            (values string successp object match-count possibilities))))))
+
 (defun read-longest-choice (stream completer)
   "Read the longest choice at the scan pointer of STREAM, which reads a string. A choice may
 contain blanks and each of its words may be abbreviated. Words may be missing only at
@@ -155,14 +216,10 @@ the end of the input. Return the same values as COMPLETE-INPUT."
         (position nil))
     (flet ((match-name (name finishedp)
              (multiple-value-bind (string successp object match-count)
-                 (funcall completer name :complete-maximal)
-               ;; "Se" stands for "Set" even if there is "Set Colour" too.
-               (unless successp
-                 (setf (values string successp object)
-                       (funcall completer string :complete)))
+                 (complete-each-word completer name)
                (when (and successp
                           (or finishedp
-                              (= (count #\Space name) (count #\Space string))))
+                              (= (count-blanks name) (count-blanks string))))
                  (setf choice object
                        line-name string
                        position (1- (stream-scan-pointer stream))))
@@ -173,7 +230,9 @@ the end of the input. Return the same values as COMPLETE-INPUT."
                                 (and (delimiter-gesture-p gesture)
                                      (not (eql gesture #\Space))))
             for name = (string-left-trim " " so-far)
-            do (when (and (plusp (length name))
+            do (when (and finishedp position (char= (last-elt so-far) #\Space))
+                 (return))
+               (when (and (plusp (length name))
                           (or finishedp
                               (and (delimiter-gesture-p gesture)
                                    (char/= (last-elt so-far) #\Space)))
@@ -211,6 +270,9 @@ the end of the input. Return the same values as COMPLETE-INPUT."
 ;;; completing input for substrings, for example "ye, 42".
 (defun complete-input-by-character (stream function &optional allow-any-input)
   (let ((so-far (read-token stream)))
+    (unless allow-any-input
+      (setf function (words-completer function)
+            so-far (without-blanks-at-the-end function so-far)))
     (multiple-value-bind (string successp object)
         (funcall function so-far :complete)
       (unless (or successp allow-any-input)
@@ -253,8 +315,10 @@ the end of the input. Return the same values as COMPLETE-INPUT."
   (declare (ignore partial-completers))
   (symbol-macrolet ((possibilities-displayed-p
                       (ref-property stream :show-possibilities)))
-    (let ((activated nil)
+    (let ((function (if allow-any-input function (words-completer function)))
+          (activated nil)
           (quotation nil)
+          (shorter nil)
           (so-far (create-string "" 0 0)))
       (loop
         (block process-gesture
@@ -286,6 +350,21 @@ the end of the input. Return the same values as COMPLETE-INPUT."
                                (toggle-possibilities)))
                            (replace-input-string string action))
                        (values string successp object)))
+                   (possible-p (string)
+                     (let ((count (nth-value 3 (funcall function string :complete-maximal))))
+                       (and count (plusp count))))
+                   (longer-choice-p (string)
+                     (and (not allow-any-input)
+                          (null quotation)
+                          (possible-p (concatenate 'string string " "))))
+                   (only-blank-after-shorter-p ()
+                     (and shorter
+                          (= (length so-far) (1+ (length (second shorter))))))
+                   ;; What was typed behind the shorter choice is read again.
+                   (finish-shorter-choice ()
+                     (destructuring-bind (object string position) shorter
+                       (reset-scan-pointer stream position)
+                       (return-from complete-input (values object t string))))
                    (finish-input-string (object success string)
                      (setf activated (list object success string)))
                    (accept-any-input (action)
@@ -295,6 +374,9 @@ the end of the input. Return the same values as COMPLETE-INPUT."
                            (finish-input-string object successp so-far)
                            (finish-input-string nil t so-far))))
                    (accept-try-input (action)
+                     (let ((text (without-blanks-at-the-end function so-far)))
+                       (unless (= (length text) (length so-far))
+                         (replace-input-string text action)))
                      (multiple-value-bind (string successp object)
                          (update-input-string action)
                        (if successp
@@ -324,6 +406,16 @@ the end of the input. Return the same values as COMPLETE-INPUT."
                          ((completion-gesture-p gesture)
                           (update-input-string :complete-maximal)
                           (immediate-rescan stream))
+                         ((and (emptyp so-far)
+                               (blank-gesture-p gesture)
+                               (directly-behind-separator-p stream)))
+                         ((and (only-blank-after-shorter-p)
+                               (activation-gesture-p gesture))
+                          (setf (stream-activator stream) gesture)
+                          (finish-shorter-choice))
+                         ((and (only-blank-after-shorter-p)
+                               (delimiter-gesture-p gesture))
+                          (finish-shorter-choice))
                          ((and (eq quotation :open)
                                (not (activation-gesture-p gesture))
                                (or (delimiter-gesture-p gesture)
@@ -333,15 +425,18 @@ the end of the input. Return the same values as COMPLETE-INPUT."
                                (not (stream-rescanning-p stream))
                                (funcall *default-for-empty-input* stream))
                           (finish-input-string nil nil so-far))
+                         ((and (partial-completion-gesture-p gesture)
+                               (not (delimiter-gesture-p gesture))
+                               (plusp (length so-far))
+                               (char= (last-elt so-far) #\Space)))
                          ((partial-completion-gesture-p gesture)
                           (multiple-value-bind (string successp object)
                               (update-input-string :complete-limited)
-                            ;; This means in particular that if one command
-                            ;; is a left prefix of another one followed by a
-                            ;; delimiter/partial-completer, then the longer
-                            ;; command can't be typed from keyboard.
                             (when (and successp (delimiter-gesture-p gesture))
-                              (setf activated (list object successp string)))))
+                              (if (longer-choice-p string)
+                                  (setf shorter (list object string
+                                                      (stream-scan-pointer stream)))
+                                  (setf activated (list object successp string))))))
                          ((activation-gesture-p gesture)
                           (when (= (stream-scan-pointer stream)
                                    (stream-fill-pointer stream))
@@ -381,7 +476,9 @@ the end of the input. Return the same values as COMPLETE-INPUT."
                        (next-quotation quotation gesture so-far)
                      (setf quotation state)
                      (when part-of-token-p
-                       (vector-push-extend gesture so-far)))))))))))))
+                       (vector-push-extend gesture so-far))
+                     (when (and shorter (not (possible-p so-far)))
+                       (finish-shorter-choice)))))))))))))
 
 ;;; Here we can decide whether we the character case matters.
 (defparameter *match-test* #'char-equal)
