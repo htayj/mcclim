@@ -2330,6 +2330,8 @@
    #:window-inside-edges
    #:window-inside-size
    #:select-file
+   #:make-command-timer
+   #:delete-timer
    ;; drawing
    #:with-output-to-drawing-stream
    #:invoke-with-output-to-drawing-stream

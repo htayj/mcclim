@@ -310,12 +310,31 @@
    :value default
    :value-changed-callback (%standard-value-changed-callback present-p)))
 
+(defun choice-label (stream name printer text-style)
+  "NAME, or a record of what the PRINTER of the program draws for it."
+  (if (member printer (list 'write-token #'write-token))
+      name
+      (with-output-to-output-record (stream)
+        (with-drawing-options (stream :ink +foreground-ink+
+                                      :text-style (or text-style
+                                                      (make-text-style :sans-serif nil nil)))
+          (funcall printer name stream)
+          (stream-close-text-output-record stream)))))
+
+(defun make-choice-button (stream view indicator-type id name printer)
+  (let ((options (loop for (option value) on (view-gadget-initargs view) by #'cddr
+                       when (member option '(:background :foreground :text-style))
+                         append (list option value))))
+    (apply #'make-pane 'toggle-button
+           :indicator-type indicator-type :id id
+           :label (choice-label stream name printer (getf options :text-style))
+           options)))
+
 (define-dialog-accept-methods (completion radio-box-view)
   (let* ((buttons (loop for choice in sequence
-                        collect (make-pane 'toggle-button
-                                           :indicator-type :one-of
-                                           :id (funcall value-key choice)
-                                           :label (funcall name-key choice))))
+                        collect (make-choice-button stream view :one-of
+                                                    (funcall value-key choice)
+                                                    (funcall name-key choice) printer)))
          (selection (find default buttons :test test :key #'gadget-id)))
     (make-output-record-from-view view stream query-identifier
      :choices buttons
@@ -325,10 +344,9 @@
 
 (define-dialog-accept-methods (subset-completion check-box-view)
   (let* ((buttons (loop for choice in sequence
-                        collect (make-pane 'toggle-button
-                                           :indicator-type :some-of
-                                           :id (funcall value-key choice)
-                                           :label (funcall name-key choice))))
+                        collect (make-choice-button stream view :some-of
+                                                    (funcall value-key choice)
+                                                    (funcall name-key choice) printer)))
          (selection (remove-if-not (lambda (x)
                                      (find (gadget-id x) default :test test))
                                    buttons)))
@@ -435,12 +453,18 @@
   (:documentation "A dialog view that presents the elements of a
 COMPLETION presentation type as a pop-up menu."))
 
+(defun pop-up-menu-text (value value-p sequence test value-key name-key)
+  "The name of the choice that VALUE is, or blanks in the length of the longest name."
+  (if-let ((position (and value-p (position value sequence :test test :key value-key))))
+    (funcall name-key (elt sequence position))
+    (make-string (reduce #'max sequence :key (lambda (item) (length (funcall name-key item)))
+                                        :initial-value 1)
+                 :initial-element #\space)))
+
 (define-presentation-method accept-present-default
     ((type completion) stream (view pop-up-menu-view)
      default default-supplied-p present-p query-identifier)
   (declare (ignore present-p query-identifier))
-  (unless default-supplied-p
-    (setq default (funcall value-key (elt sequence 0))))
   ;; The record is always redisplayed to account for styles (i.e 'selected') and
   ;; default values. We still provice CACHE-VALUE for the test compatibility
   ;; with other dialog gadgets. -- jd 2025-12-19
@@ -450,7 +474,9 @@ COMPLETION presentation type as a pop-up menu."))
                   (surrounding-output-with-border
                       (stream :shape :inset :move-cursor t
                               :padding 0 :padding-left 2)
-                    (write-string (funcall name-key default) stream)))))
+                    (write-string (pop-up-menu-text default default-supplied-p sequence
+                                                    test value-key name-key)
+                                  stream)))))
     record))
 
 (define-presentation-method accept
@@ -463,7 +489,10 @@ COMPLETION presentation type as a pop-up menu."))
                         sequence)
                    :associated-window stream)
     (declare (ignore item))
-    (if (and event (typep stream 'accept-values-mixin))
-        (when-let ((query (find-av-query query-identifier stream)))
-          (av-change-query query new-value))
-        (throw-object-ptype new-value type))))
+    (cond ((typep stream 'accept-values-mixin)
+           (when-let ((query (and event (find-av-query query-identifier stream))))
+             (av-change-query query new-value)))
+          (event
+           (throw-object-ptype new-value type))
+          (t
+           (abort)))))
