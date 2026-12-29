@@ -32,6 +32,7 @@ picture with that of a full refresh. The frames ran on the null port and on the 
 | frames | A pixmap or a pattern as a label was refused | `ledger.labels-of-gadgets`, replay `draw-pixmap` |
 | frames | An option pane without items could not be laid out | `ledger.option-pane-without-items` |
 | benchmarks | A redisplay left pixels of lines of thickness 0 | `ledger.extent-of-the-thinnest-line` |
+| PostScript | The face `:bold-italic` was an error on the screen and roman on paper | `ledger.bold-italic`, `ledger.documents.faces` |
 | PostScript | `draw-text*` refused a character | `ledger.text-of-one-character` |
 | PostScript | The last line of a page was lost or went to the next page, also in PDF | `ledger.documents.last-line-of-a-page` |
 
@@ -53,11 +54,11 @@ needed no mend.
 - `make-contrasting-dash-patterns` makes 9 patterns. Franz asks for 16; the specification wants 8.
 - If the pane in `outlining` does not take all of the area, it keeps its size, and the rest has the
   background of what is around. Franz gives the pane the whole area.
+- An unknown face is an error on Genera when the text style is made. Here only the port decides,
+  because fonts have faces of their own, named by strings.
 - `gadget-editable-p` is not in `CLIM`, on Genera neither.
 
 ## Open
 
-- The face `:bold-italic` is an error on the raster port, and PostScript draws it as roman with a
-  warning. The specification has `(:bold :italic)`. Franz takes both.
 - The raster port has no pointer. For that reason 2 frames and 2 benchmarks stop there. The 5 benchmarks
   for menus and dialogs need a window system and were not seen to work.

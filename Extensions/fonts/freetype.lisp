@@ -760,6 +760,7 @@ or NIL if the current transformation is the identity transformation."
 (defvar *text-styles* (make-hash-table :test 'equal))
 
 (defun make-font-replacement-text-style (family face size replacement)
+  (setf face (climi::canonical-text-face face))
   (alexandria:ensure-gethash (list family face size replacement)
                              *text-styles*
                              (make-instance 'font-replacement-text-style
