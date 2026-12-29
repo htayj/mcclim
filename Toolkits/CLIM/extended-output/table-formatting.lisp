@@ -192,16 +192,20 @@ a line have lines of their own."
           (visit record)))
     height))
 
+(defun height-of-last-line (record stream)
+  "The height of the line of the cursor when RECORD, which has several lines, is a part of it."
+  (let ((cursor (stream-text-cursor stream)))
+    (reduce #'max (rest (cursor-line-texts cursor))
+            :key #'last-line-height
+            :initial-value (max (nth-value 1 (text-metrics stream " "))
+                                (cursor-line-size cursor)
+                                (last-line-height record)))))
+
 (defun move-cursor-to-last-line (record stream)
   "Move the cursor from the lower right corner of RECORD up by the height of the current line,
 which RECORD is a part of. The corner lies at whole pixels, so the height is that of recorded text."
-  (let* ((cursor (stream-text-cursor stream))
-         (used-p (line-used-p stream))
-         (height (reduce #'max (rest (cursor-line-texts cursor))
-                         :key #'last-line-height
-                         :initial-value (max (nth-value 1 (text-metrics stream " "))
-                                             (cursor-line-size cursor)
-                                             (last-line-height record)))))
+  (let ((used-p (line-used-p stream))
+        (height (height-of-last-line record stream)))
     (setf (stream-cursor-position stream)
           (values (bounding-rectangle-max-x record) (- (bounding-rectangle-max-y record) height))
           (needs-scroll-p stream) t)

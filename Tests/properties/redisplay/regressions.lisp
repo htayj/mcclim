@@ -781,3 +781,39 @@
     redisplay.layout.few-rectangles-cover-what-moved
   ((0 0 1 1) (300 0 1 1) (0 300 1 1) (300 300 1 1) (150 0 1 1) (0 150 1 1) (150 150 1 1)
    (300 150 1 1) (150 300 1 1) (75 75 1 1)))
+
+(define-regression redisplay.gadget-in-a-kept-body.border-on-an-empty-line
+    redisplay.gadget-in-a-kept-body
+  :border t ((-1 10) (-1 10)))
+
+(define-regression redisplay.gadget-in-a-kept-body.high-border-behind-a-larger-text
+    redisplay.gadget-in-a-kept-body
+  :border t ((0 24) (1 24)))
+
+(define-regression redisplay.gadget-in-a-kept-body.gadget-behind-a-larger-text
+    redisplay.gadget-in-a-kept-body
+  :gadget t ((0 10) (1 24)))
+
+(define-regression redisplay.gadget-in-a-kept-body.border-lower-than-the-text
+    redisplay.gadget-in-a-kept-body
+  :border t ((1 60) (2 60) (2 10)))
+
+(define-regression redisplay.gadget-in-a-kept-body.gadget-lower-than-the-text
+    redisplay.gadget-in-a-kept-body
+  :gadget t ((1 60) (2 60) (2 10)))
+
+(define-regression redisplay.gadget-in-a-kept-body.cursor-set-before
+    redisplay.gadget-in-a-kept-body
+  :margin-before t ((1 10) (3 10)))
+
+(define-regression redisplay.gadget-in-a-kept-body.cursor-set-behind
+    redisplay.gadget-in-a-kept-body
+  :margin-behind t ((1 10) (3 10)))
+
+(define-regression redisplay.a-gadget-is-no-line-break.small-break-before
+    redisplay.a-gadget-is-no-line-break
+  nil 0 40 (2 40) :before 4)
+
+(define-regression redisplay.a-gadget-is-no-line-break.border-on-an-empty-line
+    redisplay.a-gadget-is-no-line-break
+  :rounded 3 20 (-1 10) nil 10)

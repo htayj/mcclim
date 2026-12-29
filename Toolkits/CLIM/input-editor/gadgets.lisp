@@ -332,11 +332,14 @@ and its end. What a row draws can reach into the row above and the row below."
         (setf (cursor-position cursor) (values x y))))))
 
 (defun update-gadget (sheet)
-  (ask-for-text-space sheet)
-  (place-edit-cursor sheet)
-  (repaint-changed-rows sheet)
-  (let ((edit (edit-cursor sheet)))
-    (scroll-extent* sheet edit)))
+  "Show what an event has changed in SHEET, unless a callback has taken it away."
+  (when (sheet-grafted-p sheet)
+    (ask-for-text-space sheet))
+  (when (sheet-grafted-p sheet)
+    (place-edit-cursor sheet)
+    (repaint-changed-rows sheet)
+    (let ((edit (edit-cursor sheet)))
+      (scroll-extent* sheet edit))))
 
 ;;; The view is the viewport of the gadget, or the gadget itself if it has none.
 
@@ -387,10 +390,16 @@ and its end. What a row draws can reach into the row above and the row below."
                              (gadget-id sheet)
                              (gadget-value sheet)))))
 
+(defvar *unused-key-sheet* nil
+  "The sheet that gets the keys that a text gadget inside of it does not use, or NIL.")
+
 (defmethod handle-event ((sheet text-editing-gadget) (event key-press-event))
-  (if (handle-input-editor-event sheet event)
-      (update-gadget sheet)
-      (call-next-method)))
+  (cond ((handle-input-editor-event sheet event)
+         (update-gadget sheet))
+        ((and *unused-key-sheet* (sheet-ancestor-p sheet *unused-key-sheet*))
+         (handle-event *unused-key-sheet* event))
+        (t
+         (call-next-method))))
 
 (defmethod handle-event ((sheet text-editing-gadget) (event pointer-event))
   (if (handle-input-editor-event sheet event)

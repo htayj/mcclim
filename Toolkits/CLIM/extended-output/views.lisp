@@ -43,6 +43,14 @@
   (declare (notinline make-instance))
   (make-instance class))
 
+(defun ensure-view (view)
+  "VIEW, which can also be the name of a class or a list of one and its options."
+  (typecase view
+    (null view)
+    (symbol (make-instance view))
+    (cons (apply #'make-instance view))
+    (otherwise view)))
+
 (defparameter +textual-view+ (make-default-view 'textual-view))
 
 (defparameter +textual-menu-view+ (make-default-view 'textual-menu-view))

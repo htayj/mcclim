@@ -349,6 +349,9 @@
         (stream (slot-value stream 'stream)))
     (setf (stream-cursor-position stream) (values x y))))
 
+(def-stream-method stream-set-cursor-position
+    ((stream standard-encapsulating-stream) x y))
+
 (def-stream-method stream-increment-cursor-position
     ((stream standard-encapsulating-stream) dx dy))
 

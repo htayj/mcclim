@@ -424,3 +424,24 @@
     (:suite :mcclim.properties.redisplay :function climi::few-rectangles)
   (lambda (places)
     (subseq places 0 (min 8 (length places)))))
+
+(define-planted-defect redisplay.a-gadget-is-like-a-line-break
+    (:suite :mcclim.properties.redisplay :function climi::one-gadget-p)
+  (constantly nil))
+
+(define-planted-defect redisplay.a-cursor-set-beside-a-gadget-is-not-seen
+    (:suite :mcclim.properties.redisplay :function climi::one-gadget-p)
+  (lambda (record)
+    (and (climi::shown-gadget-record (climi::sub-record record)) t)))
+
+(define-planted-defect redisplay.the-last-line-of-a-high-border-stays
+    (:suite :mcclim.properties.redisplay :function climi::ends-on-same-line-p)
+  (constantly t))
+
+(define-planted-defect redisplay.a-high-gadget-is-like-a-line-break
+    (:suite :mcclim.properties.redisplay :function climi::one-gadget-p)
+  (lambda (record)
+    (and (call-original record)
+         (<= (- (bounding-rectangle-min-y (climi::sub-record record))
+                (nth-value 1 (output-record-start-cursor-position record)))
+             (second (climi::output-record-start-line record))))))
