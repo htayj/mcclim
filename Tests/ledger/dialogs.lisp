@@ -567,7 +567,9 @@ its place when it is displayed again by itself. The fields directly in the dialo
     (dolist (table-p '(nil t))
       (dolist (alignment '(nil t))
         (with-ledger-frame (frame 'ledger-dialog-table-frame)
-          (let ((checked-p nil))
+          (let ((checked-p nil)
+                ;; It writes a dot for each check, here into the pane of the dialog.
+                (fiveam:*test-dribble* (make-broadcast-stream)))
             (call-in-dialog
              (lambda (dialog)
                (climi::accept-values-resynchronize dialog)

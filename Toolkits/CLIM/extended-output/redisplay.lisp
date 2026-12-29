@@ -469,6 +469,14 @@ edge. Nothing in it starts at the margin, so it can move as a whole."
         (and (<= (abs (- left (output-record-start-cursor-position record))) 1)
              (<= (abs (- right (output-record-end-cursor-position record))) 1))))))
 
+(defun ends-on-same-line-p (record stream)
+  "Whether the last line of RECORD, which shows one gadget, is as high as it would be now. Behind a
+high border it depends on the text before the border."
+  (let ((size (fifth (output-record-end-line record))))
+    (or (zerop size)
+        (not (line-break-p record))
+        (<= (abs (- size (height-of-last-line (sub-record record) stream))) 1/100))))
+
 (defun gadget-at-cursor-p (record)
   "Whether the body of RECORD put a gadget at the cursor, and not on the baseline of the line."
   (when-let ((shown (and (one-gadget-p record)
@@ -484,7 +492,7 @@ break or a tab. Its other lines start at the margin and its tabs count from ther
 not move as a whole."
   (and (< 1/100 (abs (- (stream-cursor-position stream)
                         (output-record-start-cursor-position record))))
-       (not (one-gadget-p record))
+       (not (and (one-gadget-p record) (ends-on-same-line-p record stream)))
        (or (line-break-p record)
            (text-with-tab-p record))))
 

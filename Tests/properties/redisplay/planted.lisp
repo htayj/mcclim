@@ -406,6 +406,10 @@
   (lambda (record)
     (climi::shown-gadget-record (climi::sub-record record))))
 
+(define-planted-defect redisplay.the-last-line-of-a-high-border-stays
+    (:suite :mcclim.properties.redisplay :function climi::ends-on-same-line-p)
+  (constantly t))
+
 (define-planted-defect redisplay.a-high-gadget-is-like-a-line-break
     (:suite :mcclim.properties.redisplay :function climi::one-gadget-p)
   (lambda (record)
