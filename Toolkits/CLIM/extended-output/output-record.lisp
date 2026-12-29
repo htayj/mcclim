@@ -2604,9 +2604,6 @@ shape that covers it in part if the center of the pixel is in the clipping regio
   (multiple-value-bind (bx by) (output-record-offset record)
     (values by bx)))
 
-(defun output-record-offset-x (record)
-  (nth-value 0 (output-record-offset record)))
-
 (defun output-record-offset-y (record)
   (nth-value 1 (output-record-offset record)))
 

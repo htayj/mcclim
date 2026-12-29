@@ -932,13 +932,6 @@ at once."
                 (handle-real-gesture)
                 (handle-scan-gesture))))))
 
-(defun scan-next-item (stream)
-  (let ((scan (find-cursor stream :scan))
-        (edit (find-cursor stream :edit)))
-    (if (cursor<= edit scan)
-        nil
-        (smooth-forward-item scan))))
-
 (defun scan-peek-item (stream)
   (let ((scan (find-cursor stream :scan))
         (edit (find-cursor stream :edit)))
