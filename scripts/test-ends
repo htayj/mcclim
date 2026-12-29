@@ -9,7 +9,7 @@ Checks that scripts/test, scripts/properties and scripts/parity-genera fail when
 tested code leaves the Lisp in the middle of a run with exit status 0: by the outermost
 ABORT restart, or by an exit. The scripts run on systems without content.
 Checks that scripts/properties fails when its system replaces a definition of the library.
-Checks that both test builds notice when two files define the same fixture.
+Checks that both test builds notice when the same fixture is defined twice.
 Checks also that scripts/gui-replay-all names the cases that are not for a backend, and
 fails for a backend that does not exist, and that its shares together run every case once.
 USAGE
@@ -99,7 +99,7 @@ cat > "$tree/stand-in.lisp" <<'LISP'
 (defun fiveam::run! (test)
   (declare (ignore test))
   (leave "FIVEAM"))
-(defmacro fiveam::test (name &body body) `(list ',name ,@body))
+(defmacro fiveam::def-test (name &body body) `(list ',name ,@body))
 LISP
 
 checks=0 failures=0
@@ -170,7 +170,7 @@ cat >> "$tree/stand-in.lisp" <<'LISP'
 (defmethod operation ((x integer) y) (+ x y))
 (defclass frame () ())
 (defun command () 1)
-(fiveam::test a-test 1)
+(fiveam::def-test a-test 1)
 LISP
 cat > "$tree/replacement.lisp" <<'LISP'
 (in-package "STAND-IN")
@@ -190,10 +190,15 @@ cat >> "$tree/replacement.lisp" <<'LISP'
            (define-command (name) `(defun ,name () 2)))
   (define-frame frame)
   (define-command command))
-(fiveam::test a-test 2)
+(fiveam::def-test a-test 2)
+(fiveam::def-test twice-in-one-file 1)
+(fiveam::def-test twice-in-one-file 2)
 LISP
+twice=$(grep -n -m 1 twice-in-one-file "$tree/replacement.lisp" | cut -d: -f1)
 for script in properties test; do
-  expect nowhere "test definitions clash" 1 'Definitions in more than one test file: 8' "$script"
+  expect nowhere "test definitions clash" 1 'Test definitions made twice: 9' "$script"
+  expect nowhere "the lines of a test that one file has twice" 1 \
+    "TWICE-IN-ONE-FILE (test): replacement.lisp:$twice, replacement.lisp:$((twice + 1))" "$script"
 done
 
 expect nowhere - 0 "" parity-genera
