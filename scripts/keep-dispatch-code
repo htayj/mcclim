@@ -9,7 +9,8 @@ Opens windows in a fresh Lisp for each backend and writes the list of the dispat
 SBCL compiled for them: Auxiliary/kept-dispatch.lisp and Backends/SDL2/kept-dispatch.lisp.
 SBCL generates that code while it compiles these files.
 
-  --check  write nothing, and fail if a fifth of the code is not in the lists
+  --check  write nothing, and fail if a fifth of the code is not in the lists, or if a method
+           that a program adds does not run
 
 A list that lacks something costs time, nothing else.
 USAGE
@@ -33,11 +34,15 @@ use_build_directory "$build_cache/$(printf %s "$MCCLIM_ROOT" | sha256sum | cut -
 export MCCLIM_KEEP_CHECK=$check
 
 failed=
-for backend in "${backends[@]}"; do
-  export MCCLIM_KEEP_BACKEND=$backend
+run_lisp() {
   run_to_end flock "${ASDF_OUTPUT_TRANSLATIONS#*:}.lock" \
     xvfb-run -a -s '-r -noreset -nolisten tcp -screen 0 1280x900x24' \
-    sbcl --noinform --no-sysinit --no-userinit --non-interactive \
-    --load "$MCCLIM_ROOT/scripts/keep-dispatch-code.lisp" || failed=1
+    sbcl --noinform --no-sysinit --no-userinit --non-interactive "$@" || failed=1
+}
+
+for backend in "${backends[@]}"; do
+  export MCCLIM_KEEP_BACKEND=$backend
+  run_lisp --load "$MCCLIM_ROOT/scripts/keep-dispatch-code.lisp"
+  [ -z "$check" ] || run_lisp --load "$MCCLIM_ROOT/scripts/check-kept-dispatch.lisp"
 done
 [ -z "$failed" ]
