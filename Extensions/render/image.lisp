@@ -118,11 +118,11 @@
 (defun fill-strips (clip)
   "Disjoint rectangles that select the same pixels as testing CLIP at each pixel."
   (when (typep clip 'standard-rectangle-set)
-    ;; A rectangle tests the exact center, a set a point just beyond it.
+    ;; A rectangle tests the exact center, a set a point just before it.
     ;; Keep the general test if an edge lies between those two points.
     (flet ((same-pixels (edge)
              (let ((fraction (mod edge 1)))
-               (not (and (< 1/2 fraction) (<= fraction +pixel-center+))))))
+               (not (and (<= +pixel-center+ fraction) (< fraction 1/2))))))
       (when (every (lambda (band) (every #'same-pixels band))
                    (climi::standard-rectangle-set-bands clip))
         (region-set-regions clip)))))

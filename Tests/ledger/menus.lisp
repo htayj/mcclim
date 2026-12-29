@@ -32,6 +32,85 @@
        'ledger-menu-table :associated-window (frame-top-level-sheet frame))
       (is (eq 'ledger-menu-table (getf *menu-arguments* :unique-id))))))
 
+(define-command-table ledger-deep-menu-table
+  :menu (("Deep" :command (com-ledger-deep 3))))
+
+(define-command-table ledger-inherited-menu-table
+  :menu (("Inherited" :command com-ledger-inherited)))
+
+(define-command com-ledger-two-arguments ((first 'integer) (second 'integer))
+  (list first second))
+
+(defun make-ledger-command (gesture numeric-argument)
+  (list 'com-ledger-made gesture numeric-argument))
+
+(define-command-table ledger-mixed-menu-table
+  :inherit-from (ledger-inherited-menu-table)
+  :inherit-menu t
+  :menu (("Below" :menu ledger-deep-menu-table)
+         ("Plain" :command com-ledger-plain :documentation "Quite plain")
+         (nil :divider nil)
+         ("More" :divider nil)
+         ("Made" :function make-ledger-command)
+         ("Two" :command com-ledger-two-arguments)
+         ("Last" :command (com-ledger-last 1) :text-style (:fix :bold :large))))
+
+(defun choose-from-command-table (table frame &rest names)
+  "The values that the menu gives when NAMES are chosen one after another, and all items shown."
+  (let ((shown '()))
+    (sb-int:encapsulate 'menu-choose 'ledger
+                        (lambda (function items &rest options)
+                          (declare (ignore function options))
+                          (push items shown)
+                          (let ((item (find (pop names) items :key #'first :test #'equal)))
+                            (values (getf (rest item) :value) item :gesture))))
+    (unwind-protect
+         (values (menu-choose-command-from-command-table
+                  table :associated-window (frame-top-level-sheet frame))
+                 (reverse shown))
+      (sb-int:unencapsulate 'menu-choose 'ledger))))
+
+(test ledger.menu-choose-command-from-command-table.commands
+  "The answer is a command, from a menu in the order of the table."
+  (with-ledger-frame (frame 'ledger-command-frame)
+    (flet ((choose (&rest names)
+             (apply #'choose-from-command-table 'ledger-mixed-menu-table frame names)))
+      (is (equal '(com-ledger-plain) (choose "Plain")))
+      (is (equal '(com-ledger-last 1) (choose "Last")))
+      (is (equal '(com-ledger-made :gesture nil) (choose "Made")))
+      (is (equal `(com-ledger-two-arguments ,*unsupplied-argument-marker*
+                                            ,*unsupplied-argument-marker*)
+                 (choose "Two")))
+      (is (equal '(com-ledger-inherited) (choose "Inherited")))
+      (is (null (choose "none")))
+      (is (null (choose "Below" "none")))
+      (multiple-value-bind (command shown) (choose "Below" "Deep")
+        (is (equal '(com-ledger-deep 3) command))
+        (destructuring-bind (items below) shown
+          (is (equal '("Below" "Plain" nil "More" "Made" "Two" "Last" "Inherited")
+                     (mapcar #'first items)))
+          (is (equal '(:item :item :divider :label :item :item :item :item)
+                     (mapcar (lambda (item) (getf (rest item) :type)) items)))
+          (is (equal "Quite plain" (getf (rest (second items)) :documentation)))
+          (is (equal '(:fix :bold :large) (getf (rest (seventh items)) :style)))
+          (is (every (lambda (item) (getf (rest item) :active)) items))
+          (is (equal '("Deep") (mapcar #'first below))))))))
+
+(test ledger.menu-choose-command-from-command-table.disabled
+  "A command that the frame does not allow now is shown and cannot be chosen."
+  (with-ledger-frame (frame 'ledger-command-frame)
+    (setf (frame-command-table frame) (find-command-table 'ledger-mixed-menu-table))
+    (add-command-to-command-table 'com-ledger-plain 'ledger-mixed-menu-table :errorp nil)
+    (flet ((inactive ()
+             (loop for (name . options)
+                     in (first (nth-value 1 (choose-from-command-table
+                                             'ledger-mixed-menu-table frame "none")))
+                   unless (getf options :active)
+                     collect name)))
+      (is (equal '() (inactive)))
+      (setf (command-enabled 'com-ledger-plain frame) nil)
+      (is (equal '("Plain") (inactive))))))
+
 (test ledger.draw-standard-menu
   "The items are a sequence, and the presentation of the default item is returned."
   (with-ledger-frame (frame 'ledger-command-frame)
