@@ -711,6 +711,11 @@ All are in `CLIM` unless a package is named.
 - **`:output-record` of a stream pane** takes the name of a class, or a class, as in the specification.
   A finished output history works as well. Its stream is set by the pane; the first `window-clear` was
   an error. (S, F)
+- **The prompt of `accept-values-command-button` can be a form that draws the button,** as in the
+  specification. It runs when the button is drawn, with the stream variable bound to the stream of the
+  button, not while the body runs. It was evaluated at once, and its value had to be a string or a
+  function; a form that returns one of these and draws nothing works as before. (S, F)
+- **A dialog within a pane whose first display fails** leaves no gadgets on the pane.
 - **An option pane without `:items`** can be laid out. It was an error. (F)
 - **`:label` of an option pane** is taken and is its `gadget-label`. It is not shown. (G, F)
 - **A graft makes pixmaps and menus:** `with-output-to-pixmap`, `allocate-pixmap` and

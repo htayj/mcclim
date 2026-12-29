@@ -703,9 +703,41 @@ now, nor does its layout. What is asked of the dialog of that one is done after 
                        (av-command-button-action button)
                        (av-command-button-resynchronize button))))
 
+(defun call-with-button-prompt (function stream)
+  "Call FUNCTION, the form of a prompt, to draw a button on STREAM. If it draws nothing, a string or
+a function that it returns is the prompt."
+  (flet ((write-value (value)
+           (typecase value
+             (string (write-string value stream))
+             (function (funcall value stream))))
+         (place ()
+           (multiple-value-list (stream-cursor-position stream))))
+    (if (extended-output-stream-p stream)
+        (let* ((start (place))
+               (value (funcall function stream)))
+          (when (equal start (place))
+            (write-value value)))
+        (let* ((value nil)
+               (text (with-output-to-string (text-stream)
+                       (setf value (funcall function text-stream)))))
+          (write-value (if (emptyp text) value text))))))
+
+(defun default-button-identifier (stream prompt)
+  "The text of PROMPT, which is the same in each pass, unless another button has it or PROMPT
+draws something else."
+  (if (stringp prompt)
+      prompt
+      (let ((text (handler-case (with-output-to-string (text-stream)
+                                  (funcall prompt text-stream))
+                    (error () ""))))
+        (if (or (emptyp text) (find-av-button text stream))
+            prompt
+            text))))
+
 (defmethod invoke-accept-values-command-button
     ((stream accept-values-mixin) continuation view prompt
-     &key (documentation prompt) (query-identifier prompt)
+     &key (documentation prompt)
+          (query-identifier (default-button-identifier stream prompt))
           (cache-value t) (cache-test #'eql) resynchronize)
   (let ((pval (if (functionp prompt)
                   prompt
@@ -734,11 +766,19 @@ now, nor does its layout. What is asked of the dialog of that one is done after 
                    resynchronize))
   (with-stream-designator (stream '*standard-input*)
     (with-keywords-removed (args (:view))
-      (with-gensyms (cont)
-        `(flet ((,cont () ,@body))
+      (with-gensyms (cont draw-prompt)
+        `(flet ((,cont () ,@body)
+                ,@(unless (stringp prompt)
+                    `((,draw-prompt (,stream)
+                        (call-with-button-prompt (lambda (,stream)
+                                                   (declare (ignorable ,stream))
+                                                   ,prompt)
+                                                 ,stream)))))
            (invoke-accept-values-command-button ,stream (function ,cont)
                                                 ,(if viewp
                                                      view
                                                      `(stream-default-view ,stream))
-                                                ,prompt
+                                                ,(if (stringp prompt)
+                                                     prompt
+                                                     `(function ,draw-prompt))
                                                 ,@args))))))
