@@ -243,3 +243,7 @@ A second border around INNER is left out."
   repaint.border-leaves-the-ground :raising)
 (define-regression repaint.border-leaves-the-ground.lowering
   repaint.border-leaves-the-ground :lowering)
+
+(define-planted-defect repaint.ground-takes-the-color-of-the-border
+    (:suite :mcclim.properties.repaint :function climi::surrounding-background)
+  #'pane-background)
