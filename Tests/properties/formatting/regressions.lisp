@@ -606,3 +606,18 @@
 
 (define-regression formatting.table.parts-stay-in-order.items
   formatting.table.parts-stay-in-order :items (:nothing :border :nothing :outline :nothing) 1)
+
+(define-regression formatting.table.parts-stay-in-order.rows-off-the-line
+  formatting.table.parts-stay-in-order :rows (:border :border-off-the-line :presentation :border) 1)
+
+(define-regression formatting.table.parts-stay-in-order.columns-off-the-line
+  formatting.table.parts-stay-in-order :columns (:border :border-off-the-line :presentation :border) 1)
+
+(define-regression formatting.table.parts-stay-in-order.cells-off-the-line
+  formatting.table.parts-stay-in-order :cells (:border :border-off-the-line :presentation :border) 1)
+
+(define-regression formatting.table.parts-stay-in-order.column-cells-off-the-line
+  formatting.table.parts-stay-in-order :column-cells (:border :border-off-the-line :presentation :border) 1)
+
+(define-regression formatting.table.parts-stay-in-order.items-off-the-line
+  formatting.table.parts-stay-in-order :items (:border :border-off-the-line :presentation :border) 1)

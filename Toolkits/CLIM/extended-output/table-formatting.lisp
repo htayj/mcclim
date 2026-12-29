@@ -214,6 +214,7 @@ which RECORD is a part of. The corner lies at whole pixels, so the height is tha
   (if (null move-cursor)
       (cond
         ((stream-recording-p stream)
+         (stream-close-text-output-record stream)
          (stream-add-output-record stream record))
         ((stream-drawing-p stream)
          ;; See #1423. --jd 2025-02-07
