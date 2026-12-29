@@ -1550,9 +1550,20 @@ away and back to the reported place moved it by 1 and 20 pixels each time under 
 inside, but took the place for the whole window when it showed a hidden one again.
 
 Now the place of a window that has appeared is that of its inside, on both, for reading, moving and showing
-again. On CLX the hint `win-gravity` says so to the window manager. It is set only when the window has
-appeared, as a window manager reads the hints late and could place a new frame by it. SDL2 remembers the
-margins when it hides a window and takes them off when it shows it again.
+again. The hint `win-gravity` says so to the window manager. It is set only when the window has appeared, as a
+window manager reads the hints late and could place a new frame by it.
+
+Openbox keeps the place that it knows when the gravity changes, but reads it by the new gravity. A first new
+size, or a first move to the reported place, then moved the window. So both ports also send the place once
+with its gravity, in the message `_NET_MOVERESIZE_WINDOW`, which moves nothing.
+
+SDL takes the margins off each place that it is asked for. I3 places the inside, so there the window came 2
+and 22 pixels too far to the left and the top with each move. The SDL2 port now asks X itself.
+
+A window that is hidden is new to a window manager when it is shown again. The SDL2 port notes the place and
+the margins when it hides a window, and shows it with the place of the whole window. A window that nobody had
+moved reported the place 0 0 while it was hidden. The CLX port keeps the place in the hints up to date, where
+i3 looks for it.
 
 The place of a new frame is still that of the whole window, which keeps the title on the screen.
 `position-sheet-carefully` leaves room for the title and the left border.
