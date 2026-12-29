@@ -357,6 +357,20 @@
                               present-p (lambda (item)
                                           (map 'list #'gadget-id item))))))
 
+(defun choice-name-key (stream view choices name-key printer)
+  "NAME-KEY, or a function to a record of what the PRINTER of the program draws for a choice. The
+records are made at once, as the gadget asks for them when no dialog is displayed."
+  (if (member printer (list 'write-token #'write-token))
+      name-key
+      (let ((labels (make-hash-table))
+            (text-style (getf (view-gadget-initargs view) :text-style)))
+        (map nil (lambda (choice)
+                   (setf (gethash choice labels)
+                         (choice-label stream (funcall name-key choice) printer text-style)))
+             choices)
+        (lambda (choice)
+          (or (gethash choice labels) (funcall name-key choice))))))
+
 (define-dialog-accept-methods (completion option-pane-view)
   (flet ((generate-callback (query)
            (lambda (pane item)
@@ -366,7 +380,7 @@
      :mode :exclusive
      :test test
      :value default
-     :name-key name-key
+     :name-key (choice-name-key stream view sequence name-key printer)
      :value-key value-key
      :items sequence
      :value-changed-callback (generate-callback present-p))))
@@ -376,7 +390,7 @@
    :mode :exclusive
    :test test
    :value default
-   :name-key name-key
+   :name-key (choice-name-key stream view sequence name-key printer)
    :value-key value-key
    :items sequence
    :value-changed-callback (%standard-value-changed-callback present-p)))
@@ -386,7 +400,7 @@
    :mode :nonexclusive
    :test test
    :value default
-   :name-key name-key
+   :name-key (choice-name-key stream view sequence name-key printer)
    :value-key value-key
    :items sequence
    :value-changed-callback (%standard-value-changed-callback present-p)))

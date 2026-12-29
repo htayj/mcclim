@@ -679,6 +679,24 @@ cursor and its selection. It was never taken off its pane, which would take the 
         (is (member +dark-green+ open) "~S" open)
         (is (not (member +dark-green+ closed)) "~S" closed)))))
 
+(test ledger.accepting-values.dialog-ends-in-a-field
+  "A dialog that ends while its field is open leaves nothing, also when its pane reads on."
+  (with-ledger-frame (frame 'ledger-dialog-table-frame)
+    (let ((pane (find-pane-named frame 'pane)) (query nil))
+      (call-in-dialog
+       (lambda (dialog)
+         (setf query (climi::find-av-query "Number" dialog))
+         (queue-event pane (make-instance 'climi::lambda-event
+                                          :sheet pane
+                                          :thunk (lambda () (invoke-restart 'climi::cancel))))
+         (climi::av-invoke-query query))
+       pane
+       (lambda (stream) (accept 'integer :stream stream :prompt "Number" :default 1)))
+      (is (not (null query)))
+      (is (not (null (event-listen pane))) "The field has not asked for its redisplay")
+      (handle-queued-events pane)
+      (is (zerop (output-record-count (stream-output-history pane)))))))
+
 (test ledger.text-gadget.gone-after-a-key
   "A text gadget may be gone after its callback."
   (dolist (class '(text-field text-editor))

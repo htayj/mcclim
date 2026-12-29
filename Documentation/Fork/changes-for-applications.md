@@ -960,7 +960,9 @@ All are in `CLIM` unless a package is named.
 - **Radio boxes and check boxes in a dialog show what the `:printer` of their type draws,** as in Franz,
   also a drawing. They showed the names. The printer draws in the foreground of the button. Their
   buttons also have the `:background`, `:foreground` and `:text-style` that you give the view; only
-  the space around them had these. Option panes and list panes still show the names. (F)
+  the space around them had these. (F) Option panes (F) and list panes (own) show the drawings too.
+- **An option pane shows a name that is no string as it is printed,** like a list pane. With
+  `:name-key identity` and numbers or symbols as choices, the layout and each repaint failed.
 - **A dialog can end with a default that is not of the type of its field,** as long as the user leaves it
   alone, like `accept` outside of a dialog. That includes `:default nil`, as in Franz. The label turned
   red and the dialog could only be cancelled. A program that needs a value checks for `nil`, or leaves
