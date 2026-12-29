@@ -690,40 +690,59 @@ that under the pointer after the pointer has left PLACE, its last place."
 
 ;;; Spec function
 ;;; FIXME write a decent implementation -- this is just to have it done. -- jd
+(defun menu-item-disabled-p (item frame)
+  "True if FRAME has the command of ITEM and does not allow it now."
+  (and (member (command-menu-item-type item) '(:command :function))
+       (let ((name (command-name (extract-menu-item-command item nil))))
+         (and (command-accessible-in-command-table-p name (frame-command-table frame))
+              (not (command-enabled name frame))))))
+
+(defun command-table-menu-choices (command-table frame)
+  "What MENU-CHOOSE shows for the menu of COMMAND-TABLE. A divider with a name is a heading."
+  (collect (choice)
+    (map-over-command-table-menu-items
+     (lambda (name keystroke item)
+       (declare (ignore keystroke))
+       (destructuring-bind (&key documentation text-style &allow-other-keys)
+           (command-menu-item-options item)
+         (let ((type (command-menu-item-type item)))
+           (choice (list* name
+                          :value item
+                          :type (cond ((not (eq type :divider)) :item)
+                                      (name :label)
+                                      (t :divider))
+                          :active (not (menu-item-disabled-p item frame))
+                          :documentation documentation
+                          (unless (eq text-style *default-text-style*)
+                            (list :style text-style)))))))
+     command-table)
+    (choice)))
+
 (defun menu-choose-command-from-command-table
     (command-table
      &key associated-window text-style (default-style text-style) label
           cache (unique-id command-table) (id-test #'eql)
           cache-value (cache-test #'eql))
-  (collect (tab cmd)
-    (map-over-command-table-menu-items
-     #'(lambda (item-name accelerator item)
-         (declare (ignore item-name accelerator))
-         (case (command-menu-item-type item)
-           (:menu    (tab item))
-           (:command (cmd item))))
-     command-table)
-    (let ((menu-args (list :associated-window associated-window
-                           :text-style default-style
-                           :label label
-                           :cache cache
-                           :id-test id-test
-                           :cache-value cache-value
-                           :cache-test cache-test)))
-      (flet ((printer (item &optional (stream *standard-output*))
-               (if (stringp item)
-                   (print-menu-item (list item :active nil) stream)
-                   (print-menu-item (command-menu-item-name item) stream))))
-        (let ((item
-                (apply #'menu-choose (append
-                                      (list* "Commands" (cmd))
-                                      (list* "SubMenus" (tab)))
-                       :printer #'printer
-                       :unique-id unique-id
-                       menu-args)))
-          (when (typep item '%menu-item)
-            (case (command-menu-item-type item)
-              (:menu (apply #'menu-choose-command-from-command-table
-                            (find-command-table (command-menu-item-value item))
-                            menu-args))
-              (:command (command-menu-item-value item)))))))))
+  (let ((menu-args (list :associated-window associated-window
+                         :text-style default-style
+                         :label label
+                         :cache cache
+                         :id-test id-test
+                         :cache-value cache-value
+                         :cache-test cache-test))
+        (frame (if associated-window
+                   (pane-frame associated-window)
+                   *application-frame*)))
+    (multiple-value-bind (item choice gesture)
+        (apply #'menu-choose (command-table-menu-choices command-table frame)
+               :unique-id unique-id
+               menu-args)
+      (declare (ignore choice))
+      (when item
+        (case (command-menu-item-type item)
+          (:menu (apply #'menu-choose-command-from-command-table
+                        (command-menu-item-value item)
+                        menu-args))
+          (:action (funcall (command-menu-item-value item) item nil)
+           nil)
+          (t (ensure-list (extract-menu-item-command item gesture))))))))
