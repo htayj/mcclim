@@ -358,3 +358,27 @@ a record that ends before that leaves pixels behind when it is erased."
           (redisplay record stream)
           (is (equal (list index) written))))
       (is (equalp #(1 0 3 1) counts)))))
+
+(define-application-frame history-frame ()
+  ((history :initarg :history :reader history-frame-history))
+  (:pane (make-pane 'application-pane :name 'pane
+                                      :output-record (history-frame-history *application-frame*))))
+
+(test ledger.output-record-of-a-pane
+  "The output record of a pane is given by its class or as an object, and gets the stream."
+  (dolist (history (list 'standard-sequence-output-history
+                         (find-class 'standard-tree-output-history)
+                         (make-instance 'standard-sequence-output-history)
+                         (make-instance 'standard-tree-output-history)))
+    (with-ledger-frame (frame 'history-frame :history history)
+      (let* ((pane (find-pane-named frame 'pane))
+             (record (stream-output-history pane)))
+        (cond ((symbolp history) (is (typep record history)))
+              ((typep history 'class) (is (eq history (class-of record))))
+              (t (is (eq history record))))
+        (is (eq pane (climi::output-history-stream record)))
+        (window-clear pane)
+        (draw-rectangle* pane 0 0 10 10)
+        (is (= 1 (output-record-count record)))
+        (window-clear pane)
+        (is (= 0 (output-record-count record)))))))

@@ -702,7 +702,9 @@ All are in `CLIM` unless a package is named.
   true for `raising`, `lowering` and `bordering`. Franz makes the pane inside larger instead.
 - **The face `(:bold :italic)` can also be written `(:italic :bold)`, `:bold-italic` or
   `(:bold-italic)`,** as on Genera. All give the same text style, and `text-style-components` always
-  returns `(:bold :italic)`. In PostScript and PDF the other three were roman.
+  returns `(:bold :italic)`. In PostScript and PDF the other three were roman. A program that puts
+  fonts of its own into `mcclim-truetype:*families/faces*` must use the key `(:bold :italic)`; an
+  entry under `(:italic :bold)` is no longer found.
 - **A text style without a font gets a warning in PostScript, PDF and SVG.** Its text is still drawn, in
   another font, and `text-style-mapping-exists-p` is false for it in PostScript and PDF. The CLX port
   for the fonts of the X server signals an error for an unknown face.
