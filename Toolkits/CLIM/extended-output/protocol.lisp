@@ -133,6 +133,7 @@ argument :TEXT-STYLE."))
   (:method (record x y)
     (setf (output-record-end-cursor-position record) (values x y))))
 
+(declfun scroll-bar/update-display (scroll-bar))
 (declfun convert-from-relative-to-absolute-coordinates (stream record))
 (declfun convert-from-absolute-to-relative-coordinates (stream record))
 (declfun convert-from-ancestor-to-descendant-coordinates (ancestor descendant))
