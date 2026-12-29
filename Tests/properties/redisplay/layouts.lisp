@@ -554,7 +554,7 @@ no place."
 (defproperty redisplay.gadget-in-a-kept-body
     ((content (gen-member :gadget :border :break-before :break-behind))
      (table-p (gen-member t nil))
-     (lines (list (tuple (gen-integer-in 0 9) (gen-member 10 10 24))
+     (lines (list (tuple (gen-integer-in 0 9) (gen-member 10 10 24 60))
                   :min-length 2 :max-length 4)))
     (:suite :mcclim.properties.redisplay)
   (classify content)

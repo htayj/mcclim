@@ -670,6 +670,14 @@
     redisplay.gadget-in-a-kept-body
   :gadget t ((0 10) (1 24)))
 
+(define-regression redisplay.gadget-in-a-kept-body.border-lower-than-the-text
+    redisplay.gadget-in-a-kept-body
+  :border t ((1 60) (2 60) (2 10)))
+
+(define-regression redisplay.gadget-in-a-kept-body.gadget-lower-than-the-text
+    redisplay.gadget-in-a-kept-body
+  :gadget t ((1 60) (2 60) (2 10)))
+
 (define-regression redisplay.a-gadget-is-no-line-break.small-break-before
     redisplay.a-gadget-is-no-line-break
   nil 0 40 (2 40) :before 4)
