@@ -280,6 +280,13 @@
                                                  (* 30 (1+ column)) (* 30 (1+ row)))))
                (leaf-rectangles root)))))
 
+(defun raster-extent (drawer)
+  "The edges of the record of what DRAWER draws on a raster image."
+  (let ((edges '()))
+    (with-raster-record (record stream) (funcall drawer stream)
+      (setf edges (multiple-value-list (bounding-rectangle* record))))
+    edges))
+
 (test ledger.extent-of-the-thinnest-line
   "The graphic redisplay benchmark of Franz draws lines of thickness 0. They are one pixel wide, and
 a record that ends before that leaves pixels behind when it is erased."
@@ -297,16 +304,14 @@ a record that ends before that leaves pixels behind when it is erased."
                                  (point ,(lambda (stream thickness)
                                            (draw-point* stream 30 30 :line-thickness thickness))))
         do (flet ((extent (thickness)
-                    (with-raster-record (record stream) (funcall function stream thickness)
-                      (multiple-value-list (bounding-rectangle* record)))))
+                    (raster-extent (lambda (stream) (funcall function stream thickness)))))
              (is (equalp (extent 1) (extent 0)) "~A" name)
              (is (equalp (extent 1) (extent 1/2)) "~A" name))))
 
 (test ledger.text-of-one-character
   "The tests of text in postscript-tests.lisp of Franz give DRAW-TEXT* a character."
   (flet ((extent (text &rest options)
-           (with-raster-record (record stream) (apply #'draw-text* stream text 50 50 options)
-             (multiple-value-list (bounding-rectangle* record)))))
+           (raster-extent (lambda (stream) (apply #'draw-text* stream text 50 50 options)))))
     (loop for options in '(() (:align-x :right :align-y :top) (:align-x :center :align-y :center))
           do (is (equal (extent "A") (extent #\A)))
              (is (equal (apply #'extent "A" options) (apply #'extent #\A options)))))
