@@ -118,3 +118,34 @@ display of Drei panes." :in drei-tests)
 
 (test keys-give-commands-their-arguments
   (is (equal '() (bindings-without-arguments))))
+
+;;; Tabs
+
+(defclass tabbed-view (drei::tabify-mixin view) ())
+
+(defun drei-width-with-tabs (string margin &rest view-options)
+  "The width of STRING at the start of a line in Drei, and the one that the stream gives it."
+  (climb:with-output-to-drawing-stream (stream :raster :pattern :width 400 :height 20)
+    (setf (climi::stream-text-margins stream) `(:left (:absolute ,margin))
+          (stream-default-view stream) (apply #'make-instance 'tabbed-view view-options))
+    (let ((style (make-text-style :sans-serif :roman :normal)))
+      (setf (medium-text-style stream) style)
+      (values (drei::calculate-stroke-width string (medium-merged-text-style stream)
+                                            stream margin)
+              (values (text-size stream string))
+              (values (text-size stream "0"))))))
+
+(test tabs-are-those-of-the-stream
+  (dolist (margin '(0 5))
+    (dolist (string (list (format nil "ab~Cc" #\Tab) (format nil "~C" #\Tab)
+                          (format nil "~C~Cii~CW" #\Tab #\Tab #\Tab)))
+      (multiple-value-bind (width expected) (drei-width-with-tabs string margin)
+        (is (< (abs (- width expected)) 1/100) "~S is ~A wide, not ~A" string width expected)))))
+
+(test a-view-can-have-other-tab-stops
+  (multiple-value-bind (width expected zero)
+      (drei-width-with-tabs (string #\Tab) 5 :tab-space-count 4)
+    (declare (ignore expected))
+    (is (< (abs (- width (* 4 zero))) 1/100)))
+  (is (= 30 (drei-width-with-tabs (string #\Tab) 5 :tab-stops '(30 70))))
+  (is (= 70 (drei-width-with-tabs (format nil "~C~C" #\Tab #\Tab) 5 :tab-stops '(30 70)))))

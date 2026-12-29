@@ -362,3 +362,15 @@
      stream (make-array 8 :element-type 'character :adjustable t :fill-pointer t
                           :initial-element #\Space)
      0 0 text-style ink)))
+
+(define-planted-defect formatting.lines-end-after-spaces-only
+    (:suite :mcclim.properties.formatting :function climi::stream-text-break)
+  (lambda (stream &rest arguments)
+    (climi::letf (((climi::line-break-strategy stream) '(#\Space)))
+      (apply #'call-original stream arguments))))
+
+(define-planted-defect formatting.a-tab-is-a-letter
+    (:suite :mcclim.properties.formatting
+     :method (stream-character-width (climi::standard-extended-output-stream t)))
+  (lambda (stream character &rest text-style)
+    (apply #'call-original stream (if (eql character #\Tab) #\M character) text-style)))

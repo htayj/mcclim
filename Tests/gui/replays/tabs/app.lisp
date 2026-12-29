@@ -12,12 +12,19 @@
   (gui-log:note "~A ~D OF ~D" label (round (- (cursor-position cursor) left))
                 (round (tabbed-width sheet))))
 
+(defun note-drei (pane)
+  (flet ((place (offset)
+           (values (drei:offset-to-screen-position pane (drei::view pane) offset))))
+    (gui-log:note "DREI ~D OF ~D" (round (- (place (length *tabbed*)) (place 0)))
+                  (round (tabbed-width pane)))))
+
 (defmethod handle-event :around ((pane tabbed-editor) (event key-press-event))
   (case (keyboard-event-key-name event)
     (:f2 (note-place "GADGET" pane (climi::edit-cursor pane) 0))
     (:f3 (gui-log:note "COPIED ~{~D~^ ~} END"
                        (map 'list #'char-code
                             (or (clime:request-selection pane :clipboard 'string) ""))))
+    (:f5 (note-drei (find-pane-named (pane-frame pane) 'drei)))
     (:f4 (execute-frame-command (pane-frame pane) '(com-edit-tabs)))
     (t (call-next-method))))
 
@@ -25,8 +32,9 @@
   (:menu-bar nil)
   (:pointer-documentation nil)
   (:panes (editor (make-pane 'tabbed-editor :ncolumns 40 :nlines 4 :value *tabbed*))
+          (drei (make-pane 'drei:drei-gadget-pane :value *tabbed*))
           (canvas :application :height 120 :scroll-bars nil))
-  (:layouts (default (vertically () editor canvas))))
+  (:layouts (default (vertically () editor (60 drei) canvas))))
 
 (define-tabs-command com-edit-tabs ()
   (let* ((canvas (find-pane-named *application-frame* 'canvas))
