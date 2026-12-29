@@ -188,6 +188,14 @@
     (when highlighted
       (alexandria:ensure-car (presentation-object highlighted)))))
 
+(defun whole-window-p (window)
+  "Whether the place and the size of WINDOW are whole numbers of pixels for the sheet too."
+  (let ((sheet (sheets-window-sheet window)))
+    (every (lambda (coordinate) (= coordinate (round coordinate)))
+           (multiple-value-list
+            (bounding-rectangle* (transform-region (sheet-transformation sheet)
+                                                   (sheet-region sheet)))))))
+
 (defun check-on-screen (window)
   (holds (and (<= 0 (sheets-window-x window)) (<= 0 (sheets-window-y window))
               (<= (+ (sheets-window-x window) (sheets-window-width window)) 1000)
@@ -991,6 +999,211 @@ highlighted and open, all of it on the screen, and every way out leaves no windo
 
 (define-regression robust.null.menu-keys-pass-inactive-items.up
   robust.null.menu-keys-pass-inactive-items (:leaf :off :divider :leaf) 1 :up)
+
+;;; Menus of a menu bar that are higher than the screen
+
+(defun button-shown-p (button)
+  "Whether the middle of BUTTON is in the part of its menu that shows."
+  (multiple-value-bind (top bottom) (climi::shown-menu-lines (climi::menu-scroll-pane-of button))
+    (multiple-value-bind (y1 y2) (climi::menu-line-edges button)
+      (< top (/ (+ y1 y2) 2) bottom))))
+
+(defun button-under-pointer (port rack)
+  "The button of RACK that shows where the pointer is, or NIL."
+  (let ((pointer (climi::port-pointer port)))
+    (find-if (lambda (button)
+               (multiple-value-bind (origin-x origin-y)
+                   (sheets-window-origin (sheet-mirror button))
+                 (region-contains-position-p
+                  (transform-region (sheet-native-transformation button) (sheet-region button))
+                  (- (sheets-pointer-x pointer) origin-x)
+                  (- (sheets-pointer-y pointer) origin-y))))
+             (remove-if-not #'button-shown-p (rack-buttons rack)))))
+
+(defun check-menu-arrows (pane)
+  "An arrow is there if and only if items are hidden somewhere."
+  (let ((hidden (or (climi::menu-items-hidden-p pane :up) (climi::menu-items-hidden-p pane :down))))
+    (holds (eq hidden (and (climi::menu-scroll-pane-arrows pane)
+                           (every #'sheet-enabled-p (climi::menu-scroll-pane-arrows pane)))))))
+
+(defun point-at-sheet (port sheet)
+  (let ((position (multiple-value-call #'window-position-at port sheet
+                    (bounding-rectangle-center* (sheet-region sheet)))))
+    (holds position)
+    (apply #'sheets-server-move-pointer port position)))
+
+(defun click-at-pointer (port)
+  (sheets-server-press port +pointer-left-button+)
+  (sheets-server-release port +pointer-left-button+))
+
+(defun call-with-long-bar-menu (function items top)
+  "Call FUNCTION with a port and a frame whose menu bar has ITEMS. It returns the script."
+  (robust-call-with-port
+   '(:robust-null)
+   (lambda (port)
+     (let ((frame (make-application-frame
+                   'bar-model-frame
+                   :frame-manager (find-frame-manager :port port)
+                   :menu-bar (bar-model-table items (constantly nil)) :left 0 :top top)))
+       (setf (sheets-port-script port) (funcall function port frame))
+       (catch 'sheets-script-exhausted
+         (run-frame-top-level frame))
+       (layout-disown frame)
+       (holds (null (sheets-port-live-windows port)))))))
+
+(defun paced-step (port function)
+  (list :paced (lambda ()
+                 (setf (robust-port-calls port) 0)
+                 (funcall function))))
+
+(defproperty robust.null.long-bar-menus-reach-every-item
+    ((count (gen-integer-in 1 120)) (index (gen-integer-in 0 119)) (below (gen-boolean))
+     (top (gen-integer-in 0 900)) (way (gen-member :wheel :arrow :keys)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  "A menu of a menu bar is on the screen, however long it is, and each of its items can be
+chosen. After the wheel the item under the pointer is highlighted."
+  (let* ((*bar-choices* '())
+         (index (mod index count))
+         (leaves (make-list count :initial-element :leaf))
+         (path (if below (list index 0 0) (list index 0)))
+         (clicked nil))
+    (call-with-long-bar-menu
+     (lambda (port frame)
+       (labels ((last-rack () (alexandria:lastcar (open-racks frame)))
+                (send (key)
+                  (robust-send-key port (sheet-mirror (frame-top-level-sheet frame)) key))
+                (again ()
+                  (push (paced-step port #'reach) (sheets-port-script port)))
+                (reach ()
+                  (let* ((rack (last-rack))
+                         (button (nth index (rack-buttons rack)))
+                         (pane (climi::menu-scroll-pane-of rack)))
+                    (mapc #'check-on-screen (open-menu-windows port))
+                    (holds (every #'whole-window-p (open-menu-windows port)))
+                    (check-menu-arrows pane)
+                    (cond ((eq way :keys)
+                           (cond ((eq button (highlighted-leaf frame))
+                                  (holds (button-shown-p button))
+                                  (setf clicked t)
+                                  (send :return))
+                                 (t
+                                  (send :down)
+                                  (again))))
+                          ((button-shown-p button)
+                           (setf clicked t)
+                           (point-at-sheet port button)
+                           (click-at-pointer port))
+                          ((eq way :arrow)
+                           (point-at-sheet port (second (climi::menu-scroll-pane-arrows pane)))
+                           (click-at-pointer port)
+                           (again))
+                          (t
+                           (unless (button-under-pointer port rack)
+                             (point-at-sheet port (find-if #'button-shown-p (rack-buttons rack))))
+                           (robust-send-scroll port +pointer-wheel-down+)
+                           (push (paced-step port
+                                             (lambda ()
+                                               (holds (eq (button-under-pointer port rack)
+                                                          (highlighted-leaf frame)))
+                                               (reach)))
+                                 (sheets-port-script port)))))))
+         (append (list (paced-step port (lambda ()
+                                          (move-to-bar-item port frame 0 0)
+                                          (click-at-pointer port))))
+                 (cond ((not below) '())
+                       ((eq way :keys)
+                        (list (paced-step port (lambda () (send :down)))
+                              (paced-step port (lambda () (send :right)))))
+                       (t
+                        (list (paced-step port (lambda () (move-to-bar-item port frame 1 0))))))
+                 (list (paced-step port #'reach)))))
+     (if below `((:branch ((:branch ,leaves)))) `((:branch ,leaves)))
+     top)
+    (holds clicked)
+    (holds (equal (list path) *bar-choices*))))
+
+(define-regression robust.null.long-bar-menus-reach-every-item.wheel
+  robust.null.long-bar-menus-reach-every-item 100 99 nil 0 :wheel)
+
+(define-regression robust.null.long-bar-menus-reach-every-item.arrow
+  robust.null.long-bar-menus-reach-every-item 100 99 nil 0 :arrow)
+
+(define-regression robust.null.long-bar-menus-reach-every-item.keys
+  robust.null.long-bar-menus-reach-every-item 100 99 nil 0 :keys)
+
+(define-regression robust.null.long-bar-menus-reach-every-item.wheel-below
+  robust.null.long-bar-menus-reach-every-item 100 99 t 500 :wheel)
+
+(define-regression robust.null.long-bar-menus-reach-every-item.keys-below
+  robust.null.long-bar-menus-reach-every-item 100 99 t 500 :keys)
+
+(defproperty robust.null.open-submenus-follow-their-item
+    ((place (gen-integer-in 0 20)) (clicks (gen-integer-in 1 40)) (key (gen-member :up :down)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  "A submenu is open only while its item shows, and a key after it closed is not lost in it."
+  (let ((*bar-choices* '())
+        (checked nil))
+    (call-with-long-bar-menu
+     (lambda (port frame)
+       (labels ((rack () (second (open-racks frame)))
+                (branch () (nth place (rack-buttons (rack))))
+                (arrow ()
+                  (second (climi::menu-scroll-pane-arrows (climi::menu-scroll-pane-of (rack)))))
+                (check ()
+                  (when (climi::gadget-armed-p (branch))
+                    (holds (button-shown-p (branch))))
+                  (holds (= (length (open-menu-windows port)) (1- (length (open-racks frame)))))
+                  (mapc #'check-on-screen (open-menu-windows port))))
+         (append (list (paced-step port (lambda ()
+                                          (move-to-bar-item port frame 0 0)
+                                          (click-at-pointer port)))
+                       (paced-step port (lambda () (move-to-bar-item port frame 1 place)))
+                       (paced-step port (lambda ()
+                                          (holds (climi::gadget-armed-p (branch)))
+                                          (move-to-bar-item port frame 2 0)))
+                       (paced-step port (lambda () (point-at-sheet port (arrow)))))
+                 (loop repeat clicks
+                       collect (paced-step port (lambda () (check) (click-at-pointer port))))
+                 (list (paced-step port (lambda ()
+                                          (check)
+                                          (robust-send-key
+                                           port (sheet-mirror (frame-top-level-sheet frame)) key)))
+                       (paced-step port (lambda ()
+                                          (let ((armed (alexandria:lastcar
+                                                        (armed-buttons
+                                                         (climi::frame-menu-bar-pane frame)))))
+                                            (holds armed)
+                                            (when (climi::menu-scroll-pane-of armed)
+                                              (holds (button-shown-p armed))))
+                                          (setf checked t)
+                                          (robust-send-key
+                                           port (sheet-mirror (frame-top-level-sheet frame))
+                                           :escape)))))))
+     `((:branch ,(loop for index below 100
+                       collect (if (= index place) '(:branch (:leaf :leaf)) :leaf))))
+     0)
+    (holds checked)))
+
+(define-regression robust.null.open-submenus-follow-their-item.gone
+  robust.null.open-submenus-follow-their-item 0 5 :down)
+
+(define-regression robust.null.open-submenus-follow-their-item.still-there
+  robust.null.open-submenus-follow-their-item 20 3 :up)
+
+(define-planted-defect robust.wheel-leaves-the-highlight
+    (:suite :mcclim.properties.robust :function climi::point-at-moved-items)
+  (lambda (pane)
+    (declare (ignore pane))))
+
+(define-planted-defect robust.keys-leave-the-shown-items
+    (:suite :mcclim.properties.robust :function climi::show-menu-button)
+  (lambda (button)
+    (declare (ignore button))))
+
+(define-planted-defect robust.submenu-stays-without-its-item
+    (:suite :mcclim.properties.robust :function climi::follow-open-submenus)
+  (lambda (rack)
+    (declare (ignore rack))))
 
 (define-planted-defect robust.keys-stop-at-inactive-items
     (:suite :mcclim.properties.robust :function climi::next-menu-button)
