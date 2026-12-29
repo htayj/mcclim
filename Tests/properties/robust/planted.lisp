@@ -126,10 +126,10 @@
     (:suite :mcclim.properties.robust :function climi::scroller-pane/vertical-drag-callback)
   (lambda (pane new-value)
     (call-original pane new-value)
-    (setf (gadget-value (climi::scroller-pane-vertical-scroll-bar pane)) new-value)))
+    (setf (slot-value (climi::scroller-pane-vertical-scroll-bar pane) 'climi::value) new-value)))
 
 (define-planted-defect robust.horizontal-thumb-keeps-the-exact-value
     (:suite :mcclim.properties.robust :function climi::scroller-pane/horizontal-drag-callback)
   (lambda (pane new-value)
     (call-original pane new-value)
-    (setf (gadget-value (climi::scroller-pane-horizontal-scroll-bar pane)) new-value)))
+    (setf (slot-value (climi::scroller-pane-horizontal-scroll-bar pane) 'climi::value) new-value)))

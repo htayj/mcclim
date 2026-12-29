@@ -434,6 +434,9 @@
   (declare (ignore new-value))
   (scroll-bar/update-display pane))
 
+(defmethod (setf gadget-value) :around (new-value (pane scroll-bar-pane) &key invoke-callback)
+  (call-next-method (scroll-bar-place pane new-value) pane :invoke-callback invoke-callback))
+
 (defmethod (setf gadget-value) :after (new-value (pane scroll-bar-pane) &key invoke-callback)
   (declare (ignore new-value invoke-callback))
   (scroll-bar/update-display pane))
