@@ -247,6 +247,10 @@
     geometry.printing.readable-objects-are-read-back
   (:rectangle-set (:rect 0 0 4 4) (:rect 2 2 6 6)) "CLIM-USER" 40)
 
+(define-regression geometry.printing.readable-objects-are-read-back.ellipse-in-a-union
+    geometry.printing.readable-objects-are-read-back
+  (:union (:line 0 0 0 0) (:ellipse 0 0 1 0 0 1/2 nil nil)) "CLIM-USER" 20)
+
 (define-regression geometry.printing.readable-objects-are-read-back.in-another-package
     geometry.printing.readable-objects-are-read-back
   (:point 1/2 3) "KEYWORD" 80)

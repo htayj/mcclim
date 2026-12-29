@@ -1040,7 +1040,7 @@ may bound no area, in which case the region need not hold it."
                         (1 (gen-rectangle :coordinate #'gen-float-coordinate))
                         (1 (gen-simple-polygon)) (1 (gen-polyline))
                         (2 (gen-geometry-near-rectangle-set))
-                        (1 (tuple :union (gen-line) (gen-ellipse :angles nil)))
+                        (1 (tuple :union (gen-line) (gen-ellipse :angles nil))) (1 (gen-ellipse))
                         (1 (gen-scaling))))
      (package (gen-member "CLIM-USER" "KEYWORD" "CL-USER")) (margin (gen-integer-in 20 100)))
     (:suite :mcclim.properties.geometry)
