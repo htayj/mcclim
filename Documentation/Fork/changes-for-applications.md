@@ -584,6 +584,7 @@ and raster images are for output.
 
 ## SDL2
 
+- `pointer-button-state` of an event has all held buttons, as on CLX. It had only one of them.
 - A character with Super or Hyper is a press and a release and no longer text, as with Control and Meta.
   Super+c in a text field does not type a c.
 - A release always follows its press, also when Alt or Control is released before the key.
