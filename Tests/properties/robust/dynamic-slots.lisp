@@ -56,11 +56,13 @@ For one of a process also the value that it finds there first.")
   (request nil) (reply nil)
   (asked (sb-thread:make-semaphore)) (answered (sb-thread:make-semaphore)))
 
+(defun dynamic-slots-answer (worker value)
+  (setf (dynamic-slots-worker-reply worker) value)
+  (sb-thread:signal-semaphore (dynamic-slots-worker-answered worker)))
+
 (defun dynamic-slots-serve (worker)
   "Perform requests until :UNBIND. A request to bind is served inside of the binding."
-  (flet ((answer (value)
-           (setf (dynamic-slots-worker-reply worker) value)
-           (sb-thread:signal-semaphore (dynamic-slots-worker-answered worker))))
+  (flet ((answer (value) (dynamic-slots-answer worker value)))
     (loop
       (sb-thread:wait-on-semaphore (dynamic-slots-worker-asked worker))
       (destructuring-bind (operation &optional object slot value)
@@ -153,7 +155,11 @@ For one of a process also the value that it finds there first.")
              (loop for worker in workers
                    collect (let ((worker worker))
                              (lambda ()
-                               (catch 'dynamic-slots-end (dynamic-slots-serve worker)))))))))
+                               (handler-bind ((error (lambda (condition)
+                                                       (dynamic-slots-answer
+                                                        worker (type-of condition)))))
+                                 (catch 'dynamic-slots-end
+                                   (dynamic-slots-serve worker))))))))))
 
 (defproperty threads.slots.each-process-has-its-bindings
     ((steps (list (gen-dynamic-slots-step) :min-length 1 :max-length 40)))
@@ -177,3 +183,29 @@ For one of a process also the value that it finds there first.")
   ((0 0 empty :boundp 0) (0 0 empty :read 0) (0 0 empty :write 1) (1 0 empty :read 0)
    (0 0 empty :with-slots 0) (0 0 empty :bind 2) (0 0 empty :makunbound 0) (0 0 empty :read 0)
    (0 :unbind) (0 0 empty :slot-value 0)))
+
+(define-regression threads.slots.each-process-has-its-bindings.bound-first-after-a-definition
+  threads.slots.each-process-has-its-bindings
+  ((:define-again) (2 0 shared :bind 0) (2 0 shared :read 0)))
+
+(define-regression threads.slots.each-process-has-its-bindings.own-bound-first-after-a-definition
+  threads.slots.each-process-has-its-bindings
+  ((:define-again) (0 0 own :bind 0)))
+
+(define-regression
+    threads.slots.each-process-has-its-bindings.subclass-bound-first-after-a-definition
+  threads.slots.each-process-has-its-bindings
+  ((:define-again) (0 2 plain :bind 0)))
+
+(define-planted-defect threads.binding-reads-an-old-layout
+    (:suite :mcclim.properties.threads :function clim-sys/dynamic-vars::slot-dvar*)
+  (lambda (object slot-name)
+    (clim-sys/dynamic-vars::slot-dvar
+     object (find slot-name (sb-mop:class-slots (class-of object))
+                  :key #'sb-mop:slot-definition-name))))
+
+(define-planted-defect threads.processes-share-a-binding
+    (:suite :mcclim.properties.threads :function clim-sys/dynamic-vars::find-tls-entry)
+  (lambda (process table)
+    (declare (ignore process))
+    (first (clim-sys/dynamic-vars::tls-table-entries table))))
