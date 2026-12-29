@@ -33,8 +33,8 @@
 
 (defun map-system-cursor (cursor-name)
   (autowrap:mask 'sdl2-cursor-flags
-                 (case cursor-name
-                   ((nil :default :arrow) :system-cursor-arrow)
+                 (ecase (known-pointer-cursor cursor-name)
+                   ((:default :arrow)     :system-cursor-arrow)
                    ((:prompt :i-beam)     :system-cursor-ibeam)
                    ((:button :hand)       :system-cursor-hand)
                    ((:busy :wait)         :system-cursor-wait)
@@ -45,9 +45,17 @@
                    ((:arrow-ns)           :system-cursor-sizens)
                    ((:grab)               :system-cursor-hand) ;not perfect
                    ((:help)               :system-cursor-hand) ;not perfect
-                   (otherwise
-                    (log:warn "Cursor name ~s is not recognized." cursor-name)
-                    :system-cursor-arrow))))
+                   ((:horizontal-scroll :horizontal-thumb :scroll-left :scroll-right)
+                    :system-cursor-sizewe)
+                   ((:vertical-scroll :vertical-thumb :scroll-up :scroll-down)
+                    :system-cursor-sizens)
+                   ((:lower-left :upper-right) :system-cursor-sizenesw)
+                   ((:lower-right :upper-left) :system-cursor-sizenwse)
+                   ;; Not perfect either.
+                   ((:vertical-pointer)   :system-cursor-arrow)
+                   ((:pencil)             :system-cursor-crosshair)
+                   ((:rotate)             :system-cursor-sizeall)
+                   ((:choose)             :system-cursor-hand))))
 
 ;; https://wiki.libsdl.org/SDL2/SDL_WindowFlags
 (autowrap:define-bitmask-from-enum

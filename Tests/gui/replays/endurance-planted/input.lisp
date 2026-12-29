@@ -1,0 +1,28 @@
+(in-package "GUI-DRIVER")
+(load (merge-pathnames "../../endurance/input.lisp" *load-truename*))
+
+(defparameter *planted-finds*
+  '(("error" "condition: " "not planned by the user")
+    ("hang" "hang: ")
+    ("picture" "picture: TROUBLES")
+    ("close" "does not close: TROUBLES")
+    ("log" "log: WARNING: planted")
+    ("thread" "growth: THREADS")
+    ("file" "growth: FILES")
+    ("window" "growth: WINDOW")
+    ("pixmap" "growth: PIXMAP")
+    ("frame" "growth: FRAMES")))
+
+(defun planted-script (defect)
+  (let ((use '((:open :troubles 0) (:press "TROUBLES" "Count" 0 1/2 1/2 1))))
+    (cond ((string= defect "picture") (append use '((:minute))))
+          ((search "growth" (second (assoc defect *planted-finds* :test #'string=)))
+           (loop repeat 5 append use collect '(:lap)))
+          (t (append use '((:lap)))))))
+
+(defun exercise ()
+  (let* ((defect (first *arguments*))
+         (finds (run-script (planted-script defect)))
+         (texts (rest (assoc defect *planted-finds* :test #'string=))))
+    (unless (some (lambda (find) (every (lambda (text) (search text find)) texts)) finds)
+      (error "The planted defect ~A was not found, only ~S" defect finds))))
