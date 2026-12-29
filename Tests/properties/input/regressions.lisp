@@ -500,3 +500,7 @@ b" 1)
 (define-regression input.editor.a-message-uses-the-width-beside-a-margin.forty
     input.editor.a-message-uses-the-width-beside-a-margin
   (5 2 3 2 8 4 7 9 6 2 5) 200 40)
+
+(define-regression input.completion.matchers-agree-with-their-models.empty
+    input.completion.matchers-agree-with-their-models
+  () () nil nil)

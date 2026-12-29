@@ -1686,7 +1686,8 @@ and right edge."
 ;;; The matchers are fast. Their models cut both texts into chunks and compare them.
 
 (defun completion-chunks (text)
-  (uiop:split-string text :separator '(#\Space #\-)))
+  (or (uiop:split-string text :separator '(#\Space #\-))
+      '("")))
 
 (defun model-prefix-p (chunk other)
   (let ((end (mismatch chunk other :test #'char-equal)))
