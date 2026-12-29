@@ -248,11 +248,13 @@ line draws can reach into the line above and the line below."
                     (* (cluffer:line-number cursor) (editor-line-height gadget)))))))
 
 (defun update-gadget (sheet)
-  (change-space-requirements sheet)
-  (place-edit-cursor sheet)
-  (repaint-changed-lines sheet)
-  (let ((edit (edit-cursor sheet)))
-    (scroll-extent* sheet edit)))
+  "Show what an event has changed in SHEET, unless a callback has taken it away."
+  (when (sheet-grafted-p sheet)
+    (change-space-requirements sheet)
+    (place-edit-cursor sheet)
+    (repaint-changed-lines sheet)
+    (let ((edit (edit-cursor sheet)))
+      (scroll-extent* sheet edit))))
 
 (defmethod note-input-editor-command-executed ((sheet text-editing-gadget) type)
   (case type

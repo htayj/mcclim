@@ -508,3 +508,143 @@ its place when it is displayed again by itself. The fields directly in the dialo
                     (notevery (lambda (places) (equal before places)) after))
                 "~S ~S: ~S became ~S" layout alignment before
                 (find before after :test-not #'equal))))))))
+
+(defparameter *kinds-of-gadgets*
+  '((:text-field string climi::text-field-view "Ada Lovelace" "Lisp")
+    (:text-editor string (climi::text-editor-view :nlines 3 :ncolumns 20) "Ada Lovelace" "Lisp")
+    (:slider (integer 0 10) climi::slider-view 3 7)
+    (:list-pane (completion ("Ada" "Lisp" "Cobol")) climi::list-pane-view "Ada" "Lisp")
+    (:list-pane-of-some (subset-completion ("Ada" "Lisp" "Cobol")) climi::list-pane-view
+     ("Ada") ("Lisp" "Cobol"))
+    (:option-pane (completion ("Ada" "Lisp" "Cobol")) climi::option-pane-view "Ada" "Lisp")
+    (:radio-box (completion ("Ada" "Lisp" "Cobol")) climi::radio-box-view "Ada" "Lisp")
+    (:check-box (subset-completion ("Ada" "Lisp" "Cobol")) climi::check-box-view
+     ("Ada") ("Lisp" "Cobol")))
+  "A name, a type, a view, a value to start with and another value.")
+
+(defun accept-kind (stream kind table-p)
+  "A field of KIND called Kept, in a table of the program with TABLE-P, below one called Other."
+  (destructuring-bind (type view value other-value) (rest kind)
+    (declare (ignore other-value))
+    (accept-name stream "Other")
+    (fresh-line stream)
+    (flet ((accept-kept ()
+             (accept type :stream stream :prompt "Kept" :view view :default value)))
+      (if table-p
+          (formatting-table (stream :x-spacing 28)
+            (formatting-row (stream)
+              (formatting-cell (stream) (write-string "Beside" stream))
+              (formatting-cell (stream) (accept-kept))))
+          (accept-kept)))
+    (fresh-line stream)))
+
+(defun press-in-gadget (gadget key-name character &optional (modifiers 0))
+  (handle-event gadget (make-instance 'key-press-event
+                                      :sheet gadget :key-name key-name
+                                      :key-character character :modifier-state modifiers)))
+
+(defun gadget-state (gadget)
+  "What the user has done to GADGET besides its value."
+  (when (typep gadget 'climi::text-editing-gadget)
+    (let ((cursor (climi::edit-cursor gadget)))
+      (list (cluffer:line-number (cluffer:line cursor))
+            (cluffer:cursor-position cursor)
+            (climi::gadget-current-selection gadget)))))
+
+(defun select-in-gadget (gadget)
+  "Select the second and the third letter of a text gadget."
+  (when (typep gadget 'climi::text-editing-gadget)
+    (press-in-gadget gadget :home nil +control-key+)
+    (press-in-gadget gadget :right nil)
+    (press-in-gadget gadget :space #\space +control-key+)
+    (press-in-gadget gadget :right nil)
+    (press-in-gadget gadget :right nil)))
+
+(defun check-kinds-of-gadgets (check)
+  "Call CHECK with the dialog, its gadget and the kind, and a text that says which."
+  (dolist (kind *kinds-of-gadgets*)
+    (dolist (table-p '(nil t))
+      (dolist (alignment '(nil t))
+        (with-ledger-frame (frame 'ledger-dialog-table-frame)
+          (let ((checked-p nil))
+            (call-in-dialog
+             (lambda (dialog)
+               (climi::accept-values-resynchronize dialog)
+               (funcall check dialog (climi::query-gadget (climi::find-av-query "Kept" dialog))
+                        kind (format nil "~S~:[~; in a table~]~:[~;, aligned~]"
+                                     (first kind) table-p alignment))
+               (setf checked-p t))
+             (find-pane-named frame 'pane)
+             (lambda (stream) (accept-kind stream kind table-p))
+             :align-prompts alignment)
+            (is-true checked-p)))))))
+
+(defun shown-gadget-place (dialog)
+  (first (gadget-places dialog '("Kept"))))
+
+(test ledger.accepting-values.gadget-kept-when-another-changes
+  "After a change of another field a gadget is the same object, in its place, with its value, its
+cursor, its selection and the keyboard."
+  (check-kinds-of-gadgets
+   (lambda (dialog gadget kind where)
+     (declare (ignore kind))
+     (select-in-gadget gadget)
+     (stream-set-input-focus gadget)
+     (let ((place (shown-gadget-place dialog))
+           (value (gadget-value gadget))
+           (state (gadget-state gadget)))
+       (when state
+         (is (equal '(0 3 "da") state) "~A: ~S" where state))
+       (dolist (name '("Lisp" "Ada"))
+         (climi::av-change-query (climi::find-av-query "Other" dialog) name)
+         (is (eq gadget (climi::query-gadget (climi::find-av-query "Kept" dialog)))
+             "~A was made again" where)
+         (is (sheet-grafted-p gadget) "~A is gone" where)
+         (is (equal place (shown-gadget-place dialog))
+             "~A moved from ~S to ~S" where place (shown-gadget-place dialog))
+         (is (equal value (gadget-value gadget)) "~A has another value" where)
+         (is (equal state (gadget-state gadget))
+             "~A: ~S became ~S" where state (gadget-state gadget))
+         (is (eq gadget (port-keyboard-input-focus (port gadget)))
+             "~A lost the keyboard" where))))))
+
+(test ledger.accepting-values.gadget-kept-when-it-changes
+  "A gadget that is used stays the same object at its place. Letters go in where the cursor is."
+  (check-kinds-of-gadgets
+   (lambda (dialog gadget kind where)
+     (let ((place (shown-gadget-place dialog))
+           (query (climi::find-av-query "Kept" dialog)))
+       (cond ((gadget-state gadget)
+              (press-in-gadget gadget :home nil +control-key+)
+              (press-in-gadget gadget :right nil)
+              (press-in-gadget gadget :x #\x)
+              (press-in-gadget gadget :y #\y)
+              (is (equal "Axyda Lovelace" (climi::query-value query))
+                  "~A: ~S" where (climi::query-value query))
+              (is (equal '(0 3 nil) (gadget-state gadget))
+                  "~A: ~S" where (gadget-state gadget)))
+             (t
+              (climi::av-change-query query (fifth kind))
+              (is (equal (fifth kind) (climi::query-value query)) "~A" where)))
+       (is (eq gadget (climi::query-gadget (climi::find-av-query "Kept" dialog)))
+           "~A was made again" where)
+       (is (sheet-grafted-p gadget) "~A is gone" where)
+       (is (equal place (shown-gadget-place dialog))
+           "~A moved from ~S to ~S" where place (shown-gadget-place dialog))))))
+
+(test ledger.text-gadget.gone-after-a-key
+  "A text gadget may be gone after its callback."
+  (dolist (class '(text-field text-editor))
+    (with-ledger-frame (frame 'ledger-dialog-table-frame)
+      (let* ((pane (find-pane-named frame 'pane))
+             (gadget (with-look-and-feel-realization ((frame-manager frame) frame)
+                       (make-pane class :value "ab"
+                                        :value-changed-callback
+                                        (lambda (gadget value)
+                                          (declare (ignore value))
+                                          (sheet-disown-child (sheet-parent gadget) gadget))))))
+        (with-output-as-gadget (pane) gadget)
+        (is (sheet-grafted-p gadget))
+        (press-in-gadget gadget :x #\x)
+        (is (not (sheet-grafted-p gadget)))
+        (is (equal "abx" (gadget-value gadget)))))))
