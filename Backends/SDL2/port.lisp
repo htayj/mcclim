@@ -32,7 +32,11 @@
    (command-characters
     :initform '()
     :accessor command-characters
-    :documentation "What SDL may send as text for the press before, which had a command modifier.")))
+    :documentation "What SDL may send as text for the press before, which had a command modifier.")
+   (composition-sheet
+    :initform nil
+    :accessor composition-sheet
+    :documentation "The sheet that was told of a text that the input method has not finished.")))
 
 (defmethod print-object ((port sdl2-port) stream)
   (print-unreadable-object (port stream :type t :identity t)

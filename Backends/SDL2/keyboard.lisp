@@ -47,7 +47,9 @@ modified key presses handled by SDL."
   (and (ime-enabled-p port)
        character
        (graphic-char-p character)
-       (not (logtest modifier-state *command-modifiers*))))
+       (not (logtest modifier-state *command-modifiers*))
+       (not (alx:when-let ((sheet (climi::keyboard-input-target port)))
+              (sheet-wants-key-events-p sheet)))))
 
 (defun key-deferred-p (port class scancode key-code character modifier-state repeatp)
   (let ((deferred (defer-to-text-input-p port character modifier-state))
@@ -97,8 +99,14 @@ modified key presses handled by SDL."
                          :key-character character
                          :repeat-p repeatp))))))
 
+(defun held-press-p (scancode)
+  (when (member scancode *held-presses*)
+    (setf *held-presses* (remove scancode *held-presses* :count 1))
+    t))
+
 (define-sdl2-handler (ev :keydown) (window-id keysym repeat)
-  (process-keyboard-event window-id keysym 'key-press-event (plusp repeat)))
+  (let ((held-p (held-press-p (plus-c:c-ref keysym sdl2-ffi:sdl-keysym :scancode))))
+    (process-keyboard-event window-id keysym 'key-press-event (or held-p (plusp repeat)))))
 
 (define-sdl2-handler (ev :keyup) (window-id keysym)
   (process-keyboard-event window-id keysym 'key-release-event))
@@ -130,6 +138,7 @@ modified key presses handled by SDL."
       (alx:when-let* ((focused-sheet (climi::keyboard-input-target port))
                       (string (cffi:foreign-string-to-lisp
                                (plus-c:c-ref ev sdl2-ffi:sdl-event :text :text plus-c:&))))
+        (setf (composition-sheet port) nil)
         (unless (text-of-command-p string (shiftf (command-characters port) '()))
           (distribute-event port
                             (make-instance 'window-ime-commit-event
@@ -144,6 +153,7 @@ modified key presses handled by SDL."
     (alx:when-let ((focused-sheet (climi::keyboard-input-target port)))
       (let ((string (cffi:foreign-string-to-lisp
                      (plus-c:c-ref ev sdl2-ffi:sdl-event :edit :text plus-c:&))))
+        (setf (composition-sheet port) (when (plusp (length string)) focused-sheet))
         (distribute-event port
                           (make-instance 'window-ime-preedit-event
                                          :sheet focused-sheet
@@ -179,18 +189,22 @@ modified key presses handled by SDL."
 (define-sdl2-request sdl2-set-text-input-rect (x y w h)
   (sdl2-ffi.functions:sdl-set-text-input-rect (sdl2:make-rect x y w h)))
 
-;;; CL-SDL2 doesn't seem to find this function mentioned in the SDL2
-;;; documentation as being available since its version 2.0.22 when tested on a
-;;; system with 2.30.8 -- CMM 2026-07-31
-;;; Likely due to out-of-date spec files -- CMM 2026-09-10
-#+(or)
-(define-sdl2-request sdl2-clear-composition ()
-  (sdl2-ffi.functions:sdl-clear-composition))
+;;; SDL_ClearComposition does nothing on X11. The input method starts anew when text input does.
+(define-sdl2-request sdl2-restart-text-input ()
+  (when (= 1 (sdl2-ffi.functions:sdl-is-text-input-active))
+    (sdl2-ffi.functions:sdl-stop-text-input)
+    (sdl2-ffi.functions:sdl-start-text-input)))
+
+(defmethod port-discard-composition ((port sdl2-port))
+  (sdl2-restart-text-input)
+  (alx:when-let ((sheet (shiftf (composition-sheet port) nil)))
+    (distribute-event port (make-instance 'window-ime-preedit-event :sheet sheet))))
 
 (defmethod set-mirror-ime :after ((port sdl2-port) sheet enabled-p)
   (declare (ignore sheet enabled-p))
-  (when (ime-enabled-p port)
-    (sdl2-start-text-input)))
+  (if (ime-enabled-p port)
+      (sdl2-start-text-input)
+      (port-discard-composition port)))
 
 (defmethod set-mirror-ime-region :after ((port sdl2-port) sheet region)
   (declare (ignore port))

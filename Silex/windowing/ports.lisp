@@ -1064,6 +1064,20 @@ another grab, that one stays."
   (remhash sheet (port-cursors port)))
 
 ;;; IME
+(defgeneric sheet-wants-key-events-p (sheet)
+  (:documentation "Whether SHEET gets a press and a release also for a key that comes as text. The
+text follows its press. A sheet that takes its text from both gets each letter twice.")
+  (:method (sheet)
+    (declare (ignore sheet))
+    nil))
+
+(defgeneric port-discard-composition (port)
+  (:documentation "Give up the text that an input method has begun and not finished. The sheet that
+showed it gets an empty WINDOW-IME-PREEDIT-EVENT.")
+  (:method (port)
+    (declare (ignore port))
+    nil))
+
 (defgeneric set-mirror-ime (port sheet enabled-p)
   (:method (port sheet enabled-p)
     (setf (ime-enabled-p port) enabled-p)
