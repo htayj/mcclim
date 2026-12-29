@@ -186,6 +186,11 @@ and raster images are for output.
     writes pathnames with a delimiter in marks.
   - A quotation mark in such a word is written twice, and two are read as one. `present` of a string
     with `:acceptably` no longer writes backslashes. (own) Do: use `prin1` if Lisp has to read it.
+- **A choice with blanks is read from a string without quotation marks.** (G, own)
+  - Before: with the choices `red wine` and `water`, `red wine 3` was a `parse-error` in a command
+    from a string, and `red 3` gave `red wine`.
+  - Now: the longest choice counts, and each of its words may be abbreviated. `red 3` is an error, as
+    when it is typed. Do: write all the words of the choice.
 - **`accept` on a string stream stops at the end of the line** and leaves the newline or the delimiter
   in the stream. (G) Do: read that character before you read on with other functions.
 - **Types of what is presented without a type.** (G) Lists and vectors have the type `expression`, not
