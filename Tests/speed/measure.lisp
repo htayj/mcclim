@@ -14,7 +14,7 @@
 (defconstant +warm-up+ 2)
 
 (defstruct (action (:copier nil))
-  name function repetitions
+  name function repetitions only-by-name-p
   (warm-up +warm-up+)
   ;; Those of limits.lisp only
   limit hourly saved)
@@ -28,7 +28,8 @@
 
 (defmacro define-action (name (&rest options &key (repetitions 10) &allow-other-keys)
                          &body body)
-  "BODY prepares what is needed and calls REPEAT, which measures its own body."
+  "BODY prepares what is needed and calls REPEAT, which measures its own body. With ONLY-BY-NAME-P
+the action is left out of a complete run and has no counts, for example because processes compete."
   `(add-action (make-action ,@options :name ,name :repetitions ,repetitions
                                       :function (lambda () ,@body))))
 
@@ -265,7 +266,7 @@ only those that are for it."
         (remove-if-not (lambda (action)
                          (member (action-name action) names :test #'string=))
                        actions)
-        actions)))
+        (remove-if #'action-only-by-name-p actions))))
 
 (defun chosen-backend ()
   (alexandria:make-keyword (string-upcase (uiop:getenv "MCCLIM_SPEED_BACKEND"))))
@@ -302,5 +303,5 @@ only those that are for it."
              (measure-memory stream))
             (t
              (install-counters)
-             (dolist (action (chosen-actions))
+             (dolist (action (remove-if #'action-only-by-name-p (chosen-actions)))
                (call-reporting-failure action stream #'count-action)))))))

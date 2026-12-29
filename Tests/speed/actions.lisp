@@ -222,6 +222,35 @@
         (format pane "~&another line, number ~D~%" index)
         (finish-output pane)))))
 
+;;; The processes flush the same pane after each line, so they compete for the flush.
+(defun write-in-processes (pane writers lines)
+  (let* ((frame *application-frame*)
+         (threads (loop repeat writers
+                        collect (sb-thread:make-thread
+                                 (lambda ()
+                                   (handler-case
+                                       (let ((*application-frame* frame))
+                                         (dotimes (index (floor lines writers) :done)
+                                           (format pane "line ~D of one of the writers~%" index)
+                                           (finish-output pane)))
+                                     (error (condition) condition)))))))
+    (dolist (thread threads)
+      (let ((result (sb-thread:join-thread thread)))
+        (unless (eq result :done) (error result))))))
+
+(defun measure-writers (writers)
+  (with-frame (frame 'speed-pane)
+    (let ((pane (find-pane-named frame 'output)))
+      (repeat ()
+        (window-clear pane)
+        (write-in-processes pane writers 240)))))
+
+(define-action "Flush 240 lines, one writer" (:repetitions 5 :only-by-name-p t)
+  (measure-writers 1))
+
+(define-action "Flush 240 lines, three writers" (:repetitions 5 :only-by-name-p t)
+  (measure-writers 3))
+
 (define-action "Show a table of 1000 rows" (:repetitions 2)
   (with-frame (frame 'speed-pane)
     (let ((pane (find-pane-named frame 'output)))
