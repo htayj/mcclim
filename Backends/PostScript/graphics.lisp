@@ -24,9 +24,6 @@
 (defun write-number (stream number)
   (format stream "~,3F " (coerce number 'single-float)))
 
-(defun write-angle (stream angle)
-  (write-number stream (* angle (/ 180 pi))))
-
 (defun write-coordinates (stream x y)
   (write-number stream x)
   (write-number stream y))

@@ -1330,6 +1330,104 @@ several pages long and shows its start."
        (holds (string= (input-editor-text editor) "ab"))
        (holds (= (stream-insertion-pointer editor) 1))))))
 
+;;; Messages below the input
+
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (define-presentation-type input-refused (lines)))
+
+(define-presentation-method accept ((type input-refused) stream (view textual-view) &key)
+  (read-token stream)
+  (simple-parse-error "~{~A~^~%~}" (loop repeat lines collect "refused")))
+
+(defvar *input-beeps* 0)
+
+(defclass input-beeping-pane (interactor-pane) ())
+
+(defmethod medium-beep ((pane input-beeping-pane))
+  (incf *input-beeps*))
+
+(define-application-frame input-message-frame () ()
+  (:menu-bar nil)
+  (:pane (make-clim-stream-pane :type 'input-beeping-pane :scroll-bars :vertical)))
+
+(defun input-look (editor)
+  "The places of the pane of EDITOR, the edit cursor and the message, and the beeps so far."
+  (flet ((place (region)
+           (when region
+             (with-bounding-rectangle* (left top right bottom) region
+               (declare (ignore left right))
+               (list top bottom)))))
+    (list (place (pane-viewport-region (climi::encapsulating-stream-stream editor)))
+          (place (climi::editing-cursor editor))
+          (place (climi::stream-typeout-record editor))
+          *input-beeps*)))
+
+(defun input-looks (type lines-before &rest keys)
+  "Write LINES-BEFORE lines, ACCEPT TYPE and type KEYS, characters and names of commands. Return
+how the pane looks after each of them."
+  (let* ((manager (find-frame-manager :port (find-port :server-path '(:null))))
+         (*application-frame* (make-application-frame 'input-message-frame
+                                                      :frame-manager manager
+                                                      :width 400 :height 100))
+         (climi::*killring-uses-clipboard* nil)
+         (*input-beeps* 0)
+         (looks '()))
+    (enable-frame *application-frame*)
+    (unwind-protect
+         (let ((pane (frame-standard-output *application-frame*)))
+           (dotimes (line lines-before)
+             (format pane "line ~D~%" line))
+           (block typing
+             (labels ((next (editor)
+                        (when editor
+                          (push (input-look editor) looks))
+                        (when (null keys)
+                          (return-from typing))
+                        (let ((key (pop keys)))
+                          (climi::stream-append-gesture
+                           pane (if (characterp key)
+                                    (input-character-event pane key)
+                                    (input-command-event pane key))))
+                        (queue-event pane (make-instance
+                                           'climi::lambda-event
+                                           :sheet pane
+                                           :thunk (lambda ()
+                                                    (next climi::*input-editing-stream*))))))
+               (next nil)
+               (accept type :stream pane :prompt nil))))
+      (destroy-frame *application-frame*))
+    (nreverse looks)))
+
+(defproperty input.editor.a-message-is-scrolled-into-view
+    ((lines-before (gen-integer-in 0 40)) (lines (gen-integer-in 1 40)))
+    (:suite :mcclim.properties.input)
+  "The line with the cursor stays visible, and the message as far as there is room below it."
+  (flet ((visible-p (look)
+           (destructuring-bind ((top bottom) (cursor-top cursor-bottom) message beeps) look
+             (declare (ignore message beeps))
+             (<= top cursor-top cursor-bottom bottom))))
+    (destructuring-bind (typed shown gone again shown-again)
+        (input-looks `(input-refused ,lines) lines-before #\a :activate :erase #\a :activate)
+      (dolist (look (list typed shown gone again shown-again))
+        (holds (visible-p look)))
+      (dolist (look (list typed gone again))
+        (holds (null (third look))))
+      (dolist (look (list shown shown-again))
+        (destructuring-bind ((top bottom) (cursor-top cursor-bottom) message beeps) look
+          (declare (ignore beeps))
+          (holds (not (null message)))
+          (destructuring-bind (message-top message-bottom) message
+            (holds (<= cursor-bottom message-top))
+            (cond ((<= message-bottom bottom)
+                   (classify :whole))
+                  (t
+                   (classify :higher-than-the-pane)
+                   (holds (< (abs (- top cursor-top)) 1)))))))
+      (holds (equal (mapcar #'fourth (list typed shown gone again shown-again))
+                    '(0 1 1 1 2))
+             "beeps")
+      (holds (equal (first again) (first gone)) "the pane keeps its place"))))
+
 ;;; Help
 
 (defparameter *input-help-nestings*

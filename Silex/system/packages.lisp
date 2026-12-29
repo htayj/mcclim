@@ -2112,6 +2112,7 @@
    #:dset #:dref #:dlet
    ;; classes with dynamic slots
    #:define-class-with-dynamic-slots
+   #:define-dynamic-slot-reader
    #:class-with-dynamic-slots
    #:object-with-dynamic-slots
    #:slot-dlet))
@@ -2365,6 +2366,9 @@
    #:shrink-mirror
    #:unshrink-mirror
    #:note-size-limits-changed
+   #:note-window-shown
+   #:window-frame-margins
+   #:+place-of-inside+
    #:raise-mirror
    #:bury-mirror
    #:set-mirror-name

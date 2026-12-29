@@ -108,6 +108,12 @@
            :documentation "The smallest and the largest size of the window as SDL2 knows them.")
    (unplaced-p :initarg :unplaced-p :initform nil :accessor sdl2-mirror-unplaced-p
                :documentation "True until the window is shown or gets a place.")
+   (margins :initform '(0 0) :accessor sdl2-mirror-margins
+            :documentation "The width at the left and the height at the top of the frame that the
+window had before it was hidden.")
+   (inside-placed-p :initform nil :accessor sdl2-mirror-inside-placed-p
+                    :documentation "Whether the window manager was told that a place is that of the
+inside of the window.")
    (show-order :initform nil :accessor sdl2-mirror-show-order
                :documentation "NIL when hidden, higher when shown later.")
    (focus-order :initform nil :accessor sdl2-mirror-focus-order
@@ -196,6 +202,57 @@ whether the window exists."
         (values (plusp (cffi:mem-ref attributes :int 92))
                 (logtest +substructure-redirect-mask+ (cffi:mem-ref attributes :long 96))
                 t))))
+
+;;; The type XSizeHints of Xlib, on a machine with 64 bits.
+(defconstant +size-hints-gravity-flag+ (ash 1 9))
+(defconstant +north-west-gravity+ 1)
+(defconstant +static-gravity+ 10)
+(defconstant +x11-client-message+ 33)
+(defconstant +substructure-mask+ (logior (ash 1 19) (ash 1 20))
+  "Both masks for the children of a window, as window managers want them.")
+
+(defun tell-gravity (window gravity)
+  "Tell the window manager what the place of WINDOW means. Return true for a window of X11."
+  (multiple-value-bind (display x11-window) (find-x11-window window)
+    (when display
+      (cffi:with-foreign-objects ((hints :uint8 80) (supplied :long))
+        (loop for index below 80 do (setf (cffi:mem-aref hints :uint8 index) 0))
+        (call-x11 "XGetWMNormalHints" display x11-window hints supplied)
+        (setf (cffi:mem-ref hints :long 0) (logior (cffi:mem-ref hints :long 0)
+                                                   +size-hints-gravity-flag+)
+              (cffi:mem-ref hints :int 72) gravity)
+        (call-x11 "XSetWMNormalHints" display x11-window hints))
+      t)))
+
+;;; Openbox keeps the place that it knows when the gravity changes, but reads it by the new one. A new
+;;; size would then move the window. This message has the gravity with the place.
+(defun tell-place-of-inside (window)
+  (multiple-value-bind (display x11-window) (find-x11-window window)
+    (when display
+      (let ((root (call-x11 "XDefaultRootWindow" display)))
+        (cffi:with-foreign-objects ((x :int) (y :int) (child :unsigned-long)
+                                    (event :uint8 192))
+          (call-x11 "XTranslateCoordinates" display x11-window root
+                    (cffi:null-pointer) (cffi:null-pointer) x y child)
+          (loop for index below 192 do (setf (cffi:mem-aref event :uint8 index) 0))
+          (setf (cffi:mem-ref event :int) +x11-client-message+
+                (cffi:mem-ref event :pointer 32) x11-window
+                (cffi:mem-ref event :pointer 40)
+                (cffi:with-foreign-string (name "_NET_MOVERESIZE_WINDOW")
+                  (call-x11 "XInternAtom" display name))
+                (cffi:mem-ref event :int 48) 32
+                (cffi:mem-ref event :long 56) +place-of-inside+
+                (cffi:mem-ref event :long 64) (cffi:mem-ref x :int)
+                (cffi:mem-ref event :long 72) (cffi:mem-ref y :int))
+          (call-x11 "XSendEvent" display root (cffi:null-pointer)
+                    (cffi:make-pointer +substructure-mask+) event)
+          (call-x11 "XFlush" display))))))
+
+(defun move-x11-window (window x y)
+  (multiple-value-bind (display x11-window) (find-x11-window window)
+    (flet ((int (number) (cffi:make-pointer (ldb (byte 32 0) number))))
+      (call-x11 "XMoveWindow" display x11-window (int x) (int y)))
+    (call-x11 "XFlush" display)))
 
 (defun map-window (window position)
   "Map WINDOW at POSITION, a list, or where the window manager puts it if that is NIL. SDL2 maps

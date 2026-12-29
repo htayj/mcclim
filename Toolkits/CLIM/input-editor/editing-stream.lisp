@@ -24,6 +24,7 @@
    (editor-record :accessor %stream-editor-record :initform nil)
    (open-p :accessor stream-open-p :reader open-stream-p :initarg :open-p)
    (typeout-drawer :accessor typeout-drawer :initform nil)
+   (typeout-record :accessor stream-typeout-record :initform nil)
    (editing-cursor :accessor editing-cursor)
    (activator :accessor stream-activator :initform nil)
    (accept-end :accessor stream-accept-end :initform nil
@@ -276,7 +277,18 @@ in the buffer of STREAM. To change the buffer set the place.")
   (unless (case (last-command stream)
             (:scroll t)
             (:motion (not (stream-scroll-after-motion-commands stream))))
-    (scroll-extent* (encapsulating-stream-stream* stream) (editing-cursor stream))))
+    (scroll-to-input stream)))
+
+(defun scroll-to-input (stream)
+  "Show the edit cursor and as much of the typeout below it as fits."
+  (let ((pane (encapsulating-stream-stream* stream))
+        (cursor (editing-cursor stream)))
+    (if-let ((typeout (and (typeout-drawer stream) (stream-typeout-record stream))))
+      (with-bounding-rectangle* (left top right bottom) cursor
+        (scroll-extent* pane (make-bounding-rectangle
+                              left top right
+                              (max bottom (bounding-rectangle-max-y typeout)))))
+      (scroll-extent* pane cursor))))
 
 (defmethod erase-input-buffer
     ((stream standard-input-editing-stream) &optional (start-position 0))
@@ -287,19 +299,21 @@ in the buffer of STREAM. To change the buffer set the place.")
   (when-let ((drawer (typeout-drawer stream)))
     (increment-cursor-position (stream-text-cursor stream) 0 10)
     (terpri stream)
-    (updating-output (stream :unique-id :typeout)
-      ;; We open the record in advance and reset the cursor, so that it does not
-      ;; impose a default baseline on us. -- jd 2025-07-16
-      (stream-text-output-record stream nil)
-      (empty-stream-cursor stream (stream-text-cursor stream))
-      (surrounding-output-with-border
-          (stream :filled t :ink *default-pointer-documentation-background*)
-        (with-drawing-options (stream :ink *default-pointer-documentation-foreground*)
-          (funcall drawer stream)))
-      (fresh-line stream))))
+    (setf (stream-typeout-record stream)
+          (updating-output (stream :unique-id :typeout)
+            ;; We open the record in advance and reset the cursor, so that it does not
+            ;; impose a default baseline on us. -- jd 2025-07-16
+            (stream-text-output-record stream nil)
+            (empty-stream-cursor stream (stream-text-cursor stream))
+            (surrounding-output-with-border
+                (stream :filled t :ink *default-pointer-documentation-background*)
+              (with-drawing-options (stream :ink *default-pointer-documentation-foreground*)
+                (funcall drawer stream)))
+            (fresh-line stream)))))
 
 (defun erase-typeout (stream)
-  (setf (typeout-drawer stream) nil)
+  (setf (typeout-drawer stream) nil
+        (stream-typeout-record stream) nil)
   (redraw-input-buffer stream))
 
 ;;; The lines are shown in chunks, so that a key skips those that are as before. A chunk begins
@@ -740,6 +754,9 @@ is the record of all the input if there is one chunk only, or an edit since it w
   (update-sheet-ime-position self))
 
 
+(defvar *editor-key-function* nil
+  "A function of a gesture that comes before the editor, and returns true if it has taken it.")
+
 (defmethod stream-process-gesture
     ((stream standard-input-editing-stream) gesture type)
   (declare (ignore type))
@@ -754,6 +771,8 @@ is the record of all the input if there is one chunk only, or an edit since it w
          nil)
         ((possibilities-gesture-p gesture)
          (display-accept-help stream :possibilities "")
+         nil)
+        ((and *editor-key-function* (funcall *editor-key-function* gesture))
          nil)
         (t
          (handle-input-editor-event stream gesture))))
@@ -931,13 +950,6 @@ at once."
             (if (cursor<= edit-cursor scan-cursor)
                 (handle-real-gesture)
                 (handle-scan-gesture))))))
-
-(defun scan-next-item (stream)
-  (let ((scan (find-cursor stream :scan))
-        (edit (find-cursor stream :edit)))
-    (if (cursor<= edit scan)
-        nil
-        (smooth-forward-item scan))))
 
 (defun scan-peek-item (stream)
   (let ((scan (find-cursor stream :scan))

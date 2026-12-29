@@ -446,6 +446,10 @@ of graphic characters) or an object representing the non-graphic char."
           into parts
         finally (return parts)))
 
+(defvar *line-start* 0
+  "The horizontal device unit offset at which the line that is
+being drawn starts. Tab-stops are counted from it.")
+
 (defun calculate-stroke-width (stroke-string text-style stream x-position)
   "Calculate the width information of `stroke-string' when
 displayed with `text-style' (which must be fully specified) on
@@ -460,7 +464,7 @@ of the stroke."
      do (cond ((eql object #\Tab)
                (incf width
                      (next-tab-stop stream (stream-default-view stream)
-                                    (+ width x-position)))
+                                    (- (+ width x-position) *line-start*)))
                (vector-push-extend width widths))
               (object
                (multiple-value-bind (w)
@@ -615,6 +619,7 @@ view in device units, as calculated by the previous output
 iteration."
   (let* ((line (line-information view (displayed-lines-count view)))
          (orig-x-offset cursor-x)
+         (*line-start* cursor-x)
          (offset-change (- start-offset (line-start-offset line)))
          (line-spacing (stream-vertical-spacing pane)))
     (setf (line-start-offset line) start-offset

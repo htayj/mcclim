@@ -270,8 +270,11 @@ window belongs until then."
              (setf (sdl2-mirror-position mirror) position
                    (sdl2-mirror-size mirror) size
                    (sdl2-mirror-unplaced-p mirror) nil)
-             (unless (placed-when-shown-p mirror)
-               (set-window-position window position))
+             (cond ((placed-when-shown-p mirror))
+                   ((sdl2-mirror-inside-placed-p mirror)
+                    (move-x11-window window (first position) (second position)))
+                   (t
+                    (set-window-position window position)))
              (set-window-size window size))
             ((not (equal size (sdl2-mirror-size mirror)))
              (setf (sdl2-mirror-size mirror) size)
@@ -309,8 +312,53 @@ window belongs until then."
 
 (defvar *show-order* 0)
 
+(defun margins-around-window (window)
+  "The width at the left and the height at the top of the frame around WINDOW."
+  (cffi:with-foreign-objects ((top :int) (left :int) (bottom :int) (right :int))
+    (if (zerop (cffi:foreign-funcall "SDL_GetWindowBordersSize" :pointer (autowrap:ptr window)
+                                     :pointer top :pointer left :pointer bottom :pointer right
+                                     :int))
+        (list (cffi:mem-ref left :int) (cffi:mem-ref top :int))
+        (list 0 0))))
+
+(defun window-position (window)
+  (cffi:with-foreign-objects ((x :int) (y :int))
+    (sdl2-ffi.functions:sdl-get-window-position window x y)
+    (list (cffi:mem-ref x :int) (cffi:mem-ref y :int))))
+
+(define-sdl2-request get-window-margins (mirror)
+  (or (with-existing-window (window mirror)
+        (if (sdl2-mirror-show-order mirror)
+            (margins-around-window window)
+            (sdl2-mirror-margins mirror)))
+      (list 0 0)))
+
+(defmethod window-frame-margins ((port sdl2-port) (sheet climi::top-level-sheet-pane))
+  (values-list (get-window-margins (sheet-direct-mirror sheet) :synchronize t)))
+
+;;; SDL2 takes the frame off a place that it is asked for, as some window managers want it. I3 does not,
+;;; so the window would come too far to the left and the top. All follow the gravity or need none.
+(define-sdl2-request place-by-inside (mirror)
+  (with-existing-window (window mirror)
+    (when (sdl2-mirror-show-order mirror)
+      (when (setf (sdl2-mirror-inside-placed-p mirror) (tell-gravity window +static-gravity+))
+        (tell-place-of-inside window)))))
+
+(defmethod note-window-shown ((port sdl2-port) (sheet climi::top-level-sheet-pane))
+  (place-by-inside (sheet-direct-mirror sheet)))
+
+;;; The place of a window that is shown for the first time is that of the whole window. Later it is
+;;; that of its inside, but a window manager takes the place that is set here for the whole window.
+(defun place-to-show (mirror)
+  (alx:when-let ((position (sdl2-mirror-position mirror)))
+    (mapcar #'- position (sdl2-mirror-margins mirror))))
+
 (define-sdl2-request hide-window (mirror)
   (with-existing-window (window mirror)
+    ;; Nobody asked for a place that the window manager or the user has chosen.
+    (when (sdl2-mirror-show-order mirror)
+      (setf (sdl2-mirror-margins mirror) (margins-around-window window)
+            (sdl2-mirror-position mirror) (window-position window)))
     (setf (sdl2-mirror-show-order mirror) nil)
     (release-held-buttons mirror)
     (pass-keyboard-on mirror)
@@ -323,9 +371,11 @@ window belongs until then."
            (setf (sdl2-mirror-restoring-p mirror) t)
            (sdl2-ffi.functions:sdl-restore-window window))
           (t
+           (when (shiftf (sdl2-mirror-inside-placed-p mirror) nil)
+             (tell-gravity window +north-west-gravity+))
            (let ((unplaced-p (shiftf (sdl2-mirror-unplaced-p mirror) nil)))
              (unless (eq (window-kind (sdl2-mirror-sheet mirror)) :menu)
-               (map-window window (unless unplaced-p (sdl2-mirror-position mirror)))))
+               (map-window window (unless unplaced-p (place-to-show mirror)))))
            (without-waiting-if-hidden (window)
              (sdl2-ffi.functions:sdl-show-window window))))))
 

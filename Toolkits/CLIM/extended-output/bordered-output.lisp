@@ -46,6 +46,9 @@
                     :initform nil)
    under over))
 
+(defmethod shown-gadget-record ((record bordered-output-record-mixin))
+  (shown-gadget-record (inner-record record)))
+
 (defgeneric make-bordered-output-record
     (stream shape record &key &allow-other-keys)
   (:documentation "Instantiates an output record of a class appropriate for the
@@ -614,7 +617,8 @@ in it."
 (defmethod replay-output-record :after ((record basic-output-record) stream
                                          &optional region x-offset y-offset)
   (declare (ignore region x-offset y-offset))
-  (when (get-property record :highlight)
+  (when (and (get-property record :highlight)
+             (null (get-property record :highlight-record)))
     (highlight-output-record record stream :highlight)))
 
 ;;; Default OUTPUT-RECORD

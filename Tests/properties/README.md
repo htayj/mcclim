@@ -133,7 +133,9 @@ defect on some seeds, but a pin catches it on all of them.
 
 `--planted` installs each defect in turn. It runs the pinned cases of the module
 until one fails, then the random trials of one seed. Pins and properties that
-already fail without a defect are left out. For each defect it prints:
+already fail without a defect are left out: a `PLANTED-SKIPPED` line names each such
+property with its known failure, or says that it `fails without a planted defect` and
+prints the failure, which is then a fault without an entry. For each defect it prints:
 
 | Line | Meaning | Exit |
 |---|---|---|
@@ -193,6 +195,8 @@ line `BACKEND-SUBJECT name run=N known-failures=N skipped=N` for each subject.
   property is skipped with that reason, and the run counts it.
 - `define-backend-regression` pins a case on every subject that runs the property.
 - Plant a defect for one subject, with `:suite :mcclim.properties.backend.scripted`.
+- A property of a single backend, made with `defproperty`, goes into `:mcclim.properties.backend`. The
+  suite of a subject is there only if `MCCLIM_BACKEND` chooses it.
 
 A backend outside this system defines its subject after loading `mcclim/properties`; the
 properties that exist already are made for it then.

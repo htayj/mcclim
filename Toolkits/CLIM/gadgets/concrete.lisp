@@ -1261,14 +1261,6 @@ Returns two values, the item itself, and the index within the item list."
         (let ((item (elt (list-pane-items pane) index)))
           (meta-list-pane-call-presentation-menu pane item))))))
 
-(defun generic-list-pane-scroll (pane amount)
-  (let ((new-origin (+ (items-origin pane) amount)))
-    (when (and (>= new-origin 0)
-               (<= (+ new-origin (visible-items pane))
-                   (generic-list-pane-items-length pane)))
-      (setf (items-origin pane) new-origin)
-      (dispatch-repaint pane +everywhere+))))
-
 (defun meta-list-pane-call-presentation-menu (pane item)
   (let ((ptype (funcall (list-pane-presentation-type-key pane) item)))
     (when ptype
@@ -1442,10 +1434,6 @@ if INVOKE-CALLBACK is given."))
   (draw-line* pane x y1 (1+ x) y1 :ink highlight-color)
   (draw-line* pane x (1+ y0) x (1- y1) :ink shadow-color)
   (draw-line* pane x y0 (1+ x) y0 :ink shadow-color))
-
-(defun generic-option-pane-text-size (pane)
-  (text-size pane (slot-value pane 'current-label)
-             :text-style (pane-text-style pane)))
 
 (defun draw-vertical-arrow (sheet x0 y0 direction)
   (assert (or (eq direction :up)
@@ -1755,6 +1743,9 @@ if INVOKE-CALLBACK is given."))
 
 (defmethod initialize-instance :after ((record gadget-output-record) &key x y)
   (setf (output-record-position record) (values x y)))
+
+(defmethod shown-gadget-record ((record gadget-output-record))
+  record)
 
 (defmethod note-output-record-got-sheet ((record gadget-output-record) sheet)
   ;; The sheet may be already adopted by INVOKE-WITH-OUTPUT-AS-GADGET, but it

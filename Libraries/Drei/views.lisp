@@ -40,8 +40,6 @@ invoking the debugger)."))
    ;; into account (for performance!)
    (%space-width :accessor recorded-space-width
                  :initform nil)
-   (%tab-width :accessor recorded-tab-width
-               :initform nil)
    (%recorded-stream :accessor recorded-stream
                      :initform nil)
    (%use-tabs :accessor use-tabs
@@ -55,14 +53,12 @@ If empty, tabs every TAB-WIDTH are assumed.")))
 
 (defun maybe-update-recordings (stream tabify)
   (with-accessors ((space-width recorded-space-width)
-                   (tab-width recorded-tab-width)
                    (recorded-stream recorded-stream)) tabify
     (unless (eq stream recorded-stream)
       ;; Update the recorded values.
       (setf space-width (climb:text-style-character-width (medium-text-style stream)
                                                           stream
                                                           #\Space)
-            tab-width (stream-character-width stream #\Tab)
             recorded-stream stream))))
 
 (defgeneric space-width (stream tabify)
@@ -73,19 +69,20 @@ If empty, tabs every TAB-WIDTH are assumed.")))
     (recorded-space-width tabify)))
 
 (defgeneric tab-width (stream tabify)
-  (:documentation "Return the width of a tab character on
-`stream' in device units (most likely pixels).")
+  (:documentation "Return the distance between two tab-stops on
+`stream' in device units (most likely pixels). It is the one of
+the stream itself, unless `tabify' has another number of columns.")
   (:method ((stream extended-output-stream) (tabify tabify-mixin))
-    (if (tab-space-count tabify)
-        (* (tab-space-count tabify) (space-width stream tabify))
-        (recorded-tab-width tabify))))
+    (* (/ (or (tab-space-count tabify) 8) 8)
+       (climi::tab-column-width stream nil))))
 
 (defgeneric next-tab-stop (stream tabify x)
   (:documentation "Return the distance to the next tab-stop after `x'
-on `stream' in device units (most likely pixels).")
+on `stream' in device units (most likely pixels). `X' is the
+distance from the edge at which lines start.")
   (:method ((stream extended-output-stream) (tabify tabify-mixin) x)
     (flet ((round-up (x width)
-             (- width (mod x width))))
+             (- (climi::tab-stop-after x width) x)))
       (if (tab-stops tabify)
           (let ((next (find-if (lambda (pos) (> pos x)) (tab-stops tabify))))
             (or (and next (- next x)) (round-up x (space-width stream tabify))))

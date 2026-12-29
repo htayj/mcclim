@@ -464,3 +464,11 @@ b" 1)
 (define-regression input.gestures.shift-need-not-be-named-with-its-character.arrow
     input.gestures.shift-need-not-be-named-with-its-character
   (nil (:control :shift) (:right :control) nil))
+
+(define-regression input.editor.a-message-is-scrolled-into-view.full-pane
+    input.editor.a-message-is-scrolled-into-view
+  30 2)
+
+(define-regression input.editor.a-message-is-scrolled-into-view.higher-than-the-pane
+    input.editor.a-message-is-scrolled-into-view
+  30 40)
