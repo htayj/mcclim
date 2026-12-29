@@ -546,7 +546,7 @@ cell or, if EQUALIZE, of the widest cell of the table."
                                (formatting-row (stream)
                                  (dolist (cell row)
                                    (formatting-draw-cell stream cell)))))))
-           (height (text-style-height (medium-merged-text-style stream) stream)))
+           (height (formatting-recorded-height stream)))
       (when (climi::null-bounding-rectangle-p record)
         (discard))
       (multiple-value-bind (x y) (stream-cursor-position stream)
@@ -555,6 +555,107 @@ cell or, if EQUALIZE, of the widest cell of the table."
       (terpri stream)
       (holds (<= (bounding-rectangle-max-y record)
                  (nth-value 1 (stream-cursor-position stream)))))))
+
+;;; Tables one after another on a line
+
+(defun formatting-draw-one-cell (stream form content)
+  (flet ((cell ()
+           (formatting-cell (stream)
+             (ecase content
+               (:letters (write-string "ab" stream))
+               (:large (with-text-size (stream :very-large) (write-string "ag" stream)))
+               (:box (draw-rectangle* stream 0 0 20 30))
+               (:flat-box (draw-rectangle* stream 0 0 20 5))))))
+    (ecase form
+      (:rows (formatting-table (stream) (formatting-row (stream) (cell))))
+      (:columns (formatting-table (stream) (formatting-column (stream) (cell))))
+      (:item-list (formatting-item-list (stream) (cell))))))
+
+(defproperty formatting.table.several-stand-on-a-line
+    ((form (gen-member :rows :columns :item-list))
+     (content (gen-member :letters :large :box :flat-box))
+     (count (gen-integer-in 1 3)) (before (gen-boolean)))
+    (:suite :mcclim.properties.formatting)
+  (classify content)
+  (formatting-capture (stream)
+    (setf (stream-cursor-position stream) (values 50 30))
+    (when before (write-string "xx" stream))
+    (let* ((line (formatting-recorded-height stream))
+           (tables (loop repeat count collect (formatting-draw-one-cell stream form content)))
+           (height (bounding-rectangle-height (first tables)))
+           (step (if (member content '(:letters :large)) 0 (- height line))))
+      (loop for table in tables
+            for top = 30 then (+ top step)
+            for left = (formatting-left (first tables)) then right
+            for right = (formatting-right table)
+            do (holds (formatting-close-p left (formatting-left table)))
+               (holds (formatting-close-p top (formatting-top table))
+                      "a table at ~S, expected at ~S" (formatting-top table) top)
+            finally (holds (equal (list (formatting-round right) (formatting-round (+ top step)))
+                                  (mapcar #'formatting-round
+                                          (multiple-value-list
+                                           (stream-cursor-position stream))))))
+      (terpri stream)
+      (holds (formatting-close-p (+ (formatting-bottom (alexandria:lastcar tables))
+                                    (stream-vertical-spacing stream))
+                                 (nth-value 1 (stream-cursor-position stream)))))))
+
+;;; Letters of two sizes
+
+(defun formatting-write-lines (stream lines)
+  "Each line is a list of :SMALL, :LARGE and :BOX."
+  (loop for (line . more) on lines
+        do (dolist (part line)
+             (ecase part
+               (:small (write-string "ab" stream))
+               (:large (with-text-size (stream :very-large) (write-string "ag" stream)))
+               (:box (draw-rectangle* stream 0 0 20 30))))
+           (when more (terpri stream))))
+
+(define-generator gen-formatting-sized-row () #'listp
+  (list (list (list (gen-member :small :large) :min-length 1 :max-length 2)
+              :min-length 1 :max-length 2)
+        :min-length 1 :max-length 3))
+
+(defproperty formatting.table.ends-above-the-largest-letters-of-the-line
+    ((rows (list (gen-formatting-sized-row) :min-length 1 :max-length 3)) (boxes (gen-boolean))
+     (before (gen-member nil :small :large)))
+    (:suite :mcclim.properties.formatting)
+  (formatting-capture (stream)
+    (when before
+      (formatting-write-lines stream `((,before))))
+    (let* ((small (formatting-recorded-height stream))
+           (large (with-text-size (stream :very-large) (formatting-recorded-height stream)))
+           (table (formatting-table (stream)
+                    (dolist (row rows)
+                      (formatting-row (stream)
+                        (dolist (lines row)
+                          (formatting-cell (stream) (formatting-write-lines stream lines)))
+                        (when boxes
+                          (formatting-cell (stream) (formatting-write-lines stream '((:box)))))))
+                    (when boxes
+                      (formatting-row (stream)
+                        (formatting-cell (stream) (formatting-write-lines stream '((:box))))))))
+           (last-lines (loop for row in rows append (mapcar #'alexandria:lastcar row)))
+           (large-p (or (eq before :large)
+                        (some (lambda (line) (member :large line)) last-lines))))
+      (classify (if large-p :large :small))
+      (holds (formatting-close-p (- (formatting-bottom table) (if large-p large small))
+                                 (nth-value 1 (stream-cursor-position stream)))))))
+
+(defproperty formatting.table.an-image-on-the-line-is-no-text
+    ((height (gen-integer-in 20 200)) (word (gen-formatting-word)))
+    (:suite :mcclim.properties.formatting)
+  (formatting-capture (stream)
+    (setf (stream-cursor-position stream) (values 0 300))
+    (climi::stream-write-object stream (with-output-to-output-record (stream)
+                                         (draw-rectangle* stream 0 0 10 height)))
+    (stream-close-text-output-record stream)
+    (let ((table (formatting-table (stream)
+                   (formatting-row (stream)
+                     (formatting-cell (stream) (write-string word stream))))))
+      (holds (formatting-close-p (formatting-top table)
+                                 (nth-value 1 (stream-cursor-position stream)))))))
 
 (defproperty formatting.table.graphics-align-at-the-bottom
     ((boxes (tuple (gen-formatting-box) (gen-formatting-box))))
