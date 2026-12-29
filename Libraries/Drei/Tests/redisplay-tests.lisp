@@ -60,3 +60,61 @@ display of Drei panes." :in drei-tests)
        (is (equal (list (1+ lines)) (remove-duplicates (line-counts pane))))
        (is (<= (bounding-rectangle-max-y view) (bounding-rectangle-height pane)))
        (is (<= width (bounding-rectangle-width pane)))))))
+
+(test keys-with-modifiers-run-commands
+  (call-with-displayed-drei
+   (lambda (pane)
+     (flet ((press (name character &rest modifiers)
+              (handle-event pane (make-instance 'key-press-event
+                                                :sheet pane :key-name name :key-character character
+                                                :modifier-state (apply #'make-modifier-state modifiers)))
+              (offset (point (view pane)))))
+       (setf (gadget-value pane) "one two")
+       (is (= 0 (press :a #\a :control)))
+       (is (= 3 (press :f #\f :meta)))
+       (is (= 3 (press :h #\h :control :meta)))
+       (is (= 7 (press :e #\e :control)))
+       (is (= 7 (press :lctrl nil :control)))
+       (is (= 7 (press :x #\x :control)))
+       (is (= 7 (press :lctrl nil :control)))
+       (is (= 7 (press :g #\g :control)))
+       (is (= 8 (press :h #\h)))
+       (is (string= "one twoh" (gadget-value pane)))
+       (press :x #\x :control)
+       (press :lctrl nil :control)
+       (press :h #\h)
+       (press :w #\w :control)
+       (is (string= "" (gadget-value pane)))))))
+
+(defun bindings-without-arguments ()
+  "The keys of Drei's command tables that leave out a required argument of their command."
+  (let ((bindings '()) (seen '()))
+    (labels ((visit (table gestures)
+               (unless (member table seen)
+                 (push table seen)
+                 (map-over-command-table-keystrokes
+                  (lambda (name gesture item)
+                    (declare (ignore name))
+                    (let ((value (command-menu-item-value item))
+                          (gestures (cons gesture gestures)))
+                      (case (command-menu-item-type item)
+                        (:menu (visit (find-command-table value) gestures))
+                        (:command
+                         (let* ((command (if (consp value) value (list value)))
+                                (parser (gethash (first command) climi::*command-parser-table*)))
+                           (when (and parser
+                                      (< (length (rest command))
+                                         (length (climi::required-args parser))))
+                             (push (list (first command) (reverse gestures)) bindings)))))))
+                  table :inherited nil)
+                 (dolist (parent (command-table-inherit-from table))
+                   (visit (find-command-table parent) '())))))
+      (dolist (name '(drei:comment-table drei:deletion-table drei:editing-table drei:fill-table
+                      drei:case-table drei:indent-table drei:marking-table drei:movement-table
+                      drei:search-table drei:info-table drei:self-insert-table drei:view-table
+                      drei-lisp-syntax::lisp-table drei-lisp-syntax::pane-lisp-table)
+                    bindings)
+        (visit (find-command-table name) '())))))
+
+(test keys-give-commands-their-arguments
+  (is (equal '() (bindings-without-arguments))))

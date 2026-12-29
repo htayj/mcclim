@@ -174,6 +174,23 @@
     (when sheet
       (call-original sheet port))))
 
+(define-planted-defect sheets.lost-release-keeps-the-pressed-sheet
+    (:suite :mcclim.properties.sheets :function climi::other-button-held-p)
+  (lambda (event)
+    (or (typep event 'pointer-button-press-event)
+        (call-original event))))
+
+(define-planted-defect sheets.any-release-ends-the-press
+    (:suite :mcclim.properties.sheets :function climi::other-button-held-p)
+  (lambda (event)
+    (and (typep event 'pointer-button-press-event)
+         (call-original event))))
+
+(define-planted-defect sheets.hidden-window-keeps-the-pressed-sheet
+    (:suite :mcclim.properties.sheets :function climi::forget-pressed-sheet)
+  (lambda (port window)
+    (declare (ignore port window))))
+
 (define-planted-defect sheets.closed-window-keeps-focus
     (:suite :mcclim.properties.sheets
      :method (climi::note-sheet-degrafted-internal

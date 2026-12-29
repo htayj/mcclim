@@ -136,7 +136,8 @@ its place among the others may have covered any part of them."
   (when (sheet-grafted-p sheet)
     (%graft-sheet-tree (port sheet) child)
     (map-over-sheets #'note-sheet-grafted child)
-    (note-children-not-shown sheet)))
+    (note-children-not-shown sheet)
+    (note-sheet-unpainted sheet child t)))
 
 (defmethod sheet-disown-child :around
     ((sheet basic-sheet) (child sheet) &key (errorp t))
@@ -153,7 +154,8 @@ its place among the others may have covered any part of them."
   (when (sheet-grafted-p sheet)
     (map-over-sheets (curry #'note-sheet-degrafted-internal (port sheet)) child)
     (map-over-sheets #'note-sheet-degrafted child)
-    (note-children-not-shown sheet)))
+    (note-children-not-shown sheet)
+    (note-sheet-unpainted sheet child nil)))
 
 (defmethod sheet-siblings ((sheet basic-sheet))
   (if-let ((parent (sheet-parent sheet)))
@@ -852,6 +854,10 @@ this might be different from the sheet's native region and transformation.")
     :accessor %sheet-mirror-requests
     :documentation "The edges of the geometries that were requested for the
 mirror and not reported yet, the oldest first.")
+   (unpainted
+    :initform '()
+    :documentation "Sheets that were adopted, and regions of the mirror where a sheet was
+disowned, that no repaint has covered since.")
    (move-count
     :initform 0
     :type fixnum
@@ -967,7 +973,8 @@ descendants that have one, the bottom one first."
 
 (defmethod note-sheet-degrafted-internal :after (port (sheet mirrored-sheet-mixin))
   (destroy-mirror port sheet)
-  (setf (%sheet-native-transformation sheet) nil
+  (setf (slot-value sheet 'unpainted) '()
+        (%sheet-native-transformation sheet) nil
         (%sheet-native-region sheet) nil))
 
 (defvar *visibility-event-sheet* nil
