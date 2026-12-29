@@ -700,3 +700,84 @@
 
 (define-regression redisplay.text.a-tab-follows-the-text-before-it.table
   redisplay.text.a-tab-follows-the-text-before-it ("a" "abcd" "abcd" "a") :table)
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.border
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :border (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.cell
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :cell (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.cell-in-border
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :cell-in-border (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.border-in-cell
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :border-in-cell (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.items-in-cell
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :items-in-cell (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.items-in-border-in-cell
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :items-in-border-in-cell (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.table-in-cell
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :table-in-cell (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.row
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :row (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.cells
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :cells (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.all-cells
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :all-cells (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.cells-in-border
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :cells-in-border (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.cells-of-items
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :cells-of-items (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.underlined-cell
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :underlined-cell (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.right
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :right (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.columns
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :columns (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.boxes-in-border
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :boxes-in-border (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.right-below
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :right-below (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.centered
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :centered (1 9 9 2))
+
+(define-regression redisplay.layout.few-rectangles-cover-what-moved.column
+    redisplay.layout.few-rectangles-cover-what-moved
+  ((90 0 50 13) (90 15 20 13) (90 30 50 13) (90 280 50 13)))
+
+(define-regression redisplay.layout.few-rectangles-cover-what-moved.scattered
+    redisplay.layout.few-rectangles-cover-what-moved
+  ((0 0 1 1) (300 0 1 1) (0 300 1 1) (300 300 1 1) (150 0 1 1) (0 150 1 1) (150 150 1 1)
+   (300 150 1 1) (150 300 1 1) (75 75 1 1)))

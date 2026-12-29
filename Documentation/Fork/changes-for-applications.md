@@ -211,6 +211,9 @@ and raster images are for output.
   - One blank behind the comma of a list may be typed now, as it may stand in a string: `red, blue`.
   - Do: accept what may follow with another argument, or give `accept` a delimiter.
     `accept-from-string` still leaves the rest and returns its position.
+- **The message about a wrong input is visible in a full pane, and there is a beep.** (F) So are the
+  possibilities, the help and what a program writes in `with-input-editor-typeout`: the pane scrolls to
+  them, but the line with the cursor stays visible. They were below the visible part. SDL2 has no beep.
 - **A typed blank does not finish a choice or a command name if a longer one begins with it.** (own)
   With `red` and `red wine`, `red wine` can be typed now. The next prompt comes when the next
   characters show that `red` was meant; Return, Tab and a click finish as before. Blanks behind `red`
@@ -448,6 +451,14 @@ and raster images are for output.
   - Do: take out what you subtracted for the title. A program that saves the place of its window opens
     the frame first and then moves it there. As `:left` and `:top` the saved place would be off by the
     title each time.
+- **A key goes to the window that has the keyboard, not to another program in the same Lisp.** Before, a
+  program that opened a window and chose the keyboard for one of its panes got the keys, even if the window
+  system had left the keyboard with another program.
+  - Now: `(setf port-keyboard-input-focus)` and `stream-set-input-focus` choose among the windows of the
+    program, with its menus and dialogs. Windows that share an event queue count as one program. The
+    release of a key goes to the pane that got its press.
+  - Do: nothing, if the window manager gives a new window the keyboard. Without a window manager, a new
+    independent frame gets keys only when the user goes to it.
 - **`destroy-port` ends the frames of the port.** (F)
   - Before: they stayed on the dead port with their frame manager, and a running one waited for ever.
   - Now: every frame ends `:disowned`, without a frame manager. `run-frame-top-level` returns in the
@@ -549,6 +560,13 @@ and raster images are for output.
   until it is shown.
 - What a display function draws without recording stays on an incremental pane until that place is
   painted. (G)
+- **A part of a table that you redisplay by itself moves what is around it.** `redisplay` of an
+  `updating-output` record inside a cell, or between a row and its cells, lays out every table and
+  item list around it and paints the cells and borders that move. New text could cover the next
+  cell, new cells of a row in a border landed at 0, 0, and old borders stayed on the screen. (own)
+- **A row, column or cell in a border stays where it was written.** With one line of text in the
+  border it came after the next row, column or cell that had none. The same held for a border with
+  `:move-cursor nil`, which came before text and borders written earlier on its line. (own)
 
 ## Commands and dialogs
 
@@ -671,6 +689,14 @@ and raster images are for output.
 - An edge exactly on the center of a pixel goes to the next pixel to the right or below on SDL2 and in
   raster images, as on CLX. This holds for filled shapes, cleared areas, clipping regions, patterns and the
   origin of a text. So a rectangle from 0.5 to 8.5 has pixels 1 to 8. (G)
+- Level and upright lines and the outlines of upright rectangles have whole pixels on SDL2 and in raster
+  images, as on CLX. (G)
+  - Before: a line of thickness 1 at a whole place was two gray rows, and one of thickness 3 had a gray
+    row on each side.
+  - Now: it is one black row. The place is rounded, a half goes up, and a thickness that is not whole is
+    rounded too, to 1 at least. So are the lengths of dashes.
+  - A path with a slanted segment is smooth as before, and so is all in a pane with a scaling.
+  - A line that is drawn over in the color of the background is gone. It left a gray trace.
 - A pattern scaled to half its size shows the first of each two columns and rows on SDL2 and in raster
   images, as on CLX, not the second. (own)
 - `medium-finish-output`, `medium-force-output` and `with-output-buffered` work on the medium of a pixmap.
@@ -815,6 +841,8 @@ and raster images are for output.
   the window changed its size.
 - Pixmaps of patterns that are collected are freed.
 - Clipping to a rectangle covers the same pixels as filling it.
+- A line whose first pixel inside of a clipping region lies just behind its bounds is shown at once, for
+  example one of thickness 1 at 20.5 with a clip from 21. It appeared only when the whole pane was painted.
 - A program can give its window any size, also under a window manager that keeps to limits.
 - Text can have any size. A character with more than about 256,000 pixels was an error, for example at
   a size of 430. The same holds for `mcclim-freetype` from about 64,000 pixels.

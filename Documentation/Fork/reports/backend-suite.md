@@ -260,8 +260,35 @@ What applications notice on these backends, only for an edge or a text exactly a
 - A pattern scaled to half its size shows the first of each two columns and rows, not the second.
   CLX did so before.
 
-Not changed: the outlines and lines of the renderer, antialiased polygons, whose pixel at such an
-edge is half covered as before, and the copies of images and pixmaps, which went up already.
+Not changed: filled polygons with slanted edges, whose pixel at such an edge is half covered as
+before, and the copies of images and pixmaps, which went up already. Lines follow in the next
+section.
+
+## Level and upright lines have whole pixels
+
+The renderer drew a line of thickness 1 at a whole place as two gray rows. Genera and CLX have one
+rule for lines and for outlines of upright rectangles, seen on Genera for thickness 1 to 4 at whole
+places and at .5: the place is rounded, a half goes up, to c, and the stroke has as many pixels as
+it is thick, from c minus half the thickness, rounded down. RasterImage, CLX-fb and SDL2 do the same
+now for paths whose segments are all level or upright. A path with a slanted segment stays smooth
+as a whole, so that its corners do not break.
+
+| Case | Renderer now | CLX |
+|---|---|---|
+| Thickness that is not whole | rounded, a half to the even number, 1 at least | the same, but below 1 the line has its end pixel too |
+| Butt and square ends, mitered corners | whole pixels | the same |
+| Dashes | lengths rounded, 1 at least | rounded. A length below .5 becomes 0, which gives a wrong pattern |
+| Round ends and corners | square up to thickness 3, smooth above | square for 1 and 3, a pixel is missing for 2, steps above |
+| Cut corners (`:bevel`, `:none`) | whole for thickness 1, a smooth cut above | whole for 1, a pixel is missing above |
+| Outline of a rectangle without width or height | a line | nothing |
+| A pane with a scaling | as before, smooth, and the thickness is scaled | the thickness is not scaled |
+
+The ink of a line at .5 lies up to a pixel outside of the bounds of its record, as on CLX. Repaints
+cover that already: `region-of-whole-pixels` widens each of them. The bounds are as they were.
+Only a record with a clipping region had to learn it. A line whose bounds end where its clip begins
+was taken for hidden, and its pixels inside of the clip were not drawn. CLX had this fault before: of a
+line of 40 pixels at 20.5, with a clip from 21, none was there after drawing or after a repaint of its
+place, and all were after a repaint of the whole pane. SDL2 had its ink in row 20, outside of the clip.
 
 ## Open
 
