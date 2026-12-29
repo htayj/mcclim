@@ -121,7 +121,8 @@
     (clear-output target)))
 
 (defun call-with-filled-output (stream continuation
-                                &key (fill-width '(80 :character)) (break-characters '(#\Space))
+                                &key (fill-width '(80 :character))
+                                  (break-characters '(#\Space #\Tab))
                                   after-line-break (after-line-break-composed t)
                                   after-line-break-initially (after-line-break-subsequent t))
   (let ((target (encapsulating-stream-stream* stream))

@@ -1162,3 +1162,31 @@ CHARACTER-STYLE."
        (holds (string= text (with-output-to-string (output)
                               (copy-textual-output-history stream output nil
                                                            (output-record-parent line)))))))))
+
+(defproperty formatting.text.a-line-may-end-after-a-tab
+    ((first (gen-member "a" "abc" "i i")) (second (gen-member "WWWWWW" "abcdefgh")))
+    (:suite :mcclim.properties.formatting)
+  (let* ((text (formatting-tabbed (list first second)))
+         (width (+ (formatting-tab-column) 10)))
+    (flet ((lines (function)
+             (mapcar #'first
+                     (formatting-lines
+                      (formatting-capture (stream)
+                        (setf (stream-text-margin stream) width)
+                        (funcall function stream))))))
+      (let ((broken (list (format nil "~A~C" first #\Tab) second)))
+        (holds (equal broken (lines (lambda (stream)
+                                      (setf (stream-end-of-line-action stream) :wrap*)
+                                      (write-string text stream)))))
+        (holds (equal broken (lines (lambda (stream)
+                                      (filling-output (stream :fill-width width)
+                                        (write-string text stream))))))
+        (holds (equal (list text)
+                      (lines (lambda (stream)
+                               (filling-output (stream :fill-width width
+                                                       :break-characters '(#\-))
+                                 (write-string text stream))))))))
+    (holds (string= (format nil "~A~%~A" first second)
+                    (with-output-to-string (stream)
+                      (filling-output (stream :fill-width 8)
+                        (write-string text stream)))))))

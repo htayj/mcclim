@@ -362,3 +362,9 @@
      stream (make-array 8 :element-type 'character :adjustable t :fill-pointer t
                           :initial-element #\Space)
      0 0 text-style ink)))
+
+(define-planted-defect formatting.lines-end-after-spaces-only
+    (:suite :mcclim.properties.formatting :function climi::stream-text-break)
+  (lambda (stream &rest arguments)
+    (climi::letf (((climi::line-break-strategy stream) '(#\Space)))
+      (apply #'call-original stream arguments))))
