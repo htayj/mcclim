@@ -311,11 +311,6 @@ parent they would take part in its extent, and all children are read when they g
     (delete-record-from-map cache child))
   nil)
 
-(defun output-record-cache-ok (record cache-value)
-    (funcall (output-record-cache-test record)
-             cache-value
-             (output-record-cache-value record)))
-
 ;;; FIXME these are implemented without puting much thought into it. Sorry!
 (progn
   (defmethod output-record-contents-ok ((record updating-output-record))
@@ -398,19 +393,6 @@ it. The bodies that run inside another one take their records out and put them b
                 (output-record-fixed-position record) fixed-position)
           (update-output-record record stream cache-value all-new)))
     record))
-
-;;; EXPERIMENTAL this function updates the output record by appending the new
-;;; displayer after an old one.
-(defun append-output-record (record stream continuation)
-  (setf (output-record-displayer record)
-        (let ((old (output-record-displayer record)))
-          (lambda (stream)
-            (funcall old stream)
-            (funcall continuation stream))))
-  (with-stream-page-layout (stream (record-text-cursor record)
-                                   (record-page-layout record))
-    (update-output-record record stream (output-record-cache-value record) t))
-  record)
 
 (defun update-record-page-layout (record stream)
   (let ((src-layout (stream-page-layout stream))
