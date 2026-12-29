@@ -213,10 +213,13 @@ and raster images are for output.
     `accept-from-string` still leaves the rest and returns its position.
 - **The message about a wrong input is visible in a full pane, and there is a beep.** (F) So are the
   possibilities, the help and what a program writes in `with-input-editor-typeout`: the pane scrolls to
-  them, but the line with the cursor stays visible. They were below the visible part. SDL2 has no beep.
+  them, but the line with the cursor stays visible. They were below the visible part. SDL2 beeps under X11.
+  `beep` did nothing before for a stream pane, on CLX too.
 - **Messages in `with-input-editor-typeout` fit the visible width and break between words.** (own) In a
   narrow pane the last letters of each line were hidden, and words were split. Only a word that is longer
   than a line is still split. Do: give `with-end-of-line-action` in the body if lines shall not break.
+- **The record of a line with a sharp corner is not larger than what is drawn.** (own) It could reach far
+  beyond the corner, and the scroll bars and the highlighting with it.
 - **A typed blank does not finish a choice or a command name if a longer one begins with it.** (own)
   With `red` and `red wine`, `red wine` can be typed now. The next prompt comes when the next
   characters show that `red` was meant; Return, Tab and a click finish as before. Blanks behind `red`
@@ -553,6 +556,10 @@ and raster images are for output.
   If only the baseline of its line changes, a body that writes nothing but text moves and does not
   run. A body runs again if it draws, sets the cursor or the baseline, holds a presentation, a
   table or another body, or if its lines would not all move by the same distance.
+- An `updating-output` body runs again, also with the same `:cache-value`, if a body inside of it has
+  been redisplayed by itself and ends somewhere else since. Before, its next redisplay kept the text
+  behind the inner body where it was, or moved a new second line sideways. A body around a table does
+  not run again for a body inside a cell.
 - A line break in `updating-output` or in a presentation passes all that is on the line, also a border,
   graphics or larger text. It passed one line of text, and the next line was drawn over the rest.
 - After `indenting-output`, text goes on where it was, also if it ended exactly at the indentation. It
@@ -668,6 +675,9 @@ and raster images are for output.
 - A slider shows a new minimum or maximum at once. (own)
 - A slider without `:value` starts at 0, or at the end of its range that is nearer to 0. The value was
   `nil`, and drawing the slider was an error. (own; Genera and Franz start at 0 also outside the range)
+- An output record can be the label of a gadget, like a pattern or a pixmap. A toggle button is at
+  least as high as its indicator, also with a low picture as its label. (own)
+- A picture as the label of an inactive gadget is faded. It was drawn twice in its full colours. (F)
 - A label of `nil` is no label, and a tab page with the title `nil` has none. (F) Both showed `NIL`.
 - The default button of a dialog has a heavy border. (S)
 - If a frame has a `:background`, the edges and scroll bars of its panes are shades of it.
@@ -677,6 +687,9 @@ and raster images are for output.
 - Escape closes the open list of an option pane and keeps the value. Before, no key closed it. (own)
 - A slider and an option pane count the small steps of the wheel. With `:number-of-quanta` a step goes
   to the next quantum; without, it is 1, or a tenth of the range if that is less.
+- The wheel scrolls a pane by whole pixels, as its scroll bars do, and what is left of a pixel goes to the
+  next step. What stays in view is then copied and not drawn again. If a program has scrolled the pane to
+  a part of a pixel, the first step ends that. `scroll-extent` still goes where you say. (own)
 - The head of an unfilled arrow has the size of `:head-length` and `:head-width`. (S, F) It grew with the
   thickness of the line. Do: give larger values if you want the old size with thick lines.
 - Twenty columns of a text field are up to 20 pixels narrower with TrueType fonts.
@@ -997,6 +1010,10 @@ All are in `CLIM` unless a package is named.
   dialog a text gadget keeps its cursor and its selection when another field changes. With
   `:align-prompts` it was taken away after the first change, and typing into it failed. A gadget is
   still made again if it has a border and the text before it on its line gets another height.
+- **Radio boxes and check boxes in a dialog show what the `:printer` of their type draws,** as in Franz,
+  also a drawing. They showed the names. The printer draws in the foreground of the button. Their
+  buttons also have the `:background`, `:foreground` and `:text-style` that you give the view; only
+  the space around them had these. Option panes and list panes still show the names. (F)
 - **A dialog can end with a default that is not of the type of its field,** as long as the user leaves it
   alone, like `accept` outside of a dialog. That includes `:default nil`, as in Franz. The label turned
   red and the dialog could only be cancelled. A program that needs a value checks for `nil`, or leaves
@@ -1032,6 +1049,13 @@ All are in `CLIM` unless a package is named.
 - **`palette-full-palette` and `palette-full-color`** read the condition `palette-full`. (F)
 - **Focus:** `:focus-in-callback` and `:focus-out-callback` of text fields and editors,
   `note-sheet-gain-focus`, `note-sheet-lose-focus`. (F)
+- **Timers of commands:** `(clime:make-command-timer frame command :delay 1 :interval 5)` executes a
+  command of a running frame after a delay and then again after each interval, and returns a timer
+  that `clime:delete-timer` stops. (G, F) Name and arguments are as on Genera and in Franz CLIM. The
+  rules are our own: a timer that is stopped runs nothing more, also no command that waits already;
+  the end of the frame stops its timers; at most one command of a timer waits at a time; and a
+  disabled command is left out while the timer goes on.
+- **A method on `read-frame-command` may have `&key` alone,** without `stream`. (F) It did not load.
 - **Package `CLIM-SILICA`,** nickname `SILICA`: 49 names for ported code, such as
   `silica:standard-sheet`, `silica:pane-contents` and `silica:viewport-contents-extent`. (G, F)
 - **Progress:** `noting-progress`, `note-progress`, `dolist-noting-progress`. (G)
