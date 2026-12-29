@@ -289,6 +289,9 @@ and raster images are for output.
 - **Control-V scrolls in the input editor and in text gadgets.** (G) Control-Y pastes. Meta-T,
   Meta-U, Meta-L, Meta-C, Meta-( and digits with Control or Meta are taken too, while an editor
   reads. Do: choose other keystrokes for your commands.
+- **Shift+Return and Shift+Enter do what Return does.** (own) They make a new line in a text editor, activate a
+  text field and end an input line. Before, they inserted a carriage return. The gesture `:newline` matches
+  them too. Do: give a command that you put on Shift+Return another key, if it is read on an input line.
 - **An open menu comes back onto a screen that gets smaller.** (own) It stayed where it was, which could be
   outside. Windows and dialogs stay where they are; the window manager can move them.
 - **A field loses the keyboard when the user goes to another program,** and gets it back on return. (F)
@@ -315,8 +318,7 @@ and raster images are for output.
   plain Escape and not the event. Gestures on `:escape` or `#\Escape`, `#\a` or `:a` match as before. A
   method that compares the key name with `:|a|` has to compare with `:a`.
 - **A key puts no control character into a text field or an input line,** apart from a newline. (own)
-  Shift+Tab inserted a tab, Shift+Return and Shift+Enter a carriage return, and on SDL2 Escape inserted its
-  character. They insert nothing now. Text that is pasted or set by the program may still have them.
+  Shift+Tab inserted a tab, and on SDL2 Escape inserted its character. They insert nothing now. Text that is pasted or set by the program may still have them.
 
 ## Drawing and text
 
