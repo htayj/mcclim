@@ -377,7 +377,10 @@ action of the latest pass."
               (make-condition 'simple-error :format-control "~S is~%no number"
                                             :format-arguments '("seven")))
         (press-dialog-key 'climi::av-submit)
-        (is (shown-p "Number: \"seven\" is no number"))))))
+        (is (shown-p "Number: \"seven\" is no number"))
+        (climi::av-apply-stream (make-instance 'typed-text :text "7 x") (query))
+        (press-dialog-key 'climi::av-submit)
+        (is (shown-p "Number: Nothing reads the rest of the input: x"))))))
 
 (defun display-ledger-tall-dialog (frame stream)
   (declare (ignore frame))
