@@ -372,6 +372,7 @@ interface management system."
                                            (:file "growth")
                                            (:file "covered")
                                            (:file "text-editor")
+                                           (:file "text-wrap")
                                            (:file "copies")
                                            (:file "command-loop")
                                            (:file "threads")

@@ -338,7 +338,7 @@ style change while it is :SHOWN or while it is :HIDDEN."
   3 ((:command :bob) (:type #\a) (:value 3) (:command :bob) (:type #\a) (:scroll 30)
      (:command :eob) (:type #\b)))
 
-;;; The first and the last of these three hold also without PAINTED-LINE-COUNT. A new value ends
+;;; The first and the last of these three hold also without PAINTED-ROW-COUNT. A new value ends
 ;;; the pre-edited text, so the next one does not replace it, and a text that is long enough to be
 ;;; scrolled gets a smaller pane when it is cleared, which paints all of the pane.
 (define-regression repaint.text-editor-equals-repaint.a-value-replaced-by-pre-edited-text
@@ -374,20 +374,20 @@ style change while it is :SHOWN or while it is :HIDDEN."
   :newline 60)
 
 (define-planted-defect repaint.text-editor-draws-all-lines
-    (:suite :mcclim.properties.repaint :function climi::repaint-changed-lines)
+    (:suite :mcclim.properties.repaint :function climi::repaint-changed-rows)
   (lambda (gadget)
     (dispatch-repaint gadget (sheet-region gadget))))
 
 (define-planted-defect repaint.text-editor-forgets-the-selection
-    (:suite :mcclim.properties.repaint :function climi::line-look)
-  (lambda (gadget line number)
-    (let ((look (call-original gadget line number)))
+    (:suite :mcclim.properties.repaint :function climi::row-look)
+  (lambda (gadget line start end)
+    (let ((look (call-original gadget line start end)))
       (list (first look) (second look) (fourth look)))))
 
 (define-planted-defect repaint.text-editor-leaves-the-lines-that-are-gone
-    (:suite :mcclim.properties.repaint :function climi::repaint-changed-lines)
+    (:suite :mcclim.properties.repaint :function climi::repaint-changed-rows)
   (lambda (gadget)
-    (setf (climi::painted-line-count gadget) 0)
+    (setf (climi::painted-row-count gadget) 0)
     (call-original gadget)))
 
 ;;; Two editors share the kill ring
