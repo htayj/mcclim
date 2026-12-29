@@ -352,10 +352,10 @@ of a word of another choice, so these texts are left out too."
           (holds (equal typed string))))))
 
 (defproperty commands.parser.word-that-begins-another
-    ((choices (gen-member '("a b" "ab a"))) (text (gen-member "a a")))
+    ((case (gen-member '(("a b" "ab a") "a a") '(("ab c" "a a") "a c"))))
     (:suite :mcclim.properties.commands
      :known-failure "a typed word that is a whole word of one choice is not read as the beginning of another")
-  (multiple-value-bind (typed string) (commands-choice-results choices text)
+  (multiple-value-bind (typed string) (apply #'commands-choice-results case)
     (holds (equal typed string))))
 
 (defproperty commands.strings.longest-choice
