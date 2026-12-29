@@ -498,3 +498,80 @@ no place."
              "~S is not in one of ~S" place rectangles))
     (when (= 1 (length places))
       (holds (equal places rectangles)))))
+
+;;; A gadget keeps what the user has done to it only if it is not made again.
+
+(defclass kept-box (sheet-leaf-mixin climi::basic-pane) ())
+
+(defmethod compose-space ((box kept-box) &key width height)
+  (declare (ignore width height))
+  (make-space-requirement :width 50 :height 40))
+
+(defmethod handle-repaint ((box kept-box) region)
+  (declare (ignore region))
+  (draw-rectangle* box 5 5 45 35 :ink +blue+))
+
+(defun kept-display (stream content before table-p)
+  "Text as BEFORE says, a body that is kept and shows a gadget as CONTENT says, and more text."
+  (destructuring-bind (length size) before
+    (flet ((show ()
+             (with-text-style (stream (make-text-style :sans-serif :roman size))
+               (write-string (make-string length :initial-element #\m) stream))
+             (updating-output (stream :unique-id :gadget :cache-value content)
+               (when (eq content :break-before)
+                 (terpri stream))
+               (flet ((show-gadget ()
+                        (with-output-as-gadget (stream)
+                          (make-instance 'kept-box))))
+                 (if (eq content :border)
+                     (surrounding-output-with-border (stream) (show-gadget))
+                     (show-gadget)))
+               (when (eq content :break-behind)
+                 (terpri stream)))
+             (write-string "end" stream)))
+      (if table-p
+          (formatting-table (stream)
+            (formatting-row (stream)
+              (formatting-cell (stream) (write-string "Beside" stream))
+              (formatting-cell (stream) (show))))
+          (show)))))
+
+(defun kept-gadget-place (stream)
+  "The place of the one gadget on STREAM, where the user finds it."
+  (holds (= 1 (length (sheet-children stream))))
+  (multiple-value-list
+   (transform-position (sheet-transformation (first (sheet-children stream))) 0 0)))
+
+(defproperty redisplay.gadget-in-a-kept-body
+    ((content (gen-member :gadget :border :break-before :break-behind))
+     (table-p (gen-member t nil))
+     (lines (list (tuple (gen-integer-in 1 9) (gen-member 10 10 24))
+                  :min-length 2 :max-length 4)))
+    (:suite :mcclim.properties.redisplay)
+  (classify content)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((line (first lines)))
+      (flet ((show ()
+               (let ((stream (make-redisplay-stream port '(500 200))))
+                 (values stream
+                         (prog1 (updating-output (stream :unique-id :document)
+                                  (kept-display stream content line table-p))
+                           (finish-output stream))))))
+        (multiple-value-bind (stream record) (show)
+          (dolist (next (rest lines))
+            (let ((gadget (first (sheet-children stream)))
+                  (same-size-p (= (second line) (second next))))
+              (setf line next)
+              (redisplay record stream)
+              (finish-output stream)
+              (when (or (eq content :gadget) (and same-size-p (eq content :border)))
+                (holds (eq gadget (first (sheet-children stream))) "The gadget was made again"))
+              (let ((plain (show)))
+                (holds (equal (kept-gadget-place stream) (kept-gadget-place plain))
+                       "The gadget is at ~S, not at ~S"
+                       (kept-gadget-place stream) (kept-gadget-place plain))
+                (let ((texts (alone-texts stream)) (plain-texts (alone-texts plain)))
+                  (holds (redisplay-equal texts plain-texts) "~S"
+                         (first-difference texts plain-texts)))
+                (destroy-redisplay-stream plain))))
+          (destroy-redisplay-stream stream))))))

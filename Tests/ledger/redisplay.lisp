@@ -237,6 +237,12 @@
       (visit record))
     (sort places #'string< :key #'prin1-to-string)))
 
+(defun gadget-sheet-places (pane)
+  (loop for gadget in (sheet-children pane)
+        collect (mapcar #'round
+                        (multiple-value-list
+                         (transform-position (sheet-transformation gadget) 0 0)))))
+
 (defun gadget-body-shown (content before after table-p)
   "The places after a redisplay from BEFORE to AFTER, those of a new display, and how often the
 body ran in the redisplay."
@@ -254,12 +260,14 @@ body ran in the redisplay."
              (*before-gadget* after)
              (*gadget-runs* 0))
         (redisplay record pane)
-        (let ((places (gadget-body-places record))
+        (finish-output pane)
+        (handle-queued-events pane)
+        (let ((places (list* (gadget-sheet-places pane) (gadget-body-places record)))
               (runs *gadget-runs*))
           (window-clear pane)
-          (list places
-                (gadget-body-places (updating-output (pane :unique-id 'new) (show pane)))
-                runs))))))
+          (let ((new (gadget-body-places (updating-output (pane :unique-id 'new) (show pane)))))
+            (finish-output pane)
+            (list places (list* (gadget-sheet-places pane) new) runs)))))))
 
 (test ledger.redisplay.kept-gadget
   "A gadget in a body that is kept is not made again when the text before it changes, in a table and

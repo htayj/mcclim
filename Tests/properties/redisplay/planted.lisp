@@ -396,3 +396,12 @@
     (:suite :mcclim.properties.redisplay :function climi::few-rectangles)
   (lambda (places)
     (subseq places 0 (min 8 (length places)))))
+
+(define-planted-defect redisplay.a-gadget-is-like-a-line-break
+    (:suite :mcclim.properties.redisplay :function climi::one-gadget-p)
+  (constantly nil))
+
+(define-planted-defect redisplay.a-line-break-beside-a-gadget-is-not-seen
+    (:suite :mcclim.properties.redisplay :function climi::one-gadget-p)
+  (lambda (record)
+    (climi::shown-gadget-record (climi::sub-record record))))

@@ -477,7 +477,8 @@ edge. Nothing in it starts at the margin, so it can move as a whole."
                          (shown-gadget-record (sub-record record)))))
     (multiple-value-bind (start-x start-y) (output-record-start-cursor-position record)
       (with-bounding-rectangle* (left top nil nil) shown
-        (and (= left start-x) (= top start-y))))))
+        (and (<= (abs (- left start-x)) 1/100)
+             (<= (abs (- top start-y)) 1/100))))))
 
 (defun line-break-or-tab-moves-sideways-p (record stream)
   "Whether the first line of RECORD starts at another column than before and RECORD has a line
@@ -551,6 +552,9 @@ its lines do not move by the same distance."
        nil)
       ((gadget-at-cursor-p record)
        (setf (output-record-start-line record) new)
+       ;; The gadget ends the line, whose texts stand on its new baseline.
+       (when (output-record-first-baseline record)
+         (setf (output-record-first-baseline record) (second new)))
        0)
       (t
        (multiple-value-bind (ascent descent) (first-line-metrics record stream)
