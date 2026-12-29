@@ -232,8 +232,10 @@
 
 (define-planted-defect formatting.every-row-is-a-compound-record
     (:suite :mcclim.properties.formatting :function climi::move-cell)
-  (lambda (cell x y)
+  (lambda (cell x y moved)
     (let ((row (output-record-parent cell)))
+      (loop for around = row then (output-record-parent around)
+            while around do (setf (gethash around moved) t))
       (setf (slot-value row 'climi::in-moving-p) t)
       (unwind-protect (setf (output-record-position cell) (values x y))
         (setf (slot-value row 'climi::in-moving-p) nil)))))
