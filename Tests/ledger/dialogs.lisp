@@ -303,6 +303,28 @@ action of the latest pass."
         (climi::av-delete-query (query "Nothing"))
         (is (eq t (climi::av-verify stream)))))))
 
+(define-application-frame ledger-empty-field-frame ()
+  ((default :initarg :default :reader ledger-field-default))
+  (:menu-bar nil)
+  (:command-table (ledger-empty-field-frame :inherit-from (climi::accept-values-pane)))
+  (:panes (dialog climi::accept-values-pane
+                  :display-function '(climi::accept-values-pane-displayer
+                                      :displayer display-ledger-empty-field)))
+  (:layouts (default dialog)))
+
+(defun display-ledger-empty-field (frame stream)
+  (apply #'accept 'integer :stream stream :prompt "Number" (ledger-field-default frame)))
+
+(test ledger.accepting-values.nothing-in-a-field
+  "NIL as the default counts, as in Franz. Unlike there, a field without a default must be filled."
+  (loop for (default endsp) in '(((:default nil) t) (() nil))
+        do (with-ledger-frame (frame 'ledger-empty-field-frame :default default)
+             (let ((stream (find-pane-named frame 'dialog)))
+               (redisplay-frame-pane frame stream :force-p t)
+               (is (eq endsp (climi::av-verify stream)))
+               (climi::av-change-query (climi::find-av-query "Number" stream) 3)
+               (is (eq t (climi::av-verify stream)))))))
+
 (test ledger.accepting-values.orientation-of-a-slider
   (with-ledger-frame (frame 'ledger-defaults-frame)
     (let ((stream (find-pane-named frame 'dialog)))

@@ -80,6 +80,10 @@ notes for applications are in `../../reports/missing-names.md`.
   when the frame is busy.
 - **`display-invalid-queries` does nothing by default;** the fields turn red. Franz shows a
   window.
+- **A field of a dialog without `:default` must be filled** before the dialog can end. In Franz it can
+  stay empty, and its value is `nil`. With `:default nil` it can stay empty in both. That is from the
+  source of Franz. Genera was not asked, as that needs an open dialog. See
+  `ledger.accepting-values.nothing-in-a-field`.
 - **A closed window gives up the keyboard and the pointer.** On Genera the port keeps the sheet
   that had them, and with it the frame. A pane that is taken out of an open window keeps them, as
   on Genera.
