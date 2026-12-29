@@ -3,7 +3,7 @@ set -euo pipefail
 
 usage() {
   cat <<'USAGE'
-Usage: scripts/compare-speed [--rounds N] [--backend NAME] [--actions LIST]
+Usage: scripts/compare-speed [--rounds N] [--counts] [--backend NAME] [--actions LIST]
                              [--results DIR] [--summary FILE] BASE
 
 Measures the actions in Tests/speed/actions.lisp with the McCLIM of BASE and with that
@@ -13,6 +13,8 @@ checkout. Exits 1 if something needs more, if an action of this checkout fails o
 numbers, or if no action could be compared, and 2 if a build or a measurement stopped.
 
   --rounds N      measure each side N times, 8 by default
+  --counts        measure once, and compare only the visited records, repaints and layouts,
+                  which are the same in every run
   --backend NAME  clx-ttf (default), clx (with the fonts of the X server) or sdl2
   --actions LIST  only the actions with these names, separated by semicolons
   --results DIR   keep the numbers of each round in DIR, which must be empty
@@ -24,6 +26,7 @@ rounds=8 backend=clx-ttf results= summary=
 while [ $# -gt 0 ]; do
   case "$1" in
     --rounds) rounds=${2:?--rounds needs a number}; shift 2 ;;
+    --counts) rounds=1; export MCCLIM_SPEED_COUNTS_ONLY=1; shift ;;
     --backend) backend=${2:?--backend needs a name}; shift 2 ;;
     --actions) export MCCLIM_SPEED_ACTIONS=${2:?--actions needs names}; shift 2 ;;
     --results) results=${2:?--results needs a directory}; shift 2 ;;

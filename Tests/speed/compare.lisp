@@ -10,6 +10,7 @@
 
 (defstruct (measure (:copier nil))
   name title unit
+  steady-p ; it is the same number in every run, with any backend
   (factor 1) ; the candidate may be so many times the base,
   (margin 0)) ; and so much more
 
@@ -21,9 +22,11 @@
         (make-measure :name "requests" :title "X requests" :unit "" :factor 1.05 :margin 5)
         (make-measure :name "sent" :title "Sent to X" :unit "kB" :factor 1.05 :margin 1)
         (make-measure :name "records" :title "Records visited" :unit "" :factor 1.05
-                      :margin 20)
-        (make-measure :name "repaints" :title "Repaints" :unit "" :factor 1.05 :margin 1)
-        (make-measure :name "layouts" :title "Layouts" :unit "" :factor 1.05 :margin 1))
+                      :margin 20 :steady-p t)
+        (make-measure :name "repaints" :title "Repaints" :unit "" :factor 1.05 :margin 1
+                      :steady-p t)
+        (make-measure :name "layouts" :title "Layouts" :unit "" :factor 1.05 :margin 1
+                      :steady-p t))
   "The limits are justified in Documentation/Fork/reports/slow-check.md.")
 
 (defun result (side action measure)
@@ -38,6 +41,10 @@
 (defun compared-p (action)
   (and (measured-p "base" action) (not (broken-p action))))
 
+(defun judged-p (measure)
+  (or (measure-steady-p measure)
+      (not (uiop:getenvp "MCCLIM_SPEED_COUNTS_ONLY"))))
+
 (defun change (action measure)
   "The medians of the base and of the candidate, and :MORE, :LESS or NIL. There is a change
 only if all rounds of one side are beyond the median of the other one."
@@ -48,7 +55,7 @@ only if all rounds of one side are beyond the median of the other one."
                 (+ (* (median less) (measure-factor measure)) (measure-margin measure)))))
       (values (and base (median base))
               (and candidate (median candidate))
-              (cond ((not (and base candidate)) nil)
+              (cond ((not (and base candidate (judged-p measure))) nil)
                     ((beyond-p candidate base) :more)
                     ((beyond-p base candidate) :less))))))
 
@@ -99,7 +106,11 @@ only if all rounds of one side are beyond the median of the other one."
         (broken (remove-if-not #'broken-p *actions*))
         (compared (count-if #'compared-p *actions*)))
     (assert *actions* () "There are no results")
-    (format t "## Speed~%~%")
+    (format t "## Speed~@[ with ~A~]~%~%" (uiop:getenvp "MCCLIM_SPEED_BACKEND"))
+    (when (uiop:getenvp "MCCLIM_SPEED_COUNTS_ONLY")
+      (format t "Only~{ ~A~^,~} are compared. The other columns show the base.~%~%"
+              (mapcar (lambda (measure) (string-downcase (measure-title measure)))
+                      (remove-if-not #'judged-p *measures*))))
     (when (< compared (length *actions*))
       (format t "Only ~D of ~D actions could be compared.~%~%" compared (length *actions*)))
     (when (plusp compared)
