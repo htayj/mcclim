@@ -362,6 +362,12 @@ and raster images are for output.
 
 ## CLX
 
+- **A held key sends no releases until it comes up.** (own) Before, each repeat was a release and a press.
+  Do: if you counted the releases as key strokes, count the presses.
+- See "Keys have the same names" above.
+
+## Ports
+
 - **A key goes to the window that has the keyboard, not to another program in the same Lisp.** Before, a
   program that opened a window and chose the keyboard for one of its panes got the keys, even if the window
   system had left the keyboard with another program.
@@ -370,12 +376,6 @@ and raster images are for output.
     release of a key goes to the pane that got its press.
   - Do: nothing, if the window manager gives a new window the keyboard. Without a window manager, a new
     independent frame gets keys only when the user goes to it.
-- **A held key sends no releases until it comes up.** (own) Before, each repeat was a release and a press.
-  Do: if you counted the releases as key strokes, count the presses.
-- See "Keys have the same names" above.
-
-## Ports
-
 - **`destroy-port` ends the frames of the port.** (F)
   - Before: they stayed on the dead port with their frame manager, and a running one waited for ever.
   - Now: every frame ends `:disowned`, without a frame manager. `run-frame-top-level` returns in the
