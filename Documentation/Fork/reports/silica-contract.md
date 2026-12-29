@@ -157,7 +157,7 @@ A layer with blinkers of its own has no place to hang them in the fork.
 | A screen | the graft; one port has grafts that differ in orientation and units only | the rule is not written down: one port for each screen, with the screen in the server path. CLX has it (`:screen-id`) [read]. SDL2 always takes the first display [read: `Backends/SDL2/screen.lisp`]. Franz's Genera port takes `:screen` in the server path, and a program with a second, color screen makes a port for it |
 | The pointer | `pointer-screen-position` is `nil` when the pointer is on another screen (section 2.5) | two ports then share one mouse. No test has two ports of one backend: that exactly one answers, and that the windows of the screen it leaves get an exit event |
 | A frame that moves to another screen | `(setf frame-manager)` [read: `frames/frames.lisp`] | no test that the mirrors go and come and the picture is the same |
-| A screen that changes its size | `note-graft-region`, which CLX and SDL2 call [run: `screen-size` replay]; no event | SDL2 looks at the first display only |
+| A screen that changes its size | `note-graft-region`, which CLX and SDL2 call [run: `screen-size` replay]; an open menu comes back onto the screen, other windows stay | SDL2 looks at the first display only |
 | A screen without colors | `make-palette (port &key color-p dynamic-p)`, `port-default-palette`, `color-stream-p` | the default colors of panes are constants. A port for a screen in black and white cannot say that the background is white and the foreground black for all its panes |
 | Which port is the default | the loaded one with the lowest rank, `note-default-port-type` | nothing |
 
