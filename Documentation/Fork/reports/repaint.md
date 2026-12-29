@@ -288,6 +288,19 @@ On CLX one more process sends: the one that reads events flushes the connection 
 with whatever another process has written so far. So 1000 lines written in one go still reach the
 server in 5727 parts instead of 10642. This is not changed here.
 
+**The price on CLX.** A single line is on the screen a little later. Before, the X server got the
+first steps while the program still computed the next ones, and worked alongside. Now it starts when
+the line is complete. One line in a log that scrolls, medians of 600 lines of each kind in turn:
+
+| Rule | Program has written it, ms | Server is done, ms | Processor time, ms | Flushes | Waits |
+|---|---:|---:|---:|---:|---:|
+| Each step by itself | 0.78 | 0.96 | 0.81 | 4 | 1 |
+| Once for each line | 0.70 | 1.22 | 0.76 | 1 | 1 |
+
+There is no new wait: the one is that of `finish-output`. The program is done earlier. The 0.26 ms
+buy a picture without half steps. When many lines follow each other, the server works alongside
+again. To send only what is not visible in advance gains nothing, as the first step is visible.
+
 A display function on CLX is shown when it has ended, or at a `finish-output` in it, because its
 whole output is buffered. On SDL2 each of its lines is shown at once. This was so before.
 
