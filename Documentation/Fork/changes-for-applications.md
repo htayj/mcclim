@@ -751,6 +751,15 @@ All are in `CLIM` unless a package is named.
 - **`draw-text` and `draw-text*` take a character**, as the specification says. It was an error. (F)
 - **Lines thinner than one device unit** are drawn one unit wide. Their output records are now as
   large, so that redisplay leaves nothing of them behind. (F)
+- **`outlining` draws only its outline.** If the pane inside does not fill it, the rest has the
+  background of what is around it. It was black, or the background given to `outlining`. The same is
+  true for `raising`, `lowering` and `bordering`. Franz makes the pane inside larger instead.
+- **The face `(:bold :italic)` can also be written `(:italic :bold)`, `:bold-italic` or
+  `(:bold-italic)`,** as on Genera. All give the same text style, and `text-style-components` always
+  returns `(:bold :italic)`. In PostScript and PDF the other three were roman.
+- **A text style without a font gets a warning in PostScript, PDF and SVG.** Its text is still drawn, in
+  another font, and `text-style-mapping-exists-p` is false for it in PostScript and PDF. The CLX port
+  for the fonts of the X server signals an error for an unknown face.
 - **An option pane without `:items`** can be laid out. It was an error. (F)
 - **`:label` of an option pane** is taken and is its `gadget-label`. It is not shown. (G, F)
 - **A graft makes pixmaps and menus:** `with-output-to-pixmap`, `allocate-pixmap` and
