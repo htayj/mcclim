@@ -262,3 +262,35 @@ two scrollers run at once.
 
 Known: bounds without height or width paint nothing when they are asked for at the parent of the
 pane, because they contain no point. At the pane itself they work, and a line works at both.
+
+## One sending for each line of output
+
+At a newline McCLIM itself calls `force-output`. The pane gets a new size, scrolls, and its scroll
+bar is painted. Each of the three steps was a repaint that went to the display by itself, so for a
+moment the display showed text that had moved beside a scroll bar that had not. In a window with a
+menu bar, two panes of 20 lines and an interactor, 38 of its 47 sendings on SDL2 came from this.
+
+`seos-finish-output` now sends the repaints of its window once, after the last step
+(`invoke-with-repaints-shown-once`). On CLX the start and the end of buffered output wait for that
+too; the server still gets all requests in their order.
+
+- It also sends when a step is left early, by an error or by a restart.
+- A newline within another one is sent at the end of the outer one.
+- It holds for one window and one process. `finish-output` of a program within a step, and output
+  of other processes, are sent at once as before.
+
+| Sendings by the writing process | Before | Now |
+|---|---:|---:|
+| CLX, 14 lines, each after a pause | 68 | 14 |
+| SDL2, 14 lines, each after a pause | not counted | 14 |
+
+On CLX one more process sends: the one that reads events flushes the connection before it waits,
+with whatever another process has written so far. So 1000 lines written in one go still reach the
+server in 5727 parts instead of 10642. This is not changed here.
+
+A display function on CLX is shown when it has ended, or at a `finish-output` in it, because its
+whole output is buffered. On SDL2 each of its lines is shown at once. This was so before.
+
+`threads.repaint.newline-is-sent-once` checks after every line that the picture equals a full
+repaint, and that n lines need at most n + 2 sendings. The replays `newline-sent-once` and
+`finish-inside-display` check the same on the screen, on both backends.
