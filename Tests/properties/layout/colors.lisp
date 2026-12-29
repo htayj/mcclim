@@ -566,6 +566,12 @@
                        (draw-rectangle* stream 7 9 (+ 7 width) (+ 9 height) :ink +red+))))
        label))))
 
+(defun fades-to-p (ink color)
+  "Whether INK is COLOR with half of its opacity."
+  (and (typep ink 'climi::uniform-compositum)
+       (climi::design-equalp color (climi::compositum-ink ink))
+       (= 1/2 (opacity-value (climi::compositum-mask ink)))))
+
 (defproperty layout.colors.inactive-pictures-are-faded
     ((class (gen-member 'toggle-button 'push-button)) (kind (gen-member :pattern :record))
      (width (gen-integer-in 1 40)) (height (gen-integer-in 1 40)) (active (gen-boolean)))
@@ -577,10 +583,9 @@
       (unless active
         (deactivate-panes frame))
       (let* ((button (color-frame-pane frame 0))
-             (faded (compose-in (pane-background button) (make-opacity 1/2)))
              (covers (loop for (sheet drawn ink nil . geometry) in (color-picture frame)
                            when (and (eq sheet button) (eq drawn :ground)
-                                     (typep ink 'design) (climi::design-equalp ink faded))
+                                     (fades-to-p ink (pane-background button)))
                              collect geometry)))
         (holds (= (if active 0 1) (length covers)) "~S" covers)
         (loop for (left top right bottom) in covers
