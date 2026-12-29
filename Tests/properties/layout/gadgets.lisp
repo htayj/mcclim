@@ -488,10 +488,9 @@ part does not go past the end."
           (dolist (button buttons)
             (let ((name (gadget-id button)) (label (gadget-label button)))
               (if printer-p
-                  (holds (equal (list (* 10 (length name)) 30)
-                                (mapcar #'round (multiple-value-list
-                                                 (climi::label-picture-size label))))
-                         "The label of ~S is ~S" name label)
+                  (multiple-value-bind (width height) (climi::label-picture-size label)
+                    (holds (and width (= width (* 10 (length name))) (= height 30))
+                           "The label of ~S is ~S" name label))
                   (holds (equal name label))))
             (when background
               (holds (eq background (pane-background button))))
