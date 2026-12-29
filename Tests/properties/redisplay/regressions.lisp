@@ -408,6 +408,18 @@
     redisplay.unrecorded-output.has-the-options-around-it
   (:clipping-region :text-style))
 
+(define-regression redisplay.unrecorded-output.allocates-little-without-options
+    redisplay.unrecorded-output.allocates-little-without-options
+  2000)
+
+(define-regression redisplay.unrecorded-output.leaves-the-options-as-they-were.ink
+    redisplay.unrecorded-output.leaves-the-options-as-they-were
+  (:ink))
+
+(define-regression redisplay.unrecorded-output.leaves-the-options-as-they-were.place
+    redisplay.unrecorded-output.leaves-the-options-as-they-were
+  (:transformation :clipping-region))
+
 (define-regression redisplay.repaint.ignores-the-options-around-it.finish-output.recording
     redisplay.repaint.ignores-the-options-around-it
   (:transformation :clipping-region :ink) t :outside :finish-output)

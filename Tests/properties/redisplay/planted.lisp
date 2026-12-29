@@ -277,6 +277,22 @@
     (declare (ignore stream options))
     (funcall function)))
 
+(define-planted-defect redisplay.unrecorded-bodies-always-set-the-options
+    (:suite :mcclim.properties.redisplay :function climi::plain-window-options-p)
+  (constantly nil))
+
+(define-planted-defect redisplay.unrecorded-body-leaves-what-it-sets
+    (:suite :mcclim.properties.redisplay :function climi::call-with-plain-window)
+  (lambda (function stream medium)
+    (declare (ignore stream medium))
+    (funcall function)))
+
+(define-planted-defect redisplay.unrecorded-body-is-not-marked
+    (:suite :mcclim.properties.redisplay :function climi::call-with-plain-window)
+  (lambda (function stream medium)
+    (unwind-protect (funcall function)
+      (climi::take-window-options medium stream))))
+
 (define-planted-defect redisplay.unrecorded-text-is-drawn-without-the-options
     (:suite :mcclim.properties.redisplay :function climi::call-and-close-text)
   (lambda (stream continuation)

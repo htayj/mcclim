@@ -494,6 +494,16 @@ has another history, for which that process may wait. This never signals a deadl
         *default-line-direction* *default-page-direction*
         +identity-transformation+ +everywhere+))
 
+(defun plain-window-options-p (medium stream)
+  "Whether MEDIUM has the PLAIN-WINDOW-OPTIONS. This allocates nothing."
+  (and (eq (medium-ink medium) +foreground-ink+)
+       (eq (medium-transformation medium) +identity-transformation+)
+       (eq (medium-region medium) +everywhere+)
+       (eq (medium-line-style medium) *default-line-style*)
+       (eq (medium-text-style medium) (stream-own-text-style stream))
+       (eq (medium-line-direction medium) *default-line-direction*)
+       (eq (medium-page-direction medium) *default-page-direction*)))
+
 (defun set-window-options (medium stream options)
   "Only what differs is assigned, because that can be slow."
   (destructuring-bind (ink line-style text-style line-direction page-direction
@@ -556,6 +566,22 @@ draws and does not wait, because the two could wait for each other."
        (declare (dynamic-extent #',continuation))
        (call-with-window-history ,stream #',continuation))))
 
+(defun take-window-options (medium stream)
+  (let ((history (stream-output-history stream)))
+    (if (eq (output-history-lock-owner history) (current-process))
+        (set-window-options medium stream (plain-window-options))
+        (leave-window-plain history))))
+
+(defun call-with-plain-window (function stream medium)
+  "Call FUNCTION like CALL-WITH-WINDOW-OPTIONS with the plain options, which MEDIUM, the window's,
+has already. Nothing is locked or allocated unless FUNCTION leaves other options."
+  (let ((streams (cons stream *streams-with-window-options*)))
+    (declare (dynamic-extent streams))
+    (unwind-protect (let ((*streams-with-window-options* streams))
+                      (funcall function))
+      (unless (plain-window-options-p medium stream)
+        (take-window-options medium stream)))))
+
 (defun call-with-window-options (function stream options)
   "Call FUNCTION, which may be of the program, while the window's medium of STREAM has OPTIONS, a
 list as from WINDOW-OPTIONS. All processes share this medium, but the history is locked only
@@ -580,14 +606,11 @@ one inside of it puts back what it found."
                  (call-with-history-if-possible (stream-output-history stream) #'enter))
                (funcall function))
           (when found
-            (let ((history (stream-output-history stream)))
-              (cond ((not outermost-p)
-                     (call-with-history-if-possible
-                      history (lambda () (set-window-options medium stream found))))
-                    ((eq (output-history-lock-owner history) (current-process))
-                     (set-window-options medium stream (plain-window-options)))
-                    (t
-                     (leave-window-plain history)))))))))
+            (if outermost-p
+                (take-window-options medium stream)
+                (call-with-history-if-possible
+                 (stream-output-history stream)
+                 (lambda () (set-window-options medium stream found)))))))))
 
 (defmethod invoke-with-repaint-state (function (stream standard-output-recording-stream))
   "Paint with the plain options and put back what was there: it can belong to a program that
@@ -660,12 +683,20 @@ is still drawing. If that one ends meanwhile, it leaves the plain options to thi
 (defmethod invoke-with-output-recording-options
     ((stream standard-output-recording-stream) continuation save draw)
   (if (and draw (not save) (stream-recording-p stream))
-      (let ((options (window-options (sheet-medium stream) stream)))
-        (with-recording-context (stream :record nil :draw draw)
-          (flet ((draw ()
-                   (call-and-close-text stream continuation)))
-            (declare (dynamic-extent #'draw))
-            (call-with-window-options #'draw stream options))))
+      (let ((medium (sheet-medium stream))
+            (window-medium (%sheet-medium stream)))
+        (flet ((draw ()
+                 (call-and-close-text stream continuation)))
+          (declare (dynamic-extent #'draw))
+          (if (and window-medium
+                   (plain-window-options-p medium stream)
+                   (plain-window-options-p window-medium stream)
+                   (not (output-history-window-to-reset-p (stream-output-history stream))))
+              (with-stream-context stream ((draw-p draw) (save-p nil))
+                (call-with-plain-window #'draw stream window-medium))
+              (let ((options (window-options medium stream)))
+                (with-stream-context stream ((draw-p draw) (save-p nil))
+                  (call-with-window-options #'draw stream options))))))
       (invoke-with-recording-context stream continuation save draw)))
 
 (defgeneric invoke-with-recording-context (stream continuation save draw)

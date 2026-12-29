@@ -1821,6 +1821,56 @@ genera/when-bodies-run.lisp. The specification and Franz let them run."
                  (destroy-redisplay-stream stream)))))
       (holds (zerop (image-diff-count (image t) (image nil)))))))
 
+;;; Animations open a body for each shape, so one without options has to be cheap.
+
+(defun bytes-of-unrecorded-bodies (stream count)
+  (let ((before (sb-ext:get-bytes-consed)))
+    (dotimes (index count)
+      (with-output-recording-options (stream :record nil :draw t)))
+    (- (sb-ext:get-bytes-consed) before)))
+
+(defproperty redisplay.unrecorded-output.allocates-little-without-options
+    ((count (gen-integer-in 2000 4000)))
+    (:suite :mcclim.properties.redisplay)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((stream (make-redisplay-stream port '(80 60))))
+      (unwind-protect
+           (progn
+             (bytes-of-unrecorded-bodies stream 10)
+             (holds (< (bytes-of-unrecorded-bodies stream count) (* 128 count))))
+        (destroy-redisplay-stream stream)))))
+
+(defun set-stream-option (stream option)
+  (ecase option
+    (:ink (setf (medium-ink stream) +red+))
+    (:line-style (setf (medium-line-style stream) (make-line-style :thickness 5)))
+    (:text-style (setf (medium-text-style stream) (make-text-style :serif :bold 24)))
+    (:transformation
+     (setf (medium-transformation stream) (make-translation-transformation 10 7)))
+    (:clipping-region
+     (setf (medium-clipping-region stream) (make-rectangle* 8 8 34 40)))))
+
+(defproperty redisplay.unrecorded-output.leaves-the-options-as-they-were
+    ((options (gen-options-around)))
+    (:suite :mcclim.properties.redisplay)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((stream (make-redisplay-stream port '(80 60))))
+      (unwind-protect
+           (flet ((options-now ()
+                    (climi::window-options (climi::%sheet-medium stream) stream)))
+             (let ((plain (options-now)))
+               (with-output-recording-options (stream :record nil :draw t)
+                 (dolist (option options)
+                   (set-stream-option stream option))
+                 (let ((set (options-now)))
+                   (holds (not (equal plain set)))
+                   (with-output-recording-options (stream :record t :draw t)
+                     (with-output-recording-options (stream :record nil :draw t)
+                       (setf (medium-ink stream) +green+)))
+                   (holds (equal set (options-now)))))
+               (holds (equal plain (options-now)))))
+        (destroy-redisplay-stream stream)))))
+
 ;;; A repaint shows the same whatever the program is drawing at that moment.
 
 (defun repaint-in-the-midst (stream how region)
