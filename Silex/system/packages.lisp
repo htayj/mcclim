@@ -2348,6 +2348,7 @@
   (:export
    ;; CLIM-INTERNALS
    #:find-port-type
+   #:note-default-port-type
    #:make-graft
    #:note-graft-region
    #:make-frame-manager

@@ -657,6 +657,8 @@ and raster images are for output.
 - A request after the last port is gone signals `mcclim-sdl2::sdl2-loop-ended`. It was a plain error.
 - An object that is no text replaces a text that the program had put on the clipboard or the primary
   selection before. The older text came back when somebody asked for text. (X11)
+- With `mcclim-sdl2` loaded and no CLX, `find-port` and `run-frame-top-level` without a server path use
+  SDL2. They said that no backend was loaded. With both loaded the default is CLX, as before.
 
 ## CLX
 
