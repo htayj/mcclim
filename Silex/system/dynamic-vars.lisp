@@ -425,6 +425,8 @@
    object (mop:slot-definition-location slotd)))
 
 (defun slot-dvar* (object slot-name)
+  ;; This brings an object up to date whose class was defined again. INSTANCE-ACCESS does not.
+  (slot-boundp object slot-name)
   (let* ((class (class-of object))
          (slotd (find slot-name (mop:class-slots class)
                       :key #'mop:slot-definition-name)))
