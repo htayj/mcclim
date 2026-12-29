@@ -269,6 +269,12 @@ of the port: `port-publish-selection`, `port-release-selection`,
 copying works inside one Lisp image on every backend [run]. CLX and SDL2 exchange
 text with other programs (`external-clipboard` replay).
 
+CLX sends and reads a text that does not fit into one request in pieces (INCR of
+ICCCM; `large-clipboard` replay). The paste ends only with the empty piece at the end.
+After ten seconds without an answer or a further piece it ends with the failure
+`:timeout`, also if the caller has given no limit. Its event process then looks at the
+time limits of all open transfers, so a request has one before it is in the list.
+
 SDL2 copies `string` as UTF-8 to `:clipboard` and, since SDL 2.26, `:primary`.
 Other boxes stay local. An empty native selection gives no text. Empty text and
 text containing a null character do not replace either selection; the publication

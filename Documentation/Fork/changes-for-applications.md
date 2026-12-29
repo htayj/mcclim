@@ -645,6 +645,11 @@ and raster images are for output.
 - Text can have any size. A character with more than about 256,000 pixels was an error, for example at
   a size of 430. The same holds for `mcclim-freetype` from about 64,000 pixels.
 - A frame can have a calling frame on another port, for example one of SDL2. That was an error.
+- **Large texts on the clipboard** arrive complete, in both directions. Before, a paste ended after
+  256,000 bytes without a word, and copying about 262,200 bytes or more to another program was an
+  error in the event process. A paste from a program that does not answer, or stops in the middle,
+  ends after ten seconds with no text; with `:errorp t` it is an error.
+  `clime:selection-error-failure` says why, for instance `:timeout`.
 
 ## Threads
 
