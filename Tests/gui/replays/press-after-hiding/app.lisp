@@ -19,10 +19,4 @@
   (:geometry :left 0 :top 0 :width 300 :height 150)
   (:top-level (climi::simple-event-loop)))
 
-(defmethod handle-event :after ((sheet climi::top-level-sheet-pane) (event climi::window-unmap-event))
-  (gui-log:note "HIDDEN"))
-
-(defmethod handle-event :after ((sheet climi::top-level-sheet-pane) (event climi::window-map-event))
-  (gui-log:note "SHOWN"))
-
 (run-frame-top-level (make-application-frame 'press-after-hiding))
