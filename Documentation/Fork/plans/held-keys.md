@@ -118,8 +118,36 @@ anything, so a key that was already down when the question appeared does not ans
 
 Steps 2 and 3 are one piece, step 4 is another.
 
+## Keyboard layouts
+
+Measured on Xvfb with `setxkbmap`, one key at a time, by its place on a US keyboard. SDL2 is given without
+text input, where a program has only the press.
+
+| Layout, key | It types | CLX: name, character | SDL2: name, character |
+|---|---|---|---|
+| Russian, `y` | U+043D | `CYRILLIC-en`, none | `Y`, `y` |
+| Russian, `[` | U+0445 | `CYRILLIC-ha`, none | `[`, `[` |
+| German, `y` | `z` | `z`, `z` | `Z`, `z` |
+| German, `[` | U+00FC | `u-DIAERESIS`, U+00FC | U+00DC, none |
+| German, `-` | U+00DF | `SSHARP`, U+00DF | U+00DF, none |
+| French, `q` | `a` | `a`, `a` | `A`, `a` |
+| French, `1` | `&` | `&`, `&` | `1`, `1` |
+
+- **CLX** names the key by what it types. The character is right or missing, never another one. For Russian
+  letters it is missing. The third level (AltGr) is not applied: German AltGr+q gives `q`, not `@`.
+- **SDL2** without text input gives the character of another key for Russian letters and for French digits,
+  and none for U+00FC and U+00DF.
+- **SDL2 with text input** gave the right text in each of these cases, also `@` for German AltGr+q. The keys
+  for U+00FC and U+00DF came as a press without a character and as text, today already.
+
+## Time stamps on CLX
+
+In all the repeats of the measurement, the release and the press of a repeat had the same time stamp. Our
+CLX library has no XKB extension, so there is no request for detectable repeat. So a release is held back
+until the next event is read, and dropped if that is a press of the same key with the same time stamp.
+
 ## Open
 
-1. The character of a press that is named by its place is wrong for a program without text input. What CLX
-   gives there is being measured.
+1. The character of a press on SDL2 without text input. Proposal: none if the key does not type it. How SDL
+   can tell that has to be looked up.
 2. Whether SDL tells that text belongs to a press.
