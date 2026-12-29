@@ -1801,7 +1801,9 @@ and the scroll bar shows where it is then."
          (m0 2)
          (2m0 (* 2 m0)))
     (multiple-value-bind (text-width text-height)
-        (text-size pane label :text-style text-style)
+        (if (label-picture-size label)
+            (label-picture-size label)
+            (text-size pane label :text-style text-style))
       (let ((horizontal-inner-margin (if (sheet-child pane)
                                          (+ line-height 2m0)
                                          0)))
@@ -1871,8 +1873,10 @@ and the scroll bar shows where it is then."
                       (:right (- text-width))
                       (:center (- (/ text-width 2)))))
           ;; Draw label.
-          (draw-text* pane label text-pivot-x text-pivot-y
-                      :align-x align-x :align-y :top)
+          (if (label-picture-size label)
+              (draw-label-picture pane label (round (+ text-pivot-x dx)) (round text-pivot-y))
+              (draw-text* pane label text-pivot-x text-pivot-y
+                          :align-x align-x :align-y :top))
           ;; Draw border around child without drawing over the label text.
           (when (sheet-child pane)
             (let* ((text-x (+ text-pivot-x dx))

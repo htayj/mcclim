@@ -1469,7 +1469,8 @@ if INVOKE-CALLBACK is given."))
                        (text-size pane
                                   (generic-option-pane-compute-label-from-item pane value)
                                   :text-style (pane-text-style pane)))
-                   (list-pane-items pane)))
+                   (list-pane-items pane))
+           :initial-value 0)
    (text-size pane "..." :text-style (pane-text-style pane))))
 
 (defmethod compose-space ((pane generic-option-pane) &key width height)
