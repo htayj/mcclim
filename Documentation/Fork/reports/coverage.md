@@ -80,7 +80,7 @@ or a user meets first:
 
 | | Gap | Now |
 |---|---|---|
-| 1 | `read-line` on a pane | It returned at once, and echo and erasing were unclear. Mended; `read-line.*`, replay `read-line-on-a-pane` |
+| 1 | `read-line` on a pane | It did not wait for a whole line. Mended; `read-line.*`, replay `read-line-on-a-pane` |
 | 2 | Functions as spacings | Not called on the stream. Mended, with tests |
 | 3 | `read-command` with input that does not parse | No fault; `read-command.*` |
 | 4 | `request-selection`: refusal, timeout, `:errorp` | No fault; `selections` tests |
