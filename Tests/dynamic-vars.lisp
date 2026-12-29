@@ -186,20 +186,19 @@
     (funcall function)))
 
 (test metaclass.4.class-defined-again
-  "A binding form finds its slot also when the class gets other slots."
-  (flet ((check ()
-           (let ((object (make-instance 'c2 :second :outside)))
-             (is (eq :inside
-                     (bind-second-slot object :inside
-                                       (lambda () (slot-value object 'second)))))
-             (is (eq :outside (slot-value object 'second))))))
+  "A binding form finds its slot also when the class gets other slots, in new objects and in two
+that were made before."
+  (let ((objects '()))
     (loop for names in '((second) (first second) (second third fourth) (first third second))
           do (eval `(define-class-with-dynamic-slots c2 ()
                       ,(loop for name in names
                              collect `(,name :initarg ,(intern (symbol-name name) "KEYWORD")
-                                             :initform nil :dynamic :tls))))
-             (check)
-             (check))))
+                                             :dynamic :tls))))
+             (dolist (object objects)
+               (is (eq :inside (bind-second-slot object :inside
+                                                 (lambda () (slot-value object 'second)))))
+               (is (eq :outside (slot-value object 'second))))
+             (setf objects (loop repeat 2 collect (make-instance 'c2 :second :outside))))))
 
 (test metaclass.5.left-by-a-throw
   (let ((object (make-instance 'c1 :slot1 :a :slot2 :b :slot3 :c)))

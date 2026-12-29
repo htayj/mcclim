@@ -442,28 +442,45 @@ long as the process lives, so a binding form looks it up once."))
   (instance-access
    object (mop:slot-definition-location slotd)))
 
+(defun bring-up-to-date (object slot-name)
+  "Give OBJECT the present layout of its class, which can have been defined again. INSTANCE-ACCESS
+does not do that, but each usual access to a slot does."
+  #+sbcl (when (sb-kernel:layout-invalid (sb-kernel:layout-of object))
+           (slot-boundp object slot-name))
+  #-sbcl (slot-boundp object slot-name))
+
 (defun slot-dvar* (object slot-name)
+  (bring-up-to-date object slot-name)
   (let* ((class (class-of object))
          (slotd (find slot-name (mop:class-slots class)
                       :key #'mop:slot-definition-name)))
     (slot-dvar object slotd)))
 
-(defun cached-slot-dvar (object slot-name cache)
-  "Like SLOT-DVAR*. The car of CACHE is a cons of the slots of a class and the location of the
-slot in it. A class that is defined again has a new list of slots."
-  (let ((slots (mop:class-slots (class-of object)))
-        (known (car cache)))
-    (if (eq slots (car known))
-        (instance-access object (cdr known))
-        (prog1 (slot-dvar* object slot-name)
-          (let ((slotd (find slot-name slots :key #'mop:slot-definition-name)))
-            (setf (car cache) (cons slots (mop:slot-definition-location slotd))))))))
+(defun slot-dvar-from-place (object slot-name memory)
+  "Like SLOT-DVAR*. The car of MEMORY keeps the layout of the last object and the location of the
+slot in it, as one cons, because all processes share it."
+  #-sbcl (declare (ignore memory))
+  #-sbcl (slot-dvar* object slot-name)
+  #+sbcl
+  (progn
+    (bring-up-to-date object slot-name)
+    (let ((place (car memory))
+          (layout (sb-kernel:layout-of object)))
+      (if (eq layout (car place))
+          (instance-access object (cdr place))
+          (prog1 (slot-dvar* object slot-name)
+            (setf (car memory)
+                  (cons layout
+                        (mop:slot-definition-location
+                         (find slot-name (mop:class-slots (class-of object))
+                               :key #'mop:slot-definition-name)))))))))
 
 (defmacro slot-dlet (bindings &body body)
+  "A form with the name of a slot as a constant remembers where it found the slot."
   `(dlet ,(loop for ((object slot-name) val) in bindings
                 collect (if (constantp slot-name)
-                            `((cached-slot-dvar ,object ,slot-name
-                                                (load-time-value (list '(nil))))
+                            `((slot-dvar-from-place ,object ,slot-name
+                                                    (load-time-value (list nil)))
                               ,val)
                             `((slot-dvar* ,object ,slot-name) ,val)))
      ,@body))

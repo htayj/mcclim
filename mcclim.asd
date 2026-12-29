@@ -373,6 +373,7 @@ interface management system."
                                            (:file "threads")
                                            (:file "thread-planted")
                                            (:file "thread-regressions")
+                                           (:file "dynamic-slots")
                                            (:file "lock-order")
                                            (:file "shown")
                                            (:file "thread-repaint")
