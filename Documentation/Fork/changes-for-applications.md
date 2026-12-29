@@ -732,6 +732,9 @@ and raster images are for output.
     transformed target.
   - Do, if text shall be slanted: give a target, or `:transform-glyphs t` if its letters shall also be
     scaled.
+- **`draw-text` and `draw-text*` also take `:towards-point`, `:towards-x` and `:towards-y`,** the names in
+  older CLIMs, for the same target. (G, F) Before, they were ignored without a word and the text was level.
+  An argument that is given in both spellings is an error.
 - **All lines of a turned text run in the same direction,** that of the first one. (own) Before, each line
   rounded its own direction, so they could cross.
 - `filling-output` fills to 80 characters by default and does not split long words. (G)

@@ -382,18 +382,27 @@ loses its port then."
                         radius 0 0 radius
                         start-angle end-angle filled))
 
+(defun toward-or-towards (toward towards)
+  "The value of two spellings of an argument: that of the specification, and that of the older
+CLIMs, whose programs write TOWARDS."
+  (when (and toward towards)
+    (error "The target of a text is given twice, by TOWARD and by TOWARDS: ~S and ~S."
+           toward towards))
+  (or toward towards))
+
 (define-drawing-function (draw-text sheet string point)
     ((start 0)
      (end nil)
      (align-x :left)
      (align-y :baseline)
      toward-point
+     towards-point
      transform-glyphs)
   (multiple-value-bind (x y) (point-position point)
     (multiple-value-bind (toward-x toward-y)
-        (if toward-point
-            (point-position toward-point)
-            (text-target sheet x y nil nil transform-glyphs))
+        (if-let ((target (toward-or-towards toward-point towards-point)))
+          (point-position target)
+          (text-target sheet x y nil nil transform-glyphs))
       (medium-draw-text* sheet string x y
                          start end
                          align-x align-y
@@ -406,9 +415,12 @@ loses its port then."
      (align-y :baseline)
      toward-x
      toward-y
+     towards-x
+     towards-y
      transform-glyphs)
   (multiple-value-bind (toward-x toward-y)
-      (text-target sheet x y toward-x toward-y transform-glyphs)
+      (text-target sheet x y (toward-or-towards toward-x towards-x)
+                   (toward-or-towards toward-y towards-y) transform-glyphs)
     (medium-draw-text* sheet string x y
                        start end
                        align-x align-y

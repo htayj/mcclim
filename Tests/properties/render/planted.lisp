@@ -177,3 +177,9 @@
   (lambda (medium x y toward-x toward-y transform-glyphs)
     (declare (ignore medium transform-glyphs))
     (values (or toward-x (1+ x)) (or toward-y y))))
+
+(define-planted-defect render.towards-is-ignored
+    (:suite :mcclim.properties.render :function climi::toward-or-towards)
+  (lambda (toward towards)
+    (declare (ignore towards))
+    toward))

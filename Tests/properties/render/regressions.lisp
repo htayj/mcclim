@@ -264,3 +264,9 @@
 (define-regression render.coordinates-turn-only-the-places-of-text.scaled-lines-with-a-target
   render.coordinates-turn-only-the-places-of-text #.(format nil "AV~%W") 17 18 (3 1)
   :center :baseline :scaled)
+
+(define-regression render.towards-is-toward.places
+  render.towards-is-toward (3 1) nil)
+
+(define-regression render.towards-is-toward.point
+  render.towards-is-toward (0 1) t)
