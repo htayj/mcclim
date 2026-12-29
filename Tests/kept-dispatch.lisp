@@ -15,7 +15,21 @@
 
 #+sbcl
 (defun kept-by-sbcl (key)
-  (gethash key (symbol-value (climi::pcl-symbol "*FGENS*"))))
+  (gethash (climi::key-from-file key) (symbol-value (climi::pcl-symbol "*FGENS*"))))
+
+#+sbcl
+(defun without-identity (form)
+  "FORM with names in place of symbols without a package. Each file has its own."
+  (typecase form
+    (cons (cons (without-identity (car form)) (without-identity (cdr form))))
+    (symbol (if (symbol-package form) form (symbol-name form)))
+    (t form)))
+
+#+sbcl
+(defun holds-p (object tree)
+  (if (consp tree)
+      (or (holds-p object (car tree)) (holds-p object (cdr tree)))
+      (eq object tree)))
 
 #+sbcl
 (defmacro with-pcl-name-missing ((name) &body body)
@@ -33,17 +47,24 @@
 
 #+sbcl
 (test kept-dispatch.same-code-as-sbcl-generates
-  "All that was loaded is what this SBCL generates now under the same key."
-  (let ((compared 0))
+  "All that was loaded is what this SBCL generates now under the same key. Fails with an SBCL whose
+keys McCLIM can no longer write to a file. Its windows then open as without the kept code."
+  (let ((compared 0) (with-symbol 0))
     (dolist (arguments (getf (kept-lists) :effective-methods))
       (loop for (key nil lambda) in (ignore-errors
                                      (apply #'climi::effective-method-code arguments))
             for kept = (kept-by-sbcl key)
             do (is (not (null kept)))
                (when kept
-                 (is (equal lambda (climi::call-pcl "FGEN-GENERATOR-LAMBDA" kept)))
-                 (incf compared))))
-    (is (< 50 compared))))
+                 (is (equal (without-identity lambda)
+                            (without-identity (climi::call-pcl "FGEN-GENERATOR-LAMBDA" kept))))
+                 (incf compared)
+                 (when (holds-p :ignored key)
+                   (incf with-symbol)))))
+    (format t "~&Kept effective methods found again: ~D, ~D of them with a symbol of SBCL~%"
+            compared with-symbol)
+    (is (< 50 compared))
+    (is (plusp with-symbol))))
 
 #+sbcl
 (defgeneric kept-example (first second)
@@ -60,7 +81,7 @@
 (defun example-kept-p (&rest lists)
   "Whether SBCL has the code for the example after a file with LISTS was loaded."
   (let ((key (first (first (apply #'climi::effective-method-code *kept-example*)))))
-    (remhash key (symbol-value (climi::pcl-symbol "*FGENS*")))
+    (remhash (climi::key-from-file key) (symbol-value (climi::pcl-symbol "*FGENS*")))
     (funcall (compile nil `(lambda () (climi::keep-dispatch-code ,@lists))))
     (not (null (kept-by-sbcl key)))))
 
@@ -80,8 +101,8 @@
 (test kept-dispatch.without-the-internals-of-sbcl
   "Neither compiling nor loading fails when a later SBCL lacks what is used here."
   (let ((lists (kept-lists)))
-    (dolist (name '("*FGENS*" "MAKE-EFFECTIVE-METHOD-FUNCTION-INTERNAL" "*PRECOMPILING-LAP*"
-                    "ENSURE-FGEN" "*DFUN-CONSTRUCTORS*"))
+    (dolist (name '("*FGENS*" "WRAP-WITH-APPLICABLE-KEYWORD-CHECK"
+                    "MAKE-EFFECTIVE-METHOD-FUNCTION-INTERNAL" "*PRECOMPILING-LAP*" "ENSURE-FGEN" "*DFUN-CONSTRUCTORS*"))
       (with-pcl-name-missing (name)
         (finishes
           (funcall (compile nil `(lambda ()
@@ -93,3 +114,54 @@
 (test kept-dispatch.switch
   (let ((climi::*keep-dispatch-code* nil))
     (is (not (example-kept-p :effective-methods (list *kept-example*))))))
+
+#+sbcl
+(defgeneric kept-values (first)
+  (:method ((first integer)) (values first 1 2))
+  (:method :after ((first integer)) first))
+
+#+sbcl
+(test kept-dispatch.without-the-symbol-of-sbcl
+  "An SBCL that puts no symbol of its own into its keys, or another one, loses code and no more."
+  (let ((original #'climi::ignored-symbol)
+        (arguments '("CLIM-TESTS:KEPT-VALUES"
+                     ((nil "COMMON-LISP:INTEGER") ((:after) "COMMON-LISP:INTEGER"))
+                     nil t)))
+    (dolist (symbol (list nil (make-symbol "OTHER")))
+      (unwind-protect
+           (progn (setf (fdefinition 'climi::ignored-symbol) (constantly symbol))
+                  (finishes (funcall (compile nil `(lambda ()
+                                                     (climi::keep-dispatch-code
+                                                      :effective-methods
+                                                      (,*kept-example* ,arguments))))))
+                  (is (example-kept-p :effective-methods (list *kept-example*))))
+        (setf (fdefinition 'climi::ignored-symbol) original))
+      (is (equal '(1 2) (kept-example 1 2)))
+      (is (equal '(1 1 2) (multiple-value-list (kept-values 1)))))))
+
+#+sbcl
+(test kept-dispatch.key-for-file
+  (let ((symbol (climi::ignored-symbol)))
+    (is (not (null symbol)))
+    (let ((key `(a (b ,symbol) . ,symbol)))
+      (is (climi::made-of-names-p (climi::key-for-file key)))
+      (is (equal key (climi::key-from-file (climi::key-for-file key)))))
+    (is (not (climi::made-of-names-p (climi::key-for-file (list (make-symbol "ELSE"))))))))
+
+#+sbcl
+(defgeneric kept-keywords (first &key &allow-other-keys)
+  (:method ((first integer) &key size) (list first size)))
+
+#+sbcl
+(test kept-dispatch.function-with-keywords
+  "The key is the one that SBCL uses for a call."
+  (let* ((table (symbol-value (climi::pcl-symbol "*FGENS*")))
+         (key (climi::key-from-file
+               (first (first (climi::effective-method-code
+                              "CLIM-TESTS:KEPT-KEYWORDS" '((nil "COMMON-LISP:INTEGER")) nil t))))))
+    (is (not (null key)))
+    (remhash key table)
+    (reinitialize-instance #'kept-keywords)
+    (is (equal '(1 2) (funcall 'kept-keywords 1 :size 2)))
+    (is (not (null (gethash key table))))
+    (signals program-error (funcall 'kept-keywords 1 :size))))

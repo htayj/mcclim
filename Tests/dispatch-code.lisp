@@ -51,7 +51,7 @@
      (when (and (loaded-with-mcclim-p (cons name (mapcar #'rest methods)))
                 (loop with code = (effective-method-code name methods method-alist-p wrappers-p)
                       for (key) in code
-                      always (gethash key (symbol-value (pcl-symbol "*FGENS*")))
+                      always (gethash (key-from-file key) (symbol-value (pcl-symbol "*FGENS*")))
                       finally (return code)))
        (list name methods method-alist-p wrappers-p)))))
 
