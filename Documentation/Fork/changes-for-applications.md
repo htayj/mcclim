@@ -213,10 +213,13 @@ and raster images are for output.
     `accept-from-string` still leaves the rest and returns its position.
 - **The message about a wrong input is visible in a full pane, and there is a beep.** (F) So are the
   possibilities, the help and what a program writes in `with-input-editor-typeout`: the pane scrolls to
-  them, but the line with the cursor stays visible. They were below the visible part. SDL2 has no beep.
+  them, but the line with the cursor stays visible. They were below the visible part. SDL2 beeps under X11.
+  `beep` did nothing before for a stream pane, on CLX too.
 - **Messages in `with-input-editor-typeout` fit the visible width and break between words.** (own) In a
   narrow pane the last letters of each line were hidden, and words were split. Only a word that is longer
   than a line is still split. Do: give `with-end-of-line-action` in the body if lines shall not break.
+- **The record of a line with a sharp corner is not larger than what is drawn.** (own) It could reach far
+  beyond the corner, and the scroll bars and the highlighting with it.
 - **A typed blank does not finish a choice or a command name if a longer one begins with it.** (own)
   With `red` and `red wine`, `red wine` can be typed now. The next prompt comes when the next
   characters show that `red` was meant; Return, Tab and a click finish as before. Blanks behind `red`
@@ -690,6 +693,9 @@ and raster images are for output.
 - Escape closes the open list of an option pane and keeps the value. Before, no key closed it. (own)
 - A slider and an option pane count the small steps of the wheel. With `:number-of-quanta` a step goes
   to the next quantum; without, it is 1, or a tenth of the range if that is less.
+- The wheel scrolls a pane by whole pixels, as its scroll bars do, and what is left of a pixel goes to the
+  next step. What stays in view is then copied and not drawn again. If a program has scrolled the pane to
+  a part of a pixel, the first step ends that. `scroll-extent` still goes where you say. (own)
 - The head of an unfilled arrow has the size of `:head-length` and `:head-width`. (S, F) It grew with the
   thickness of the line. Do: give larger values if you want the old size with thick lines.
 - Twenty columns of a text field are up to 20 pixels narrower with TrueType fonts.

@@ -191,17 +191,18 @@ inside of the window.")
 (defconstant +substructure-redirect-mask+ (ash 1 20))
 
 (defun x11-window-state (display x11-window)
-  "Whether X11-WINDOW is mapped, whether a client decides about the places of its children, and
-whether the window exists."
+  "Whether X11-WINDOW is mapped, whether a client decides about the places of its children,
+whether the window exists, and whether the windows around it are mapped too."
   (cffi:with-foreign-object (attributes :uint8 256)
     ;; The answer is a number of 32 bits, 0 for a window that is gone.
     (if (zerop (ldb (byte 32 0)
                     (cffi:pointer-address
                      (call-x11 "XGetWindowAttributes" display x11-window attributes))))
-        (values nil nil nil)
+        (values nil nil nil nil)
         (values (plusp (cffi:mem-ref attributes :int 92))
                 (logtest +substructure-redirect-mask+ (cffi:mem-ref attributes :long 96))
-                t))))
+                t
+                (= 2 (cffi:mem-ref attributes :int 92))))))
 
 ;;; The type XSizeHints of Xlib, on a machine with 64 bits.
 (defconstant +size-hints-gravity-flag+ (ash 1 9))
