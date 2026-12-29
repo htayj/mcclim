@@ -228,7 +228,7 @@
   (lambda (record) (declare (ignore record))))
 
 (define-planted-defect formatting.every-layout-draws-the-borders
-    (:suite :mcclim.properties.formatting :function climi::cell-at-p)
+    (:suite :mcclim.properties.formatting :function climi::nearly-same-place-p)
   (constantly nil))
 
 (define-planted-defect formatting.every-row-is-a-compound-record
