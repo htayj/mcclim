@@ -387,7 +387,8 @@ interface management system."
                                            (:file "redefinition")
                                            (:file "dialogs")
                                            (:file "menus")
-                                           (:file "processes")))
+                                           (:file "processes")
+                                           (:file "keyboard")))
                              (:module "backend"
                               :serial t
                               :components ((:file "subjects")

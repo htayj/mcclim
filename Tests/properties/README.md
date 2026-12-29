@@ -193,6 +193,8 @@ line `BACKEND-SUBJECT name run=N known-failures=N skipped=N` for each subject.
   property is skipped with that reason, and the run counts it.
 - `define-backend-regression` pins a case on every subject that runs the property.
 - Plant a defect for one subject, with `:suite :mcclim.properties.backend.scripted`.
+- A property of a single backend, made with `defproperty`, goes into `:mcclim.properties.backend`. The
+  suite of a subject is there only if `MCCLIM_BACKEND` chooses it.
 
 A backend outside this system defines its subject after loading `mcclim/properties`; the
 properties that exist already are made for it then.
