@@ -183,12 +183,8 @@ When A = B, return 0.5."
 (defmacro with-timeout-decay-loop ((timeout-var timeout) &body body)
   (once-only (timeout)
     (with-gensyms (deadline)
-      `(loop with ,deadline = (and ,timeout
-                                   (+ (get-internal-real-time)
-                                      (* ,timeout internal-time-units-per-second)))
-             for ,timeout-var = (and ,deadline
-                                     (max 0 (/ (- ,deadline (get-internal-real-time))
-                                               internal-time-units-per-second)))
+      `(loop with ,deadline = (clock-deadline ,timeout)
+             for ,timeout-var = (and ,deadline (clock-seconds-until ,deadline))
              do (progn ,@body)))))
 
 

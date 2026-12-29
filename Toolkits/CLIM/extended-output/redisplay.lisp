@@ -183,6 +183,7 @@ parent they would take part in its extent, and all children are read when they g
         (*discarded-output-records* *discarded-output-records*))
     (discard-old-contents record stream)
     (setf (output-record-complete-p record) nil
+          (output-record-start-offset record) (stream-line-offset stream)
           (output-record-start-line record) (line-state stream))
     (let ((placed-p (shiftf (cursor-placed-p cursor) nil))
           (texts-before (rest (cursor-line-texts cursor)))
@@ -468,13 +469,13 @@ high border it depends on the text before the border."
         (and (<= (abs (- left start-x)) 1/100)
              (<= (abs (- top start-y)) 1/100))))))
 
-(defun line-break-or-tab-moves-sideways-p (record stream)
-  "Whether the first line of RECORD starts at another column than before and RECORD has a line
-break or a tab. Its other lines start at the margin and its tabs count from there, so it can
-not move as a whole."
-  (and (< 1/100 (abs (- (stream-cursor-position stream)
-                        (output-record-start-cursor-position record))))
-       (not (and (one-gadget-p record) (ends-on-same-line-p record stream)))
+(defun starts-at-another-column-p (record stream)
+  (< 1/100 (abs (- (stream-line-offset stream) (output-record-start-offset record)))))
+
+(defun bound-to-its-column-p (record stream)
+  "Whether RECORD has a line break or a tab. Its other lines start at the margin and its tabs count
+from there, so it can not move sideways as a whole."
+  (and (not (and (one-gadget-p record) (ends-on-same-line-p record stream)))
        (or (line-break-p record)
            (text-with-tab-p record))))
 
@@ -590,6 +591,7 @@ besides its own texts, and the baseline of the first line that has ended."
 
 (defun update-output-record (record stream cache-value all-new)
   (let ((fixed-position (output-record-fixed-position record))
+        (sideways-p nil)
         (shift 0))
     ;; INV when there is a sub-record then it is not the first invocation. During
     ;; REDISPLAY a body that runs continues at the cursor, as in CLIM on Genera.
@@ -606,7 +608,8 @@ besides its own texts, and the baseline of the first line that has ended."
                          cache-value
                          (output-record-cache-value record)))
            (and (not fixed-position)
-                (or (line-break-or-tab-moves-sideways-p record stream)
+                (or (and (setf sideways-p (starts-at-another-column-p record stream))
+                         (bound-to-its-column-p record stream))
                     (null (setf shift (first-line-shift record stream))))))
        (let ((*current-updating-output* record)
              (*discarded-output-records* *discarded-output-records*))
@@ -631,6 +634,8 @@ besides its own texts, and the baseline of the first line that has ended."
         (let* ((dx (- cx sx))
                (dy (- cy sy)))
           (set-updating-output-status record (if (= dx dy shift 0) :select :modify))
+          (when sideways-p
+            (setf (output-record-start-offset record) (stream-line-offset stream)))
           ;; The distance is that of the start. The origin of a row of a table is at its
           ;; cells, which the table has put somewhere else.
           (let ((lines-p (line-break-p record)))
@@ -983,7 +988,7 @@ highlight it, goes with it."
     (let ((old-region (get-property record :highlight))
           (parent (output-record-parent drawing)))
       (set-property record :highlight (outline-before old-region (- dx) (- dy)))
-      (unless (or (null parent) (slot-value parent 'in-moving-p))
+      (unless (or (null parent) (moves-its-children-p parent))
         (move-output-record drawing dx dy)
         (when-let ((stream (find-output-record-sheet drawing)))
           (repaint-highlight stream old-region)
@@ -1212,6 +1217,20 @@ close together share one, as a region of hundreds of parts costs more than what 
             (setf (needs-scroll-p stream) t)
             (force-output stream))))))
 
+(defun ending-of-body (record)
+  "Where the cursor stands at the end of RECORD, counted from its start, and the line there."
+  (multiple-value-bind (start-x start-y) (output-record-start-cursor-position record)
+    (multiple-value-bind (end-x end-y) (output-record-end-cursor-position record)
+      (list* (- end-x start-x) (- end-y start-y) (output-record-end-line record)))))
+
+(defun run-bodies-around-again (record)
+  "RECORD has run by itself and ends somewhere else, so what comes after it in the bodies around it
+is not where a new display would put it. A cell is laid out by its table, whatever ends in it."
+  (loop for parent = (output-record-parent record) then (output-record-parent parent)
+        until (or (null parent) (typep parent 'cell-output-record))
+        when (updating-body-p parent)
+          do (setf (output-record-complete-p parent) nil)))
+
 (defmethod redisplay-output-record ((record updating-output-record)
                                     (stream updating-output-stream-mixin)
                                     &optional (check-overlapping t)
@@ -1231,9 +1250,12 @@ close together share one, as a region of hundreds of parts costs more than what 
         (return-from redisplay-output-record))
       (with-deferred-stream-changes (stream)
         (with-redisplay-comparison (record stream)
-          (let ((end-line (output-record-end-line record)))
+          (let ((end-line (output-record-end-line record))
+                (ending (ending-of-body record)))
             (with-stream-redisplaying (stream)
               (compute-new-output-records record stream)
+              (unless (equal ending (ending-of-body record))
+                (run-bodies-around-again record))
               ;; Later output outside of RECORD may have moved text of an unchanged line.
               (if (equal end-line (output-record-end-line record))
                   (setf (cursor-line-texts stream-cursor) '())

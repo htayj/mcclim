@@ -241,6 +241,90 @@ SEND-BUTTON-RELEASE has the time 0."
                (unless (cffi:null-pointer-p data)
                  (cffi:mem-ref data :unsigned-long 40))))))))
 
+;;; SDL2 forgets its keys when the keyboard leaves, and takes the first press of a key that is still
+;;; held for a new one. The X server tells which keys are down right after the keyboard has come.
+;;; To ask it later would be wrong, as it also knows of the key that is pressed just then.
+(defconstant +sdl-keydown+ #x300)
+(defconstant +x11-key-press+ 2)
+(defconstant +x11-key-release+ 3)
+(defconstant +x11-focus-in+ 9)
+(defconstant +x11-keymap-notify+ 11)
+
+(defvar *x11-focus-came-p* nil
+  "Whether the last X event said that the keyboard has come.")
+(defvar *x11-held-keys* '()
+  "For each key that was down when the keyboard came, its code and the time of its last release.")
+(defvar *x11-held-press-p* nil
+  "Whether the last X event was a press of one of *X11-HELD-KEYS*.")
+(defvar *held-presses* '()
+  "The scan codes of such presses that the port has not handled yet.")
+
+(defun x11-key-event (x11-event)
+  "The type, key and time of a press or release of a key, which can be an event of XInput2."
+  (flet ((key-event-p (type)
+           (<= +x11-key-press+ type +x11-key-release+)))
+    (let ((type (cffi:mem-ref x11-event :int)))
+      (cond ((key-event-p type)
+             (values type (cffi:mem-ref x11-event :unsigned-int 84)
+                     (cffi:mem-ref x11-event :unsigned-long 56)))
+            ((and (= type +x11-generic-event+)
+                  (key-event-p (cffi:mem-ref x11-event :int 36)))
+             (let ((data (cffi:mem-ref x11-event :pointer 48)))
+               (unless (cffi:null-pointer-p data)
+                 (values (cffi:mem-ref x11-event :int 36) (cffi:mem-ref data :int 56)
+                         (cffi:mem-ref data :unsigned-long 40)))))))))
+
+(defun x11-keys-down (x11-event)
+  (loop for key from 8 below 256
+        when (logbitp (mod key 8) (cffi:mem-aref x11-event :uint8 (+ 40 (floor key 8))))
+          collect key))
+
+(defun held-key-event-p (type key time)
+  "Whether a press is one of a key that was down when the keyboard came. A key that is held gives a
+release and a press with the same time."
+  (alx:when-let ((held (assoc key *x11-held-keys*)))
+    (cond ((= type +x11-key-release+)
+           (setf (cdr held) time)
+           nil)
+          ((member (cdr held) (list nil time))
+           t)
+          (t
+           (setf *x11-held-keys* (remove held *x11-held-keys*))
+           nil))))
+
+(defun note-x11-key-event (x11-event)
+  (let ((focus-came-p (shiftf *x11-focus-came-p* nil))
+        (event-type (cffi:mem-ref x11-event :int)))
+    (setf *x11-held-press-p* nil)
+    (cond ((= event-type +x11-focus-in+)
+           (setf *x11-focus-came-p* t
+                 *x11-held-keys* '()))
+          ((= event-type +x11-keymap-notify+)
+           (when focus-came-p
+             (setf *x11-held-keys* (mapcar #'list (x11-keys-down x11-event)))))
+          (t
+           (multiple-value-bind (type key time) (x11-key-event x11-event)
+             (when type
+               (setf *x11-held-press-p* (held-key-event-p type key time))))))))
+
+;;; SDL2 says nothing of a window that a window manager has taken out of its frame by the time that
+;;; SDL2 reads that the window is hidden. If the window manager hides only the frame, for another
+;;; desktop, the window itself is not hidden, but the pointer leaves it.
+;;; A request made here would run at once, inside of SDL2.
+(defconstant +x11-leave-notify+ 8)
+(defconstant +x11-unmap-notify+ 18)
+
+(defun note-x11-hiding-event (x11-event)
+  (let ((type (cffi:mem-ref x11-event :int)))
+    (when (and (or (= type +x11-unmap-notify+) (= type +x11-leave-notify+))
+               (plusp (cffi:foreign-funcall "SDL_GetMouseState" :pointer (cffi:null-pointer)
+                                                                :pointer (cffi:null-pointer) :uint32)))
+      (if (= type +x11-unmap-notify+)
+          (sdl2:push-user-event :clim-release-buttons-in
+                                (list (cffi:mem-ref x11-event :unsigned-long 40) t))
+          (sdl2:push-user-event :clim-release-buttons-in
+                                (list (cffi:mem-ref x11-event :unsigned-long 32) nil))))))
+
 (defun repeated-button-event-p (type window-id button)
   (when (and *x11-button-time* (plusp *x11-button-time*))
     (let ((event (list *x11-button-time* window-id button)))
@@ -255,8 +339,15 @@ SEND-BUTTON-RELEASE has the time 0."
      (cond ((= type +sdl-syswmevent+)
             (let ((message (cffi:mem-ref event :pointer 8)))
               (when (= +sdl-syswm-x11+ (cffi:mem-ref message :int 4))
-                (setf *x11-button-time* (x11-button-time (cffi:inc-pointer message 8)))))
+                (let ((x11-event (cffi:inc-pointer message 8)))
+                  (note-x11-key-event x11-event)
+                  (note-x11-hiding-event x11-event)
+                  (setf *x11-button-time* (x11-button-time x11-event)))))
             nil)
+           ((= type +sdl-keydown+)
+            (when *x11-held-press-p*
+              (alx:appendf *held-presses* (list (cffi:mem-ref event :int 16))))
+            t)
            ((or (= type +sdl-mousebuttondown+) (= type +sdl-mousebuttonup+))
             (not (repeated-button-event-p type (cffi:mem-ref event :uint32 8)
                                           (cffi:mem-ref event :uint8 16))))
@@ -264,7 +355,11 @@ SEND-BUTTON-RELEASE has the time 0."
 
 (defun drop-repeated-button-events ()
   (setf *x11-button-time* nil
-        *last-button-events* '())
+        *last-button-events* '()
+        *x11-focus-came-p* nil
+        *x11-held-keys* '()
+        *x11-held-press-p* nil
+        *held-presses* '())
   (cffi:foreign-funcall "SDL_SetEventFilter" :pointer (cffi:callback keep-event-p)
                                              :pointer (cffi:null-pointer) :void)
   (cffi:foreign-funcall "SDL_EventState" :uint32 +sdl-syswmevent+ :int 1 :uint8))

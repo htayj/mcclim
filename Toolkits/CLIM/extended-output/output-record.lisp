@@ -339,6 +339,12 @@ the associated sheet can be determined."
       (setf (rectangle-edges* self)
             (values (+ x1 dx) (+ y1 dy) (+ x2 dx) (+ y2 dy))))))
 
+(defun moves-its-children-p (record)
+  "Whether RECORD, maybe of a class that a program has made from OUTPUT-RECORD alone, moves its
+children just now."
+  (and (typep record 'compound-output-record)
+       (slot-value record 'in-moving-p)))
+
 (defmethod* (setf output-record-position)
     :around (nx ny (record basic-output-record))
   (with-bounding-rectangle* (min-x min-y max-x max-y) record
@@ -348,8 +354,7 @@ the associated sheet can be determined."
           (carry-highlight record (- nx x) (- ny y)))
         (call-next-method))
     (when-let ((parent (output-record-parent record)))
-      (unless (and (typep parent 'compound-output-record)
-                   (slot-value parent 'in-moving-p)) ; XXX
+      (unless (moves-its-children-p parent)
         (recompute-extent-for-changed-child parent record
                                             min-x min-y max-x max-y)))
     (values nx ny)))
@@ -2822,6 +2827,10 @@ shape that covers it in part if the center of the pixel is in the clipping regio
    (end-line-texts
     :accessor output-record-end-line-texts :initform '()
     :documentation "The text records of the body on the line where it ends, latest first.")
+   (start-offset
+    :accessor output-record-start-offset :initform 0
+    :documentation "How far from the margin of its line the body began. A table that moves the
+                    record does not change this.")
    (first-baseline
     :accessor output-record-first-baseline :initform nil
     :documentation "The baseline of the first line that ended in the body, or NIL.")

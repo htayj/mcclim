@@ -316,6 +316,14 @@
           (scroll-to pane (* 580 (mod (+ step (* 5 index)) 13)))
           (settle))))))
 
+(define-action "Turn the wheel, five steps" (:repetitions 10)
+  (with-frame (frame 'speed-pane :display 'display-lines)
+    (let ((pane (find-pane-named frame 'output)))
+      (repeat ()
+        (dotimes (step 5)
+          (climi::scroll-sheet pane 0 1)
+          (settle))))))
+
 (define-action "Scroll a table by a page" (:repetitions 12)
   (with-frame (frame 'speed-pane :display 'display-many-rows)
     (let ((pane (find-pane-named frame 'output)))

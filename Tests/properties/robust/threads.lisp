@@ -355,7 +355,7 @@ the trial."
                (prog1 (loop for number below (* repeats (length delays))
                             for delay = (/ (nth (mod number (length delays)) delays) 1000)
                             for item = (make-threads-item :producer producer :number number)
-                            collect (cons (+ (climi::now) delay) item)
+                            collect (cons (climi::clock-deadline delay) item)
                             do (climi::queue-schedule queue item delay))
                  (sb-ext:atomic-decf (car unfinished)))))
            (consume ()
@@ -364,7 +364,7 @@ the trial."
                    for item = (climi::queue-read-or-wait queue 1/1000 nil)
                    until (and idle (null item))
                    when item
-                     collect (cons (climi::now) item))))
+                     collect (cons (climi::clock-time) item))))
       (let* ((results (mapcar #'first
                               (apply #'threads-run
                                      (append (loop for delays in schedulers

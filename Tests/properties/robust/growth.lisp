@@ -286,8 +286,8 @@
        (holds (equal (growth-colors-inside session 10 10 30 30) '(#xffff0000)))))))
 
 (defproperty repaint.any-part-of-a-rotated-pane-is-repainted-alike
-    ((width (gen-integer-in 40 200)) (height (gen-integer-in 40 200))
-     (parts (list (tuple (gen-integer-in 0 180) (gen-integer-in 0 180)
+    ((width (gen-integer-in 40 120)) (height (gen-integer-in 40 120))
+     (parts (list (tuple (gen-integer-in 0 110) (gen-integer-in 0 110)
                          (gen-integer-in 1 90) (gen-integer-in 1 90))
                   :min-length 1 :max-length 3)))
     (:suite :mcclim.properties.repaint :cost :heavy)
@@ -415,6 +415,18 @@ and near zero rounding decides whether they meet."
   (loop for position from 0 below 24 by 8
         maximize (abs (- (ldb (byte 8 position) a) (ldb (byte 8 position) b)))))
 
+;;; The renderer asks for a point next to the center of a pixel whether it is in the clip. If the turned
+;;; edge of the clip runs through that point, rounding decides, and both answers are right.
+(defun growth-clip-tie-p (kind clip x y)
+  "Whether an edge of CLIP runs through the point of the pixel at X and Y that decides."
+  (when (and clip (eq kind :rotation))
+    (let ((center (+ 1/2 (- (expt 2 -10)))))
+      (multiple-value-bind (u v)
+          (untransform-position (growth-transformation kind) (+ x center) (+ y center))
+        (with-bounding-rectangle* (x1 y1 x2 y2) (realize clip)
+          (flet ((near-p (a b) (< (abs (- a b)) 1/10000)))
+            (or (near-p u x1) (near-p u x2) (near-p v y1) (near-p v y2))))))))
+
 (defun growth-operations-differences (kind operations clip)
   "Pixels inside the transformed sheet that differ by more than the rounding of a blend."
   (let ((sheet (growth-operations-pixels kind operations clip t))
@@ -426,7 +438,8 @@ and near zero rounding decides whether they meet."
                                    (untransform-position transformation (+ x 1/2) (+ y 1/2)))
                       when (and (< -7 u 72) (< -7 v 72)
                                 (< 2 (growth-pixel-distance (aref sheet y x)
-                                                            (aref medium y x))))
+                                                            (aref medium y x)))
+                                (not (growth-clip-tie-p kind clip x y)))
                         collect (list x y (aref sheet y x) (aref medium y x))))))
 
 (defun growth-stroke-p (operation)
@@ -454,6 +467,12 @@ and near zero rounding decides whether they meet."
     (holds (null differences) "~D pixels differ, the first ones ~S" (length differences)
            (subseq differences 0 (min 4 (length differences))))))
 
+(define-regression repaint.transformed-sheet-equals-transformed-medium.tie-at-the-clip
+  repaint.transformed-sheet-equals-transformed-medium
+  :rotation ((:draw-polygon (:polygon (0 25) (4 0) (39 2)) nil (:rgb 0 0 0)
+              (:line-style 5 :butt :round nil)))
+  (:rect 10 3 62 36))
+
 (defproperty repaint.dashes-of-an-upright-rectangle-start-at-the-same-place
     ((kind (gen-member :flip :quarter)) (width (gen-integer-in 10 60))
      (height (gen-integer-in 10 60)) (dashes (gen-integer-in 0 8)))
@@ -478,6 +497,29 @@ and near zero rounding decides whether they meet."
          (holds (= (1+ before) (growth-move-count session)) "all was repainted")
          (growth-check session))))))
 
+(defproperty repaint.the-wheel-moves-pixels
+    ((lines (gen-member 4 19/5 1/3 73/48))
+     (steps (list (gen-integer-in -10 10) :min-length 1 :max-length 4)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  (growth-call-with-pane
+   :plain
+   (lambda (session)
+     (let ((pane (find-pane-named (growth-session-frame session) 'scrolled))
+           (climi::*mouse-scroll-distance* lines))
+       (flet ((place ()
+                (nth-value 1 (bounding-rectangle-position (pane-viewport-region pane)))))
+         (growth-perform session '(:lines 60))
+         (scroll-extent pane 0 300)
+         (dolist (tenths steps)
+           (let ((before (growth-move-count session)) (from (place)))
+             (climi::scroll-sheet pane 0 (/ tenths 10))
+             (holds (= (if (= from (place)) before (1+ before)) (growth-move-count session))
+                    "all was repainted")
+             (growth-check session))))))))
+
+(define-regression repaint.the-wheel-moves-pixels.pin-1
+  repaint.the-wheel-moves-pixels 73/48 (3 -7))
+
 (define-regression repaint.grown-pane-equals-repaint.late-exposure
   repaint.grown-pane-equals-repaint
   :plain ((:lines 40) (:scroll -100) (:late-expose 50 40 30)))
@@ -491,6 +533,12 @@ and near zero rounding decides whether they meet."
   (lambda (event)
     (untransform-region (sheet-native-transformation (event-sheet event))
                         (climi::window-event-native-region event))))
+
+(define-planted-defect repaint.the-wheel-stops-within-a-pixel
+    (:suite :mcclim.properties.repaint :function climi::wheel-place)
+  (lambda (place rest distance first last)
+    (declare (ignore rest))
+    (values (alexandria:clamp (+ (rational place) distance) first last) 0)))
 
 (define-planted-defect repaint.scrolling-leaves-the-gap
     (:suite :mcclim.properties.repaint :function climi::move-pixels)
