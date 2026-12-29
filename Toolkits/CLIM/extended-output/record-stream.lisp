@@ -247,16 +247,19 @@ options around BODY."
   (:documentation "This class is mixed into some other stream class to
 add output recording facilities. It is not instantiable."))
 
+(defun recording-medium (stream)
+  "The medium of STREAM while it records."
+  (let ((medium (context-medium (stream-record-context stream))))
+    (unless (eq (followed-text-style medium) (stream-own-text-style stream))
+      (follow-text-style medium stream))
+    (unless (eq (followed-colors medium) (stream-own-colors stream))
+      (follow-colors medium stream))
+    medium))
+
 (defmethod sheet-medium ((stream standard-output-recording-stream))
-  (let ((context (stream-record-context stream)))
-    (if (context-save-p context)
-        (let ((medium (context-medium context)))
-          (unless (eq (followed-text-style medium) (stream-own-text-style stream))
-            (follow-text-style medium stream))
-          (unless (eq (followed-colors medium) (stream-own-colors stream))
-            (follow-colors medium stream))
-          medium)
-        (call-next-method))))
+  (if (stream-recording-p stream)
+      (recording-medium stream)
+      (call-next-method)))
 
 ;;; TLS accessors
 (macrolet ((def-accessor (stream-op context-op)
@@ -691,7 +694,7 @@ is still drawing. If that one ends meanwhile, it leaves the plain options to thi
 (defmethod invoke-with-output-recording-options
     ((stream standard-output-recording-stream) continuation save draw)
   (if (and draw (not save) (stream-recording-p stream))
-      (let ((medium (sheet-medium stream))
+      (let ((medium (recording-medium stream))
             (window-medium (%sheet-medium stream)))
         (flet ((draw ()
                  (call-and-close-text stream continuation)))
