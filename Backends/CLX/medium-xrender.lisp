@@ -492,6 +492,32 @@ and those after its last. See INVOKE-WITH-CLX-GRAPHICS."
           (xlib:render-composite :over source stencil target x y x y x y w h)))
       (transform-picture +identity-transformation+ stencil))))
 
+(defconstant +most-glyph-ids+ 4096)
+
+(defun fill-glyph-ids (medium font string start end)
+  "Put the ids of the glyphs of STRING into the buffer of MEDIUM, and return it and their number.
+A large glyph has several ids, and what comes after +MOST-GLYPH-IDS+ is left out."
+  (let ((buffer (clx-render-medium-%buffer% medium))
+        (direction (medium-line-direction medium))
+        (count 0))
+    (declare (type (simple-array (unsigned-byte 32)) buffer)
+             (type index count))
+    (flet ((add (id)
+             (when (= count (length buffer))
+               (setf buffer (adjust-array buffer (* 2 (max 1 count)))
+                     (clx-render-medium-%buffer% medium) buffer))
+             (setf (aref buffer count) id)
+             (incf count)))
+      (mcclim-truetype::map-over-string-glyph-codes
+       (lambda (code)
+         (let ((info (mcclim-truetype:font-glyph-info font code direction)))
+           (when (<= (+ count 1 (length (mcclim-truetype:glyph-info-more-ids info)))
+                     +most-glyph-ids+)
+             (add (mcclim-truetype:glyph-info-id info))
+             (mapc #'add (mcclim-truetype:glyph-info-more-ids info)))))
+       string start end))
+    (values buffer count)))
+
 (defmethod medium-draw-text* ((medium clx-render-medium) string x y
                               start end
                               align-x align-y
@@ -507,32 +533,24 @@ and those after its last. See INVOKE-WITH-CLX-GRAPHICS."
   ;; We cap the text larger than 4096. -- jd-2024-02-19
   (when (> (- end start) 4096)
     (setf end (+ start 4096)))
-  (when (< (length (the (simple-array (unsigned-byte 32))
-                        (clx-render-medium-%buffer% medium)))
-           (- end start))
-    (setf (clx-render-medium-%buffer% medium)
-          (make-array (- end start)
-                      :element-type '(unsigned-byte 32)
-                      :adjustable nil :fill-pointer nil)))
   (let* ((port (port medium))
          (text-style (medium-merged-text-style medium))
          (font (text-style-mapping port text-style))
-         (glyph-ids (clx-render-medium-%buffer% medium))
          (glyph-set (ensure-glyph-set port))
          (direction (medium-line-direction medium))
          (transformation (mcclim-truetype:text-transformation
                           medium x y toward-x toward-y
                           direction transform-glyphs)))
-    (fill-glyph-indexes medium font string start end glyph-ids)
     (multiple-value-bind (cx cy xmin ymin xmax ymax)
         (font-prepare-glyphs medium font string start end align-x align-y)
-      ;; When the source is not uniform then render-compsite-glyphs is much
-      ;; slower than first drawing on a stencil and then filling the
-      ;; composite. Both paths are correct for any case. -- jd 2023-04-13
-      (if (and (translation-transformation-p transformation)
-               (uniform-ink-p (medium-ink medium)))
-          (draw-glyphs/fast glyph-set glyph-ids (- end start)
-                            medium cx cy transformation)
-          (draw-glyphs/fine glyph-set glyph-ids (- end start)
-                            medium cx cy transformation
-                            xmin ymin xmax ymax)))))
+      (multiple-value-bind (glyph-ids count) (fill-glyph-ids medium font string start end)
+        ;; When the source is not uniform then render-compsite-glyphs is much
+        ;; slower than first drawing on a stencil and then filling the
+        ;; composite. Both paths are correct for any case. -- jd 2023-04-13
+        (if (and (translation-transformation-p transformation)
+                 (uniform-ink-p (medium-ink medium)))
+            (draw-glyphs/fast glyph-set glyph-ids count
+                              medium cx cy transformation)
+            (draw-glyphs/fine glyph-set glyph-ids count
+                              medium cx cy transformation
+                              xmin ymin xmax ymax))))))

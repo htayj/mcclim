@@ -206,6 +206,7 @@ interface management system."
                                            (:file "franz-overlap")
                                            (:file "franz-dialog")
                                            (:file "franz-cases")
+                                           (:file "franz-suite")
                                            (:file "silica-names"))))))
   :perform (test-op (operation component)
              (uiop:symbol-call '#:clim-tests '#:run-tests)))
@@ -373,6 +374,7 @@ interface management system."
                                            (:file "layouts")
                                            (:file "redefinition")
                                            (:file "dialogs")
+                                           (:file "menus")
                                            (:file "processes")))
                              (:module "backend"
                               :serial t

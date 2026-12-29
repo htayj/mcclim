@@ -27,7 +27,7 @@
     ((way (gen-member :disown-frame :destroy-port)) (painter (gen-member :draws :hangs)))
     (:suite :mcclim.properties.robust :cost :heavy)
   "The mirror is destroyed after the repaint. The end does not wait so long for a repaint that hangs,
-and then nothing is destroyed."
+That one destroys it then, unless the connection has gone with the port."
   (classify (list way painter))
   (with-ending-port (port manager)
     (let* ((frame (make-application-frame 'gated-frame :frame-manager manager))
@@ -59,7 +59,7 @@ and then nothing is destroyed."
         (holds (null (sheet-mirror window)))
         (sb-thread:signal-semaphore gate)
         (holds (eq :painted (ending-join process)))
-        (holds (equal (if (eq painter :hangs)
+        (holds (equal (if (and (eq painter :hangs) (eq way :destroy-port))
                           '(:painted)
                           '(:painted :destroyed))
                       (reverse (gethash window *painted-windows*)))
@@ -71,6 +71,11 @@ and then nothing is destroyed."
     (declare (ignore sheet))
     (funcall function)
     t))
+
+(define-planted-defect robust.mirrors-in-use-stay-for-ever
+    (:suite :mcclim.properties.robust :function climi::destroy-left-mirrors)
+  (lambda (sheet)
+    (declare (ignore sheet))))
 
 (define-regression robust.window-stays-while-it-is-painted.disowned
     robust.window-stays-while-it-is-painted :disown-frame :draws)

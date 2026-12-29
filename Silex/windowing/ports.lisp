@@ -420,17 +420,34 @@ these processes."
 (defmethod destroy-mirror ((port basic-port) (sheet mirrored-sheet-mixin))
   (error "Don't know how to destroy the mirror of a generic mirrored-sheet"))
 
-;;; A repaint uses what belongs to the mirror until its end. If it takes too long, nothing is freed
-;;; under it. The window is lost to CLIM then and goes with the connection.
+(defgeneric hide-left-mirror (port sheet)
+  (:documentation "Hide the window of SHEET, which leaves it to a process that still repaints it.
+SHEET loses its port and its mirror afterwards, so that the drawing of that process ends quietly.")
+  (:method ((port basic-port) sheet)
+    (disable-mirror port sheet)))
+
+;;; A repaint uses what belongs to the mirror until its end. If it takes too long, the window is only
+;;; hidden, and the process that repaints destroys it afterwards.
 (defmethod destroy-mirror :around
     ((port basic-port) (sheet mirrored-sheet-mixin))
-  (when (sheet-direct-mirror sheet)
-    (when (and (port-alive-p port)
-               (not (call-between-repaints sheet (lambda ()
-                                                   (when-port-alive (port)
-                                                     (call-next-method))))))
-      (setf (port sheet) nil))
-    (setf (sheet-direct-mirror sheet) nil)))
+  (when-let ((mirror (sheet-direct-mirror sheet)))
+    (flet ((destroy ()
+             (when-port-alive (port)
+               (call-next-method))))
+      (cond ((or (not (port-alive-p port))
+                 (call-between-repaints sheet #'destroy))
+             (setf (sheet-direct-mirror sheet) nil))
+            (t
+             (when-port-alive (port)
+               (hide-left-mirror port sheet))
+             (setf (sheet-direct-mirror sheet) nil
+                   (port sheet) nil)
+             (sb-ext:atomic-push (lambda ()
+                                   (letf (((sheet-direct-mirror sheet) mirror)
+                                          ((port sheet) port))
+                                     (destroy)))
+                                 (slot-value sheet 'left-mirrors))
+             (destroy-left-mirrors sheet))))))
 
 (defmethod disable-mirror :around ((port basic-port) (sheet mirrored-sheet-mixin))
   (when-port-alive (port)
@@ -704,7 +721,7 @@ these processes."
                     (old-pointer-cursor
                       (port-lookup-current-pointer-cursor port event-sheet))
                     (new-pointer-cursor
-                      (port-lookup-sheet-pointer-cursor port cursor-sheet)))
+                      (sheet-pointer-cursor-now port cursor-sheet)))
                (unless (eql old-pointer-cursor new-pointer-cursor)
                  (set-sheet-pointer-cursor port event-sheet new-pointer-cursor))))))
     (when-let ((grabbed-sheet (port-grabbed-sheet port)))
@@ -987,12 +1004,20 @@ another grab, that one stays."
         (port-lookup-sheet-pointer-cursor port parent)
         (pointer-cursor (port-pointer port)))))
 
+(defun sheet-pointer-cursor-now (port sheet)
+  "The cursor for the pointer over SHEET, or anywhere if SHEET has grabbed it."
+  (or (and (eq sheet (port-grabbed-sheet port))
+           (sheet-grabbed-pointer-cursor sheet))
+      (port-lookup-sheet-pointer-cursor port sheet)))
+
 (defun port-refresh-current-pointer-cursor (port pointer)
   (when-let* ((event (synthesize-pointer-motion-event port pointer))
               (esheet (event-sheet event))
               (msheet (sheet-mirrored-ancestor esheet)))
-    (let ((old-cursor (port-lookup-current-pointer-cursor port msheet))
-          (new-cursor (port-lookup-sheet-pointer-cursor port esheet)))
+    (let* ((grabbed-sheet (port-grabbed-sheet port))
+           (cursor-sheet (if (sheetp grabbed-sheet) grabbed-sheet esheet))
+           (old-cursor (port-lookup-current-pointer-cursor port msheet))
+           (new-cursor (sheet-pointer-cursor-now port cursor-sheet)))
       (unless (eql old-cursor new-cursor)
         (set-sheet-pointer-cursor port msheet new-cursor)))))
 

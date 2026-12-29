@@ -202,12 +202,19 @@
                          ,label
                          ,scroll-bars))))
 
+(defun menu-associated-frame (window)
+  "The frame that a menu for WINDOW belongs to, and its manager. No frame has a graft."
+  (let ((frame (if (or (null window) (graftp window))
+                   *application-frame*
+                   (pane-frame window))))
+    (values frame
+            (if (and (graftp window) (not (eq (port window) (port frame))))
+                (find-frame-manager :port (port window))
+                (frame-manager frame)))))
+
 (defun invoke-with-menu (continuation associated-window deexpose
                          label scroll-bars)
-  (let* ((associated-frame (if associated-window
-                               (pane-frame associated-window)
-                               *application-frame*))
-         (fm (frame-manager associated-frame)))
+  (multiple-value-bind (associated-frame fm) (menu-associated-frame associated-window)
     (with-look-and-feel-realization (fm associated-frame) ; hmm... checkme
       (let* ((menu-stream (make-pane-1 fm associated-frame 'menu-pane))
              (container (scrolling (:scroll-bar scroll-bars)
@@ -228,19 +235,21 @@
                (setf (stream-end-of-line-action menu-stream) :allow
                      (stream-end-of-page-action menu-stream) :allow)
                (funcall continuation menu-stream))
+          (when (eq menu-stream (cdr (frame-highlited-presentation associated-frame)))
+            (set-highlighted-presentation menu-stream nil))
           (when deexpose ; Checkme as well.
             (disown-frame fm frame)))))))
 
 (defmethod menu-choose
     (items &rest args &key associated-window &allow-other-keys)
-  (let* ((associated-frame (if associated-window
-                               (pane-frame associated-window)
-                               *application-frame*))
-         (frame-manager (frame-manager associated-frame)))
+  (let ((frame-manager (nth-value 1 (menu-associated-frame associated-window))))
     (apply #'frame-manager-menu-choose frame-manager items args)))
 
-(defmethod frame-manager-menu-choose
-    (frame-manager items    ; XXX specialize on STANDARD-FRAME-MANAGER
+(defvar *open-menus* '()
+  "The top level sheets of the menus that stay open. The next menu belongs beside the first one.")
+
+(defun choose-from-menu
+    (frame-manager items hierarchical
      &rest options
      &key associated-window printer presentation-type
      default-item
@@ -251,7 +260,11 @@
      (pointer-documentation *pointer-documentation-output*)
      x-position y-position foreground background
      &aux default-presentation)
-  (flet ((drawer (stream type)
+  "With HIERARCHICAL a menu stays open while the menu of one of its items is, and the values are
+the item and the event. The item can be one of a menu that was open before."
+  (flet ((submenu-items (item)
+           (menu-item-option item :items 'menu-item-no-items))
+         (drawer (stream type)
            (setf default-presentation
                  (draw-standard-menu stream type items default-item
                                      :item-printer
@@ -280,25 +293,45 @@
             (setf (pane-foreground menu) foreground))
           (when background
             (setf (pane-background menu) background))
-          (letf (((stream-default-view menu) +textual-menu-view+))
-            (menu-choose-from-drawer menu (or presentation-type 'menu-item)
-                                     #'drawer
-                                     :x-position x-position
-                                     :y-position y-position
-                                     :cache cache
-                                     :unique-id unique-id
-                                     :id-test id-test
-                                     :cache-value cache-value
-                                     :cache-test cache-test
-                                     :default-presentation (lambda () default-presentation)
-                                     :pointer-documentation pointer-documentation)))
-      (unless (null event)              ; Event is NIL if user aborted.
-        (let ((subitems (menu-item-option object :items 'menu-item-no-items)))
-          (if (eq subitems 'menu-item-no-items)
-              (values (menu-item-value object) object event)
-              (apply #'frame-manager-menu-choose
-                     frame-manager subitems
-                     options)))))))
+          (multiple-value-bind (object event)
+              (letf (((stream-default-view menu) +textual-menu-view+))
+                (menu-choose-from-drawer menu (or presentation-type 'menu-item)
+                                         #'drawer
+                                         :x-position x-position
+                                         :y-position y-position
+                                         :cache cache
+                                         :unique-id unique-id
+                                         :id-test id-test
+                                         :cache-value cache-value
+                                         :cache-test cache-test
+                                         :leave-menu-visible hierarchical
+                                         :default-presentation (lambda () default-presentation)
+                                         :pointer-documentation pointer-documentation))
+            (when hierarchical
+              (with-keywords-removed (options (:label :default-item :x-position :y-position))
+                (loop with *open-menus* = (cons (get-top-level-sheet menu) *open-menus*)
+                      while (and event
+                                 (eq (event-sheet event) menu)
+                                 (not (eq (submenu-items object) 'menu-item-no-items)))
+                      do (setf (values object event)
+                               (apply #'choose-from-menu frame-manager (submenu-items object) t
+                                      options)))))
+            (values object event)))
+      (cond ((null event)               ; Event is NIL if user aborted.
+             nil)
+            (hierarchical
+             (values object event))
+            ((eq (submenu-items object) 'menu-item-no-items)
+             (values (menu-item-value object) object event))
+            (t
+             (apply #'frame-manager-menu-choose
+                    frame-manager (submenu-items object)
+                    options))))))
+
+(defmethod frame-manager-menu-choose
+    (frame-manager items    ; XXX specialize on STANDARD-FRAME-MANAGER
+     &rest options &key &allow-other-keys)
+  (apply #'choose-from-menu frame-manager items nil options))
 
 (defun hierarchical-menu-choose
     (items &rest args
@@ -307,13 +340,33 @@
           cache unique-id id-test cache-value cache-test
           max-width max-height n-rows n-columns x-spacing y-spacing row-wise
           cell-align-x cell-align-y menu-type)
-  (declare (ignore associated-window text-style foreground background
+  (declare (ignore text-style foreground background
                    default-item label scroll-bars printer presentation-type x-position y-position
                    cache unique-id id-test cache-value cache-test
                    max-width max-height n-rows n-columns x-spacing y-spacing
                    row-wise cell-align-x cell-align-y menu-type))
   (with-keywords-removed (args (:menu-type))
-    (apply #'menu-choose items args)))
+    (multiple-value-bind (item event)
+        (apply #'choose-from-menu
+               (frame-manager (if associated-window
+                                  (pane-frame associated-window)
+                                  *application-frame*))
+               items t args)
+      (when event
+        (values (menu-item-value item) item event)))))
+
+(defun place-beside-open-menu (width max-left)
+  "The place for a menu of WIDTH: right of the first of *OPEN-MENUS*, or left of it if there is no
+room or that menu is itself left of the one before, which the new menu would cover."
+  (flet ((edges (menu)
+           (bounding-rectangle*
+            (transform-region (sheet-transformation menu) (sheet-region menu)))))
+    (destructuring-bind (menu &optional before &rest others) *open-menus*
+      (declare (ignore others))
+      (multiple-value-bind (left top right) (edges menu)
+        (let ((leftwards (and before (< left (edges before)) (<= width left))))
+          (values (if (and (<= right max-left) (not leftwards)) right (- left width))
+                  top))))))
 
 (defun max-x-y (frame)
   "Return the maximum X and Y coordinate values for a menu for
@@ -371,7 +424,9 @@ maximum size according to `frame')."
           (let ((max-left (- res-max-x frame-width))
                 (max-top (- res-max-y frame-height)))
             (multiple-value-bind (left top)
-                (transform-position (sheet-transformation top-level-pane) 0 0)
+                (if *open-menus*
+                    (place-beside-open-menu frame-width max-left)
+                    (transform-position (sheet-transformation top-level-pane) 0 0))
               (when x-position
                 (setf left x-position))
               (when y-position
@@ -382,8 +437,7 @@ maximum size according to `frame')."
                 (setf left max-left))
               (when (and (null y-position) (> top max-top))
                 (setf top max-top))
-              (move-sheet top-level-pane
-                          (max left 0) (max top 0)))))))))
+              (place-menu-window top-level-pane (max left 0) (max top 0)))))))))
 
 (defmethod adjust-menu-size-and-position (menu &key &allow-other-keys)
   (declare (ignore menu))
@@ -458,10 +512,9 @@ maximum size according to `frame')."
            (handler-case
                (with-input-focus (menu)
                  (let ((*press-beside-menu* (lambda () (return-from choice nil))))
-                   (with-input-context (`(or ,presentation-type blank-area) :override t)
+                   (with-input-context (presentation-type :override t)
                        (object type event)
                        (prog1 nil (loop (read-gesture :stream menu)))
-                     (blank-area nil)
                      (t (values object event)))))
              (abort-gesture () nil)))
       (unless leave-menu-visible

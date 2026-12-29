@@ -78,7 +78,7 @@ method of its own is in appendix A and not repeated here.
 | `destroy-port (port)` | an `:around` method of the core forgets the port, ends its frames while the connection still works, marks the port dead and waits for the end of the event process. Then it calls the methods of the backend, which close the connection. In the event process itself they are called after its loop. A backend whose events arrive in a process of its own adds it to `port-processes`. Frames are disowned, as in Franz | may | any |
 | `process-next-event (port &key wait-function timeout)` | `t` after one event was distributed; `nil :timeout`; `nil :wait-function` when the function returned true. `timeout` is in seconds. For each event it calls `distribute-event`. An `:around` method of `basic-port` turns a lost connection into `port-terminated` | must for input | E; the reading process when `*multiprocessing-p*` is false |
 | `port-connection-lost-p (port condition)` | whether the condition means the connection is gone. Default `nil`. An internal name | may | E and any |
-| `port-force-output (port)` | flush. Default nothing. Called before every read of an event queue | may | any |
+| `port-force-output (port)` | flush. Default nothing. Called before every read of an event queue, and after a repaint in a process that does not read the queue of the window | may | any |
 | `port-modifier-state (port)` | the modifier bits now | must for input | any |
 | `port-pointer`, initarg `:pointer` | the one pointer of the port | must for input | any |
 | `port-all-font-families (port &key invalidate-cache)` and the `font-family-*`, `font-face-*` readers | default: three families of fixed sizes | may | F |
@@ -252,7 +252,7 @@ class; `Tools/conformance/run` finds `clx-pixmap`, `image-pixmap-mixin`,
 
 | Function | Values and meaning | Need |
 |---|---|---|
-| `make-frame-manager (port)` | default: a `standard-frame-manager`. CLX and Null have classes of their own | may |
+| `make-frame-manager (port &key palette &allow-other-keys)` | default: a `standard-frame-manager` with `:palette`. CLX and Null have classes of their own. A method must accept `&key` | may |
 | `find-concrete-pane-class (frame-manager pane-type &optional errorp)` | the class a pane type stands for. CLX adds `mirrored-sheet-mixin` to it according to `:mirroring` in the server path (`:single`, the default, `:full`, `:random` or a function). This is the only way a backend chooses which sheets have mirrors | may |
 | `adopt-frame :after (frame-manager frame)` | CLX sets window type, size hints and the transient parent here, and maps a menu | may |
 | `note-space-requirements-changed (sheet pane)` | Null stops it at its graft | may |
@@ -481,9 +481,9 @@ Everything in section 2 beyond the list above is the choice of an implementation
 ### 5.2 Franz Silica
 
 `$FRANZ/silica` [read]. The parity data: `Documentation/Fork/parity/synthesis/divergences.md`,
-part C, lists 199 names of `CLIM-SILICA` that the fork does not export; it was
-written when the fork had no such package. The package now exists and exports 42
-names (`Silex/system/packages.lisp`), none of them from the port layer besides
+part C, lists 170 names of `CLIM-SILICA` that the fork does not export. The
+package of the fork exports 49 names (`Silex/system/packages.lisp`), none of them
+from the port layer besides
 `find-port-type`, `make-medium`, `make-frame-manager`, `raise-mirror`,
 `bury-mirror` and `invoke-with-output-to-pixmap`.
 

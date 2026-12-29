@@ -29,7 +29,7 @@ cp "$root/Tests/parity/genera/run.lisp" "$tree/Tests/parity/genera"
 : > "$tree/scripts/warning-baseline.txt"
 
 echo '(asdf:defsystem "mcclim" :components ((:file "library")))' > "$tree/mcclim.asd"
-for system in mcclim-raster-image mcclim-svg mcclim-parity-genera silex drei-mcclim scigraph clouseau clim-postscript clim-pdf check-it; do
+for system in mcclim-raster-image mcclim-svg mcclim-parity-genera silex drei-mcclim scigraph clouseau mcclim-dot clim-postscript clim-pdf check-it; do
   echo "(asdf:defsystem \"$system\")" > "$tree/$system.asd"
 done
 cat >> "$tree/mcclim.asd" <<'LISP'
@@ -44,6 +44,7 @@ echo '(defvar *shared-fixture*)' > "$tree/shared.lisp"
 echo '(asdf:defsystem "drei-mcclim/test")' >> "$tree/drei-mcclim.asd"
 echo '(asdf:defsystem "scigraph/test")' >> "$tree/scigraph.asd"
 echo '(asdf:defsystem "clouseau/test")' >> "$tree/clouseau.asd"
+echo '(asdf:defsystem "mcclim-dot/test-core")' >> "$tree/mcclim-dot.asd"
 echo '(asdf:defsystem "clim-postscript/test")' >> "$tree/clim-postscript.asd"
 echo '(asdf:defsystem "clim-pdf/test")' >> "$tree/clim-pdf.asd"
 echo '(asdf:defsystem "mcclim-parity-genera" :components ((:file "stand-in")))' \
@@ -89,7 +90,7 @@ cat > "$tree/stand-in.lisp" <<'LISP'
                                        (lambda () (leave ,package)))))))
   (define-entries ("SILEX/TESTS" "RUN-TESTS") ("CLIM-TESTS" "RUN-TESTS")
     ("DREI-TESTS" "RUN-TESTS") ("SCIGRAPH.TEST" "RUN-TESTS")
-    ("CLOUSEAU.TEST" "RUN-TESTS") ("CLIM-POSTSCRIPT.TEST" "RUN-TESTS")
+    ("CLOUSEAU.TEST" "RUN-TESTS") ("MCCLIM-DOT.TEST-CORE" "RUN-TESTS") ("CLIM-POSTSCRIPT.TEST" "RUN-TESTS")
     ("CLIM-PDF.TEST" "RUN-TESTS") ("MANUAL-TESTS" "RUN-TESTS")
     ("CLIM-PROPERTIES" "MAIN") ("MCCLIM-PARITY-GENERA" "RUN-TESTS")))
 
@@ -118,7 +119,7 @@ expect CLIM-TESTS failure 1 FAIL test
 for way in abort exit exit-abort; do
   expect CLIM-TESTS $way 1 "$stopped" test
 done
-for suite in CLIM-POSTSCRIPT.TEST CLIM-PDF.TEST SCIGRAPH.TEST CLOUSEAU.TEST MANUAL-TESTS; do
+for suite in CLIM-POSTSCRIPT.TEST CLIM-PDF.TEST SCIGRAPH.TEST CLOUSEAU.TEST MCCLIM-DOT.TEST-CORE MANUAL-TESTS; do
   expect $suite failure 1 FAIL test
   expect $suite abort 1 "$stopped" test
 done

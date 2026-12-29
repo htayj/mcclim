@@ -58,6 +58,30 @@
       (is (eq palette (frame-palette frame)))
       (is (eq other (frame-manager-palette manager))))))
 
+;;; Franz has the palette and other options here, Genera takes any.
+(test ledger.palettes.frame-manager-options
+  (let ((port (find-port :server-path '(:null)))
+        (*default-frame-manager* nil))
+    (unwind-protect
+         (let* ((palette (make-palette port :color-p nil :dynamic-p nil))
+                (first (find-frame-manager :port port))
+                (made (silica:make-frame-manager port :palette palette :unknown 1)))
+           (is (eq palette (frame-manager-palette made)))
+           (is (eq (port-default-palette port)
+                   (frame-manager-palette (silica:make-frame-manager port))))
+           (is (eq first (find-frame-manager :port port)))
+           (is (eq first (find-frame-manager :port port :palette (port-default-palette port))))
+           (is (eq made (find-frame-manager :port port :palette palette)))
+           (with-frame-manager (first)
+             (is (eq made (find-frame-manager :port port :palette palette)))
+             (is (eq made (find-frame-manager :server-path '(:null) :palette palette))))
+           (let* ((other (make-palette port))
+                  (manager (find-frame-manager :port port :palette other)))
+             (is (eq other (frame-manager-palette manager)))
+             (is (not (member manager (list first made))))
+             (is (eq manager (find-frame-manager :port port :palette other)))))
+      (destroy-port port))))
+
 (test ledger.palettes.find-named-color
   "Case does not matter, and strings and symbols name a color."
   (with-ledger-frame (frame 'palette-frame)

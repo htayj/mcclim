@@ -380,6 +380,7 @@ of resulting sequence are equal."
                             origin-x origin-y advance-dx advance-dy
                             xmin ymin xmax ymax x1 y1 x2 y2)))
   (id 0                      :type fixnum)
+  (more-ids '()              :type list)
   (pixarray nil :read-only t :type (or null glyph-pixarray))
   ;; Metrics configured for the particular direction.
   (origin-x 0 :type fixnum)

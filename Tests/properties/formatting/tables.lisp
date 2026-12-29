@@ -546,7 +546,7 @@ cell or, if EQUALIZE, of the widest cell of the table."
                                (formatting-row (stream)
                                  (dolist (cell row)
                                    (formatting-draw-cell stream cell)))))))
-           (height (text-style-height (medium-merged-text-style stream) stream)))
+           (height (formatting-recorded-height stream)))
       (when (climi::null-bounding-rectangle-p record)
         (discard))
       (multiple-value-bind (x y) (stream-cursor-position stream)
@@ -555,6 +555,107 @@ cell or, if EQUALIZE, of the widest cell of the table."
       (terpri stream)
       (holds (<= (bounding-rectangle-max-y record)
                  (nth-value 1 (stream-cursor-position stream)))))))
+
+;;; Tables one after another on a line
+
+(defun formatting-draw-one-cell (stream form content)
+  (flet ((cell ()
+           (formatting-cell (stream)
+             (ecase content
+               (:letters (write-string "ab" stream))
+               (:large (with-text-size (stream :very-large) (write-string "ag" stream)))
+               (:box (draw-rectangle* stream 0 0 20 30))
+               (:flat-box (draw-rectangle* stream 0 0 20 5))))))
+    (ecase form
+      (:rows (formatting-table (stream) (formatting-row (stream) (cell))))
+      (:columns (formatting-table (stream) (formatting-column (stream) (cell))))
+      (:item-list (formatting-item-list (stream) (cell))))))
+
+(defproperty formatting.table.several-stand-on-a-line
+    ((form (gen-member :rows :columns :item-list))
+     (content (gen-member :letters :large :box :flat-box))
+     (count (gen-integer-in 1 3)) (before (gen-boolean)))
+    (:suite :mcclim.properties.formatting)
+  (classify content)
+  (formatting-capture (stream)
+    (setf (stream-cursor-position stream) (values 50 30))
+    (when before (write-string "xx" stream))
+    (let* ((line (formatting-recorded-height stream))
+           (tables (loop repeat count collect (formatting-draw-one-cell stream form content)))
+           (height (bounding-rectangle-height (first tables)))
+           (step (if (member content '(:letters :large)) 0 (- height line))))
+      (loop for table in tables
+            for top = 30 then (+ top step)
+            for left = (formatting-left (first tables)) then right
+            for right = (formatting-right table)
+            do (holds (formatting-close-p left (formatting-left table)))
+               (holds (formatting-close-p top (formatting-top table))
+                      "a table at ~S, expected at ~S" (formatting-top table) top)
+            finally (holds (equal (list (formatting-round right) (formatting-round (+ top step)))
+                                  (mapcar #'formatting-round
+                                          (multiple-value-list
+                                           (stream-cursor-position stream))))))
+      (terpri stream)
+      (holds (formatting-close-p (+ (formatting-bottom (alexandria:lastcar tables))
+                                    (stream-vertical-spacing stream))
+                                 (nth-value 1 (stream-cursor-position stream)))))))
+
+;;; Letters of two sizes
+
+(defun formatting-write-lines (stream lines)
+  "Each line is a list of :SMALL, :LARGE and :BOX."
+  (loop for (line . more) on lines
+        do (dolist (part line)
+             (ecase part
+               (:small (write-string "ab" stream))
+               (:large (with-text-size (stream :very-large) (write-string "ag" stream)))
+               (:box (draw-rectangle* stream 0 0 20 30))))
+           (when more (terpri stream))))
+
+(define-generator gen-formatting-sized-row () #'listp
+  (list (gen-member '((:small)) '((:large)) '((:small :large)) '((:large :small))
+                    '((:small) (:large)) '((:large) (:small)))
+        :min-length 1 :max-length 3))
+
+(defproperty formatting.table.ends-above-the-largest-letters-of-the-line
+    ((rows (list (gen-formatting-sized-row) :min-length 1 :max-length 3)) (boxes (gen-boolean))
+     (before (gen-member nil :small :large)))
+    (:suite :mcclim.properties.formatting)
+  (formatting-capture (stream)
+    (when before
+      (formatting-write-lines stream `((,before))))
+    (let* ((small (formatting-recorded-height stream))
+           (large (with-text-size (stream :very-large) (formatting-recorded-height stream)))
+           (table (formatting-table (stream)
+                    (dolist (row rows)
+                      (formatting-row (stream)
+                        (dolist (lines row)
+                          (formatting-cell (stream) (formatting-write-lines stream lines)))
+                        (when boxes
+                          (formatting-cell (stream) (formatting-write-lines stream '((:box)))))))
+                    (when boxes
+                      (formatting-row (stream)
+                        (formatting-cell (stream) (formatting-write-lines stream '((:box))))))))
+           (last-lines (loop for row in rows append (mapcar #'alexandria:lastcar row)))
+           (large-p (or (eq before :large)
+                        (some (lambda (line) (member :large line)) last-lines))))
+      (classify (if large-p :large :small))
+      (holds (formatting-close-p (- (formatting-bottom table) (if large-p large small))
+                                 (nth-value 1 (stream-cursor-position stream)))))))
+
+(defproperty formatting.table.an-image-on-the-line-is-no-text
+    ((height (gen-integer-in 20 200)) (word (gen-formatting-word)))
+    (:suite :mcclim.properties.formatting)
+  (formatting-capture (stream)
+    (setf (stream-cursor-position stream) (values 0 300))
+    (climi::stream-write-object stream (with-output-to-output-record (stream)
+                                         (draw-rectangle* stream 0 0 10 height)))
+    (stream-close-text-output-record stream)
+    (let ((table (formatting-table (stream)
+                   (formatting-row (stream)
+                     (formatting-cell (stream) (write-string word stream))))))
+      (holds (formatting-close-p (formatting-top table)
+                                 (nth-value 1 (stream-cursor-position stream)))))))
 
 (defproperty formatting.table.graphics-align-at-the-bottom
     ((boxes (tuple (gen-formatting-box) (gen-formatting-box))))
@@ -1039,3 +1140,182 @@ cell or, if EQUALIZE, of the widest cell of the table."
         (holds borders)
         (mapc #'formatting-check-border borders)
         (formatting-check-extents record)))))
+
+(defun formatting-replace-by-box (stream cell width)
+  "Replace the output in CELL by a box at the same place, drawn at zero for whole pixels."
+  (let ((left (formatting-left cell))
+        (top (formatting-top cell))
+        (box (with-output-to-output-record (stream)
+               (draw-rectangle* stream 0 0 width 10))))
+    (clear-output-record cell)
+    (setf (output-record-position box) (values left top))
+    (add-output-record box cell)))
+
+(defun formatting-check-text-lines (border)
+  "Each line that BORDER draws lies at its text."
+  (let ((texts (formatting-find-records #'formatting-text-record-p
+                                        (climi::inner-record border)))
+        (lines (formatting-line-records border)))
+    (holds (= (length texts) (length lines)))
+    (loop for text in texts
+          for line in lines
+          do (holds (formatting-close-p (formatting-left text) (formatting-left line) 1)
+                    "a line at ~S, its text at ~S" (formatting-edges line)
+                    (formatting-edges text))
+             (holds (formatting-close-p (formatting-right text) (formatting-right line) 1))
+             (holds (<= (formatting-top text) (formatting-top line)
+                        (formatting-bottom line) (+ (formatting-bottom text) 1))))))
+
+(defproperty formatting.table.lines-follow-the-text-inside-a-row
+    ((shape (gen-member :underline :crossout))
+     (words (tuple (gen-formatting-word) (gen-formatting-word) (gen-formatting-word)))
+     (difference (gen-integer-in 3 30)) (empty (gen-boolean)))
+    (:suite :mcclim.properties.formatting)
+  (classify shape)
+  (formatting-capture (stream)
+    (let* ((boxes '())
+           (table (formatting-table (stream :x-spacing 5 :y-spacing 5)
+                    (surrounding-output-with-border (stream :shape shape :move-cursor nil)
+                      (formatting-row (stream)
+                        (dolist (word words)
+                          (formatting-cell (stream) (write-string word stream)))
+                        (when empty
+                          (formatting-cell (stream)))))
+                    (formatting-row (stream)
+                      (dolist (width '(100 100 100))
+                        (push (formatting-cell (stream)
+                                (draw-rectangle* stream 0 0 width 10))
+                              boxes)))))
+           (row (first (formatting-find-records #'row-output-record-p table)))
+           (border (first (formatting-find-records
+                           (lambda (record) (typep record 'climi::bordered-output-record))
+                           table)))
+           (before (formatting-edges row)))
+      (formatting-check-text-lines border)
+      (formatting-replace-by-box stream (third boxes) (+ 100 difference))
+      (formatting-replace-by-box stream (second boxes) (- 100 difference))
+      (adjust-table-cells table stream)
+      (holds (every #'formatting-close-p before (formatting-edges row)))
+      (formatting-check-text-lines border)
+      (let ((drawn (slot-value border 'climi::over)))
+        (adjust-table-cells table stream)
+        (holds (eq drawn (slot-value border 'climi::over))
+               "the border was drawn again although nothing moved")))))
+
+;;; A border around a whole table, or around more than that
+
+(defun formatting-draw-moving-table (stream words boxes)
+  "A row of WORDS over a row of three boxes, which are pushed on the vector BOXES."
+  (formatting-table (stream :x-spacing 5 :y-spacing 5)
+    (formatting-row (stream)
+      (dolist (word words)
+        (formatting-cell (stream) (when word (write-string word stream)))))
+    (formatting-row (stream)
+      (dotimes (i 3)
+        (vector-push (formatting-cell (stream) (draw-rectangle* stream 0 0 100 10))
+                     boxes)))))
+
+(defproperty formatting.table.lines-follow-the-text-inside-a-table
+    ((shape (gen-member :underline :crossout)) (change (gen-member :table :nested :column))
+     (words (tuple (gen-formatting-word) (gen-formatting-word)))
+     (difference (gen-integer-in 3 30)))
+    (:suite :mcclim.properties.formatting)
+  (classify change)
+  (formatting-capture (stream)
+    (let* ((boxes (make-array 3 :fill-pointer 0))
+           (words (cons nil words))
+           (table nil)
+           (border
+             (surrounding-output-with-border (stream :shape shape :move-cursor nil)
+               (ecase change
+                 (:table (setf table (formatting-draw-moving-table stream words boxes)))
+                 (:nested
+                  (formatting-table (stream)
+                    (formatting-row (stream)
+                      (formatting-cell (stream)
+                        (setf table (formatting-draw-moving-table stream words boxes))))))
+                 (:column
+                  (draw-rectangle* stream 0 0 600 60 :filled nil)
+                  (setf table (formatting-draw-moving-table stream words boxes))))))
+           (contents (climi::inner-record border))
+           (before (formatting-edges contents)))
+      (flet ((lay-out ()
+               (if (eq change :column)
+                   (climi::format-output-record table stream)
+                   (adjust-table-cells table stream))))
+        (formatting-check-text-lines border)
+        (cond ((eq change :column)
+               ;; Nothing is left at the edge of the table, which moves back to its place.
+               (clear-output-record
+                (first (formatting-find-records #'cell-output-record-p table)))
+               (clear-output-record (aref boxes 0)))
+              (t
+               (formatting-replace-by-box stream (aref boxes 2) (+ 100 difference))
+               (formatting-replace-by-box stream (aref boxes 1) (- 100 difference))))
+        (lay-out)
+        (holds (every #'formatting-close-p before (formatting-edges contents)))
+        (formatting-check-text-lines border)
+        (let ((drawn (slot-value border 'climi::over)))
+          (lay-out)
+          (holds (eq drawn (slot-value border 'climi::over))
+                 "the border was drawn again although nothing moved"))))))
+
+;;; A row that a program makes from the protocol class alone
+
+(defclass formatting-own-row (row-output-record)
+  ((parent :initform nil :accessor output-record-parent)
+   (cells :initform '() :accessor output-record-children)))
+
+(defmethod bounding-rectangle* ((row formatting-own-row))
+  (let ((cells (output-record-children row)))
+    (if (null cells)
+        (values 0 0 0 0)
+        (values (reduce #'min cells :key #'formatting-left)
+                (reduce #'min cells :key #'formatting-top)
+                (reduce #'max cells :key #'formatting-right)
+                (reduce #'max cells :key #'formatting-bottom)))))
+
+(defmethod output-record-position ((row formatting-own-row))
+  (bounding-rectangle-position row))
+
+(climi::defmethod* (setf output-record-position) (x y (row formatting-own-row))
+  (multiple-value-bind (old-x old-y) (output-record-position row)
+    (dolist (cell (output-record-children row))
+      (climi::move-output-record cell (- x old-x) (- y old-y))))
+  (values x y))
+
+(defmethod add-output-record (cell (row formatting-own-row))
+  (setf (output-record-children row) (append (output-record-children row) (list cell))
+        (output-record-parent cell) row))
+
+(defmethod output-record-count ((row formatting-own-row))
+  (length (output-record-children row)))
+
+(defmethod climi::map-over-output-records-1 (function (row formatting-own-row) arguments)
+  (dolist (cell (output-record-children row))
+    (apply function cell arguments)))
+
+(defmethod map-over-row-cells (function (row formatting-own-row))
+  (mapc function (output-record-children row)))
+
+(defmethod recompute-extent-for-changed-child ((row formatting-own-row) cell x1 y1 x2 y2)
+  (declare (ignore cell x1 y1 x2 y2))
+  row)
+
+(defproperty formatting.table.rows-of-an-own-class-are-laid-out
+    ((table (gen-formatting-table)))
+    (:suite :mcclim.properties.formatting :max-size 6)
+  (destructuring-bind (x-spacing y-spacing equalize) (rest (second table))
+    (flet ((places (row-type)
+             (mapcar #'formatting-edges
+                     (formatting-find-records
+                      #'cell-output-record-p
+                      (formatting-capture (stream)
+                        (formatting-table (stream :x-spacing x-spacing :y-spacing y-spacing
+                                                  :equalize-column-widths equalize)
+                          (dolist (cells (formatting-table-rows table))
+                            (formatting-row (stream :record-type row-type)
+                              (dolist (cell cells)
+                                (formatting-draw-cell stream cell))))))))))
+      (holds (equalp (places 'climi::standard-row-output-record)
+                     (places 'formatting-own-row))))))
