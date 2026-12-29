@@ -1386,3 +1386,100 @@ value-changed callback.
 
 `robust.raster.window-equals-repaint` found this; its new pin has the two presses. Without the change 84
 pixels differ from a full repaint.
+
+## Notices
+
+`notify-user` opened its window at 0,0 of the screen, ignored `:associated-window`, and no key answered
+it.
+
+| | Specification | Franz CLIM 2 | Now |
+|---|---|---|---|
+| Place | belongs to `:associated-window` | a dialog in its own window for `:associated-window`, by default the window of the frame, without a frame the screen | over the middle of the window that holds `:associated-window`, else of the frame, else of the screen |
+| Exit boxes | as for `accepting-values` | `:exit`, `:abort` and `:help` by default | names or lists; `(:exit "OK")` by default, as before |
+| Keys | not said | those of the dialog | those of `dialog-exit-box-for-gesture` |
+| Value | not said | that of the dialog; `:abort` leaves it as a dialog is left | the name of the box, as before |
+
+Nothing about `notify-user` was found in the documentation of Genera. Genera itself was not asked.
+
+- Return and End answer with the first box that is not `:abort`, Escape and Abort with `:abort`. A key
+  that stands for no box leaves the notice open, so Escape does not close a notice with only "OK".
+- A box that is only a name gets the label of `frame-manager-exit-box-labels`, or its name. It was an
+  error. `:help` is left out, as in `frame-manager-select-file`, because a notice has no help.
+- A window on another display is not used for the place.
+- A window manager puts a dialog over the window that it belongs to, whatever place it asks for. The
+  window that holds `:associated-window` is named as the owner now, on CLX and SDL2; it was the calling
+  frame. With the screen as `:associated-window`, or without a frame, there is no owner, and a window
+  manager puts the notice where it likes.
+- `:documentation` and `:style` still have no effect.
+
+The report that a window has the keyboard waits until its frame reads it. A program that opened a notice
+before that lost the keyboard to its own frame, seen on CLX without a window manager. A choice of the
+program now counts more than a waiting report for a window with the same event queue, which a dialog
+shares with the frame that opened it. A report for an independent frame still counts more than the
+choice, so that a notice does not take the keyboard from a window to which the user has gone.
+
+### What was run
+
+- The properties `robust.raster.keys-answer-a-notice`, `robust.raster.notice-gets-the-keyboard` and
+  `robust.raster.notice-lies-over-its-window` with their pins and 7 planted defects, and the properties
+  of the other dialogs.
+- The replay `notice-answers` on CLX and SDL2, three times each: Return, Escape, End and keys without a
+  box, and the place over the frame and over a window of another frame. The same with openbox, where the
+  owner of each notice is checked too, and `window-kinds` with openbox. Its step for a notice before the
+  report of the keyboard was run three times in each of the four combinations.
+- The replays `keyboard-between-frames` and `keyboard-after-dialog` on both, also with openbox, and
+  `keyboard-away` without.
+- The replays `frame-colors` and `dialogs-leave-no-window` on both backends.
+- Not run: the whole suites, the unit tests and the other replays.
+
+## A repaint that another process asks for
+
+`dispatch-repaint` of most panes paints in the process of the caller, as the specification says of
+`immediate-repainting-mixin`. The port sends its output to the display before a process looks for an event,
+and here the process of the frame was asleep and looked for none. On SDL2 the change stayed invisible until
+other output came, in frames with and without an interactor. CLX showed it.
+
+Now a queue knows the process whose look for an event returned last. A repaint in any other process calls
+`port-force-output` itself when it has released the window. So does a repaint in the wait function of a
+reader. A repaint in the process that reads the events is sent before its next look, together with others.
+A wrong guess can send once too often and never too rarely.
+
+A program that draws from another process without `dispatch-repaint` still has to call `force-output`.
+
+`port-force-output` of SDL2 asks only for windows that have changed. 1000 repaints of 10 by 10 pixels from
+another process, in a program with two windows, made 969 requests and 399 copies; the same in both windows
+at once made 2082 requests and 1074 copies. Before, there were none, and nothing was shown.
+
+### What was run
+
+- The replay `repaint-is-shown` on CLX and SDL2, and on SDL2 with openbox. Without the mend none of the 10
+  repaints is shown on SDL2. The replay `transformed-sheet` on both.
+- The property `threads.repaint.repaint-is-sent-unless-the-reader-does` with its pins and 3 planted defects,
+  and the properties of the queues and of repaints by several processes, with 3 seeds.
+- Two processes that repaint two windows at once, 1000 times each, came to their end on both.
+
+## Keys on SDL2 while text input is on
+
+A plain character comes as text and not as a key while text input is on. The port decided that for the press
+and again for the release, from the modifiers of that moment. With Alt or Control released first, the
+release of the key never came. A key that began as text could get a release without a press. Super and Hyper
+did not count as command modifiers, so Super+c typed a c.
+
+Now a release follows the decision for its press, and a press with Super or Hyper is a key event, as with
+Control and Meta. SDL sends the text of such a key too. It is dropped if it is the character of that press.
+The port forgets the held keys when the keyboard goes to another program.
+
+A character typed with AltGr was not tried. By reading, it arrives once as text; where the system reports
+AltGr as Control and Alt, a press with Control comes as well, as before.
+
+### Behaviour changes that applications will notice
+
+- Super and Hyper with a character give a press and a release on SDL2, and no text.
+- A pane may get releases that it did not get before.
+
+### What was run
+
+- The replay `keys-with-text-input` on CLX and SDL2, and on SDL2 with openbox. Without the mend 7 of its 13
+  sequences are wrong on SDL2.
+- On SDL2 the replays `key-names`, `sdl2-text-focus-change`, `sdl2-text-ignored`, `app-text-field`,
+  `escape-prefix`, `app-esa` and `keyboard-between-frames`. No input method was used.

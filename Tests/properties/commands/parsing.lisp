@@ -211,6 +211,70 @@ user to correct the line."
                            (climi::sheet-is-mute-for-input () :still-waiting))
                          (if another (list command -1) (list command))))))))))
 
+;;; An argument that has its delimiter and nothing else gets its default
+
+(defparameter *commands-argument-defaults*
+  '((integer 7) (real 5/2) ((member :small :large) :large) (boolean t) (string "text")
+    (keyword :word) (symbol list) (expression (1 2)) (pathname #p"/tmp/file")))
+
+(defproperty commands.parser.keyword-after-defaulted-arguments
+    ((arguments (list (gen-integer-in 0 8) :min-length 1 :max-length 3))
+     (first (gen-boolean)) (typed (gen-boolean)))
+    (:suite :mcclim.properties.commands :cost :heavy)
+  "FIRST is an argument before these that is typed. TYPED is the way the line is read."
+  (commands-with-package ()
+    (let* ((table (make-command-table (commands-symbol "TABLE")))
+           (name (commands-command 0))
+           (type `(command :command-table ,table))
+           (arguments (loop for index in arguments
+                            collect (nth index *commands-argument-defaults*)))
+           (variables (loop for nil in arguments
+                            for index from 0
+                            collect (commands-symbol (format nil "ARG-~D" index))))
+           (text (format nil "Do Thing~:[~; 3~]~{~*~C~} :Style List" first
+                         (loop for nil in arguments collect t collect #\Space))))
+      (eval `(define-command (,name :command-table ,(command-table-name table) :name "Do Thing")
+                 (,@(when first '((count 'integer)))
+                  ,@(loop for variable in variables
+                          for (argument-type default) in arguments
+                          collect `(,variable ',argument-type :default ',default))
+                  &key (style '(member :items :list) :default :items))
+               (list ,@(when first '(count)) ,@variables style)))
+      (holds (equal (if typed
+                        (commands-line-result type text)
+                        (handler-case (values (accept-from-string type text))
+                          (parse-error () :rejected)))
+                    `(,name ,@(when first '(3)) ,@(mapcar #'second arguments) :style :list))
+             "text ~S" text))))
+
+(defproperty commands.strings.default-at-a-delimiter
+    ((index (gen-integer-in 0 9)) (rest (gen-member "" " " " x" "  " " 5 6")))
+    (:suite :mcclim.properties.commands)
+  "Genera gives the empty string for a string, everything else as here."
+  (destructuring-bind (type default)
+      (nth index (append *commands-argument-defaults* '(((sequence integer) (1 2)))))
+    (multiple-value-bind (object returned-type position)
+        (accept-from-string type rest :default default :delimiter-gestures '(#\Space))
+      (holds (equal object default))
+      (holds (presentation-typep object returned-type))
+      (holds (eql position 0)))))
+
+(defproperty commands.parser.argument-without-default-is-required
+    ((index (gen-member 0 1 2 3 5 6 7)) (rest (gen-member "" " " "  " "  :Style List")))
+    (:suite :mcclim.properties.commands :cost :stateful)
+  "The empty text is a string and a pathname, so these two are left out."
+  (commands-with-package ()
+    (let ((table (make-command-table (commands-symbol "TABLE")))
+          (type (first (nth index *commands-argument-defaults*))))
+      (eval `(define-command (,(commands-command 0) :command-table ,(command-table-name table)
+                                                    :name "Do Thing")
+                 ((value ',type) &key (style '(member :items :list) :default :items))
+               (list value style)))
+      (holds (eq :rejected
+                 (handler-case (accept-from-string `(command :command-table ,table)
+                                                   (concatenate 'string "Do Thing" rest))
+                   (parse-error () :rejected)))))))
+
 ;;; ACCEPT on an extended input stream that is not interactive
 
 (defclass commands-input-stream (standard-extended-input-stream) ())

@@ -118,8 +118,8 @@ waiters. History, layout and repaint run outside it.
 A new request during a pass belongs to the **next** pass. Even if the owner was deferring
 painting, an explicit request to paint is kept. A process flushing any pane or holding
 a mirror or history leaves its request and returns. Anyone else waits with the mutex released until
-the requested pass has ended. On a nonlocal exit, callers waiting for that or the next
-pass are woken to try again. The tests stop a second process at the wait, make the owner
+the requested pass has ended. On a nonlocal exit, one of the callers waiting for that or the next
+pass does the next one. The tests stop a second process at the wait, make the owner
 leave by a throw, and make a request with the history locked.
 
 ### A mirror or a second flush
@@ -142,7 +142,9 @@ paint could lose the other process's request to paint now.
 
 A waiter now inherits the paint request from either interrupted batch. If another process
 left work and neither batch has a waiter, the owner releases the finish mutex and queues
-one event on the pane, provided the frame has a running process. The event calls
+one event on the pane, provided a process reads the events of the frame. That is the process of the
+frame, or for a window stream its event loop or the process of the frame whose input buffer it takes.
+Neither sets the process of the window stream's own frame. The event calls
 `finish-output` only if the pane is still grafted. This keeps application layout and repaint
 out of the owner's unwind. With no frame process, the next flush takes the pending output.
 The owner's own recursive requests alone never cause a retry event. Nor does a waiter
@@ -150,6 +152,20 @@ that was ended while waiting. Its unwind cleanup removes its condition variable 
 the finish mutex. On `b419442e2` the stale entry suppressed the event for a request left
 by another process. The test stops a waiter after it has released the mutex to wait and
 joins it before the owner leaves.
+
+### An owner that flushes for the others
+
+The owner went on as long as others asked for another pass. With two processes that write in turn
+there always is one, so a frame process could stay in its flush and read no events, and its window
+could not be closed. Now the owner does one pass and hands the next one, with all who wait for it,
+to the process that has waited longest. The heir is the owner before the mutex is released, so
+nobody competes for the pass, and a process waits for the pass under way and its own at most. If
+the owner asked for that pass itself, from a layout method, it waits for it like the others.
+
+Requests left by processes that cannot wait have no heir. After
+`*most-finishes-within-finishes*` passes the owner stops and queues the retry event described above.
+An heir that is ended before it starts hands the pass on, or queues that event for work that was
+left. `Tests/locks/finish-limits.lisp` counts passes, not time.
 
 ### A flush that keeps asking for another
 
@@ -190,6 +206,46 @@ true region. Dirt from before the redisplay was painted early in the same way.
 those for other panes, and flushes then. `Tests/locks/deferred.lisp` redisplays a record with
 a new body that asks for nothing else, forces, finishes, or finishes another pane. On
 `ca6cdf824` each of the four painted twice.
+
+## The options of the window's medium
+
+All processes draw unrecorded output through the one medium of the window, and a repaint sets
+its clip and transformation there too. Whoever saves and puts back these options without a
+lock can save those of another process and leave them for good. `medium-clear-area` was the
+worst case: with a translated stream, a repaint that began during the clearing kept the
+translation, and every later repaint put it back again.
+
+Short work takes the history lock around all of it: `medium-clear-area`,
+`window-erase-viewport`, the outline while dragging and `replay` called by a program. If the
+process already holds another history and this one is busy, it draws without the lock, as
+before: two display functions may clear and replay on each other's pane. The options are then
+taken away as described below. A `replay-output-record` method of a program runs under the
+lock here as it does in a repaint, and must not wait for a process that writes to the pane. Output
+that waits is forced before the clearing takes the lock. Otherwise it would be painted over it.
+
+A body of the program must not run under that lock. `climi::call-with-window-options` takes it
+only to set and to put back the options. Its callers are the unrecorded bodies of
+`with-output-recording-options` and the copies of a recording stream.
+
+- It waits for a busy history only if the process holds no other one. Waiting with another
+  history could close a ring, and the error would come while the options are put back. So it
+  tries once then, and goes on without the lock.
+- The outermost call in a process leaves the plain options, because what it found can belong
+  to another process. If the history is busy it does not wait. It marks the history, and the
+  owner takes the options away after releasing the lock. A call inside of another one of the
+  same process puts back what it found.
+- A repaint starts with the plain options and puts back what it found, since the program that
+  set them may still be drawing. If that one has ended meanwhile, its mark is still there.
+
+The foreground, the background and the default text style of the medium are not among these
+options: the stream itself keeps them for all processes. If the output history of a stream is
+replaced while a repaint runs, a mark on the new history is not seen by that repaint.
+
+Two limits remain. A body that starts while its process holds another history can change the
+clip of a repaint that is running, and can lose its own options when that repaint ends. Two
+processes that draw unrecorded at the same time can draw with each other's options. Only a
+medium for each process would mend that. `with-drawing-options` in an unrecorded body still
+saves and puts back all options without a lock.
 
 ## Nested displays
 
@@ -235,6 +291,12 @@ function takes it under a history, the application itself must change the order.
   test failed. The replays `redisplay.paints-its-region-once:2553:1:2` and
   `repaint.a-command-paints-a-pane-once:2553:7:10` failed before and pass, and the planted
   run of the redisplay suite passes.
+- With the options of the window's medium under the lock, on a merge with the fourteenth collection, all 67
+  tests of `:mcclim.locks` passed with 263 checks, none skipped. So did `scripts/test` and the redisplay,
+  threads and repaint suites of the properties, seeds 81, 82 and 83.
+  `locks.window-options.defects-are-found` plants six defects, and each fails the test named for it:
+  nothing left to the owner, never waiting, waiting with another history, a repaint that
+  keeps the options, one that always puts back the plain ones, and the old clearing.
 - The focused runs loaded `mcclim/test` and checked its source directory. No full
   suites, GUI replays or second Lisp implementation were run here. The two speed
   measurements below are separate from these tests.
@@ -262,6 +324,25 @@ ranged from 22.05 to 38.57 ms before and 24.63 to 40.03 ms after. Median allocat
 by −0.02% for lines and +0.09% for rows. The first round counted X requests, bytes sent,
 records visited, repaints and layouts separately: all five counts matched for both actions.
 
+## Cost of the options under the lock
+
+The options of the window's medium under the history lock, `a27e37ee5` against `6b68cc8fa`. SBCL,
+CLX with TrueType, a machine of its own for measurements. One build says little here: where the code
+and the stack lie in memory moves these actions by up to a quarter, and a first measurement with one
+build each showed 26 % on the replay and 27 % on the strip. So this is over random layouts of code and
+stack, 89 of the base and 178 of the change.
+
+| Action | Processor ms, median, before → after | Trimmed mean of the change | Its error |
+|---|---:|---:|---:|
+| Replay 400 shapes | 2.742 → 2.751 | -0.1 % | 1.3 % |
+| Repaint a strip over 10,000 presentations | 3.911 → 3.986 | +1.7 % | 0.9 % |
+| Clear 200 small areas | 1.583 → 1.662 | +4.2 % | 0.9 % |
+| Scroll by a line, five times | 2.423 → 2.484 | +2.0 % | 0.6 % |
+
+Clearing takes the lock for each area, which it needs. The change against itself differed by at most 1.2 %.
+The instructions, counted: replay and strip the same, scrolling 0.6 % more, clearing 3.1 % more. On SDL2
+there is only a measurement with one build, in which nothing passed the limits.
+
 ## Limits of the audit
 
 These are source paths, not a proof that arbitrary methods, handlers or foreign libraries cannot
@@ -272,3 +353,6 @@ in the pass goes to that process. The restricted input, dialog, gesture, present
 composition, menu, notification, pointer documentation and backend pixel-reading paths were not
 inspected. Neither were library-internal locks. No build, test, replay or benchmark for this
 initial table.
+
+`destroy-mirror` takes the lock of the mirror for at most two seconds, and only tries it while an
+output history is held, so it cannot close a circle (`call-between-repaints`).

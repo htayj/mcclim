@@ -161,16 +161,49 @@
 (defun line-of-text-height (stream)
   (- (stream-line-height stream) (stream-vertical-spacing stream)))
 
+(defun last-line-height (record)
+  "The height of the largest letters in RECORD since its last line break. A cell and an object on
+a line have lines of their own."
+  (let ((height 0))
+    (labels ((visit (record)
+               (typecase record
+                 (standard-text-displayed-output-record (visit-text record))
+                 (cell-output-record (maxf height (last-line-height record)))
+                 (t (map-over-output-records #'visit record))))
+             (visit-text (record)
+               (let ((start (text-output-record-last-line record)))
+                 (when (plusp start)
+                   (setf height 0))
+                 (loop with children = (output-record-children record)
+                       for index from start below (length children)
+                       for child = (aref children index)
+                       do (maxf height (if (typep child 'draw-text-output-record)
+                                           (bounding-rectangle-height child)
+                                           (last-line-height child)))))
+               (when (text-output-record-closed record)
+                 (setf height 0))))
+      (if (cell-output-record-p record)
+          (map-over-output-records #'visit record)
+          (visit record)))
+    height))
+
 (defun move-cursor-to-last-line (record stream)
-  (let ((used-p (line-used-p stream)))
+  "Move the cursor from the lower right corner of RECORD up by the height of the current line,
+which RECORD is a part of. The corner lies at whole pixels, so the height is that of recorded text."
+  (let* ((cursor (stream-text-cursor stream))
+         (used-p (line-used-p stream))
+         (height (reduce #'max (rest (cursor-line-texts cursor))
+                         :key #'last-line-height
+                         :initial-value (max (nth-value 1 (text-metrics stream " "))
+                                             (cursor-line-size cursor)
+                                             (last-line-height record)))))
     (setf (stream-cursor-position stream)
-          (values (bounding-rectangle-max-x record)
-                  (- (bounding-rectangle-max-y record) (line-of-text-height stream)))
+          (values (bounding-rectangle-max-x record) (- (bounding-rectangle-max-y record) height))
           (needs-scroll-p stream) t)
     (when used-p
-      (note-line-used stream)))
-  ;; The text that follows may have a smaller text style.
-  (keep-line-size stream (line-of-text-height stream)))
+      (note-line-used stream))
+    ;; The text that follows may have a smaller text style.
+    (keep-line-size stream height)))
 
 (defun format-insert-record (record stream move-cursor)
   (if (null move-cursor)
@@ -400,7 +433,6 @@
         (stream-cursor-position stream))))
 
 (defun finish-grid-layout (table x y)
-  (tree-recompute-extent table)
   (unless (null-bounding-rectangle-p table)
     (multiple-value-bind (left top) (output-record-position table)
       (setf (slot-value table 'anchor-x) left
@@ -410,8 +442,14 @@
         (incf (slot-value table 'grid-inset-y) (- top y))
         ;; On first display FORMAT-INSERT-TABLE does this.
         (when (output-record-parent table)
-          (setf (output-record-position table) (values x y))))))
+          (move-formatted-record table x y)))))
   table)
+
+(defun move-formatted-record (record x y)
+  "Move RECORD and draw the borders around it again, also if their contents keep their extent."
+  (note-moved-inside record)
+  (setf (output-record-position record) (values x y))
+  (renew-borders-around record))
 
 (defmethod format-output-record ((table standard-table-output-record) stream)
   (multiple-value-bind (x y) (table-anchor table stream)
@@ -673,7 +711,8 @@ and cell still has its own viewport starting at zero."
                 (values widths heights)
                 (layout-cell-grid table-rows ncols x-spacing y-spacing
                                   :x0 (- x grid-inset-x) :y0 (- y grid-inset-y)
-                                  :equalize equalize-column-widths)))))))
+                                  :equalize equalize-column-widths))))))
+  (finish-moving-cells table-record))
 
 (defmethod adjust-multiple-columns ((table standard-table-output-record) stream
                                     &optional n-columns column-spacing)
@@ -708,10 +747,10 @@ and cell still has its own viewport starting at zero."
                  (let ((dx (* ci mcolumn-width)))
                    (loop for cell across row do
                      (multiple-value-bind (x y) (output-record-position cell)
-                       (setf (output-record-position cell)
-                             (values (+ x dx) (+ y dy))))))
+                       (move-cell cell (+ x dx) (+ y dy)))))
                  (incf y h)
-                 (incf y y-spacing))) )))
+                 (incf y y-spacing)))))
+  (finish-moving-cells table))
 
 ;;; An item list is a grid with aligned rows and columns like a table, but its
 ;;; cells flow from left to right or from top to bottom.
@@ -813,7 +852,8 @@ across the slices or along them."
     (unless (emptyp cells)
       (multiple-value-bind (n-columns n-rows)
           (item-list-dimensions record cells stream)
-        (adjust-item-list-1 record cells n-columns n-rows)))))
+        (adjust-item-list-1 record cells n-columns n-rows))))
+  (finish-moving-cells record))
 
 ;;; The distance from the top of CELL to the baseline it is aligned on or NIL if
 ;;; it is aligned otherwise. Cells without text are aligned at the bottom.
@@ -839,18 +879,42 @@ across the slices or along them."
       (map-over-output-records #'visit cell))
     nil))
 
+(defun move-cell (cell x y)
+  "Move CELL without a word to the records around it. Each move could take CELL off an edge
+of its row and that row off an edge of the table, which then reads the extents of all rows.
+Whoever moves cells calls FINISH-MOVING-CELLS at the end."
+  (let ((parent (output-record-parent cell)))
+    (unless (or (null-bounding-rectangle-p cell) (cell-at-p cell x y))
+      (note-moved-inside parent))
+    (if (typep parent 'compound-output-record)
+        (letf (((slot-value parent 'in-moving-p) t))
+          (setf (output-record-position cell) (values x y)))
+        (setf (output-record-position cell) (values x y)))))
+
+(defun finish-moving-cells (record)
+  "Compute the extents in RECORD, a table or an item list whose cells have moved, and draw
+the borders in it and around it again."
+  (tree-recompute-extent record)
+  (renew-borders-around record)
+  record)
+
+(defun cell-at-p (cell x y)
+  "Whether CELL is at X, Y but for the last digits, which a layout may change each time."
+  (multiple-value-bind (old-x old-y) (output-record-position cell)
+    (and (< (abs (- x old-x)) 1/1000)
+         (< (abs (- y old-y)) 1/1000))))
+
 (defun adjust-cell* (cell x y w h ascent)
-  (setf (output-record-position cell)
-        (values
-         (case (cell-align-x cell)
-           ((nil :left)   x)            ;###
-           (:center (+ x (/ (- w (bounding-rectangle-width cell)) 2)))
-           (:right  (- (+ x w) (bounding-rectangle-width cell))))
-         (case (cell-align-y cell)
-           ((nil :top) y)
-           (:bottom (- (+ y h) (bounding-rectangle-height cell)))
-           (:center (+ y (/ (- h (bounding-rectangle-height cell)) 2)))
-           (:baseline
-            (if-let ((baseline (cell-baseline cell)))
-              (+ y (- ascent baseline))
-              (- (+ y h) (bounding-rectangle-height cell))))))))
+  (move-cell cell
+             (case (cell-align-x cell)
+               ((nil :left)   x)        ;###
+               (:center (+ x (/ (- w (bounding-rectangle-width cell)) 2)))
+               (:right  (- (+ x w) (bounding-rectangle-width cell))))
+             (case (cell-align-y cell)
+               ((nil :top) y)
+               (:bottom (- (+ y h) (bounding-rectangle-height cell)))
+               (:center (+ y (/ (- h (bounding-rectangle-height cell)) 2)))
+               (:baseline
+                (if-let ((baseline (cell-baseline cell)))
+                  (+ y (- ascent baseline))
+                  (- (+ y h) (bounding-rectangle-height cell)))))))

@@ -177,9 +177,6 @@
   (declare (ignorable normalize))
   (funcall fun region))
 
-(defmethod slots-for-pprint-object append ((object region-set))
-  '(regions))
-
 (defmethod print-object ((region region-set) sink)
   (maybe-print-readably (region sink)
     (print-unreadable-object (region sink :identity t :type t))))
@@ -188,6 +185,9 @@
 
 (defclass standard-region-union (cached-bbox-mixin region-set)
   ((regions :initarg :regions :reader standard-region-set-regions)))
+
+(defmethod slots-for-pprint-object append ((object standard-region-union))
+  '(regions))
 
 (defmethod region-set-regions ((region standard-region-union) &key normalize)
   (declare (ignorable normalize))
@@ -223,6 +223,9 @@
 
 (defclass standard-region-intersection (cached-bbox-mixin region-set)
   ((regions :initarg :regions :reader standard-region-set-regions)))
+
+(defmethod slots-for-pprint-object append ((object standard-region-intersection))
+  '(regions))
 
 (defmethod region-set-regions ((region standard-region-intersection) &key normalize)
   (declare (ignorable normalize))
@@ -348,6 +351,9 @@ own rounding, and an edge that is computed twice would be at two places."
     ;;
     :initarg :bands
     :reader  standard-rectangle-set-bands)))
+
+(defmethod slots-for-pprint-object append ((object standard-rectangle-set))
+  '(bands))
 
 (defun make-standard-rectangle-set (bands)
   (cond ((null bands) +nowhere+)

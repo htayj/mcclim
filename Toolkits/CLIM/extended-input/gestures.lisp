@@ -151,7 +151,9 @@
   "Whether two keystrokes, as given by a program, differ at most in the name of a key."
   (flet ((standard (keystroke)
            (cond ((not (consp keystroke)) keystroke)
-                 ((eq (first keystroke) :keyboard) keystroke)
+                 ((eq (first keystroke) :keyboard)
+                  (list* :keyboard (gesture-key-name-designator (second keystroke))
+                         (cddr keystroke)))
                  (t (cons (standard-key-name (first keystroke)) (rest keystroke))))))
     (equal (standard keystroke) (standard other))))
 
@@ -192,6 +194,9 @@
 
 ;;; A mapping from names which are symbols to lists of type PHYSICAL-GESTURE.
 (defvar *gesture-names* (make-hash-table))
+
+(defvar *gesture-names-changes* 0
+  "How many times *GESTURE-NAMES* has changed.")
 
 (defun find-gesture (name)
   (check-gesture-name name)
@@ -267,6 +272,7 @@
     (clim-sys:with-lock-held (*gesture-cache-lock*)
       (clrhash *gesture-for-pointer-documetation-cache*)
       (setf *awaited-gesture-types* :unknown)
+      (incf *gesture-names-changes*)
       (if unique
           (setf (gethash name *gesture-names*) (list gesture-entry))
           (push gesture-entry (gethash name *gesture-names*))))))
@@ -276,6 +282,7 @@
   (clim-sys:with-lock-held (*gesture-cache-lock*)
     (clrhash *gesture-for-pointer-documetation-cache*)
     (setf *awaited-gesture-types* :unknown)
+    (incf *gesture-names-changes*)
     (remhash name *gesture-names*)))
 
 ;;; Extension: GESTURE-SPEC can be an atom which is treated like a device name

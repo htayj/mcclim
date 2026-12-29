@@ -444,3 +444,50 @@
     (:suite :mcclim.properties.layout :function climi::scroll-bar-extent)
   (lambda (pane)
     (max 1 (call-original pane))))
+
+(define-planted-defect layout.size-alone-is-rigid
+    (:suite :mcclim.properties.layout :function climi::merge-one-option)
+  (lambda (pane size user-size user-min user-max min max)
+    (if (and (realp user-size) (null user-min) (null user-max))
+        (values user-size user-size user-size)
+        (call-original pane size user-size user-min user-max min max))))
+
+(define-planted-defect layout.new-contents-are-not-laid-out
+    (:suite :mcclim.properties.layout :method ((setf silica:pane-contents) (t climi::scroller-pane)))
+  (lambda (contents pane)
+    (let ((viewport (climi::pane-viewport (silica:pane-contents pane))))
+      (sheet-disown-child viewport (silica:pane-contents pane))
+      (sheet-adopt-child viewport contents)
+      (dispatch-repaint pane +everywhere+)
+      contents)))
+
+(define-planted-defect layout.scroll-bars-keep-their-client
+    (:suite :mcclim.properties.layout :method ((setf silica:pane-contents) (t climi::scroller-pane)))
+  (lambda (contents pane)
+    (let* ((bars (scroller-bars pane))
+           (clients (mapcar #'gadget-client bars)))
+      (prog1 (call-original contents pane)
+        (mapc (lambda (bar client) (setf (gadget-client bar) client)) bars clients)))))
+
+(define-planted-defect layout.new-label-is-only-stored
+    (:suite :mcclim.properties.layout :function (setf window-label))
+  (lambda (label window)
+    (setf (slot-value (climi::window-label-pane window) 'climi::label) label)))
+
+(define-planted-defect layout.new-scroll-bars-are-not-connected
+    (:suite :mcclim.properties.layout :function climi::exchange-scroll-bar)
+  (lambda (pane slot orientation bar)
+    (prog1 (call-original pane slot orientation bar)
+      (when bar
+        (reinitialize-instance bar :drag-callback nil :value-changed-callback nil)))))
+
+(define-planted-defect layout.viewport-region-does-not-scroll
+    (:suite :mcclim.properties.layout :function (setf viewport-viewport-region))
+  (lambda (region viewport)
+    (declare (ignore viewport))
+    region))
+
+(define-planted-defect layout.frame-state-is-only-stored
+    (:suite :mcclim.properties.layout :method ((setf frame-state) (t application-frame)))
+  (lambda (state frame)
+    (setf (slot-value frame 'climi::state) state)))

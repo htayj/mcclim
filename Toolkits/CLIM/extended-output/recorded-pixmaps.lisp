@@ -12,6 +12,9 @@
 
 (defclass output-copying-stream-mixin () ())
 
+(defmethod pixel-transformation ((stream output-copying-stream-mixin))
+  nil)
+
 (defclass output-copying-medium-mixin () ())
 
 (defgeneric copying-medium-stream (medium)

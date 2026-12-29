@@ -380,6 +380,7 @@ of resulting sequence are equal."
                             origin-x origin-y advance-dx advance-dy
                             xmin ymin xmax ymax x1 y1 x2 y2)))
   (id 0                      :type fixnum)
+  (more-ids '()              :type list)
   (pixarray nil :read-only t :type (or null glyph-pixarray))
   ;; Metrics configured for the particular direction.
   (origin-x 0 :type fixnum)
@@ -799,19 +800,19 @@ a font implementing the protocol defined below."))
                                    (text-transformation x0 y0 x1 y1))))))
 
 (defmethod text-style-ascent (text-style (medium ttf-medium-mixin))
-  (let ((font (text-style-mapping (port medium)
+  (let ((font (text-style-mapping (climi::medium-font-port medium)
                                   (merge-text-styles text-style
                                                      (medium-default-text-style medium)))))
     (font-ascent font)))
 
 (defmethod text-style-descent (text-style (medium ttf-medium-mixin))
-  (let ((font (text-style-mapping (port medium)
+  (let ((font (text-style-mapping (climi::medium-font-port medium)
                                   (merge-text-styles text-style
                                                      (medium-default-text-style medium)))))
     (font-descent font)))
 
 (defmethod text-style-character-width (text-style (medium ttf-medium-mixin) char)
-  (let* ((font (text-style-mapping (port medium)
+  (let* ((font (text-style-mapping (climi::medium-font-port medium)
                                    (merge-text-styles text-style
                                                       (medium-default-text-style medium))))
          (info (font-glyph-info font (char-code char) :left-to-right)))
@@ -821,7 +822,7 @@ a font implementing the protocol defined below."))
                                      &key text-style (start 0) end)
   (setf string (string string)
         end (or end (length string)))
-  (let ((font (text-style-mapping (port medium)
+  (let ((font (text-style-mapping (climi::medium-font-port medium)
                                   (merge-text-styles
                                    text-style
                                    (medium-merged-text-style medium)))))
@@ -834,7 +835,7 @@ a font implementing the protocol defined below."))
   (setf string (string string)
         end (or end (length string))
         text-style (merge-text-styles text-style (medium-merged-text-style medium)))
-  (let* ((font (text-style-mapping (port medium) text-style))
+  (let* ((font (text-style-mapping (climi::medium-font-port medium) text-style))
          (baseline (ecase (medium-line-direction medium)
                      ((:left-to-right :right-to-left)
                       (font-ascent font))
@@ -865,7 +866,7 @@ a font implementing the protocol defined below."))
                             (zpb-ttf:x p2) (zpb-ttf:y p2))
                          (apply #'collect-coords
                                 (climi::polygonalize-bezigon
-                                 (list x0 y0 x1 y1 x2 y2 x3 y3)))))
+                                 (list x0 y0 x1 y1 x2 y2 x3 y3) :tolerance 1))))
                      (process-contour (contour)
                        (zpb-ttf:do-contour-segments (p0 p1 p2) contour
                          (if (null p1)
@@ -931,7 +932,7 @@ a font implementing the protocol defined below."))
                 (invert-transformation (medium-device-transformation medium))
                 (text-transformation medium x y toward-x toward-y direction transform-glyphs)))
          ;; Glyph things.
-         (font (text-style-mapping (port medium)
+         (font (text-style-mapping (climi::medium-font-port medium)
                                    (medium-merged-text-style medium)))
          (glyph-codes (string-glyph-codes string :start start :end end)))
     (multiple-value-bind (x y xmin ymin xmax ymax)

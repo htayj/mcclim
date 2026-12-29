@@ -13,6 +13,8 @@
              (cond ((string= order "shrink") (shrink-frame frame))
                    ((string= order "enable") (enable-frame frame))
                    ((string= order "disable") (disable-frame frame))
+                   ((string= order "set " :end1 (min 4 (length order)))
+                    (setf (frame-state frame) (intern (string-upcase (subseq order 4)) "KEYWORD")))
                    ((string= order "exit") (frame-exit frame) (return)))
              (gui-log:note "ORDER ~D STATE ~A ~:[HIDDEN~;SHOWN~]" number (frame-state frame)
                            (sheet-enabled-p (frame-top-level-sheet frame))))))

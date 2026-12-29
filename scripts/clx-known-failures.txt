@@ -1,6 +1,2 @@
 # Causes and locations are in Documentation/Fork/reports/app-audit2.md and
 # Documentation/Fork/reports/robust-faults.md.
-
-# Documentation/Fork/reports/franz-cases.md
-fail | dialog-in-button cancel | The inner dialog stayed open after Cancel
-fail | dialog-in-button ok | The inner dialog stayed open after OK

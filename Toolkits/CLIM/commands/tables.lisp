@@ -585,7 +585,7 @@ menu item to see if it is `:menu'."
                                         gesture-name))))))
               (command (case (command-menu-item-type item)
                          (:command
-                          (command-menu-item-value item))
+                          (mark-missing-arguments (command-menu-item-value item)))
                          (:function
                           (funcall (command-menu-item-value item)
                                    gesture numeric-arg))

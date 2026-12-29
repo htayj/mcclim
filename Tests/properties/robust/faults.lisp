@@ -49,6 +49,7 @@
 
 (defmethod compose-space ((pane fault-canvas) &key width height)
   (declare (ignore width height))
+  (fault-point :compose)
   (make-space-requirement :width 60 :height 24))
 
 (defmethod handle-repaint ((pane fault-canvas) region)
@@ -145,6 +146,8 @@
    (answers :initform 0 :accessor fault-answers))
   (:menu-bar t)
   (:pointer-documentation t)
+  (:top-level (default-frame-top-level :command-parser 'fault-parse-command
+                                       :partial-command-parser 'fault-complete-command))
   (:panes
    (document :application :display-function 'fault-display-document
                           :display-time :command-loop :scroll-bars nil
@@ -168,6 +171,20 @@
                        (80 outline)
                        (horizontally () button toggle option (horizontally () canvas))
                        (80 interactor)))))
+
+(defmethod frame-standard-output :around ((frame robust-fault))
+  (fault-point :standard-output)
+  (call-next-method))
+
+(defun fault-parse-command (command-table stream)
+  (fault-point :parser)
+  (multiple-value-prog1 (command-line-command-parser command-table stream)
+    (fault-point :parsed)))
+
+(defun fault-complete-command (command-table stream command start &rest arguments)
+  (fault-point :partial-parser)
+  (apply #'command-line-read-remaining-arguments-for-partial-command
+         command-table stream command start arguments))
 
 (defun fault-display-document (frame stream)
   (format stream "Changes: ~D~%" (fault-changes frame))
@@ -203,6 +220,9 @@
     (fault-call-nested (fault-nesting *application-frame*) stream
                        (lambda () (fault-point :command)))
     (fresh-line stream)))
+
+(define-robust-fault-command (com-fault-compose :name "Compose") ()
+  (change-space-requirements (find-pane-named *application-frame* 'canvas)))
 
 (define-robust-fault-command (com-fault-pick :name "Pick") ((row 'fault-row))
   (declare (ignore row)))
@@ -624,6 +644,10 @@ FINISH is called with the session at the end, after one more command."
     (:translator (:row 2) (:press :left))
     (:activate (:pane button) (:press :left) (:release :left))
     (:value-changed (:pane toggle) (:press :left) (:release :left))
+    (:compose (:command com-fault-compose))
+    (:parser (:command com-fault-body))
+    (:parsed (:type "Body") (:key :return))
+    (:partial-parser (:type "Pick") (:key :return))
     (:repaint (:expose))
     (:repainted (:expose))
     (:event (:pane canvas) (:press :left))
@@ -644,6 +668,9 @@ FINISH is called with the session at the end, after one more command."
 (defun gen-fault-site (&optional (sites (mapcar #'first *fault-sites*)))
   (apply #'gen-member sites))
 
+(defparameter *fault-frame-sites* '((:standard-output (:command com-fault-body)))
+  "The same for places outside of the command level, which offer no restart to return to it.")
+
 (defun gen-fault-nesting ()
   (apply #'gen-member *fault-nestings*))
 
@@ -663,7 +690,8 @@ FINISH is called with the session at the end, after one more command."
 
 (defun fault-signal-at (server-path site nesting &rest arguments)
   (classify site)
-  (apply #'fault-run server-path site (rest (assoc site *fault-sites*))
+  (apply #'fault-run server-path site
+         (rest (assoc site (append *fault-sites* *fault-frame-sites*)))
          :nesting nesting
          arguments))
 
@@ -820,6 +848,43 @@ queue has no port, and only a scheduled event can reach it."
   (classify request)
   (fault-run '(:robust-null) request (rest (assoc request *fault-requests*))))
 
+(defvar *fault-grab-is-refused* nil)
+
+(defmethod climi::port-grab-pointer ((port robust-port-mixin) pointer sheet
+                                     &key multiple-window)
+  (declare (ignore pointer sheet multiple-window))
+  (and (not *fault-grab-is-refused*) (call-next-method)))
+
+(defproperty robust.null.missing-grab-is-told-outside
+    ((reason (gen-member :nested :refused)) (multiple-window (gen-boolean)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (robust-run
+   '(:robust-null) :document '()
+   :finish
+   (lambda (session)
+     (let* ((pane (find-pane-named (robust-frame session) 'document))
+            (port (robust-port session))
+            (climi::*outer-error-output* (make-string-output-stream))
+            (*error-output* pane)
+            (calls 0))
+       (flet ((text ()
+                (with-output-to-string (stream)
+                  (copy-textual-output-history pane stream)))
+              (grab ()
+                (climb:with-pointer-grabbed (pane :multiple-window multiple-window)
+                  (incf calls))))
+         (let ((text (text)))
+           (ecase reason
+             (:nested (climb:with-pointer-grabbed (pane)
+                        (grab)
+                        (holds (eq (climi::port-grabbed-sheet port) pane))))
+             (:refused (let ((*fault-grab-is-refused* t)) (grab))))
+           (holds (= calls 1))
+           (holds (null (climi::port-grabbed-sheet port)))
+           (holds (equal (text) text)))
+         (holds (eq (plusp (length (get-output-stream-string climi::*outer-error-output*)))
+                    (eq reason :refused))))))))
+
 ;;; Restarts
 
 (defproperty robust.null.display-offers-abort
@@ -828,7 +893,8 @@ queue has no port, and only a scheduled event can reach it."
   (fault-signal-at '(:robust-null) site :plain :restarts '(abort)))
 
 (defun gen-fault-frame-site ()
-  (gen-fault-site (remove :own-dialog (mapcar #'first *fault-sites*))))
+  (gen-fault-site (remove :own-dialog (mapcar #'first (append *fault-sites*
+                                                              *fault-frame-sites*)))))
 
 (defproperty robust.null.top-level-restart-restores-frame ((site (gen-fault-frame-site)))
     (:suite :mcclim.properties.robust :cost :stateful)
@@ -863,7 +929,7 @@ queue has no port, and only a scheduled event can reach it."
 (defparameter *fault-finished-sites*
   '(:display :present :outline :command :accept :highlight :tester :documentation
     :translator :activate :value-changed :repaint :event :drag-feedback :drag-tester
-    :drag-body))
+    :drag-body :compose :parser :parsed))
 
 (defproperty robust.null.finished-input-leaves-nothing
     ((site (gen-fault-site *fault-finished-sites*)))
@@ -1329,3 +1395,153 @@ the conditions that were reported."
         repeat rounds
         do (frames-come-and-go-at-once)
         while (< (get-internal-real-time) end)))
+
+;;; A second fault while the first is handled
+
+(defun fault-twice (second)
+  "What a place does that fails a second time at SECOND."
+  (ecase second
+    (:handler (lambda (site)
+                (handler-bind ((fault-injected (lambda (condition)
+                                                 (declare (ignore condition))
+                                                 (fault-signal :handler))))
+                  (fault-signal site))))
+    (:cleanup (lambda (site)
+                (unwind-protect (fault-signal site)
+                  (fault-signal :cleanup))))
+    ((:display :parser) (lambda (site)
+                          (setf *fault-site* second
+                                *fault-action* #'fault-signal)
+                          (fault-signal site)))))
+
+(defproperty robust.null.second-fault-restores-frame
+    ((site (gen-fault-site)) (second (gen-member :handler :cleanup :display :parser)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (classify second)
+  (when (and (member second '(:display :parser))
+             (or (eq site second)
+                 (member site '(:display :present :outline :repaint :repainted))))
+    (discard))
+  (fault-signal-at '(:robust-null) site :plain
+                   :action (fault-twice second)
+                   :debugged (if (eq second :handler) 1 2)))
+
+(defproperty robust.null.second-fault-keeps-grab ()
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (holds (fault-grab-after (lambda (site)
+                             (restart-case
+                                 (handler-bind ((fault-injected
+                                                  (lambda (condition)
+                                                    (declare (ignore condition))
+                                                    (cerror "Continue" 'fault-injected
+                                                            :site :handler))))
+                                   (cerror "Continue" 'fault-injected :site site))
+                               (use-value () nil)))
+                           :restarts '(continue) :debugged 2)))
+
+;;; What a command did before it failed
+
+(define-robust-fault-command (com-fault-change-and-fail :name "Change And Fail") ()
+  (incf (fault-changes *application-frame*))
+  (fault-point :changed))
+
+(defproperty robust.raster.failed-command-is-displayed ()
+    (:suite :mcclim.properties.robust :cost :heavy)
+  (fault-run '(:robust-raster) :changed
+             `((:command com-fault-change-and-fail)
+               (:call ,#'fault-check-fresh-display))))
+
+;;; Space requirements
+
+(defun fault-pane-extents (frame)
+  (let ((extents '()))
+    (climi::map-over-sheets
+     (lambda (sheet)
+       (push (multiple-value-list (bounding-rectangle* sheet)) extents)
+       (push (type-of sheet) extents))
+     (frame-top-level-sheet frame))
+    extents))
+
+(define-robust-fault-command (com-fault-shrink-contents :name "Shrink Contents") ()
+  (changing-space-requirements ()
+    (change-space-requirements (find-pane-named *application-frame* 'canvas))
+    (layout-frame *application-frame* 300 380)))
+
+(defproperty robust.null.layout-after-a-failed-one-is-complete ()
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (let ((extents '()))
+    (dolist (action (list #'fault-signal (constantly nil)))
+      (fault-run '(:robust-null) :compose
+                 `((:command com-fault-shrink-contents)
+                   (:command com-fault-shrink-contents)
+                   (:call ,(lambda (session)
+                             (push (fault-pane-extents (robust-frame session)) extents)))
+                   (:do ,(lambda () (layout-frame *application-frame* 360 420))))
+                 :action action :debugged (if (eq action #'fault-signal) 1 0)))
+    (holds (apply #'equal extents))))
+
+(defproperty robust.null.frame-without-space-is-not-adopted ()
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (robust-call-with-port
+   '(:robust-null)
+   (lambda (port)
+     (let ((manager (find-frame-manager :port port))
+           (*fault-site* :compose)
+           (*fault-action* #'fault-signal))
+       (flet ((make-frame ()
+                (make-application-frame 'robust-fault :frame-manager manager)))
+         (holds (eq (handler-case (make-frame)
+                      (fault-injected () :refused))
+                    :refused))
+         (holds (null (frame-manager-frames manager)))
+         (holds (null (sheets-port-live-windows port)))
+         (let ((frame (make-frame)))
+           (holds (equal (frame-manager-frames manager) (list frame)))
+           (destroy-frame frame)))))))
+
+;;; A window that is hidden while the program fails
+
+(defmethod climb:shrink-mirror ((port robust-port-mixin) (sheet mirrored-sheet-mixin))
+  (fault-port-request :shrink)
+  (robust-server-map port (sheet-direct-mirror sheet) nil))
+
+(defun fault-hide (way)
+  (lambda ()
+    (ecase way
+      (:shrink (shrink-frame *application-frame*))
+      (:disable (disable-frame *application-frame*)))))
+
+(defun fault-show ()
+  (enable-frame *application-frame*))
+
+(defparameter *fault-hidden-sites*
+  '(:display :present :outline :command :compose :parser))
+
+(defproperty robust.raster.fault-in-hidden-window-is-repaired
+    ((way (gen-member :shrink :disable)) (site (gen-fault-site *fault-hidden-sites*)))
+    (:suite :mcclim.properties.robust :cost :heavy)
+  (classify way)
+  (fault-run '(:robust-raster) site
+             `((:do ,(fault-hide way))
+               (:call ,(lambda (session)
+                         (holds (not (sheets-window-mapped (robust-frame-window session))))))
+               ,@(rest (assoc site *fault-sites*))
+               (:do ,#'fault-show))
+             :restarts '(climi::skip-redisplay abort)
+             :check #'robust-check-pixels :finish #'fault-check-fresh-display))
+
+(defproperty robust.null.refused-change-of-state-can-be-repeated
+    ((request (gen-member :enable :disable :shrink)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (classify request)
+  (flet ((shown (expected)
+           `(:call ,(lambda (session)
+                      (holds (eq (and (sheets-window-mapped (robust-frame-window session)) t)
+                                 expected)
+                             "the window is ~:[shown~;hidden~]" expected)))))
+    (let ((hide `(:do ,(fault-hide (if (eq request :shrink) :shrink :disable))))
+          (show `(:do ,#'fault-show)))
+      (fault-run '(:robust-null) request
+                 (if (eq request :enable)
+                     `(,hide ,(shown nil) ,show ,(shown nil) ,show ,(shown t))
+                     `(,hide ,(shown t) ,hide ,(shown nil) ,show ,(shown t)))))))

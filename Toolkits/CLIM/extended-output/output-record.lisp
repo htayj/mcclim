@@ -181,7 +181,12 @@ or (SLOT-NAME SLOT-P)."
     :accessor output-history-lock-owner)
    (lock-state
     :initform nil
-    :accessor output-history-lock-state)))
+    :accessor output-history-lock-state)
+   (window-to-reset-p
+    :initform nil
+    :accessor output-history-window-to-reset-p
+    :documentation "Whether the process that has the lock takes the options of another one from
+the medium of the window when it releases the lock.")))
 
 (defun find-output-record-sheet (record)
   "Walks up the parents of RECORD, searching for an output history from which
@@ -401,20 +406,51 @@ the associated sheet can be determined."
 
 ;;; Design sub-protocol (is this all?)
 
+(defclass output-record-design (design)
+  ((record :initarg :record :reader output-record-design-record)
+   (picture :initform nil :accessor output-record-design-picture))
+  (:documentation "A design that replays an output record."))
+
+(defmethod print-object ((design output-record-design) stream)
+  (print-unreadable-object (design stream :type t :identity t)
+    (prin1 (output-record-design-record design) stream)))
+
 (defmethod make-design-from-output-record ((self basic-output-record))
+  (make-instance 'output-record-design :record self))
+
+(defmethod bounding-rectangle* ((design output-record-design))
+  (bounding-rectangle* (output-record-design-record design)))
+
+(defun draw-output-record-picture (record)
+  "A pattern with the output of RECORD, at its place, or its bounding rectangle if there is
+no port for images."
   (if (find-port :server-path '(:raster))
-      (with-bounding-rectangle* (x1 y1 x2 y2 :width ws :height hs) self
-        (with-output-to-drawing-stream (stream :raster :pattern
-                                               :width ws :height hs
-                                               :background +transparent-ink+)
-          (replay-output-record self stream +everywhere+ (- x1) (- y1))))
-      (copy-bounding-rectangle self)))
+      (with-bounding-rectangle* (x1 y1 x2 y2) record
+        (let ((left (floor x1)) (top (floor y1)))
+          (transform-region
+           (make-translation-transformation left top)
+           (with-output-to-drawing-stream (stream :raster :pattern
+                                                  :width (max 1 (- (ceiling x2) left))
+                                                  :height (max 1 (- (ceiling y2) top))
+                                                  :background +transparent-ink+)
+             (replay-output-record record stream +everywhere+ (- left) (- top))))))
+      (copy-bounding-rectangle record)))
+
+(defmethod design-ink ((design output-record-design) x y)
+  (design-ink (or (output-record-design-picture design)
+                  (setf (output-record-design-picture design)
+                        (draw-output-record-picture (output-record-design-record design))))
+              x y))
+
+(defmethod draw-design (medium (design output-record-design) &rest drawing-options
+                        &key &allow-other-keys)
+  (apply #'draw-design medium (output-record-design-record design) drawing-options))
 
 (defmethod draw-design (medium (self basic-output-record) &rest drawing-options)
   (with-drawing-options* (medium drawing-options)
-    (replay-output-record self medium)))
+    (replay-output-record self medium +everywhere+)))
 
-
+
 ;;; 16.2 Output Records: COMPOUND-OUTPUT-RECORD
 
 (defclass compound-output-record (basic-output-record)
@@ -434,20 +470,25 @@ the associated sheet can be determined."
          self)))))
 
 (defun region-of-whole-pixels (sheet region)
-  "REGION grown to cover every pixel of the mirror that drawing in it may touch."
+  "REGION grown to cover every pixel of the mirror that drawing in it may touch. On a slanted
+sheet it is one rectangle of the mirror: uniting many slanted ones takes too long."
   (if (typep region '(or everywhere-region nowhere-region))
       region
-      (let ((native (sheet-native-transformation sheet))
-            (pixels +nowhere+))
+      (let* ((native (sheet-native-transformation sheet))
+             (slanted (sheet-slanted-p sheet))
+             (pixels +nowhere+))
         (map-over-region-set-regions
          (lambda (part)
-           (let ((bounds (transform-region native (bounding-rectangle part))))
+           (let ((whole (rounded-bounding-rectangle
+                         (transform-region native (bounding-rectangle part)))))
              (setf pixels
-                   (region-union pixels
-                                 (untransform-region
-                                  native (rounded-bounding-rectangle bounds))))))
+                   (region-union pixels (if slanted
+                                            whole
+                                            (untransform-region native whole))))))
          region)
-        pixels)))
+        (if slanted
+            (untransform-region native (bounding-rectangle pixels))
+            pixels))))
 
 ;;; X rounds coordinates to whole pixels, so a shape may paint one pixel outside its extent.
 ;;; A record next to a repainted region may have ink in it: a replay clips to the region, but
@@ -1352,11 +1393,12 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
                        (,method-name stream ,@arg-names)))))))))))
 
 (defun fix-line-style-unit (graphic medium)
+  "Return the thickness that GRAPHIC is drawn with. No line is thinner than a device unit."
   (let ((line-style (graphics-state-line-style graphic)))
     (unless (member (line-style-unit line-style) '(:normal :device))
       (setf (graphics-state-line-style graphic)
             (line-style-in-device-units line-style medium)))
-    (line-style-effective-thickness line-style medium)))
+    (max 1 (line-style-effective-thickness line-style medium))))
 
 ;;; Helper function
 (defun normalize-coords (dx dy &optional unit)
@@ -2008,6 +2050,10 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
    (length
     :accessor text-output-record-length
     :initform 0)
+   (last-line
+    :accessor text-output-record-last-line
+    :initform 0
+    :documentation "The index of the first child on the last line.")
    (opening-ascent
     :reader text-output-record-opening-ascent
     :initarg :opening-ascent :initform 0
@@ -2397,7 +2443,17 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
 
 (defclass clipping-output-record (standard-tree-output-record)
   ((clipping-region :initarg :clipping-region :type region
-                    :accessor graphics-state-clip)))
+                    :accessor graphics-state-clip)
+   (recorded-native :initarg :recorded-native :initform nil :reader recorded-native
+                    :documentation "PIXEL-TRANSFORMATION of the stream when it was recorded.")))
+
+(defgeneric pixel-transformation (sheet)
+  (:documentation "The transformation from SHEET to its pixels, or NIL if it has none.")
+  (:method (sheet)
+    (when (and (typep sheet 'basic-sheet) (sheet-mirrored-ancestor sheet))
+      (let ((native (sheet-native-transformation sheet)))
+        (when (invertible-transformation-p native)
+          native)))))
 
 (defmethod replay-output-record ((record clipping-output-record) stream
                                  &optional region (x-offset 0) (y-offset 0))
@@ -2419,12 +2475,42 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
     ((record clipping-output-record) x y)
   (region-contains-position-p (graphics-state-clip record) x y))
 
+(defun shows-pixels-of-p (clip shape native)
+  "Whether a pixel that SHAPE covers in part may have its center in CLIP. Both are rectangles,
+less than a pixel apart, and NATIVE takes them to the window."
+  (or (not (rectilinear-transformation-p native))
+      (with-bounding-rectangle* (cx1 cy1 cx2 cy2) (transform-region native clip)
+        (with-bounding-rectangle* (sx1 sy1 sx2 sy2) (transform-region native shape)
+          (flet ((common-p (clip-start clip-end shape-start shape-end)
+                   (< (max (ceiling (- clip-start 1/2)) (floor (+ shape-start 1/256)))
+                      (min (ceiling (- clip-end 1/2)) (ceiling (- shape-end 1/256))))))
+            (and (common-p cx1 cx2 sx1 sx2) (common-p cy1 cy2 sy1 sy2)))))))
+
+(defun shade-in-clip (clip shape native)
+  "The part of CLIP where pixels of SHAPE may show, which lies outside of CLIP. A pixel shows a
+shape that covers it in part if the center of the pixel is in the clipping region."
+  (multiple-value-bind (mxx mxy myx myy) (get-transformation (invert-transformation native))
+    (let* ((dx (/ (+ (abs mxx) (abs mxy)) 2))
+           (dy (/ (+ (abs myx) (abs myy)) 2))
+           (shade (with-bounding-rectangle* (x1 y1 x2 y2) shape
+                    (region-intersection clip (make-bounding-rectangle
+                                               (- x1 dx) (- y1 dy) (+ x2 dx) (+ y2 dy))))))
+      (if (and (not (region-equal shade +nowhere+))
+               (shows-pixels-of-p clip (bounding-rectangle shape) native))
+          shade
+          +nowhere+))))
+
 (defun fixup-clip-rectangle-edges* (self)
   (let ((clip (graphics-state-clip self)))
     (when (bounding-rectangle-p clip)
-      (setf (rectangle-edges* self)
-            (bounding-rectangle*
-             (region-intersection (bounding-rectangle clip) self))))))
+      (let* ((clip (bounding-rectangle clip))
+             (visible (region-intersection clip self)))
+        (when (and (region-equal visible +nowhere+) (not (null-bounding-rectangle-p self)))
+          (when-let ((native (if-let ((sheet (find-output-record-sheet self)))
+                               (pixel-transformation sheet)
+                               (recorded-native self))))
+            (setf visible (shade-in-clip clip self native))))
+        (setf (rectangle-edges* self) (bounding-rectangle* visible))))))
 
 (defmethod recompute-extent-for-new-child :after
     ((self clipping-output-record) child)
@@ -2638,6 +2724,12 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
    (end-line
     :accessor output-record-end-line :initform '(0 0 0 0 0)
     :documentation "The LINE-STATE where the body ends.")
+   (end-line-texts
+    :accessor output-record-end-line-texts :initform '()
+    :documentation "The text records of the body on the line where it ends, latest first.")
+   (first-baseline
+    :accessor output-record-first-baseline :initform nil
+    :documentation "The baseline of the first line that ended in the body, or NIL.")
    (first-line-text
     :accessor output-record-first-line-text :initform nil
     :documentation "The text record that is the whole first line of the body, or NIL.")

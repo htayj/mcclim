@@ -239,9 +239,10 @@ outline.")
         (values nil nil)))))
 
 (defun draw-drag-outline (stream x1 y1 x2 y2)
-  (with-identity-transformation (stream)
-    (with-output-recording-options (stream :record nil)
-      (draw-rectangle* stream x1 y1 x2 y2 :filled nil :line-dashes #(4 4)))))
+  (with-window-history (stream)
+    (with-identity-transformation (stream)
+      (with-output-recording-options (stream :record nil)
+        (draw-rectangle* stream x1 y1 x2 y2 :filled nil :line-dashes #(4 4))))))
 
 (defmethod handle-repaint :after ((stream output-recording-stream) region)
   (declare (ignore region))

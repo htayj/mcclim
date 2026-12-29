@@ -5,7 +5,7 @@ The forms behind `Documentation/Fork/reports/fix-formatting.md`, and what CLIM
 
     cd Tools/genera-oracle
     ./oracle.sh up
-    for f in start text tables items equal-items graphs align-y indented-tables moved-lines table-bodies mixed-cells graph-from-root store-objects baselines arc-objects stop; do
+    for f in start text tables items equal-items graphs align-y indented-tables moved-lines table-bodies mixed-cells graph-from-root store-objects baselines arc-objects mixed-sizes table-cursor table-cursor-sizes stop; do
       ./oracle.sh eval ../../Tests/properties/formatting/genera/$f.lisp
     done
     ./oracle.sh down
@@ -73,3 +73,24 @@ replay each text record has a baseline of its own. Letters that are on the page 
 ones after them, except in the replay of the plain line, which is one record. After a border the cursor
 is at its right edge on the last line of the body, and that line goes on with its baseline. After a
 body without text it is one line above the lower edge of the body.
+
+`mixed-sizes`: small and very large letters, 8 and 12 wide and 12 and 20 high, in indented and filled output,
+with presentations and tables. A line is as high as its highest part and the next one follows 2 below it,
+whatever is around the parts. The width of filled lines counts from the indentation, also if the
+indentation is inside `filling-output`: with 80 and an indentation of 24 the lines reach to 96, and the next
+word would have ended at 136.
+
+What stands otherwise there and was left alone here:
+
+- A word that goes on in another size, or in a presentation, is broken where that begins, in
+  `fill-word-of-two-sizes` and `fill-word-that-ends-in-a-presentation`. Here a word of two sizes stays whole,
+  as in Franz CLIM, and a presentation is a place for a break.
+- In `fill-table` the text after a table goes past the width, to 120 with 80.
+
+`table-cursor` and `table-cursor-sizes`: the cursor after one to three tables on a line, and after tables
+with small and very large letters. It stands at the right edge of the table, and above its lower edge by
+the height of the line: 12, or 20 if there are very large letters on the line before the table, in any of
+its cells, or in the text style around it. So tables of letters stand level, a box of 20 by 20 moves the
+next table down by 8, and one of 20 by 5 moves it up by 7. A new line in a cell begins a new line, so very
+large letters above small ones in one cell do not count. The other way round they do not count either,
+though they are on the last line; here they do. `item-lists` fails because its lists do not fill their grid.

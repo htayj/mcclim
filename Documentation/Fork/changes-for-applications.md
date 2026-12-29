@@ -53,6 +53,7 @@ and raster images are for output.
   | `text-style-mapping` and its setter | `&optional character-set window` | G |
   | `menu-choose-from-drawer` | `:leave-menu-visible`, `:menu-type` | G |
   | `note-output-record-child-changed`, `propagate-output-record-changes` | the five lists as optional arguments, no `:difference-set` | G |
+  | `clim-backend:make-frame-manager` | `&key &allow-other-keys`; `:palette` is the palette of the manager | G, F |
 
 - **Presentation methods have the names of Genera.** (G) The internal functions with `%` in their
   names are gone. Do: use `define-presentation-method`, or `present-method` and the like.
@@ -76,6 +77,12 @@ and raster images are for output.
   - Do: give `:incremental-redisplay t` to keep the place of the reader. If the picture does not
     change with each command, `:display-time t` displays it once, and `:display-time nil` leaves the
     drawing to your commands. `:end-of-page-action :allow` alone does not keep the place.
+- **A pane that nothing displays keeps its output.** (G, F)
+  - Before: an `:application` pane without a display function was cleared before each command, unless it
+    had `:display-time nil`. Now also `redisplay-frame-pane` with `:force-p` leaves its output there.
+  - Do: call `window-clear` in a command that wants an empty pane. A pane with a display function, or
+    with a method of the program on `redisplay-frame-pane`, is cleared as before.
+  - `pane-display-function` of such a pane is `nil`, no longer a function that does nothing.
 - **An incremental redisplay leaves the pane where the reader has scrolled it to.** (G, F) It went to
   the end of the text. With `:force-p t` the pane begins again at the end, or with
   `:end-of-page-action :allow` at the top. Do: call `scroll-extent` after the redisplay if new lines
@@ -112,6 +119,8 @@ and raster images are for output.
   - Now: it stands on the baseline in both cases, so it can be lower than before.
     CLIM on Genera draws it there too, but moves text behind a presentation of larger letters up
     again when the window is repainted. Here a repaint changes nothing.
+    Text that is on the line already moves down when something higher follows it, also out of a
+    presentation or a body. That is a step beyond CLIM on Genera, where such text stays.
   - Do: nothing if your lines have one text size. If you moved the cursor up or down to correct the
     place of such text, take the correction out. Text that shall hang at the top needs a cell of a
     table with `:align-y :top`.
@@ -120,6 +129,10 @@ and raster images are for output.
   `graph-node-object` on them. If you need the records, for the edges of a node say, call
   `(clim-extensions:graph-arc-nodes)` in the drawer; it returns both. A drawer of `mcclim-dot` keeps
   its records: this holds for the methods of `draw-dot-arc`, `draw-dot-edge` and `draw-dot-label`.
+  Such a drawer asks for the records itself, so calling it as a function outside of a graph is an
+  error now. Do: call `mcclim-dot:draw-dot-arc` there, with the drawer first and with the two records.
+  With `:store-objects nil` an arc that is drawn again after the graph was laid out gets `nil` for both
+  objects.
 - **After a graph the text goes on at its last line,** as after a table. (G) This holds for
   `format-graph-from-roots` and `format-graph-from-root`.
   - Before: the cursor was at the lower right corner. Text written at once stood below the graph, and
@@ -140,6 +153,15 @@ and raster images are for output.
   - Before: `accepting-values` returned to its caller.
   - Now: the command that opened the dialog is left. The code after `accepting-values` does not run.
   - Do: put `accepting-values` into `with-simple-restart` with `abort` if you need to go on.
+- **A menu item and an accelerator ask for every required argument.** (S, G, F)
+  - Before: a required argument with a `:default` was not asked for. A command whose required
+    arguments all have one ran at once.
+  - Now: a dialog asks for it, with the default filled in. Keyword arguments keep their defaults
+    unless you change them. A typed command takes the defaults as before.
+  - A frame without an interactor does not ask yet: it takes the defaults, and for an argument
+    without one it waits for a click on an object of that type.
+  - Do: to run at once, give the arguments in the item, as in `:command (com-save "name")`, or make
+    them keyword arguments.
 - **A click can run another translator.** (G, F)
   - Before: the innermost input context came first, and the identity translator had the priority 100.
   - Now: the smallest presentation under the pointer comes first, then the highest priority, then the
@@ -156,8 +178,8 @@ and raster images are for output.
 - **`accept-from-string` refuses more.** (G)
   - Before: `1 x` was read as 1 for an `integer`.
   - Now: text after the object is a `parse-error`.
-  - Do: cut the text yourself, or handle `parse-error`. Empty text now takes the `:default`; it was an
-    error.
+  - Do: cut the text yourself, or handle `parse-error`. Empty text now takes the `:default`, also
+    before a delimiter; it was an error. So does an argument of a command that is read from a string.
 - **`accept` on a string stream stops at the end of the line** and leaves the newline or the delimiter
   in the stream. (G) Do: read that character before you read on with other functions.
 - **Types of what is presented without a type.** (G) Lists and vectors have the type `expression`, not
@@ -185,7 +207,19 @@ and raster images are for output.
 
 ## Panes, layout and gadgets
 
-- **A pane with a `:width` or a `:height` alone keeps that size.** (S, G, F)
+- **A stream pane with a `:width` or a `:height` alone is at least that large.** (G)
+  - Before: it grew and shrank with the window.
+  - Now: the size is the preferred and the least size, and the pane grows in a larger window. With
+    scroll bars the box around it can shrink down to the scroll bars, so in a window that is too
+    small such panes share what is there, each giving up in proportion to what it has above its
+    least size. Without scroll bars the pane keeps its size and what does not fit is cut off.
+  - Do: for a pane that never changes its size, give all three: `:height 60 :min-height 60
+    :max-height 60`. For a pane that may shrink without scroll bars, add `:min-height 0`. A pane
+    with `:height :compute` grows too; `:height :compute :max-height :compute` keeps it as high
+    as its output. A minimum that you give holds, also with scroll bars.
+  - A scrolled pane that gets room for all of its output shows it from the top, and stays there
+    when it gets smaller again. This can happen now when a layout with fewer panes is shown.
+- **A gadget or a box with a `:width` or a `:height` alone keeps that size.** (S, own)
   - Before: it grew and shrank with the window.
   - Do: add `:max-width +fill+` or `:min-width 0`, the same for the height, or write `(+fill+ pane)`.
 - **A stream pane without scroll bars does not grow with its output.** (G, F)
@@ -285,8 +319,25 @@ and raster images are for output.
   point.
 - **`medium-clear-area` follows the transformation of the medium.** Do: do not transform the corners
   yourself.
+- **`copy-area` moves the target with the transformation, too.** (S)
+  - Before: inside `with-translation` or `with-scaling`, `copy-area` on a pane or its medium transformed
+    the position of the source, but not that of the target. So did `medium-copy-area` within one medium.
+  - Now: both positions are transformed. Width and height are not.
+  - Do: do not add the transformation to the position of the target yourself.
+- **Copies on a stream that records follow the drawing options.** (S)
+  - Before: `copy-area`, `copy-from-pixmap`, `copy-to-pixmap` and `medium-copy-area` ignored the
+    transformation and the clipping region while the stream recorded, which is the normal state of an
+    application pane.
+  - Now: both positions are transformed, and only what is inside the clipping region of the target changes.
+  - Do: remove what you added to the positions for this reason.
+  - From Genera or Franz: `copy-area` takes its positions there as they are and ignores the clipping
+    region. Do: copy outside of `with-translation`, `with-scaling` and clipping regions, or give
+    positions in user coordinates.
 - **A raster image begins at 0,0 and has the `:width` and `:height` that you give.** Output at negative
   coordinates made it larger before. Do: move such output, or it is cut off.
+- **`make-design-from-output-record` returns a design that replays the record at its place.** (S, G)
+  It was a pattern that began at 0,0. Do: do not move it to the place of the record any more. The design
+  keeps the record, not a copy: do not change the record while you use the design.
 
 ## SDL2
 
@@ -319,6 +370,15 @@ and raster images are for output.
   close a cycle of history waits signals `climi::output-history-deadlock` naming the processes
   and panes. Do not draw while holding an application lock that a display function needs:
   McCLIM cannot see or break that cycle.
+- **Clearing and replaying take the output history of the pane.** (own) This concerns
+  `medium-clear-area` and `replay` on a stream pane, and `window-erase-viewport`. Another
+  process could leave its transformation or clipping region on the window before.
+  - A `replay-output-record` method that waits for a process which wants to write to the same
+    pane hangs, now also when the program calls `replay` itself. Do: do not wait there.
+- **A repaint of a stream pane starts with plain drawing options.** (own) A `handle-repaint`
+  method no longer finds a transformation, a clipping region, an ink, a line style or a text
+  style that the program left on the medium of the window. They are there again after the
+  repaint. Do: set what the method needs in the method.
 - **Inside `updating-output` or another operation holding an output history**, `finish-output`
   takes effect when the outermost history lock is released. Previously that request was lost.
   A deferred `force-output` stays a force unless the same stream also had a `finish-output`.
@@ -329,6 +389,11 @@ and raster images are for output.
   If the owner leaves abnormally, a waiter retries. When another process left work and no
   waiter remains, the frame's event loop retries `finish-output` if the pane is still grafted.
   Without a running frame process, pending output waits for the next flush. (own)
+- **A flush does one pass, and then a waiting process does the next.** (own)
+  - Before: a process flushed for the others as long as they asked for more, so a frame whose pane
+    two processes wrote to could stop reading events.
+  - Now: layout and repaint of a pane can run in any process that flushes it, one at a time.
+  - Do: nothing, unless a `handle-repaint` method relies on the variables of one process.
 - **A flush that keeps requesting another flush** stops if there is nothing to do, and signals
   `climi::endless-stream-finish` if it needs more than 20 consecutive repeats of its own. (own)
 - **One process at a time lays out a frame.** (own)
@@ -369,6 +434,8 @@ and raster images are for output.
   went back to the margin and was drawn over the line.
 - A pane shows its output before the frame waits, also without `finish-output`. Use
   `with-output-buffered` to hold it back.
+- A repaint has been sent to the window system, not yet shown, when it returns. `finish-output` waits
+  until it is shown.
 - What a display function draws without recording stays on an incremental pane until that place is
   painted. (G)
 
@@ -383,6 +450,8 @@ and raster images are for output.
 - An emptied field keeps its value; an emptied string field is `""`. (G)
 - A command from `execute-command-in-frame` asks for the arguments that are missing, and a disabled one
   is executed at once and does not wait for the next command. (G)
+- Panes with the display time `:command-loop` are displayed again also after an aborted command. They
+  showed the old state until the next command.
 - `destroy-frame` does nothing for a frame without a frame manager. It was an error.
 - `notify-user`, `frame-manager-select-file` and `accepting-values` with a `:frame-manager` leave no
   frame behind. Each call kept its closed window for as long as the program ran.
@@ -391,12 +460,31 @@ and raster images are for output.
   to be seen of it. Before the frame has a frame manager, and for every other setting, the value is
   only stored. (S)
 - The menu bar does nothing while a dialog in its own window is open. (F)
+- A dialog that a button of a dialog opens can be left with OK and Cancel. A click in the outer dialog
+  meanwhile is done after the inner one has ended. (S, F)
 - `menu-choose` puts the pointer on the `:default-item`. A press beside the menu closes it. (own; on
-  Genera the menu stays)
+  Genera the menu stays) A press in the menu on no item, a label, a divider or an inactive item
+  does nothing. It closed the menu. (own)
+- `hierarchical-menu-choose` keeps a menu open while the menu of one of its items is, and opens that
+  beside it. The title stays with the first menu. It was the same as `menu-choose`. (F)
+- `:n-rows`, `:max-width` and `:max-height` of `menu-choose` had no effect. Now `:n-rows` sets the number
+  of rows, and the other two limit the whole window, which scrolls if need be. `:n-columns nil` is the same as no
+  `:n-columns`: one column, unless `:n-rows` or `:max-height` is given. (S, G) Several columns are filled
+  column by column; for rows give `:row-wise t`. (G; the specification has `t` as the default)
+- A menu is painted when the window system shows it, no longer already when it is enabled. A program that
+  draws in a menu itself sees one repaint. A highlighted presentation is repainted once. (own)
+- A submenu of a menu bar opens on the other side of its item when the screen ends there. An item is
+  highlighted only while a release or Return would choose it, and a key closes the menus before the
+  command runs. (own)
+- `disarm-gadget` also disarms a gadget that is not active, and calls its disarmed callback. (own)
 - An empty line takes the default for most types. (G)
 - Only `COM-` is removed when a command gets its name from a symbol. `cmd-show` is "Cmd Show". (S, G)
 - An error in a display function offers a restart that returns to the command loop. (G, F)
 - Input histories and the kill ring keep 40 elements. (G)
+- `notify-user` opens over the middle of its `:associated-window`, else of its frame. It opened in the
+  corner of the screen. Return and End answer with the first exit box that is not `:abort`, Escape and
+  Abort with `:abort` if there is that box. (own; S for the window) An exit box may be only a name, such
+  as `:exit`. (F) It was an error.
 - `accepting-values` with `:own-window t` opens its window as large as the dialog and over the middle
   of its frame, and the window grows if the dialog does. It was 480 by 360 unless you gave a size.
   Your `:width`, `:height`, `:x-position` and `:y-position` stay. The body runs before the window
@@ -414,6 +502,8 @@ and raster images are for output.
 - A press on the button of a radio box that is on already calls no callback of the box, because the
   box does not change. (F)
 - A slider shows a new minimum or maximum at once. (own)
+- A slider without `:value` starts at 0, or at the end of its range that is nearer to 0. The value was
+  `nil`, and drawing the slider was an error. (own; Genera and Franz start at 0 also outside the range)
 - A label of `nil` is no label, and a tab page with the title `nil` has none. (F) Both showed `NIL`.
 - The default button of a dialog has a heavy border. (S)
 - If a frame has a `:background`, the edges and scroll bars of its panes are shades of it.
@@ -423,6 +513,12 @@ and raster images are for output.
 - A slider and an option pane count the small steps of the wheel. With `:number-of-quanta` a step goes
   to the next quantum; without, it is 1, or a tenth of the range if that is less.
 - Twenty columns of a text field are up to 20 pixels narrower with TrueType fonts.
+- `gadget-value` of a text field or text editor returns a new string. It was the string of the buffer,
+  which changed with each key.
+- A new value for a text field or text editor ends what the user had begun: text of an input method,
+  a yank that `M-y` could replace, and a row of kills that make one entry of the kill ring.
+- An empty text of an input method takes the composed text out of a text field, a text editor and the
+  input editor. It stayed after a cancel, and on SDL2 with X11 a committed text came after it.
 
 ## Input and gestures
 
@@ -434,6 +530,8 @@ and raster images are for output.
   the fields of a dialog that you are not typing in. (G, S)
 - A pointer gesture of the type `:pointer-button` also matches a click and a hold.
 - During a drag the pointer has the cursor `:move`.
+- Bind or push accelerator gestures: a change in place (`nconc`, `(setf car)`) to the list in
+  `*accelerator-gestures*` is not seen before the next `with-accelerator-gestures`.
 
 ## Drawing and text
 
@@ -444,14 +542,27 @@ and raster images are for output.
 - A `region-union` of areas is painted as one shape and is one output record. Translucent overlaps are
   no longer darker. (S)
 - A polygon that crosses itself has holes on SDL2 and in raster images, as on CLX.
+- `draw-design` of an intersection or a complement of regions, and of `compose-out`, keeps to the
+  `:clipping-region` that is given with it. It was ignored. (S)
 - `text-size` gives the width by which the cursor moves. (G, S)
 - `filling-output` fills to 80 characters by default and does not split long words. (G)
+- The `:fill-width` of `filling-output` is the width of the lines. (G, S, F)
+  - Before: it was the place of the right edge. Lines in an indentation were narrower by it, and all lines
+    by the left margin of the pane, which is 5 pixels by default.
+  - Now: it counts from where the lines begin, also if `indenting-output` is inside `filling-output`.
+  - Do: if you gave the width of a pane, give `(clim-extensions:stream-line-width pane)`. If you added
+    an indentation to the width, take it out.
   It now also works on ordinary character output streams, including string streams. (F)
   Width there is in characters, not pixels. A stream wrapped around a pane still uses
   the pane's font metrics. `indenting-output`, `formatting-table`, `formatting-item-list`
   and `format-items` require an output recording stream; passing an ordinary stream now
   signals a `type-error` that names `output-recording-stream`.
 - `:end-of-page-action :wrap` scrolls. (G; S goes back to the top)
+- Bezier curves are smooth and drawn whole, so their pixels change. The lines that they are drawn with were
+  up to six pixels beside the curve. One that goes beyond its end, or out and back on one line, could lose
+  its tip or vanish. SVG has the curves themselves.
+- `:smaller` never makes a small text style larger, nor `:larger` a large one smaller. Without another size
+  they are relative to the default text style.
 - PDF, PostScript and SVG draw patterns and translucent inks. `:point` lines in PDF and PostScript are
   half as thick again, which is their right thickness. SVG text has the size it is measured in.
 - **`cursor-visibility` is `:off` in a window of `open-window-stream`** unless you pass
@@ -466,9 +577,16 @@ and raster images are for output.
 - TrueType files are opened when they are needed, so the first window opens sooner.
 - The width of a character is its advance. In italic styles it was too small before.
 - A character without a glyph is a question mark and a warning in PDF and PostScript, not an error.
+- Text at the end of a page of PDF or PostScript stays on it without a newline. It came on the next page, or
+  was lost on the last one.
+- A PostScript document contains the fonts of `make-device-font-text-style` that its text uses. They were
+  only named before, so the text came out in another font.
 
 ## SDL2
 
+- A character with Super or Hyper is a press and a release and no longer text, as with Control and Meta.
+  Super+c in a text field does not type a c.
+- A release always follows its press, also when Alt or Control is released before the key.
 - **Copy and paste now share text with other programs.** Control-C copies, Control-Y yanks,
   and the middle button pastes the primary selection (SDL 2.26 or later). This includes the
   Listener, text fields and text editors. SDL takes a copy at publication. Closing the pane or
@@ -511,6 +629,9 @@ and raster images are for output.
 - When the connection is lost, the frame gets an error and can end. It waited for ever before.
   That is one `climi::frame-port-terminated`, also when a command is drawing at that moment. Frames
   that do not run are disowned.
+- A pane that draws after another pane of the same window, with no repaint between, shows all of its
+  drawing. It could be cut off at the edges of the other pane. The same holds for `copy-area` to a pane
+  and for a second medium of a sheet.
 - A program can end while its frames still run. Before that, the ports end: requests do nothing any
   more, and `pointer-position` gives no position. The program could wait for ever instead, in about
   1 of 100 ends while it was drawing. The ports delay the end by two seconds at most, or by four
@@ -523,6 +644,9 @@ and raster images are for output.
 - Pixmaps of patterns that are collected are freed.
 - Clipping to a rectangle covers the same pixels as filling it.
 - A program can give its window any size, also under a window manager that keeps to limits.
+- Text can have any size. A character with more than about 256,000 pixels was an error, for example at
+  a size of 430. The same holds for `mcclim-freetype` from about 64,000 pixels.
+- A frame can have a calling frame on another port, for example one of SDL2. That was an error.
 
 ## Threads
 
@@ -540,9 +664,46 @@ All are in `CLIM` unless a package is named.
   `(setf pane-text-style)`, `(setf stream-output-history)`, `(setf gadget-active-p)`,
   `(setf gadget-orientation)`, `(setf displayed-output-record-ink)`, `(setf clim-silica:gadget-editable-p)`,
   `(setf clim-silica:gadget-columns)`, `(setf clim-silica:gadget-lines)`. (own; Genera stores the value)
+- **Other contents for a scroller:** `(setf (silica:pane-contents scroller) pane)` shows PANE from its
+  upper left corner. It must not have a parent. The old contents can be put back later, with what was
+  written to them meanwhile. If a named
+  pane comes or goes, `frame-current-panes`, `frame-standard-output` and `frame-standard-input` are
+  found anew, as for another layout. (own; Franz stores the value)
+- **`(setf silica:scroller-pane-vertical-scroll-bar)`** and the one for `horizontal` take a scroll bar,
+  which then scrolls the contents, or `nil` for none. They show at once. (own; Franz stores the value)
+- **`window-label` and its setter:** the label of a pane that was made with `:label`, or the title of a
+  window. A new label shows at once; a pane with neither stays as it is. (own; on Genera it is always
+  `nil`)
+- **`(setf frame-state)`** calls `enable-frame`, `disable-frame`, `shrink-frame` or `disown-frame`.
+  `(setf viewport-viewport-region)` scrolls to the upper left corner of the region. (own)
+- **Pointer:** `silica:pointer-x-position`, `silica:pointer-y-position`, and both with `native`, read
+  and move the pointer; to change both coordinates use `(setf (pointer-position pointer) (values x y))`,
+  which moves it once. `(setf stream-primary-pointer)` gives a stream another pointer. (G, F)
+- **`silica:sheet-cursor`** and its setter are `sheet-pointer-cursor`, and
+  `silica:sheet-grabbed-pointer-cursor` is the cursor while the sheet has grabbed the pointer. The
+  setters also work on a sheet that is in no window yet. (G, F)
+- **`silica:port-frame-managers`** and its setter: the frame managers of a port. (G)
+- **`:palette` of `find-frame-manager`** finds or makes a frame manager with that palette. (F)
 - **Colors and text style of a frame:** the options `:foreground`, `:background` and `:text-style` of
   `make-application-frame`, and `frame-foreground`, `frame-background` and `frame-text-style` with
   setters that show at once. Menus and dialogs of the frame follow. (S, F)
+- **Text style of a pane:** the option `:text-style` also takes a list such as `'(:serif :roman 14)`,
+  as `(setf pane-text-style)` does. (F)
+- **Command table of a frame:** `(:command-table name)` is short for `(:command-table (name))`. (F)
+- **`graft` of a frame** answers while the panes of the frame are being made. It was `nil`. (F)
+- **Sizes for one layout:** an element of `:layouts` can end with lists such as `(a :height 40)`. The
+  pane `a` has that size in this layout and its own again in the next. (F)
+- **A pattern or a pixmap as a label** is drawn by the buttons and by label panes. (F)
+- **The last line of a page** in PostScript and PDF is printed also if no end of line follows it. It
+  went to the next page, and that of the last page was lost. (F)
+- **`draw-text` and `draw-text*` take a character**, as the specification says. It was an error. (F)
+- **Lines thinner than one device unit** are drawn one unit wide. Their output records are now as
+  large, so that redisplay leaves nothing of them behind. (F)
+- **An option pane without `:items`** can be laid out. It was an error. (F)
+- **`:label` of an option pane** is taken and is its `gadget-label`. It is not shown. (G, F)
+- **A graft makes pixmaps and menus:** `with-output-to-pixmap`, `allocate-pixmap` and
+  `with-sheet-medium` take it as any sheet, and it can be the associated window of `with-menu` and
+  `menu-choose`. All of these were errors. (S, F)
 - **`:key` and `:test` of `format-graph-from-root`** are `:duplicate-key` and `:duplicate-test` of
   `format-graph-from-roots`. (G, F)
 - **`:store-objects nil` in `format-graph-from-root` and `format-graph-from-roots`:** the nodes do not
@@ -554,7 +715,7 @@ All are in `CLIM` unless a package is named.
 - **Gadgets:** `gadget-current-selection`, `bulletin-board`, `:show-as-default`, `iconic-view`. (F, S)
 - **Focus:** `:focus-in-callback` and `:focus-out-callback` of text fields and editors,
   `note-sheet-gain-focus`, `note-sheet-lose-focus`. (F)
-- **Package `CLIM-SILICA`,** nickname `SILICA`: 42 names for ported code, such as
+- **Package `CLIM-SILICA`,** nickname `SILICA`: 49 names for ported code, such as
   `silica:standard-sheet`, `silica:pane-contents` and `silica:viewport-contents-extent`. (G, F)
 - **Progress:** `noting-progress`, `note-progress`, `dolist-noting-progress`. (G)
 - **Activities:** `activity`, `activity-frame`, `start-application-frame`. (G)

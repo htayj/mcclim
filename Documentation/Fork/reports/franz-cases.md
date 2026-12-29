@@ -131,6 +131,11 @@ contract does not require one.
 
 ## Follow-up checks
 
+[franz-suite.md](franz-suite.md) reports runs of the gallery, the benchmarks, the frames and the
+PostScript tests on the fork. Picking and updating a cell, the four kinds of single box and dragging,
+above marked as parts, are now in `pick-and-drag` and
+`ledger.picked-cell-is-updated`.
+
 `Tests/ledger/franz-cases.lisp` adds one case each for replacing items before
 making a choice in both pane kinds, editing independent unlabelled table cells,
 growing and shrinking a bordered label, adding and removing a graph branch,
@@ -189,30 +194,26 @@ but only adopts raster frames: raster has no native window to enable.
   and raster. No full suite, warning gate, lint, window manager, benchmark,
   Genera or Franz run for these cases.
 
-### A dialog opened by a dialog button cannot be left
+### A dialog opened by a dialog button could not be left
 
-Run `scripts/gui-replay dialog-in-button cancel` or replace `cancel` with `ok`.
-Click Proof in the outer dialog. In the inner dialog, Cancel highlights but
-neither dismisses it nor invokes the caller's abort restart. OK highlights but
-does not return either. Both runs on each of CLX and SDL2 exited 1: a separate
-application button stops the test after the attempted exit. The two expected
-failure messages distinguish Cancel from OK. In the original larger example
-Ctrl+] also failed to cancel. This is not a general failure of nested dialogs:
-compare `print-order` above.
+`scripts/gui-replay dialog-in-button cancel` and `ok`: click Proof in the outer dialog, then the exit
+button of the inner one. Cancel and OK highlighted but did nothing, on CLX and SDL2.
 
-Franz F703–723 opens a separate window from a command button and handles the
-inner abort. Our reproducer uses two panes in one window. CLIM II, Dialog
-Facilities (`dialogs.tex`, `accepting-values` and `accept-values-command-button`),
-says to run the button body on a click and to return the dialog body's values
-on exit or invoke `abort` on cancellation. It does not prescribe a queue.
+Franz F703–723 opens a separate window from a command button and handles the inner abort. Our case
+uses two panes in one window. CLIM II, Dialog Facilities (`dialogs.tex`, `accepting-values` and
+`accept-values-command-button`), says to run the button body on a click and to return the values of
+the dialog body on exit or invoke `abort` on cancellation. It does not prescribe a queue.
 
-Suspected cause in `Toolkits/CLIM/dialogs/accept-values-mixin.lisp`: the
-button action at 672 enters the focus manager via 528. With an action active,
-434–443 queue the next action. Lines 450–456 drain the queue only **after**
-the current body returns. That body is still waiting for the nested dialog,
-whose exit buttons are actions too (`accept-values-macro.lisp` 386–387).
-Check whether each nested loop should have its own pending actions, leaving
-the outer queue intact. No dialog implementation changes here.
+While an action of a dialog runs, other actions wait for its end. The exit buttons of the inner dialog
+are actions too, so they waited for the button body, which waited for them. Now a dialog, or a frame,
+that an action runs has actions of its own (`call-beside-av-actions` in `accept-values-mixin.lisp`).
+A click in the outer dialog meanwhile is kept and done after the inner one. The laws
+`robust.raster.dialog-of-a-button-ends` and `robust.raster.frame-of-a-dialog-button-has-its-own-dialogs`
+nest dialogs in the pane and in windows of their own.
+
+The display record of a field was found in the pane by its query identifier alone. A dialog inside
+another one in the same pane, with an equal field, took the record of the outer field and showed none.
+The identity of the record now has the dialog in it.
 
 ### Where the application checks stop
 

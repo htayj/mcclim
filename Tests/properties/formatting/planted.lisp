@@ -202,3 +202,81 @@
     (let* ((climi::*arc-from-node* (or climi::*arc-from-node* t))
            (climi::*arc-to-node* (if (eq from to) climi::*arc-from-node* t)))
       (apply #'call-original stream from to arguments))))
+
+(define-planted-defect formatting.cells-tell-the-table-when-they-move
+    (:suite :mcclim.properties.formatting :function climi::move-cell)
+  (lambda (cell x y)
+    (setf (output-record-position cell) (values x y))))
+
+(define-planted-defect formatting.table-keeps-its-first-extent
+    (:suite :mcclim.properties.formatting
+     :method (climi::tree-recompute-extent (climi::compound-output-record)))
+  #'identity)
+
+(define-planted-defect formatting.borders-stay-when-the-cells-move
+    (:suite :mcclim.properties.formatting
+     :method (climi::tree-recompute-extent-aux (climi::bordered-output-record)))
+  (lambda (record)
+    (climi::tree-recompute-extent-aux (climi::inner-record record))
+    (multiple-value-bind (x1 y1 x2 y2) (climi::%tree-recompute-extent* record)
+      (setf (climi::rectangle-edges* record) (values x1 y1 x2 y2)))))
+
+(define-planted-defect formatting.borders-look-at-the-extent-only
+    (:suite :mcclim.properties.formatting
+     :method (climi::note-contents-moved (climi::bordered-output-record)))
+  (lambda (record) (declare (ignore record))))
+
+(define-planted-defect formatting.every-layout-draws-the-borders
+    (:suite :mcclim.properties.formatting :function climi::cell-at-p)
+  (constantly nil))
+
+(define-planted-defect formatting.every-row-is-a-compound-record
+    (:suite :mcclim.properties.formatting :function climi::move-cell)
+  (lambda (cell x y)
+    (let ((row (output-record-parent cell)))
+      (setf (slot-value row 'climi::in-moving-p) t)
+      (unwind-protect (setf (output-record-position cell) (values x y))
+        (setf (slot-value row 'climi::in-moving-p) nil)))))
+
+(define-planted-defect formatting.table-ends-the-line-in-use
+    (:suite :mcclim.properties.formatting :function climi::note-line-used)
+  (lambda (stream) (declare (ignore stream))))
+
+(define-planted-defect formatting.fill-width-is-an-edge
+    (:suite :mcclim.properties.formatting
+     :method (climi::invoke-with-filling-output (climi::filling-output-mixin t t)))
+  (lambda (stream continuation fresh-line-fn &rest options &key fill-width &allow-other-keys)
+    (apply #'call-original stream continuation fresh-line-fn
+           :fill-width (- (climi::parse-space stream fill-width :horizontal)
+                          (climi::stream-cursor-initial-position stream))
+           options)))
+
+(define-planted-defect formatting.borders-around-a-table-are-not-drawn-again
+    (:suite :mcclim.properties.formatting :function climi::renew-borders-around)
+  (lambda (record) (declare (ignore record))))
+
+(define-planted-defect formatting.tables-move-back-in-silence
+    (:suite :mcclim.properties.formatting :function climi::move-formatted-record)
+  (lambda (record x y)
+    (setf (output-record-position record) (values x y))))
+
+(define-planted-defect formatting.earlier-text-stays-high
+    (:suite :mcclim.properties.formatting :function climi::raise-texts)
+  (lambda (stream texts baseline) (declare (ignore stream texts baseline))))
+
+(define-planted-defect formatting.table-ends-above-an-exact-line
+    (:suite :mcclim.properties.formatting :function climi::move-cursor-to-last-line)
+  (lambda (record stream)
+    (call-original record stream)
+    (multiple-value-bind (x y) (stream-cursor-position stream)
+      (setf (stream-cursor-position stream)
+            (values x (- (+ y (formatting-recorded-height stream))
+                         (climi::line-of-text-height stream)))))))
+
+(define-planted-defect formatting.table-ends-above-a-line-of-the-stream
+    (:suite :mcclim.properties.formatting :function climi::last-line-height)
+  (constantly 0))
+
+(define-planted-defect formatting.image-counts-as-text
+    (:suite :mcclim.properties.formatting :function climi::last-line-height)
+  (lambda (record) (max (call-original record) (bounding-rectangle-height record))))

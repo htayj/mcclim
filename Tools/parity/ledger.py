@@ -43,7 +43,6 @@ STUBS = {
                         "OpenGL medium defines none of its own",
 }
 MARKERS_NOT_STUBS = {
-    "accept": "the marker is a comment about default views",
     "note-gadget-deactivated": "the marker is a comment about re-arming",
 }
 
@@ -678,7 +677,7 @@ def franz_paths(entry):
 def exported_symbol_rows(by_export, spec_names, franz_exports):
     franz_names = set().union(*franz_exports.values())
     rows = []
-    for package in ("clim", "clim-sys", "clim-extensions", "clim-backend"):
+    for package in ("clim", "clim-sys", "clim-extensions", "clim-backend", "clim-silica"):
         for (home, name), symbol in sorted(by_export.items()):
             if home != package:
                 continue
