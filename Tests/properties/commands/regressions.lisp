@@ -181,10 +181,38 @@
     commands.parser.string-gives-what-the-line-gives
   ("a" "a b") "a" t)
 
+(define-regression commands.parser.unread-rest-is-an-error.no-argument
+    commands.parser.unread-rest-is-an-error
+  0 " x")
+
 (define-regression commands.parser.unread-rest-is-an-error.integer
     commands.parser.unread-rest-is-an-error
   1 " x")
 
-(define-regression commands.parser.unread-rest-is-an-error.no-argument
+(define-regression commands.parser.unread-rest-is-an-error.string
     commands.parser.unread-rest-is-an-error
-  0 " x")
+  2 " x")
+
+(define-regression commands.parser.unread-rest-is-an-error.member
+    commands.parser.unread-rest-is-an-error
+  3 " x")
+
+(define-regression commands.parser.unread-rest-is-an-error.boolean
+    commands.parser.unread-rest-is-an-error
+  4 " x")
+
+(define-regression commands.parser.unread-rest-is-an-error.expression
+    commands.parser.unread-rest-is-an-error
+  5 " x")
+
+(define-regression commands.parser.unread-rest-is-an-error.sequence
+    commands.parser.unread-rest-is-an-error
+  6 " x")
+
+(define-regression commands.accept.unread-rest-of-a-single-value.field
+    commands.accept.unread-rest-of-a-single-value
+  0 " x" t)
+
+(define-regression commands.accept.unread-rest-of-a-single-value.window
+    commands.accept.unread-rest-of-a-single-value
+  0 " x" nil)

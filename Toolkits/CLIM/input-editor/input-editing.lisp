@@ -109,13 +109,19 @@
     (loop until (stream-activated-p editing-stream)
           do (stream-read-gesture editing-stream))
     (when delimited-too
-      (check-for-unread-text (unread-text editing-stream start)))))
+      (let* ((items (slide-items (find-slide editing-stream :replace start
+                                             (find-cursor editing-stream :scan))))
+             (unread (position-if-not (lambda (item)
+                                        (or (noise-record-p item) (whitespace-character-p item)))
+                                      items)))
+        (when unread
+          (setf (stream-insertion-pointer editing-stream) (+ start unread))
+          (check-for-unread-text (items-text items)))))))
 
-(defun unread-text (editing-stream start)
-  "The text between START and the end of the input, with a clicked object as it is printed."
+(defun items-text (items)
+  "The text of the ITEMS of an input buffer, with a clicked object as it is printed."
   (with-output-to-string (stream)
-    (dolist (item (slide-items (find-slide editing-stream :replace start
-                                           (find-cursor editing-stream :scan))))
+    (dolist (item items)
       (cond ((characterp item)
              (write-char item stream))
             ((accept-result-p item)

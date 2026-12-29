@@ -999,7 +999,7 @@
         when (and defaultp (not string-type-p) (every #'whitespace-character-p string))
           do (empty-input-for-type type)
         do (handler-case
-               (return (accept-from-string
+               (return (accept-all-of-string
                         or-type
                         (if string-type-p
                             string

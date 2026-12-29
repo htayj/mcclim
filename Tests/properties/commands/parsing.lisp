@@ -346,11 +346,11 @@ user to correct the line."
   "A type, a text and what it gives.")
 
 (defun commands-type-and-correct (type line rest)
-  "Type LINE and REST, press Return, erase REST and press Return again."
+  "Type LINE and REST and press Return. The cursor stands at REST then, so that the key which
+deletes the rest of the line deletes it. Press Return again."
   (with-raster-image (pane :width 16 :height 16)
     (input-type-text pane (concatenate 'string line rest))
-    (loop repeat (length rest)
-          do (climi::stream-append-gesture pane (input-command-event pane :erase)))
+    (climi::stream-append-gesture pane (input-command-event pane :kill-line))
     (input-type-text pane "")
     (accept type :stream pane :prompt nil)))
 
@@ -383,6 +383,62 @@ user to correct the line."
           (unless (string= blank "")
             (holds (equal (commands-type-and-correct type line rest) command)
                    "the corrected line")))))))
+
+(define-presentation-type commands-first-character ())
+(define-presentation-method accept
+    ((type commands-first-character) stream (view textual-view) &key)
+  (read-gesture :stream stream))
+
+(defparameter *commands-single-values*
+  (append '((commands-first-character "a" #\a)) (rest *commands-last-arguments*)))
+
+(defproperty commands.accept.unread-rest-of-a-single-value
+    ((index (gen-integer-in 0 6)) (rest (gen-member "" " " " x")) (string (gen-boolean)))
+    (:suite :mcclim.properties.commands)
+  "STRING is the way a dialog reads a field. A string takes all of the text."
+  (destructuring-bind (type text value) (nth index *commands-single-values*)
+    (let ((whole (concatenate 'string text rest)))
+      (commands-with-package ()
+        (let* ((*package* *commands-package*)
+               (value (if (eq type 'expression) (read-from-string text) value))
+               (expected (cond ((eq type 'string) whole)
+                               ((string= rest " x") :rejected)
+                               (t value))))
+          (holds (equal (if string
+                            (handler-case (values (climi::accept-all-of-string type whole))
+                              (parse-error () :rejected))
+                            (commands-line-result type whole))
+                        expected)))))))
+
+(defproperty commands.accept.declared-delimiter-ends-the-value
+    ((index (gen-integer-in 0 6)))
+    (:suite :mcclim.properties.commands)
+  (destructuring-bind (type text value) (nth index *commands-single-values*)
+    (commands-with-package ()
+      (let ((*package* *commands-package*))
+        (with-raster-image (pane :width 16 :height 16)
+          (input-type-text pane (concatenate 'string text ";x"))
+          (holds (equal (with-input-editing (pane)
+                          (list (accept type :stream pane :prompt nil
+                                             :delimiter-gestures '(#\;))
+                                (read-gesture :stream pane)
+                                (accept 'string :stream pane :prompt nil)))
+                        (list (if (eq type 'expression) (read-from-string text) value)
+                              #\; "x"))))))))
+
+(defproperty commands.accept.keys-behind-return-are-the-next-input
+    ((index (gen-integer-in 0 6)) (next (gen-integer-in 0 99)))
+    (:suite :mcclim.properties.commands)
+  (destructuring-bind (type text value) (nth index *commands-single-values*)
+    (commands-with-package ()
+      (let ((*package* *commands-package*))
+        (with-raster-image (pane :width 16 :height 16)
+          (input-type-text pane text)
+          (input-type-text pane (princ-to-string next))
+          (holds (equal (list (accept type :stream pane :prompt nil)
+                              (accept 'integer :stream pane :prompt nil))
+                        (list (if (eq type 'expression) (read-from-string text) value)
+                              next))))))))
 
 ;;; An argument that has its delimiter and nothing else gets its default
 

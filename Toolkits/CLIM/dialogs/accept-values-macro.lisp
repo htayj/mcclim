@@ -320,13 +320,13 @@ caller has given a place or that frame is on another display."
       (cond ((and (emptyp string) (presentation-subtypep type 'string))
              (values "" type))
             ((query-current-ptype query)
-             (accept-from-string type string :default (query-current-value query)
-                                             :default-type type))
+             (accept-all-of-string type string :default (query-current-value query)
+                                               :default-type type))
             ((query-default-ptype query)
-             (accept-from-string type string :default (query-default-value query)
-                                             :default-type type))
+             (accept-all-of-string type string :default (query-default-value query)
+                                               :default-type type))
             (t
-             (accept-from-string type string :default-type type))))))
+             (accept-all-of-string type string :default-type type))))))
 
 (defun av-apply-stream (stream query)
   (handler-case
