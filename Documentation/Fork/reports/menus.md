@@ -156,7 +156,7 @@ menus of a menu bar:
   of it. Scrolling, or a menu that opens under the pointer, changes nothing.
 
 Before, the highlight was set from the place of the pointer each time the menu waited for input, also before each
-key. The presentation of the chosen item comes with a pointer event also for a key, at the middle of the item.
+key. For a key too the returned event is a pointer event, at the middle of the item.
 
 Properties: `menu-keys-go-by-place` (four pins), and keys and presses without a motion in `menus-follow-the-model`
 (two pins), with three planted defects. Both fail on the old code. Replay: `menu-keys`.
