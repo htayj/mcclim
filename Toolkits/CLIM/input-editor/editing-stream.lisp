@@ -1038,11 +1038,14 @@ behind the separator of a list belongs to the separator."
 
 (defun input-editor-insert (stream object)
   (let* ((cursor (find-cursor stream :scan))
-         (at-accept-end (eql (stream-accept-end stream) (stream-scan-pointer stream))))
+         (at-accept-end (eql (stream-accept-end stream) (stream-scan-pointer stream)))
+         (at-separator-end (eql (stream-separator-end stream) (stream-scan-pointer stream))))
     (smooth-insert-item cursor object)
     (smooth-forward-item cursor)
     (when at-accept-end
-      (setf (stream-accept-end stream) (stream-scan-pointer stream))))
+      (setf (stream-accept-end stream) (stream-scan-pointer stream)))
+    (when at-separator-end
+      (note-separator-end stream)))
   (redraw-input-buffer stream))
 
 (defclass accept-result ()
