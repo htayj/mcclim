@@ -332,3 +332,15 @@
 (define-planted-defect input.invisible-values-have-no-mark
     (:suite :mcclim.properties.input :function climi::accept-result-shows-itself-p)
   #'climi::accept-result-acceptable-p)
+
+(define-planted-defect input.shift-always-counts
+    (:suite :mcclim.properties.input :function climi::shift-chose-character-p)
+  (constantly nil))
+
+(define-planted-defect input.shift-with-a-letter-key-is-dropped
+    (:suite :mcclim.properties.input :function climi::event-data-matches-gesture-p)
+  (lambda (type device modifiers gestures)
+    (or (call-original type device modifiers gestures)
+        (and (characterp device)
+             (climi::shift-chose-character-p device modifiers)
+             (call-original type device (logandc2 modifiers +shift-key+) gestures)))))

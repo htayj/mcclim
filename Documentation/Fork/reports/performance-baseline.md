@@ -145,6 +145,26 @@ The action waits for that now, so later figures cannot be compared with these.
 - The first menu and the first highlighting in a program take longer than the later ones, see
   "First time". They do not count for the verdict.
 
+### The garbage collection at the first window with SDL2
+
+Nearly every first window with SDL2 in a fresh Lisp has a garbage collection of about 200 ms. It is no
+work of the window: loading has filled the memory, so the next collection is due. What a program can
+do, two or three fresh Lisps each on a machine that also did other work, at `058c84688`:
+
+| What the program does | Collection in the window, ms | Window, elapsed ms | Before the window |
+|---|---:|---:|---|
+| Nothing | 222, 239 | 485, 494 | |
+| `(setf (sb-ext:bytes-consed-between-gcs) (* 200 1024 1024))` **before** it loads McCLIM | 53 to 62 | 353 to 371 | 297 MB in use, not 164 |
+| `(sb-ext:gc)` after loading | 0 | 333 to 399 | the collection takes 98 to 107 ms |
+| `(sb-ext:gc :full t)` after loading | 0 | 354 to 371 | the collection takes 225 to 263 ms |
+| The same `setf`, but after loading | 202 to 284 | 383 to 498 | no use: the next collection is due already |
+
+- More memory between collections, set before loading, is the only one that saves time in all.
+- `(sb-ext:gc)` only moves the time. That helps if the program shows something else meanwhile.
+- A saved image has loaded everything before, see [What the first window costs](first-time.md).
+
+McCLIM does none of this itself: how much memory to use is for the program to say.
+
 The menu does less work since `bca26cf3b`. With the action that waits for the window system on both
 sides, CLX, 8 rounds in the CI: 836 to 266 X requests, 23.7 to 6.8 kB sent, 7.5 to 4.7 ms of
 processor time against `1508a46f3`. These times are from another machine than those above.

@@ -110,28 +110,33 @@
     ((:create :update)
      (setf (output-record-dirty record) tag))
     ((:modify :select)
-     (map-over-updating-output
-      (lambda (r) (setf (output-record-dirty r) tag))
-      record nil))))
+     (if *redisplay-comparison*
+         (setf (output-record-dirty record) tag)
+         (map-over-updating-output
+          (lambda (r) (setf (output-record-dirty r) tag))
+          record nil)))))
+
+(defun mark-old-output (record root)
+  "Remember what RECORD holds before the redisplay of ROOT."
+  (setf (output-record-dirty record) :delete
+        (old-record record) (sub-record record))
+  (push record (old-marked root)))
 
 (defun compute-new-output-records/mark-updating (record stream)
+  "A redisplay that compares marks the records when the body around them runs."
   (declare (ignore stream))
-  (let ((old-marked '()))
-   (map-over-updating-output
-    (lambda (r)
-      (setf (output-record-dirty r) :delete)
-      (setf (old-record r) (sub-record r))
-      (setf (new-record record) nil)
-      (push r old-marked))
-    record nil)
-    (setf (old-marked record) old-marked)))
+  (setf (old-marked record) '()
+        (new-record record) nil)
+  (unless *redisplay-comparison*
+    (map-over-updating-output (lambda (r) (mark-old-output r record)) record nil)))
 
 (defun compute-new-output-records/update-parent (record stream &optional (dx 0) (dy 0))
   "Put RECORD in the current output record, moved by DX and DY."
   ;; Don't add this record repeatedly to a parent updating-output-record.
   (let ((old-parent (output-record-parent record))
         (new-parent (stream-current-output-record stream)))
-    (unless (eq old-parent new-parent)
+    (unless (or (null old-parent) (eq old-parent new-parent))
+      (open-bodies-around old-parent)
       (delete-output-record record old-parent))
     ;; A record that has no parent moves without computing the extent of a parent.
     (unless (= dx dy 0)
@@ -144,24 +149,39 @@
               (output-record-unique-id record)
               (output-record-id-test record)))
 
+(defun discard-old-contents (record stream)
+  "Take the old contents out of RECORD, whose body runs next, when their place is remembered."
+  (note-body-runs record)
+  (unless (zerop (output-record-count record))
+    (unless (compared-by-redisplay-p stream record)
+      (stream-add-dirty-region stream record))
+    (let ((sub-record (sub-record record)))
+      (setf (rectangle-edges* (old-bounds record))
+            (rectangle-edges* sub-record))
+      (delete-output-record sub-record record)
+      (push sub-record *discarded-output-records*))))
+
+(defun leave-old-parent (record stream)
+  "Discard the old contents of RECORD while it has no parent, if it gets another one. In the new
+parent they would take part in its extent, and all children are read when they go."
+  (let ((old-parent (output-record-parent record)))
+    (unless (or (null old-parent)
+                (eq old-parent (stream-current-output-record stream)))
+      (open-bodies-around old-parent)
+      (delete-output-record record old-parent)
+      (discard-old-contents record stream))))
+
 (defun compute-new-output-records/invoke-displayer (record stream)
   "Like compute-new-output-records with an explicit displayer function."
   (check-type record standard-updating-output-record)
   (update-record-page-layout record stream)
-  (unless (compared-by-redisplay-p stream record)
-    (stream-add-dirty-region stream record))
   ;; We need to ensure that there is no open text line so that
   ;; WITH-NEW-OUTPUT-RECORD won't add the line as a SUB-RECORD when the line.
   (stream-close-text-output-record stream)
   (let ((cursor (stream-text-cursor stream))
         (*unnamed-output-count* 0)
         (*discarded-output-records* *discarded-output-records*))
-    (unless (zerop (output-record-count record))
-      (let ((sub-record (sub-record record)))
-        (setf (rectangle-edges* (old-bounds record))
-              (rectangle-edges* sub-record))
-        (delete-output-record sub-record record)
-        (push sub-record *discarded-output-records*)))
+    (discard-old-contents record stream)
     (setf (output-record-complete-p record) nil
           (output-record-start-line record) (line-state stream))
     (let ((placed-p (shiftf (cursor-placed-p cursor) nil))
@@ -208,7 +228,9 @@
         (:delete
          ;; RECORD-1 that is in the :DELETE was removed along with
          ;; RECORDs old children. We don't want to erase it twice.
-         (delete-record-from-map (parent-cache record-1) record-1))))
+         (map-over-updating-output
+          (lambda (record) (delete-record-from-map (parent-cache record) record))
+          record-1 nil))))
     (if (null check-overlapping)
         (values (erases) nil (draws)      nil nil)
         (values      nil nil (draws) (erases) nil))))
@@ -539,8 +561,10 @@ besides its own texts, and the baseline of the first line that has ended."
            (and (not fixed-position)
                 (or (first-line-moves-sideways-p record stream)
                     (null (setf shift (first-line-shift record stream))))))
-       (let ((*current-updating-output* record))
+       (let ((*current-updating-output* record)
+             (*discarded-output-records* *discarded-output-records*))
          (setf (output-record-cache-value record) cache-value)
+         (leave-old-parent record stream)
          (compute-new-output-records/update-parent record stream)
          (compute-new-output-records/invoke-displayer record stream)
          (set-updating-output-status record :update)))
@@ -646,46 +670,238 @@ because every record that is drawn sets its own."
   (and (typep record 'gs-ink-mixin)
        (eq (graphics-state-ink record) +transparent-ink+)))
 
-(defun shown-places (root stream)
-  "The place and the number in the drawing order of each record below ROOT that draws, the
-outlines and places of the highlighted records, and whether every record is of a known kind."
+;;; The body of an UPDATING-OUTPUT record that does not run is one unit: its records are not
+;;; looked at, only the place of the whole. The unit is opened, and its records are compared one
+;;; by one, before its body runs and before a record inside of it moves by itself, is added or is
+;;; deleted. So the work grows with what changes and not with all that is shown.
+;;;
+;;; Whether a unit has records of an unknown kind is found out once after its body has run. A
+;;; program that adds such a record to it by hand, outside of a redisplay, has to repaint it.
+
+(defstruct (old-output (:copier nil))
+  "The records of the opened bodies as they were before the redisplay."
+  (places (make-hash-table :test #'eq) :read-only t)
+  (kinds (make-hash-table :test #'eq) :read-only t)
+  (opened (make-hash-table :test #'eq) :read-only t)
+  (marked (make-hash-table :test #'eq) :read-only t))
+
+(defvar *moving-with-its-parent* nil
+  "Whether the records that move now belong to one that moves as a whole.")
+
+(defun updating-body-p (record)
+  (typep record 'standard-updating-output-record))
+
+(defun record-place (record &optional (dx 0) (dy 0))
+  (with-bounding-rectangle* (x1 y1 x2 y2) record
+    (list (- x1 dx) (- y1 dy) (- x2 dx) (- y2 dy))))
+
+(defun map-over-body (function record stream kinds)
+  "Call FUNCTION with each record in the body of RECORD and its REPLAY-KIND, but not with the
+records inside of another UPDATING-OUTPUT record."
+  (labels ((visit (record)
+             (let ((kind (alexandria:ensure-gethash (class-of record) kinds
+                                                    (replay-kind record stream))))
+               (funcall function record kind)
+               (when (and (typep record 'compound-output-record)
+                          (not (updating-body-p record)))
+                 (map-over-output-records #'visit record)))))
+    (declare (dynamic-extent #'visit))
+    (when-let ((body (sub-record record)))
+      (visit body))))
+
+(defun body-known-p (record stream kinds)
+  "Whether every record inside of RECORD is of a known kind."
+  (eq :known
+      (or (get-property record :contents)
+          (let ((contents :known))
+            (map-over-body (lambda (inner kind)
+                             (unless (and (not (eq kind :unknown))
+                                          (or (not (updating-body-p inner))
+                                              (body-known-p inner stream kinds)))
+                               (setf contents :unknown)))
+                           record stream kinds)
+            (set-property record :contents contents)
+            contents))))
+
+(defun open-body (record comparison runs-p)
+  "Remember the records in the body of RECORD as they were before the redisplay, once, and mark
+the UPDATING-OUTPUT records among them if RUNS-P."
+  (let* ((old (redisplay-comparison-places comparison))
+         (root (redisplay-comparison-record comparison))
+         (stream (redisplay-comparison-stream comparison))
+         (places (old-output-places old))
+         (marked (old-output-marked old))
+         (entry (gethash record places))
+         (new-p (not (gethash record (old-output-opened old))))
+         (compare-p (and new-p (or entry (eq record root))))
+         (index -1))
+    (setf (gethash record (old-output-opened old)) (if runs-p :ran :looked-at))
+    (when (or compare-p runs-p)
+      (destructuring-bind (x1 y1 &rest corner) (record-place record)
+        (declare (ignore corner))
+        (destructuring-bind (&optional path (old-x1 x1) (old-y1 y1) &rest corner) entry
+          (declare (ignore corner))
+          (let ((dx (- x1 old-x1)) (dy (- y1 old-y1)))
+            (flet ((note-outline (record)
+                     (when-let ((outline (get-property record :highlight)))
+                       (push (list record outline (record-place record dx dy))
+                             (redisplay-comparison-highlighted comparison)))))
+              (when (and compare-p (eq record root))
+                (note-outline record))
+              (map-over-body
+               (lambda (inner kind)
+                 (when compare-p
+                   (note-outline inner)
+                   (when (or (eq kind :unknown)
+                             (and (updating-body-p inner)
+                                  (not (body-known-p inner stream (old-output-kinds old)))))
+                     (setf (redisplay-comparison-known-p comparison) nil))
+                   (when (or (updating-body-p inner)
+                             (and (eq kind :drawing) (not (invisible-record-p inner))))
+                     (setf (gethash inner places)
+                           (cons (cons (incf index) path) (record-place inner dx dy)))))
+                 (when (and runs-p (updating-body-p inner) (not (gethash inner marked)))
+                   (setf (gethash inner marked) t)
+                   (mark-old-output inner root)))
+               record stream (old-output-kinds old)))))))
+    (when new-p
+      (remhash record places)
+      (rem-property record :contents))))
+
+(defun note-body-runs (record)
+  (loop for around = record then (output-record-parent around)
+        while around
+        when (updating-body-p around)
+          do (rem-property around :contents))
+  (when-let ((comparison *redisplay-comparison*))
+    (let* ((root (redisplay-comparison-record comparison))
+           (old (redisplay-comparison-places comparison))
+           (marked (old-output-marked old)))
+      ;; A record that was in a unit is not marked. One of another stream has no old place.
+      (when (and (not (gethash record marked))
+                 (or (eq record root) (gethash record (old-output-places old))))
+        (setf (gethash record marked) t)
+        (mark-old-output record root))
+      (unless (eq :ran (gethash record (old-output-opened old)))
+        (open-body record comparison t)))))
+
+(defun open-bodies-around (record)
+  "Something in RECORD changes by itself."
+  (when-let ((comparison *redisplay-comparison*))
+    (let ((opened (old-output-opened (redisplay-comparison-places comparison))))
+      (labels ((open-around (record)
+                 (loop for around = record then (output-record-parent around)
+                       while around
+                       when (updating-body-p around)
+                         do (unless (gethash around opened)
+                              (open-around (output-record-parent around))
+                              (open-body around comparison nil))
+                            (return))))
+        (open-around record)))))
+
+(defmethod add-output-record :before (child (record output-record))
+  (declare (ignore child))
+  (open-bodies-around record))
+
+(defmethod delete-output-record :before (child (record output-record) &optional errorp)
+  (declare (ignore child errorp))
+  (open-bodies-around record))
+
+(defmethod clear-output-record :before ((record output-record))
+  (open-bodies-around record))
+
+(defmethod* (setf output-record-position) :around (nx ny (record output-record))
+  (cond ((or (null *redisplay-comparison*) *moving-with-its-parent*)
+         (call-next-method))
+        (t
+         (multiple-value-bind (x y) (output-record-position record)
+           (unless (and (= x nx) (= y ny))
+             (open-bodies-around (output-record-parent record))))
+         (let ((*moving-with-its-parent* t))
+           (call-next-method)))))
+
+(defun shown-places (root stream old)
+  "The place and the number in the drawing order of each record below ROOT that draws or that is
+a unit, the outlines and places of the highlighted records, and whether every record is of a
+known kind."
   (let ((places (make-hash-table :test #'eq))
-        (kinds (make-hash-table :test #'eq))
+        (kinds (old-output-kinds old))
         (highlighted '())
-        (known-p t)
         (index -1))
-    (labels ((place (record)
-               (multiple-value-list (bounding-rectangle* record)))
-             (kind (record)
-               (alexandria:ensure-gethash (class-of record) kinds
-                                          (replay-kind record stream)))
-             (visit (record)
-               (when-let ((outline (and (typep record 'basic-output-record)
-                                        (get-property record :highlight))))
-                 (push (list record outline (place record)) highlighted))
-               (ecase (kind record)
-                 (:container (map-over-output-records #'visit record))
-                 (:drawing (unless (invisible-record-p record)
-                             (setf (gethash record places) (cons (incf index) (place record)))))
-                 (:unknown (setf known-p nil)
-                  (when (typep record 'compound-output-record)
-                    (map-over-output-records #'visit record))))))
-      (visit root))
-    (values places highlighted known-p)))
+    (labels ((note-outline (record)
+               (when-let ((outline (get-property record :highlight)))
+                 (push (list record outline (record-place record)) highlighted)))
+             (note-place (record)
+               (setf (gethash record places) (cons (incf index) (record-place record))))
+             (visit-body (record)
+               (let ((contents :known))
+                 (map-over-body
+                  (lambda (inner kind)
+                    (note-outline inner)
+                    (when (eq kind :unknown)
+                      (setf contents :unknown))
+                    (cond ((updating-body-p inner)
+                           (unless (if (gethash inner (old-output-opened old))
+                                       (visit-body inner)
+                                       (progn (note-place inner)
+                                              (body-known-p inner stream kinds)))
+                             (setf contents :unknown)))
+                          ((and (eq kind :drawing) (not (invisible-record-p inner)))
+                           (note-place inner))))
+                  record stream kinds)
+                 (set-property record :contents contents)
+                 (eq contents :known))))
+      (note-outline root)
+      (let ((known-p (visit-body root)))
+        (values places highlighted known-p)))))
 
 (defun same-place-p (old new)
   "Moving a record adds and subtracts offsets, which costs the last digits."
   (and old new
        (every (lambda (a b) (< (abs (- a b)) 1/1000)) old new)))
 
+(defun drawn-place (record place)
+  "The rectangle that RECORD draws in when it is at PLACE, or NIL if it draws nothing."
+  (if (not (updating-body-p record))
+      place
+      (let ((edges '()))
+        (labels ((visit (inner)
+                   (cond ((typep inner 'compound-output-record)
+                          (map-over-output-records #'visit inner))
+                         ((not (invisible-record-p inner))
+                          (push (record-place inner) edges)))))
+          (visit record))
+        (when edges
+          (destructuring-bind (x1 y1 &rest corner) (record-place record)
+            (declare (ignore corner))
+            (let ((dx (- (first place) x1)) (dy (- (second place) y1)))
+              (loop for (left top right bottom) in edges
+                    minimize left into min-x
+                    minimize top into min-y
+                    maximize right into max-x
+                    maximize bottom into max-y
+                    finally (return (list (+ min-x dx) (+ min-y dy)
+                                          (+ max-x dx) (+ max-y dy))))))))))
+
 (defun changed-places (old-places places)
   "The old and the new places of the records that are new, gone or somewhere else."
-  (append (loop for record being each hash-key of old-places using (hash-value old)
-                unless (same-place-p (rest old) (rest (gethash record places)))
-                  collect (rest old))
-          (loop for record being each hash-key of places using (hash-value new)
-                unless (same-place-p (rest new) (rest (gethash record old-places)))
-                  collect (rest new))))
+  (flet ((changed (places other-places)
+           (loop for record being each hash-key of places using (hash-value entry)
+                 for place = (unless (same-place-p (rest entry)
+                                                   (rest (gethash record other-places)))
+                               (drawn-place record (rest entry)))
+                 when place collect place)))
+    (append (changed old-places places) (changed places old-places))))
+
+(defun earlier-path-p (path next)
+  "Whether PATH comes before NEXT in the drawing order. A path begins with the number of a record
+in its body, then comes that of the body in the one around it."
+  (if (eq (rest path) (rest next))
+      (< (first path) (first next))
+      (loop for a in (reverse path)
+            for b in (reverse next)
+            unless (= a b)
+              return (< a b))))
 
 (defun drawing-order-kept-p (old-places places)
   "Whether the records that stay in their place are still drawn in the same order."
@@ -693,8 +909,29 @@ outlines and places of the highlighted records, and whether every record is of a
                        for old = (gethash record old-places)
                        when (same-place-p (rest new) (rest old))
                          collect (cons (first new) (first old)))))
-    (loop for ((nil . number) (nil . next)) on (sort numbers #'< :key #'car)
-          always (or (null next) (< number next)))))
+    (loop for ((nil . path) (nil . next)) on (sort numbers #'< :key #'car)
+          always (or (null next) (earlier-path-p path next)))))
+
+(defun outlines-inside (old-places places)
+  "The highlighted records inside of the units that are gone or somewhere else, as in
+LEFT-OUTLINES, and those of them that are still shown."
+  (let ((old '()) (shown '()))
+    (loop for unit being each hash-key of old-places using (hash-value entry)
+          for new = (gethash unit places)
+          when (and (updating-body-p unit)
+                    (not (same-place-p (rest entry) (rest new))))
+            do (destructuring-bind (x1 y1 &rest corner) (record-place unit)
+                 (declare (ignore corner))
+                 (let ((dx (- x1 (second entry))) (dy (- y1 (third entry))))
+                   (labels ((visit (record)
+                              (when-let ((outline (get-property record :highlight)))
+                                (push (list record outline (record-place record dx dy)) old)
+                                (when new
+                                  (push (list record outline (record-place record)) shown)))
+                              (when (typep record 'compound-output-record)
+                                (map-over-output-records #'visit record))))
+                     (map-over-output-records #'visit unit)))))
+    (values old shown)))
 
 (defun left-outlines (old-highlighted highlighted)
   "The outlines of the highlighted records that are gone or somewhere else. A record that is
@@ -720,9 +957,13 @@ somewhere else gets a new outline there."
   "The rectangle around what is new, gone or in another place, or NIL if that is not certain."
   (multiple-value-bind (places highlighted known-p)
       (shown-places (redisplay-comparison-record comparison)
-                    (redisplay-comparison-stream comparison))
-    (let ((old-places (redisplay-comparison-places comparison))
-          (outlines (left-outlines (redisplay-comparison-highlighted comparison) highlighted)))
+                    (redisplay-comparison-stream comparison)
+                    (redisplay-comparison-places comparison))
+    (let* ((old-places (old-output-places (redisplay-comparison-places comparison)))
+           (outlines (multiple-value-bind (old shown) (outlines-inside old-places places)
+                       (left-outlines
+                        (append old (redisplay-comparison-highlighted comparison))
+                        (append shown highlighted)))))
       (dolist (outline outlines)
         (stream-add-dirty-region (redisplay-comparison-stream comparison)
                                  (bounding-rectangle outline)))
@@ -751,16 +992,15 @@ somewhere else gets a new outline there."
 (defun invoke-with-redisplay-comparison (continuation record stream)
   (let ((old-extent (copy-bounding-rectangle record))
         (finished-p nil))
-    (multiple-value-bind (places highlighted known-p) (shown-places record stream)
-      (unwind-protect
-           (let ((*redisplay-comparison*
-                   (make-redisplay-comparison :record record :stream stream :places places
-                                              :highlighted highlighted :known-p known-p)))
-             (multiple-value-prog1 (funcall continuation)
-               (setf finished-p t)))
-        (unless finished-p
-          (stream-add-dirty-region stream old-extent)
-          (stream-add-dirty-region stream record))))))
+    (unwind-protect
+         (let ((*redisplay-comparison*
+                 (make-redisplay-comparison :record record :stream stream
+                                            :places (make-old-output) :known-p t)))
+           (multiple-value-prog1 (funcall continuation)
+             (setf finished-p t)))
+      (unless finished-p
+        (stream-add-dirty-region stream old-extent)
+        (stream-add-dirty-region stream record)))))
 
 (defmacro with-redisplay-comparison ((record stream) &body body)
   `(flet ((compare () ,@body))
@@ -863,6 +1103,20 @@ somewhere else gets a new outline there."
     (record (sheet updating-output-stream-mixin))
   (declare (ignore record))
   (unless (stream-redisplaying-p sheet)
+    (call-next-method)))
+
+(defun kept-in-place-p (record stream)
+  "Whether RECORD is a unit of the current redisplay of STREAM that has not moved."
+  (when-let ((comparison *redisplay-comparison*))
+    (when (eq stream (redisplay-comparison-stream comparison))
+      (when-let ((entry (gethash record (old-output-places
+                                         (redisplay-comparison-places comparison)))))
+        (same-place-p (rest entry) (record-place record))))))
+
+(defmethod note-output-record-got-sheet :around
+    ((record standard-updating-output-record) (sheet updating-output-stream-mixin))
+  "What has neither run nor moved still has its sheet."
+  (unless (kept-in-place-p record sheet)
     (call-next-method)))
 
 ;;; Support for explicitly changing output records.
