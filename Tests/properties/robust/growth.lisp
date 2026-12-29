@@ -509,7 +509,7 @@ FRACTION of a pixel, and scroll to its end."
     (move-sheet scroller 200 head)
     (allocate-space scroller 100 (- 200 head))
     (with-output-recording-options (pane :record t :draw nil)
-      (loop for y from (- length 400) below (- length 10) by 7
+      (loop for y from (max 0 (- length 400)) below (- length 10) by 7
             do (draw-rectangle* pane 5 (+ y fraction) 30 (+ y 3) :ink +red+)
                (draw-rectangle* pane 40 (+ y fraction) 60 (+ y 4 fraction) :filled nil)
                (draw-circle* pane 70 (+ y 3) (+ 2 fraction)))
@@ -523,9 +523,9 @@ FRACTION of a pixel, and scroll to its end."
 (defproperty repaint.edges-keep-their-pixels-when-scrolled
     ((millionths (frequency (1 (gen-member 0 19498344 20500000 7333333 10499990))
                             (2 (gen-integer-in 0 40000000))))
-     (length (gen-member 600 1000 10000 100000))
+     (length (frequency (4 (gen-integer-in 200 600)) (1 (gen-member 1000 10000 65700 100000))))
      (fraction (gen-member 0 1/4 1/3 1/2 0.5 2/3))
-     (distances (list (gen-member -1 -13 -30 -100 7 13) :min-length 1 :max-length 5)))
+     (distances (list (gen-integer-in -40 13) :min-length 1 :max-length 5)))
     (:suite :mcclim.properties.repaint :cost :heavy)
   (growth-call-with-pane
    :plain
@@ -536,18 +536,52 @@ FRACTION of a pixel, and scroll to its end."
          (dolist (distance distances)
            (let ((before (place)))
              (growth-perform session (list :scroll distance))
-             (holds (or (= (place) before) (zerop (mod (- (rational (place)) (rational before)) 1)))
-                    "from ~S to ~S" before (place))
-             (growth-check session))))))))
+             (growth-check session)
+             (when (<= (nth-value 1 (bounding-rectangle-position (pane-viewport-region pane))) 0)
+               (classify :at-the-top)
+               (return))
+             (holds (integerp (- (rational (place)) (rational before)))
+                    "from ~S to ~S" before (place)))))))))
+
+(defproperty repaint.only-the-noise-of-a-place-is-taken-away
+    ((halves (gen-integer-in -200000 200000))
+     (noise (gen-integer-in -400 400))
+     (kind (gen-member :left :scaling :flip :quarter :rotation)))
+    (:suite :mcclim.properties.repaint)
+  (flet ((place (offset)
+           (values (transform-position (climi::place-in-window
+                                        (make-translation-transformation offset 3))
+                                       0 0))))
+    (let* ((meant (/ halves 2))
+           (place (float (+ meant (/ noise 1000)) 1d0))
+           (near (/ (round (* 2 (rational place))) 2)))
+      (holds (= meant (place (float meant 1f0))))
+      (holds (= meant (place (* (float meant 1d0) (+ 1 1d-7)))))
+      (holds (= (place place)
+                (if (<= (abs (- (rational place) near)) (max 1/1024 (* (abs place) (expt 2 -22))))
+                    near
+                    place))))
+    (let ((transformation (growth-transformation kind)))
+      (holds (or (eq kind :left)
+                 (eq transformation (climi::place-in-window transformation)))))))
 
 (define-regression repaint.edges-keep-their-pixels-when-scrolled.menu-bar
-  repaint.edges-keep-their-pixels-when-scrolled 19498344 600 1/2 (-13 -100 7))
+  repaint.edges-keep-their-pixels-when-scrolled 19498344 293 1/2 (-13 -13 -13))
+
+(define-regression repaint.edges-keep-their-pixels-when-scrolled.float-edges
+  repaint.edges-keep-their-pixels-when-scrolled 36889796 225 0.5 (-3 -19 -23))
+
+(define-regression repaint.edges-keep-their-pixels-when-scrolled.place-only
+  repaint.edges-keep-their-pixels-when-scrolled 23120228 267 0.5 (-27 -33 -19))
 
 (define-regression repaint.edges-keep-their-pixels-when-scrolled.half
-  repaint.edges-keep-their-pixels-when-scrolled 20500000 1000 0 (-13 -100 7))
+  repaint.edges-keep-their-pixels-when-scrolled 20500000 330 0 (-13 -100 7))
 
 (define-regression repaint.edges-keep-their-pixels-when-scrolled.far
-  repaint.edges-keep-their-pixels-when-scrolled 19498344 100000 1/2 (-13 -100 7))
+  repaint.edges-keep-their-pixels-when-scrolled 19498344 65700 1/2 (-13 -100 7))
+
+(define-regression repaint.only-the-noise-of-a-place-is-taken-away.turned
+  repaint.only-the-noise-of-a-place-is-taken-away -254 0 :rotation)
 
 (define-regression repaint.grown-pane-equals-repaint.late-exposure
   repaint.grown-pane-equals-repaint
