@@ -26,9 +26,7 @@
   :systems '("mcclim-sdl2")
   :display t
   :lacks '(:inner-mirrors :geometry-is-final :iconify-events :buffering
-           :pages :single-process)
-  :known-failures '((backend.window.starts-as-its-sheet
-                     "a top-level sheet that is enabled already is not shown" t)))
+           :pages :single-process))
 
 ;;; Backends that write a picture or a file. Their port is of use only inside the
 ;;; output to a drawing stream.
