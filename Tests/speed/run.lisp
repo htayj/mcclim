@@ -1,5 +1,6 @@
 (load (merge-pathnames "../../scripts/setup.lisp" *load-truename*))
 (in-package "FORK-SCRIPTS")
+(load (merge-pathnames "layout.lisp" *load-truename*))
 
 (handler-bind ((warning #'muffle-warning))
   (asdf:load-system "mcclim")
@@ -10,12 +11,12 @@
 
 (unless (uiop:getenvp "MCCLIM_SPEED_BUILD")
   (with-compilation-unit ()
-    (dolist (name '("measure.lisp" "actions.lisp" "limits.lisp"))
+    (dolist (name '("measure.lisp" "actions.lisp" "limits.lisp" "instructions.lisp"))
       (load (merge-pathnames name *load-truename*))))
   (let ((image (uiop:getenvp "MCCLIM_SPEED_SAVE")))
     (when image
       (handler-bind ((warning #'muffle-warning))
         (asdf:load-system "mcclim/prepare-image"))
       (uiop:symbol-call "CLIM-SPEED" "SAVE-IMAGE" image)))
-  (uiop:symbol-call "CLIM-SPEED" "MAIN"))
+  (call-in-layout (lambda () (uiop:symbol-call "CLIM-SPEED" "MAIN"))))
 (end-run t)

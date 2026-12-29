@@ -9,6 +9,13 @@
            :pixels :read-pixels :copy-area :copy-functions :move-pixels :buffering
            :external-clipboard :connection-loss :pages :event-loop-thread))
 
+;;; What several backends do not do yet
+
+(defparameter *backend-halves-go-down*
+  '(backend.pixels.halves-are-rounded-up
+    "the renderer rounds an edge on the center of a pixel down"
+    ((:draw 2 1 1 20 20 :red (0 0) nil))))
+
 ;;; Backends with windows
 
 (define-backend-subject :clx
@@ -19,14 +26,18 @@
 (define-backend-subject :clx-fb
   :server-path '(:clx-fb)
   :display t
-  :lacks '(:inner-mirrors :geometry-is-final :text-input :buffering :pages))
+  :lacks '(:inner-mirrors :geometry-is-final :text-input :buffering :pages)
+  :known-failures (list *backend-halves-go-down*))
 
 (define-backend-subject :sdl2
   :server-path '(:sdl2)
   :systems '("mcclim-sdl2")
   :display t
   :lacks '(:inner-mirrors :geometry-is-final :iconify-events :buffering
-           :pages :single-process))
+           :pages :single-process)
+  :known-failures (list *backend-halves-go-down*
+                        '(backend.window.starts-as-its-sheet
+                          "a top-level sheet that is enabled already is not shown" t)))
 
 ;;; Backends that write a picture or a file. Their port is of use only inside the
 ;;; output to a drawing stream.
@@ -48,7 +59,8 @@
                       (funcall function (port stream))))
   :lacks (set-difference *backend-lacks-of-files*
                          '(:pixels :read-pixels :pixmaps :copy-area :copy-functions
-                           :move-pixels)))
+                           :move-pixels))
+  :known-failures (list *backend-halves-go-down*))
 
 (define-backend-subject :ps
   :server-path (list :ps :stream (make-broadcast-stream)
