@@ -6,8 +6,8 @@ usage() {
 Usage: scripts/test [--update-baseline]
 
 Compiles McCLIM from this checkout into an empty directory, runs
-the Silex, CLIM, Drei, Scigraph and Clouseau suites and the examples of the
-manual, and exits nonzero on a load error, a test failure or more warnings
+the Silex, CLIM, Drei, Scigraph, Clouseau and mcclim-dot suites and the examples
+of the manual, and exits nonzero on a load error, a test failure or more warnings
 than scripts/warning-baseline.txt records. Only the warnings of McCLIM and
 its own tests are counted.
 

@@ -41,6 +41,36 @@
 ;;; different next elements. (byte 16 0) is the character code and (byte 16 16)
 ;;; is the next character code. For standalone glyphs (byte 16 16) is zero.
 
+;;; The server gets a glyph in one request, which has a limit. A larger glyph goes there as strips,
+;;; each a glyph of its own at the same origin, and only the last one moves the cursor.
+(defun add-glyph (glyph-set next-id pixels pixel-bytes x0 y0 dx dy)
+  "Give the server the glyph in the array PIXELS and return the list of its ids. NEXT-ID is a
+function that returns a new id at each call."
+  (destructuring-bind (height width) (array-dimensions pixels)
+    (let* ((display (xlib::glyph-set-display glyph-set))
+           (most-bytes (- (* 4 (xlib:display-max-request-length display)) 64))
+           (rows (max 1 (floor most-bytes (* 4 (ceiling (* width pixel-bytes) 4))))))
+      (loop for top from 0 below height by rows
+            for bottom = (min height (+ top rows))
+            for lastp = (= bottom height)
+            for id = (funcall next-id)
+            do (xlib:render-add-glyph glyph-set id
+                                      :data (if (< (- bottom top) height)
+                                                (copy-rows pixels top bottom)
+                                                pixels)
+                                      :x-origin x0 :y-origin (- y0 top)
+                                      :x-advance (if lastp dx 0) :y-advance (if lastp dy 0))
+            collect id))))
+
+(defun copy-rows (pixels top bottom)
+  (let* ((width (array-dimension pixels 1))
+         (type (array-element-type pixels))
+         (rows (make-array (list (- bottom top) width) :element-type type)))
+    (replace (make-array (array-total-size rows) :element-type type :displaced-to rows)
+             (make-array (array-total-size pixels) :element-type type :displaced-to pixels)
+             :start2 (* top width))
+    rows))
+
 (defmethod font-generate-glyph :around
     ((port clx-ttf-port) font code direction)
   (declare (ignore font code direction))
@@ -54,11 +84,8 @@
       (setf pixarray (make-array (list 1 1)
                                  :element-type '(unsigned-byte 8)
                                  :initial-element 0)))
-    (let ((glyph-set (ensure-glyph-set port))
-          (glyph-id (draw-glyph-id port)))
-      (xlib:render-add-glyph glyph-set glyph-id
-                             :data pixarray
-                             :x-origin x0 :y-origin y0
-                             :x-advance dx :y-advance dy)
-      (setf (glyph-info-id info) glyph-id))
+    (destructuring-bind (id . more-ids) (add-glyph (ensure-glyph-set port) (lambda () (draw-glyph-id port))
+                   pixarray 1 x0 y0 dx dy)
+      (setf (glyph-info-id info) id
+            (glyph-info-more-ids info) more-ids))
     info))

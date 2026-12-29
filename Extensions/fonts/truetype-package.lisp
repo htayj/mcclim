@@ -40,6 +40,7 @@
   ;; Glyph metrics
   (:export #:glyph-info
            #:glyph-info-id
+           #:glyph-info-more-ids
            #:glyph-info-pixarray
            ;; bearings
            #:glyph-info-left

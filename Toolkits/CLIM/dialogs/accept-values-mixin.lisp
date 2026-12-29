@@ -442,7 +442,7 @@ condition that refused the input, or NIL. The fields are shown in red anyway.")
 
 (defun call-beside-av-actions (function)
   "Call FUNCTION, which may run a dialog or a frame. Its actions do not wait for the one that runs
-now. What is asked of the dialog of that one is done after it."
+now, nor does its layout. What is asked of the dialog of that one is done after it."
   (if (null *av-active-query*)
       (funcall function)
       (let ((waiting (list (av-query-dialog *av-active-query*))))
@@ -450,7 +450,8 @@ now. What is asked of the dialog of that one is done after it."
              (let ((*av-waiting-dialogs* (cons waiting *av-waiting-dialogs*))
                    (*av-active-query* nil)
                    (*av-queued-actions* '())
-                   (*av-query-event* nil))
+                   (*av-query-event* nil)
+                   (*changing-space-requirements* nil))
                (funcall function))
           (appendf *av-queued-actions* (rest waiting))))))
 

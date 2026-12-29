@@ -164,16 +164,26 @@
         (push sub-record *discarded-output-records*)))
     (setf (output-record-complete-p record) nil
           (output-record-start-line record) (line-state stream))
-    (let ((placed-p (shiftf (cursor-placed-p cursor) nil)))
-      (tracking-cursor (stream cursor record)
-        (with-stream-draw-record (stream record)
-          (with-new-output-record (stream 'standard-sequence-output-record r)
-            (setf (new-record record) r)
-            (funcall (output-record-displayer record) stream))))
-      (setf (output-record-first-line-text record)
-            (first-line-text record (cursor-placed-p cursor)))
-      (when placed-p
-        (setf (cursor-placed-p cursor) t))))
+    (let ((placed-p (shiftf (cursor-placed-p cursor) nil))
+          (texts-before (rest (cursor-line-texts cursor)))
+          (first-baseline (shiftf (cursor-first-baseline cursor) nil)))
+      (unwind-protect
+           (progn
+             (tracking-cursor (stream cursor record)
+               (with-stream-draw-record (stream record)
+                 (with-new-output-record (stream 'standard-sequence-output-record r)
+                   (setf (new-record record) r)
+                   (funcall (output-record-displayer record) stream))))
+             (setf (output-record-first-line-text record)
+                   (first-line-text record (cursor-placed-p cursor))
+                   (output-record-end-line-texts record)
+                   (ldiff (rest (cursor-line-texts cursor))
+                          (if (cursor-first-baseline cursor) nil texts-before))
+                   (output-record-first-baseline record) (cursor-first-baseline cursor)))
+        (when first-baseline
+          (setf (cursor-first-baseline cursor) first-baseline))
+        (when placed-p
+          (setf (cursor-placed-p cursor) t)))))
   (setf (output-record-end-line record) (line-state stream)
         (output-record-complete-p record) t)
   (unless (or (line-break-p record) (only-line-known-p record stream))
@@ -482,10 +492,30 @@ its lines do not move by the same distance."
                       (setf (output-record-start-line record) new)
                       shift))))))))))))
 
-(defun restore-end-cursor (record stream)
-  (let ((used-p (line-used-p stream)))
-    (setf (stream-cursor-position stream) (output-record-end-cursor-position record))
+(defun restore-line-texts (record stream shift)
+  "The lines of the kept RECORD have moved by SHIFT. Return what is on the line where it ends
+besides its own texts, and the baseline of the first line that has ended."
+  (let* ((cursor (stream-text-cursor stream))
+         (before (shiftf (cursor-line-texts cursor) '())))
+    (cond ((output-record-first-baseline record)
+           (let ((baseline (incf (output-record-first-baseline record) shift)))
+             (dolist (text (rest before))
+               (move-last-line stream text baseline))
+             (values '() (or (cursor-first-baseline cursor) baseline))))
+          (t
+           (dolist (text (output-record-end-line-texts record))
+             (incf (cursor-offset-y (record-text-cursor text)) shift))
+           (values before (cursor-first-baseline cursor))))))
+
+(defun restore-end-cursor (record stream &optional (shift 0))
+  (let ((used-p (line-used-p stream))
+        (cursor (stream-text-cursor stream)))
+    (multiple-value-bind (before first-baseline) (restore-line-texts record stream shift)
+      (setf (stream-cursor-position stream) (output-record-end-cursor-position record))
+      (setf (cursor-line-texts cursor) before
+            (cursor-first-baseline cursor) first-baseline))
     (restore-line-state stream (output-record-end-line record))
+    (add-line-texts stream cursor (output-record-end-line-texts record))
     (when (and used-p (notevery #'zerop (output-record-end-line record)))
       (note-line-used stream))))
 
@@ -519,6 +549,7 @@ its lines do not move by the same distance."
       (fixed-position
        (set-updating-output-status record :select)
        (compute-new-output-records/update-parent record stream)
+       (settle-line stream (stream-text-cursor stream))
        (restore-end-cursor record stream))
       ;; It doesn't need to be updated, but it does go into the parent's
       ;; sequence of records. The record also needs to be moved.
@@ -537,7 +568,7 @@ its lines do not move by the same distance."
               (setf (output-record-start-position-y record) cy)
               (unless lines-p
                 (setf (output-record-end-position-y record) cy))))
-          (restore-end-cursor record stream)))))))
+          (restore-end-cursor record stream shift)))))))
 
 ;;; The Franz user guide says that updating-output does &allow-other-keys, and
 ;;; some code I've encountered does mention other magical arguments, so we'll
@@ -780,8 +811,13 @@ somewhere else gets a new outline there."
         (return-from redisplay-output-record))
       (with-deferred-stream-changes (stream)
         (with-redisplay-comparison (record stream)
-          (with-stream-redisplaying (stream)
-            (compute-new-output-records record stream))
+          (let ((end-line (output-record-end-line record)))
+            (with-stream-redisplaying (stream)
+              (compute-new-output-records record stream)
+              ;; Later output outside of RECORD may have moved text of an unchanged line.
+              (if (equal end-line (output-record-end-line record))
+                  (setf (cursor-line-texts stream-cursor) '())
+                  (settle-line stream stream-cursor))))
           (multiple-value-bind (erases moves draws erase-overlapping move-overlapping)
               (compute-difference-set record check-overlapping)
             (note-compared-sets erases moves draws erase-overlapping move-overlapping)
