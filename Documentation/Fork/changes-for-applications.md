@@ -211,6 +211,8 @@ and raster images are for output.
   at the end of the input no longer make it `red wine`, and a blank behind a blank completes nothing.
   The words may be abbreviated: with the commands `Set` and `Setup Foo`, `set foo` is `Setup Foo`, typed
   and in a string. A string that fits several choices is an error, also at the end of the input.
+  Do: give `:partial-completers '(#\Space)` to `complete-input` or `completing-from-suggestions` in
+  your own types if their choices have blanks. Without it a blank still ends the choice.
 - **`accept` on a string stream stops at the end of the line** and leaves the newline or the delimiter
   in the stream. (G) Do: read that character before you read on with other functions.
 - **Types of what is presented without a type.** (G) Lists and vectors have the type `expression`, not
