@@ -132,6 +132,12 @@ the event processing. One port then stands for all, as in the loop."
 ;;; latter case it is the user responsibility to call PROCESS-NEXT-EVENT
 ;;; (indirectly handled by higher level interfaces).
 
+(define-sdl2-request ring-bell ()
+  "SDL2 has no bell of its own."
+  (when *x11-display*
+    (call-x11 "XBell" *x11-display*)
+    (call-x11 "XFlush" *x11-display*)))
+
 (defun %init-port (port)
   (log:info "Starting the port ~s." port)
   (when (and *connection-lost-p* (main-thread port))

@@ -828,7 +828,7 @@ are internal names.
 | `clim-backend:make-frame-manager` | climb, silica | own | clx | core | own | core | core | core | core |
 | `clim-backend:make-graft` | climb | own | clx | own | own | own | own | own | own |
 | `make-medium` | clim, climb, silica | own | own | own | own | own | own | own | own |
-| `medium-beep` | clim, climb | own | core | core | own | core | core | core | core |
+| `medium-beep` | clim, climb | own | core | own | own | core | core | core | core |
 | `medium-buffering-output-p` | clim, climb | own | core | core | core | core | core | core | core |
 | `(setf medium-buffering-output-p)` | clim, climb | own | core | core | core | core | core | core | core |
 | `medium-clear-area` | clim, climb | own | render | render | own | render | core | core | core |
