@@ -1003,7 +1003,7 @@ another grab, that one stays."
 
 (defmethod set-sheet-pointer-cursor ((port basic-port) sheet cursor)
   (declare (ignore sheet cursor))
-  (warn "Port ~A has not implemented sheet pointer cursors." port))
+  nil)
 
 (defmethod set-sheet-pointer-cursor :before ((port basic-port) sheet cursor)
   (setf (gethash sheet (port-cursors port)) cursor))

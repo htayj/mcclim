@@ -693,6 +693,9 @@ and raster images are for output.
   that is as large as its contents, a menu and a dialog keep to the new size. Open windows stay
   where they are, also a menu that is outside of the screen then. A method on
   `note-sheet-region-changed` for the class of the graft notices the change.
+- A name that is no pointer cursor shows the arrow and gives one warning, on CLX and SDL2. CLX kept the
+  cursor before it, and SDL2 wrote to the log each time. SDL2 knows all the names of CLX now, such as
+  `:lower-right` and `:scroll-up`, and `clim-backend:*pointer-cursor-names*` lists them.
 
 ## Threads
 

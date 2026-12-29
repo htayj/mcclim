@@ -2374,6 +2374,8 @@
    #:with-pointer-grabbed
    #:queue-callback
    #:set-sheet-pointer-cursor
+   #:*pointer-cursor-names*
+   #:known-pointer-cursor
    #:pointer-screen-position
    #:synthesize-pointer-motion-event
    ;; Events

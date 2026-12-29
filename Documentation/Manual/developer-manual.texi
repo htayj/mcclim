@@ -51,6 +51,9 @@ specify what are its valid values.
 @mcclim specifies an obligaory set of system cursors designated by a
 symbol. They are listed in the table below.
 
+These and some more names are in @code{clim-backend:*pointer-cursor-names*}.
+Any other name shows the normal cursor and gives one warning.
+
 Backends may implement other valid cursor values. Backends are also
 encouraged to support designs of the class @code{image-pattern}.
 

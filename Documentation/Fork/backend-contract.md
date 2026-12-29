@@ -121,7 +121,7 @@ The frame manager decides which panes are such classes (2.9).
 | `shrink-mirror (port sheet)` | iconify. No default method | must for windows | F |
 | `note-size-limits-changed (port sheet)` | called after a top-level sheet was laid out. Tells the window manager the smallest and the largest size that `climi::window-size-limits` gives for the present size. The default does nothing. CLX and SDL2 also tell the limits in `set-mirror-geometry`, before the new size | may | |
 | `unshrink-mirror (port sheet)` | only SDL2 has a method, and nothing calls it: a shrunk frame is enabled again through `enable-mirror` | unused | |
-| `set-sheet-pointer-cursor (port sheet cursor)` | show this cursor over the mirror; `cursor` is a keyword, and a pattern on SDL2. Default: a warning | may | E and F |
+| `set-sheet-pointer-cursor (port sheet cursor)` | show this cursor over the mirror; `cursor` is one of the 31 names in `*pointer-cursor-names*`, `nil` for the usual one, and a pattern on SDL2. `known-pointer-cursor` has the rule for anything else: `:default`, the arrow, and one warning for each name (`cursor-names` replay). Default: `nil`, nothing is shown | may | E and F |
 
 What the mirror must tell the core, as events for the mirrored sheet (2.4):
 its geometry when the window system changes it, that it was shown or hidden, that
@@ -573,7 +573,7 @@ All [plan]. In the order in which the suite of section 7 needs them.
    under `Backends/`" keeps it so, with the helpers for geometry and designs
    exported from `CLIM-EXTENSIONS`.
 2. **A backend says what it lacks.** `port-capabilities (port)` returns a list of
-   keywords, default empty. Today the lack shows as a warning (grab, cursor), an
+   keywords, default empty. Today the lack shows as a warning (grab), an
    error (pixmap, moving the pointer, raise and bury on Null), `nil` (graft size,
    modifier state) or silence (clipboard, iconify events). The keywords are in 7.2.
    For each one the contract names the single refusal: a function of a missing

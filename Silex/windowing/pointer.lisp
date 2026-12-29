@@ -136,3 +136,31 @@
       (multiple-value-call #'set-sheet-pointer-position window pointer
         (untransform-position (sheet-native-transformation window) x y))
       (setf (pointer-screen-position pointer) (values x y)))))
+
+;;; Names of cursors
+
+(defparameter *pointer-cursor-names*
+  '(:default :arrow :prompt :i-beam :button :hand :busy :wait :not-allowed :position :move
+    :arrow-we :arrow-ns :grab :help
+    ;; Franz
+    :horizontal-scroll :horizontal-thumb :vertical-scroll :vertical-thumb
+    :lower-left :lower-right :upper-left :upper-right
+    :scroll-down :scroll-left :scroll-right :scroll-up
+    ;; Ours
+    :vertical-pointer :pencil :rotate :choose)
+  "The names of cursors that every port with cursors knows. A port without a cursor of its own for
+one of them shows a similar one.")
+
+(sb-ext:defglobal **unknown-pointer-cursors** '())
+
+(defun known-pointer-cursor (cursor)
+  "CURSOR if it is one of *POINTER-CURSOR-NAMES*. Otherwise :DEFAULT, for NIL without a word and
+for anything else with one warning for each name or class."
+  (cond ((null cursor) :default)
+        ((member cursor *pointer-cursor-names*) cursor)
+        (t
+         (let ((kind (if (symbolp cursor) cursor (class-name (class-of cursor)))))
+           (unless (member kind **unknown-pointer-cursors**)
+             (sb-ext:atomic-push kind **unknown-pointer-cursors**)
+             (warn "There is no pointer cursor ~S on this port. The arrow is shown." cursor)))
+         :default)))
