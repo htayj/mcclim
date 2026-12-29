@@ -39,5 +39,5 @@
 (defun note-screen-size (port width height)
   (climi::map-over-grafts
    (lambda (graft)
-     (climi::note-graft-region graft (make-bounding-rectangle 0 0 width height)))
+     (note-graft-region graft (make-bounding-rectangle 0 0 width height)))
    port))

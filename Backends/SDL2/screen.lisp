@@ -51,7 +51,7 @@
 (define-sdl2-request update-screen-size ()
   (let ((region (display-region)))
     (dolist (port (sdl2-clients *sdl2-port*))
-      (climi::map-over-grafts (lambda (graft) (climi::note-graft-region graft region)) port))))
+      (climi::map-over-grafts (lambda (graft) (note-graft-region graft region)) port))))
 
 (defmethod graft-width ((graft sdl2-graft) &key (units :device))
   (case units
