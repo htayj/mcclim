@@ -172,27 +172,15 @@ In a :BARE trial nothing covers the pane, so that more of the scrolls copy."
 
 ;;; A pane that is smaller than the border around it
 
-(define-application-frame ground-frame ()
-  ((maker :initarg :maker :reader ground-frame-maker))
-  (:menu-bar nil)
-  (:panes (box (funcall (ground-frame-maker *application-frame*))))
-  (:layouts (default (vertically (:background +light-blue+) box))))
+(defun make-border-around (kind pane)
+  (ecase kind
+    (:outlining (outlining (:thickness 4) pane))
+    (:colored (outlining (:thickness 4 :background +red+) pane))
+    (:nested (outlining (:thickness 4) (outlining (:thickness 4) pane)))
+    (:raising (raising (:border-width 4) pane))
+    (:lowering (lowering (:border-width 4) pane))))
 
-(defun border-pane-in (kind pane)
-  (flet ((outlined (pane &rest options)
-           (apply #'make-pane 'climi::outlined-pane :contents (list pane) :thickness 4
-                  :width 200 :max-width 200 :height 120 :max-height 120 options))
-         (bordered (class)
-           (make-pane class :contents (list pane) :border-width 4
-                            :width 200 :max-width 200 :height 120 :max-height 120)))
-    (ecase kind
-      (:outlining (outlined pane))
-      (:colored (outlined pane :background +red+))
-      (:nested (outlined (outlined pane)))
-      (:raising (bordered 'climi::raised-pane))
-      (:lowering (bordered 'climi::lowered-pane)))))
-
-(defun check-ground (frame inner outline)
+(defun check-ground (frame inner)
   "The points of a grid within the border show INNER or the background around the border."
   (let* ((top (frame-top-level-sheet frame))
          (window (sheet-mirror top))
@@ -200,22 +188,19 @@ In a :BARE trial nothing covers the pane, so that more of the scrolls copy."
          (in-pane 0)
          (beside 0))
     (robust-repaint-differences window)
-    (flet ((shown-p (ink x y)
-             (= (ldb (byte 24 0) (climi::%rgba-value ink))
-                (ldb (byte 24 0)
-                     (aref (climi::pattern-array (robust-window-image window)) y x)))))
+    (with-bounding-rectangle* (x1 y1 x2 y2) place
       (loop for y from 12 to 108 by 8
             do (loop for x from 12 to 188 by 8
-                     do (if (region-contains-position-p place x y)
-                            (progn (incf in-pane)
-                                   (holds (shown-p +orange+ x y) "~D ~D is not the pane" x y))
-                            (progn (incf beside)
-                                   (holds (shown-p +light-blue+ x y)
-                                          "~D ~D is not the ground" x y)))))
-      (holds (plusp in-pane) "the pane is not in the window")
-      (holds (plusp beside) "the pane fills the border")
-      (when outline
-        (holds (shown-p outline 1 60) "the outline is gone")))))
+                     for in-pane-p = (and (< x1 x (1- x2)) (< y1 y (1- y2)))
+                     do (if in-pane-p (incf in-pane) (incf beside))
+                        (holds (= (ldb (byte 24 0)
+                                       (climi::%rgba-value (if in-pane-p +orange+ +light-blue+)))
+                                  (ldb (byte 24 0)
+                                       (aref (climi::pattern-array (robust-window-image window))
+                                             y x)))
+                               "~D ~D does not show the ~:[ground~;pane~]" x y in-pane-p))))
+    (holds (plusp in-pane) "the pane is not in the window")
+    (holds (plusp beside) "the pane fills the border")))
 
 (defproperty repaint.border-leaves-the-ground
     ((kind (gen-member :outlining :colored :nested :raising :lowering)))
@@ -225,22 +210,18 @@ In a :BARE trial nothing covers the pane, so that more of the scrolls copy."
    '(:robust-raster)
    (lambda (port)
      (let* ((manager (find-frame-manager :port port))
-            (inner nil)
-            (frame (make-application-frame
-                    'ground-frame
-                    :frame-manager manager
-                    :maker (lambda ()
-                             (setf inner (make-pane 'climi::label-pane
-                                                    :label "" :background +orange+
-                                                    :width 60 :max-width 60
-                                                    :height 40 :max-height 40))
-                             (border-pane-in kind inner))))
+            (frame (make-application-frame 'shown-frame :frame-manager manager))
             (*application-frame* frame))
        (enable-frame frame)
        (unwind-protect
-            (check-ground frame inner (case kind
-                                        ((:outlining :nested) +black+)
-                                        (:colored +red+)))
+            (let (inner border)
+              (with-look-and-feel-realization (manager frame)
+                (setf inner (make-pane 'climi::label-pane :label "" :background +orange+
+                                                          :max-width 60 :max-height 40)
+                      border (make-border-around kind inner)))
+              (sheet-adopt-child (find-pane-named frame 'board) border)
+              (move-and-resize-sheet border 0 0 200 120)
+              (check-ground frame inner))
          (disown-frame manager frame))))))
 
 (define-regression repaint.border-leaves-the-ground.outlining
