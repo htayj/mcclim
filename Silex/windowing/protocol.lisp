@@ -460,6 +460,9 @@ of the whole window.")
   (:method (port sheet)
     (declare (ignore port sheet))
     nil))
+(defconstant +place-of-inside+ (logior 10 (ash 1 8) (ash 1 9) (ash 1 12))
+  "The first datum of the message _NET_MOVERESIZE_WINDOW from an application that gives X and Y with
+the static gravity.")
 (defgeneric window-frame-margins (port sheet)
   (:documentation "The width at the left and the height at the top of what a window manager has put
 around the window of SHEET.")

@@ -2363,6 +2363,7 @@
    #:note-size-limits-changed
    #:note-window-shown
    #:window-frame-margins
+   #:+place-of-inside+
    #:raise-mirror
    #:bury-mirror
    #:set-mirror-name

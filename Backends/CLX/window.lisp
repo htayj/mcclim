@@ -209,6 +209,16 @@ numbers have 16 bits."
     (xlib:map-window (window mirror))
     (xlib:display-force-output (clx-port-display port))))
 
+;;; Openbox keeps the place that it knows when the gravity changes, but reads it by the new one. A new
+;;; size would then move the window. This message has the gravity with the place.
+(defun tell-place-of-inside (window root)
+  (multiple-value-bind (x y) (xlib:translate-coordinates window 0 0 root)
+    (when x
+      (xlib:send-event root :client-message '(:substructure-redirect :substructure-notify)
+                       :window window :type :_NET_MOVERESIZE_WINDOW :format 32
+                       :data (list climb:+place-of-inside+
+                                   (ldb (byte 32 0) x) (ldb (byte 32 0) y) 0 0)))))
+
 ;;; A window manager reads the hints when it gets to them. If they said this before the window has
 ;;; appeared, a new frame could be placed by its inside.
 (defmethod note-window-shown ((port clx-basic-port) (sheet top-level-sheet-pane))
@@ -218,6 +228,7 @@ numbers have 16 bits."
       (when-let ((hints (xlib:wm-normal-hints (window mirror))))
         (setf (xlib:wm-size-hints-win-gravity hints) :static
               (xlib:wm-normal-hints (window mirror)) hints)
+        (tell-place-of-inside (window mirror) (clx-port-window port))
         (xlib:display-force-output (clx-port-display port))))))
 
 (defmethod window-frame-margins ((port clx-basic-port) (sheet top-level-sheet-pane))

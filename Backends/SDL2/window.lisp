@@ -331,7 +331,8 @@ window belongs until then."
 (define-sdl2-request place-by-inside (mirror)
   (with-existing-window (window mirror)
     (when (sdl2-mirror-show-order mirror)
-      (setf (sdl2-mirror-inside-placed-p mirror) (tell-gravity window +static-gravity+)))))
+      (when (setf (sdl2-mirror-inside-placed-p mirror) (tell-gravity window +static-gravity+))
+        (tell-place-of-inside window)))))
 
 (defmethod note-window-shown ((port sdl2-port) (sheet climi::top-level-sheet-pane))
   (place-by-inside (sheet-direct-mirror sheet)))

@@ -86,10 +86,38 @@
     (check "carefully to the corner" (place sheet) margins)
     (check-dialog frame)))
 
-(let ((frame (make-application-frame 'floating-window :pretty-name "Floating window")))
-  (clim-sys:make-process (lambda () (run-frame-top-level frame)))
-  (assert (wait-for (lambda () (eq :enabled (frame-state frame)))))
-  (sleep 1)
+(defun open-window ()
+  (let ((frame (make-application-frame 'floating-window :pretty-name "Floating window")))
+    (clim-sys:make-process (lambda () (run-frame-top-level frame)))
+    (assert (wait-for (lambda () (eq :enabled (frame-state frame)))))
+    (sleep 1)
+    frame))
+
+(defun check-first-request (name function)
+  "The first thing that happens to a new window, and to one that is shown again, does not move it."
+  (let* ((frame (open-window))
+         (sheet (frame-top-level-sheet frame))
+         (place (place sheet)))
+    (funcall function frame 310 205)
+    (sleep 1/2)
+    (check (format nil "a new window, ~A" name) (place sheet) place)
+    (hide-and-show frame)
+    (funcall function frame 320 210)
+    (sleep 1/2)
+    (check (format nil "a window shown again, ~A" name) (place sheet) place)
+    (execute-frame-command frame '(com-close))
+    (sleep 1/2)))
+
+(define-floating-window-command (com-close) ()
+  (frame-exit *application-frame*))
+
+(check-first-request "moved to its place"
+                     (lambda (frame width height)
+                       (declare (ignore width height))
+                       (let ((sheet (frame-top-level-sheet frame)))
+                         (move sheet (place sheet)))))
+(check-first-request "another size" #'layout-frame)
+(let ((frame (open-window)))
   ;; I3 chooses the place of a new floating window by rules of its own.
   (check-frame frame (unless (string= (uiop:getenv "GUI_WM") "i3") '(40 50)))
   (gui-log:note "FAILED ~S" *failures*)

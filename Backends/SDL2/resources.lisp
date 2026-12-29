@@ -207,6 +207,9 @@ whether the window exists."
 (defconstant +size-hints-gravity-flag+ (ash 1 9))
 (defconstant +north-west-gravity+ 1)
 (defconstant +static-gravity+ 10)
+(defconstant +x11-client-message+ 33)
+(defconstant +substructure-mask+ (logior (ash 1 19) (ash 1 20))
+  "Both masks for the children of a window, as window managers want them.")
 
 (defun tell-gravity (window gravity)
   "Tell the window manager what the place of WINDOW means. Return true for a window of X11."
@@ -220,6 +223,30 @@ whether the window exists."
               (cffi:mem-ref hints :int 72) gravity)
         (call-x11 "XSetWMNormalHints" display x11-window hints))
       t)))
+
+;;; Openbox keeps the place that it knows when the gravity changes, but reads it by the new one. A new
+;;; size would then move the window. This message has the gravity with the place.
+(defun tell-place-of-inside (window)
+  (multiple-value-bind (display x11-window) (find-x11-window window)
+    (when display
+      (let ((root (call-x11 "XDefaultRootWindow" display)))
+        (cffi:with-foreign-objects ((x :int) (y :int) (child :unsigned-long)
+                                    (event :uint8 192))
+          (call-x11 "XTranslateCoordinates" display x11-window root
+                    (cffi:null-pointer) (cffi:null-pointer) x y child)
+          (loop for index below 192 do (setf (cffi:mem-aref event :uint8 index) 0))
+          (setf (cffi:mem-ref event :int) +x11-client-message+
+                (cffi:mem-ref event :pointer 32) x11-window
+                (cffi:mem-ref event :pointer 40)
+                (cffi:with-foreign-string (name "_NET_MOVERESIZE_WINDOW")
+                  (call-x11 "XInternAtom" display name))
+                (cffi:mem-ref event :int 48) 32
+                (cffi:mem-ref event :long 56) +place-of-inside+
+                (cffi:mem-ref event :long 64) (cffi:mem-ref x :int)
+                (cffi:mem-ref event :long 72) (cffi:mem-ref y :int))
+          (call-x11 "XSendEvent" display root (cffi:null-pointer)
+                    (cffi:make-pointer +substructure-mask+) event)
+          (call-x11 "XFlush" display))))))
 
 (defun move-x11-window (window x y)
   (multiple-value-bind (display x11-window) (find-x11-window window)
