@@ -515,6 +515,9 @@ and raster images are for output.
   an argument. There was no key for it. (F)
 - The abort gesture leaves a dialog, as Cancel does. While a field is edited, the first press leaves the
   field. It had no effect outside of a field. (S, F)
+- A dialog field with the view `pop-up-menu-view` took no completion with a `:value-key`. A field without a
+  value, or with one that is no choice, is blank and no longer shows the first choice. Its menu can be closed
+  without a choice, and the field keeps its value. (own)
 - `menu-choose-command-from-command-table` shows the menu in the order of the table, with its dividers and
   its `:function` items. All submenus came last, below headings that could be chosen. A disabled command is
   inactive. The answer is always a command, `(com-plain)` and no longer `com-plain`, and arguments that are
