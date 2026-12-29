@@ -180,7 +180,8 @@ one with the button down if the pointer is outside every window."
     (setf (sheets-port-held-buttons port) (logandc2 (sheets-port-held-buttons port) button))
     (when window
       (sheets-send-pointer-event port :release window :button button)))
-  (setf (sheets-port-button-window port) nil))
+  (when (zerop (sheets-port-held-buttons port))
+    (setf (sheets-port-button-window port) nil)))
 
 (defun sheets-note-server-change (port)
   (when (sheets-port-echo-p port)
