@@ -60,7 +60,8 @@
        (vertically ()
          (labelling (:label "Icon")
            (spacing (:thickness 8)
-             (make-pane :application :height :compute :display-function 'display-icons)))
+             (make-pane :application :height :compute :max-height :compute
+                        :display-function 'display-icons)))
          (labelling (:label "Names")
            (tabling (:min-width 600 :spacing 8)
              (list (labelling (:label " ")) ; work around problems with empty labels for now

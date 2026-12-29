@@ -31,7 +31,7 @@
    (display-function :initform (constantly nil)
                      :initarg :display-function
                      :accessor pane-display-function))
-  (:default-initargs :display-time t)
+  (:default-initargs :display-time t :size-rule :stream)
   (:documentation
    "This class implements a pane that supports the CLIM graphics,
     extended input and output, and output recording protocols."))
@@ -46,7 +46,9 @@
         (letf (((cursor-position cursor) (cursor-position cursor))
                ((cursor-offset cursor) (cursor-offset cursor))
                ((cursor-extent cursor) (cursor-extent cursor))
-               ((cursor-line-size cursor) (cursor-line-size cursor)))
+               ((cursor-line-size cursor) (cursor-line-size cursor))
+               ((cursor-line-texts cursor) (cursor-line-texts cursor))
+               ((cursor-first-baseline cursor) (cursor-first-baseline cursor)))
           (call-next-method)))
       (call-next-method)))
 
@@ -372,6 +374,7 @@
   (:default-initargs :display-time :command-loop
                      :incremental-redisplay t
                      :display-function 'display-command-menu
+                     :size-rule nil
                      :width :compute
                      :max-width +fill+
                      :height :compute
@@ -386,6 +389,7 @@
   (:default-initargs :display-time t
                      :title-string "Default Title"
                      :display-function 'display-title
+                     :size-rule nil
                      :width :compute
                      :max-width +fill+
                      :height :compute
@@ -456,7 +460,11 @@
                               (scroll-bar :vertical)
                               (scroll-bars scroll-bar)
                               (borders t))
-  (wrap-clim-pane stream-pane user-space-requirements
+  (wrap-clim-pane stream-pane
+                  (when user-space-requirements
+                    (list* :size-rule (and (pane-size-rule stream-pane)
+                                           (if scroll-bars :scrolled :stream))
+                           user-space-requirements))
                   :label label :label-alignment label-alignment
                   :scroll-bars scroll-bars :borders borders))
 

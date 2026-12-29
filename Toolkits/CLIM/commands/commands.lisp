@@ -130,6 +130,20 @@
                  :command-name command-name
                  :command-line-name command-line-name))
 
+(defparameter *command-parser-table* (make-hash-table)
+  "Mapping from command names to argument parsing functions.")
+
+(defun mark-missing-arguments (command)
+  "COMMAND with the marker for each required argument that it lacks. So the user is asked for
+them, also for those that have a default."
+  (let* ((parsers (gethash (command-name command) *command-parser-table*))
+         (missing (- (if parsers (length (required-args parsers)) 0)
+                     (length (command-arguments command)))))
+    (if (plusp missing)
+        (append (ensure-list command)
+                (make-list missing :initial-element *unsupplied-argument-marker*))
+        command)))
+
 (defun extract-menu-item-command
     (menu-item gesture &optional numeric-argument)
   (check-type menu-item %menu-item)
@@ -137,7 +151,7 @@
         (value (command-menu-item-value menu-item)))
     (ecase type
       (:function (funcall value gesture numeric-argument))
-      (:command value))))
+      (:command (mark-missing-arguments value)))))
 
 (defun command-name (command)
   (if (listp command)
@@ -203,9 +217,6 @@
             collect (if gesture
                         (make-define-gesture-translator tr-name gesture arg ptype)
                         (make-delete-gesture-translator tr-name))))))
-
-(defparameter *command-parser-table* (make-hash-table)
-  "Mapping from command names to argument parsing functions.")
 
 (defun make-command-parsers (parser required keyword)
   (make-instance 'command-parsers

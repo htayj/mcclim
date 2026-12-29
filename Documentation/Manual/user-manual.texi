@@ -1577,6 +1577,10 @@ each exit box, and returns the name of the box whose button was pressed:
     (frame-exit *application-frame*)))
 @end lisp
 
+@kbd{Return} answers with the first box that is not @code{:abort}, and
+@kbd{Escape} with the box @code{:abort}.  The dialog opens over the middle of
+the frame, or of the window given as @code{:associated-window}.
+
 @node Using completions
 @subsection Using completions
 

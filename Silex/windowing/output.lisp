@@ -32,6 +32,13 @@ process has degrafted SHEET."
                          (return (values))))))
       (funcall function))))
 
+(defun medium-font-port (medium)
+  "The port whose fonts MEDIUM uses. Another process can degraft the sheet at any time, and MEDIUM
+loses its port then."
+  (or (port medium)
+      (error 'sheet-is-not-grafted
+             :sheet (or (medium-sheet medium) (medium-former-sheet medium)))))
+
 (defmacro with-sheet-medium ((medium sheet) &body body)
   (check-type medium symbol)
   (let ((fn (gensym)))

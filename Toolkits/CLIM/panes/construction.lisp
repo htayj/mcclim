@@ -302,10 +302,10 @@ background comes from the frame."
           (t
            (merge-text-styles frame-style (pane-default-text-style pane))))))
 
-;;; XXX this is for code ported from other CLIM implementations that seem to
-;;; allow text-style being passed as a cons. -- jd 2022-09-16
-(defmethod initialize-instance :before ((obj basic-pane) &key text-style)
-  (check-type text-style (or null text-style)))
+(defmethod initialize-instance :around ((pane basic-pane) &rest initargs &key text-style)
+  (if (typep text-style '(or null text-style))
+      (call-next-method)
+      (apply #'call-next-method pane :text-style (parse-text-style text-style) initargs)))
 
 (defmethod sheet-medium-port ((pane basic-pane))
   (or (call-next-method)

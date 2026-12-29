@@ -87,6 +87,9 @@
 (define-regression robust.null.drag-unhighlights-its-source.abort
   robust.null.drag-unhighlights-its-source 0 t :kept nil :abort)
 
+(define-regression robust.null.drag-unhighlights-its-source.abort-shows-the-erased-source
+    robust.null.drag-unhighlights-its-source 0 nil :erased nil :abort)
+
 (define-regression robust.null.drag-belongs-to-the-frame-of-its-window.pin-1
   robust.null.drag-belongs-to-the-frame-of-its-window 0)
 
@@ -111,3 +114,21 @@
     robust.frame.lookup-controls-hover-and-press
   ((:ptranslator (:ptype :integer) (:ptype :real) 1 :select t t 0))
   ((:integer 16)) (:real) 3 7 #.+shift-key+)
+
+(define-regression robust.measuring-after-closing-names-the-pane.bounding-rectangle
+  robust.measuring-after-closing-names-the-pane :bounding-rectangle "a")
+
+(define-regression robust.measuring-after-closing-names-the-pane.ascent
+  robust.measuring-after-closing-names-the-pane :ascent "")
+
+(define-regression robust.raster.document-equals-fresh-display.press-inside-a-press
+  robust.raster.document-equals-fresh-display
+  (((:type 2) nil) ((:press (10 5 0) :left) nil) ((:click (4 0 -2) :left) t)))
+
+(define-regression robust.raster.document-equals-fresh-display.dragged-to-the-end
+  robust.raster.document-equals-fresh-display
+  (((:resize 81 119) nil) ((:click (22 5 5) :left) t) ((:press (5 13 31) :left) nil)))
+(define-regression robust.raster.scroll-bars-show-where-the-pane-is.vertical
+  robust.raster.scroll-bars-show-where-the-pane-is 81 119 t t 31 (9 50 102) nil)
+(define-regression robust.raster.scroll-bars-show-where-the-pane-is.horizontal
+  robust.raster.scroll-bars-show-where-the-pane-is 81 119 nil nil 50 (6 63 50) t)

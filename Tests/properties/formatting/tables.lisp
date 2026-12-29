@@ -915,3 +915,306 @@ cell or, if EQUALIZE, of the widest cell of the table."
                                           :n-columns columns
                                           :cell-align-x align-x
                                           :cell-align-y align-y)))))))
+
+;;; Extents
+
+(defvar *formatting-extent-reads* 0)
+
+(defclass formatting-counted-record () ())
+
+(defmethod bounding-rectangle* :before ((record formatting-counted-record))
+  (incf *formatting-extent-reads*))
+
+(defclass formatting-counted-cell
+    (formatting-counted-record climi::standard-cell-output-record) ())
+(defclass formatting-counted-row
+    (formatting-counted-record climi::standard-row-output-record) ())
+(defclass formatting-counted-column
+    (formatting-counted-record climi::standard-column-output-record) ())
+
+(defun formatting-draw-counted (stream kind count)
+  "COUNT cells in rows of one, in one column, in rows that are folded, or in a list."
+  (flet ((draw-cell (index)
+           (formatting-cell (stream :record-type 'formatting-counted-cell)
+             (draw-rectangle* stream 0 0 (+ 5 (mod index 7)) (+ 5 (mod index 3))))))
+    (ecase kind
+      ((:rows :multiple-columns)
+       (formatting-table (stream :multiple-columns (when (eq kind :multiple-columns) 4))
+         (dotimes (index count)
+           (formatting-row (stream :record-type 'formatting-counted-row)
+             (draw-cell index)))))
+      (:column
+       (formatting-table (stream)
+         (formatting-column (stream :record-type 'formatting-counted-column)
+           (dotimes (index count) (draw-cell index)))))
+      (:item-list
+       (formatting-item-list (stream :n-columns 4)
+         (dotimes (index count) (draw-cell index)))))))
+
+(defun formatting-extent-reads (kind count)
+  (let ((*formatting-extent-reads* 0))
+    (formatting-capture (stream) (formatting-draw-counted stream kind count))
+    *formatting-extent-reads*))
+
+(defproperty formatting.extents-are-read-a-few-times-for-each-cell
+    ((kind (gen-member :rows :column :multiple-columns :item-list)))
+    (:suite :mcclim.properties.formatting :cost :heavy)
+  (let ((few (/ (formatting-extent-reads kind 40) 40))
+        (many (/ (formatting-extent-reads kind 160) 160)))
+    (holds (< many (* 3/2 few)) "~S for each of 40 cells, ~S for each of 160" few many)))
+
+(defun formatting-check-extents (record)
+  "RECORD and all in it are as large as their children together."
+  (when (typep record 'climi::compound-output-record)
+    (unless (or (zerop (output-record-count record))
+                (typep record 'climi::stream-output-history-mixin))
+      (holds (every #'formatting-close-p
+                    (multiple-value-list (climi::%tree-recompute-extent* record))
+                    (formatting-edges record))
+             "record ~S" record))
+    (map-over-output-records #'formatting-check-extents record)))
+
+(defproperty formatting.table.extents-cover-the-cells
+    ((table (gen-formatting-table :nested t)) (by-columns (gen-boolean))
+     (multiple-columns (gen-member nil 2 3)) (wrap (gen-boolean)))
+    (:suite :mcclim.properties.formatting)
+  (formatting-check-extents
+   (formatting-table-capture (stream)
+     (formatting-draw-table stream table :by-columns by-columns :wrap wrap
+                                         :multiple-columns multiple-columns))))
+
+;;; Borders
+
+(defun formatting-draw-bordered-table (stream table place &rest options)
+  "Draw TABLE with a border around each row, each cell or the output in each cell."
+  (flet ((call-with-border (here function)
+           (if (eq here place)
+               (apply #'climi::invoke-surrounding-output-with-border stream function
+                      :move-cursor nil options)
+               (funcall function stream))))
+    (destructuring-bind (x-spacing y-spacing equalize) (rest (second table))
+      (formatting-table (stream :x-spacing x-spacing :y-spacing y-spacing
+                                :equalize-column-widths equalize)
+        (dolist (cells (formatting-table-rows table))
+          (call-with-border
+           :row
+           (lambda (stream)
+             (formatting-row (stream)
+               (loop for (content align-x align-y) in (mapcar #'rest cells)
+                     do (call-with-border
+                         :cell
+                         (lambda (stream)
+                           (formatting-cell (stream :align-x align-x :align-y align-y)
+                             (call-with-border
+                              :content
+                              (lambda (stream)
+                                (formatting-draw-content stream content)))))))))))))))
+
+(defun formatting-check-border (border)
+  "What is drawn around the contents of BORDER lies where a new border would."
+  (let ((contents (formatting-edges (climi::inner-record border)))
+        (offsets '(-4 -4 4 4)))
+    (holds (every #'formatting-close-p
+                  (formatting-edges border)
+                  (mapcar (lambda (edge offset)
+                            (if (minusp offset)
+                                (1- (+ edge offset))
+                                (1+ (+ edge offset))))
+                          contents offsets))
+           "a border at ~S around ~S" (formatting-edges border) contents)))
+
+(defproperty formatting.table.borders-surround-what-the-table-moved
+    ((table (gen-formatting-table)) (place (gen-member :row :cell :content))
+     (again (gen-boolean)))
+    (:suite :mcclim.properties.formatting :max-size 6)
+  (classify place)
+  (formatting-capture (stream)
+    (setf (stream-cursor-position stream) (values 20 10))
+    (let ((record (formatting-draw-bordered-table stream table place)))
+      (when again
+        (climi::format-output-record record stream))
+      (let ((borders (formatting-find-records
+                      (lambda (record) (typep record 'climi::bordered-output-record))
+                      record)))
+        (holds borders)
+        (mapc #'formatting-check-border borders)
+        (formatting-check-extents record)))))
+
+(defun formatting-replace-by-box (stream cell width)
+  "Replace the output in CELL by a box at the same place, drawn at zero for whole pixels."
+  (let ((left (formatting-left cell))
+        (top (formatting-top cell))
+        (box (with-output-to-output-record (stream)
+               (draw-rectangle* stream 0 0 width 10))))
+    (clear-output-record cell)
+    (setf (output-record-position box) (values left top))
+    (add-output-record box cell)))
+
+(defun formatting-check-text-lines (border)
+  "Each line that BORDER draws lies at its text."
+  (let ((texts (formatting-find-records #'formatting-text-record-p
+                                        (climi::inner-record border)))
+        (lines (formatting-line-records border)))
+    (holds (= (length texts) (length lines)))
+    (loop for text in texts
+          for line in lines
+          do (holds (formatting-close-p (formatting-left text) (formatting-left line) 1)
+                    "a line at ~S, its text at ~S" (formatting-edges line)
+                    (formatting-edges text))
+             (holds (formatting-close-p (formatting-right text) (formatting-right line) 1))
+             (holds (<= (formatting-top text) (formatting-top line)
+                        (formatting-bottom line) (+ (formatting-bottom text) 1))))))
+
+(defproperty formatting.table.lines-follow-the-text-inside-a-row
+    ((shape (gen-member :underline :crossout))
+     (words (tuple (gen-formatting-word) (gen-formatting-word) (gen-formatting-word)))
+     (difference (gen-integer-in 3 30)) (empty (gen-boolean)))
+    (:suite :mcclim.properties.formatting)
+  (classify shape)
+  (formatting-capture (stream)
+    (let* ((boxes '())
+           (table (formatting-table (stream :x-spacing 5 :y-spacing 5)
+                    (surrounding-output-with-border (stream :shape shape :move-cursor nil)
+                      (formatting-row (stream)
+                        (dolist (word words)
+                          (formatting-cell (stream) (write-string word stream)))
+                        (when empty
+                          (formatting-cell (stream)))))
+                    (formatting-row (stream)
+                      (dolist (width '(100 100 100))
+                        (push (formatting-cell (stream)
+                                (draw-rectangle* stream 0 0 width 10))
+                              boxes)))))
+           (row (first (formatting-find-records #'row-output-record-p table)))
+           (border (first (formatting-find-records
+                           (lambda (record) (typep record 'climi::bordered-output-record))
+                           table)))
+           (before (formatting-edges row)))
+      (formatting-check-text-lines border)
+      (formatting-replace-by-box stream (third boxes) (+ 100 difference))
+      (formatting-replace-by-box stream (second boxes) (- 100 difference))
+      (adjust-table-cells table stream)
+      (holds (every #'formatting-close-p before (formatting-edges row)))
+      (formatting-check-text-lines border)
+      (let ((drawn (slot-value border 'climi::over)))
+        (adjust-table-cells table stream)
+        (holds (eq drawn (slot-value border 'climi::over))
+               "the border was drawn again although nothing moved")))))
+
+;;; A border around a whole table, or around more than that
+
+(defun formatting-draw-moving-table (stream words boxes)
+  "A row of WORDS over a row of three boxes, which are pushed on the vector BOXES."
+  (formatting-table (stream :x-spacing 5 :y-spacing 5)
+    (formatting-row (stream)
+      (dolist (word words)
+        (formatting-cell (stream) (when word (write-string word stream)))))
+    (formatting-row (stream)
+      (dotimes (i 3)
+        (vector-push (formatting-cell (stream) (draw-rectangle* stream 0 0 100 10))
+                     boxes)))))
+
+(defproperty formatting.table.lines-follow-the-text-inside-a-table
+    ((shape (gen-member :underline :crossout)) (change (gen-member :table :nested :column))
+     (words (tuple (gen-formatting-word) (gen-formatting-word)))
+     (difference (gen-integer-in 3 30)))
+    (:suite :mcclim.properties.formatting)
+  (classify change)
+  (formatting-capture (stream)
+    (let* ((boxes (make-array 3 :fill-pointer 0))
+           (words (cons nil words))
+           (table nil)
+           (border
+             (surrounding-output-with-border (stream :shape shape :move-cursor nil)
+               (ecase change
+                 (:table (setf table (formatting-draw-moving-table stream words boxes)))
+                 (:nested
+                  (formatting-table (stream)
+                    (formatting-row (stream)
+                      (formatting-cell (stream)
+                        (setf table (formatting-draw-moving-table stream words boxes))))))
+                 (:column
+                  (draw-rectangle* stream 0 0 600 60 :filled nil)
+                  (setf table (formatting-draw-moving-table stream words boxes))))))
+           (contents (climi::inner-record border))
+           (before (formatting-edges contents)))
+      (flet ((lay-out ()
+               (if (eq change :column)
+                   (climi::format-output-record table stream)
+                   (adjust-table-cells table stream))))
+        (formatting-check-text-lines border)
+        (cond ((eq change :column)
+               ;; Nothing is left at the edge of the table, which moves back to its place.
+               (clear-output-record
+                (first (formatting-find-records #'cell-output-record-p table)))
+               (clear-output-record (aref boxes 0)))
+              (t
+               (formatting-replace-by-box stream (aref boxes 2) (+ 100 difference))
+               (formatting-replace-by-box stream (aref boxes 1) (- 100 difference))))
+        (lay-out)
+        (holds (every #'formatting-close-p before (formatting-edges contents)))
+        (formatting-check-text-lines border)
+        (let ((drawn (slot-value border 'climi::over)))
+          (lay-out)
+          (holds (eq drawn (slot-value border 'climi::over))
+                 "the border was drawn again although nothing moved"))))))
+
+;;; A row that a program makes from the protocol class alone
+
+(defclass formatting-own-row (row-output-record)
+  ((parent :initform nil :accessor output-record-parent)
+   (cells :initform '() :accessor output-record-children)))
+
+(defmethod bounding-rectangle* ((row formatting-own-row))
+  (let ((cells (output-record-children row)))
+    (if (null cells)
+        (values 0 0 0 0)
+        (values (reduce #'min cells :key #'formatting-left)
+                (reduce #'min cells :key #'formatting-top)
+                (reduce #'max cells :key #'formatting-right)
+                (reduce #'max cells :key #'formatting-bottom)))))
+
+(defmethod output-record-position ((row formatting-own-row))
+  (bounding-rectangle-position row))
+
+(climi::defmethod* (setf output-record-position) (x y (row formatting-own-row))
+  (multiple-value-bind (old-x old-y) (output-record-position row)
+    (dolist (cell (output-record-children row))
+      (climi::move-output-record cell (- x old-x) (- y old-y))))
+  (values x y))
+
+(defmethod add-output-record (cell (row formatting-own-row))
+  (setf (output-record-children row) (append (output-record-children row) (list cell))
+        (output-record-parent cell) row))
+
+(defmethod output-record-count ((row formatting-own-row))
+  (length (output-record-children row)))
+
+(defmethod climi::map-over-output-records-1 (function (row formatting-own-row) arguments)
+  (dolist (cell (output-record-children row))
+    (apply function cell arguments)))
+
+(defmethod map-over-row-cells (function (row formatting-own-row))
+  (mapc function (output-record-children row)))
+
+(defmethod recompute-extent-for-changed-child ((row formatting-own-row) cell x1 y1 x2 y2)
+  (declare (ignore cell x1 y1 x2 y2))
+  row)
+
+(defproperty formatting.table.rows-of-an-own-class-are-laid-out
+    ((table (gen-formatting-table)))
+    (:suite :mcclim.properties.formatting :max-size 6)
+  (destructuring-bind (x-spacing y-spacing equalize) (rest (second table))
+    (flet ((places (row-type)
+             (mapcar #'formatting-edges
+                     (formatting-find-records
+                      #'cell-output-record-p
+                      (formatting-capture (stream)
+                        (formatting-table (stream :x-spacing x-spacing :y-spacing y-spacing
+                                                  :equalize-column-widths equalize)
+                          (dolist (cells (formatting-table-rows table))
+                            (formatting-row (stream :record-type row-type)
+                              (dolist (cell cells)
+                                (formatting-draw-cell stream cell))))))))))
+      (holds (equalp (places 'climi::standard-row-output-record)
+                     (places 'formatting-own-row))))))

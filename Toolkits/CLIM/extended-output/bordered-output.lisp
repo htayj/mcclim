@@ -121,18 +121,67 @@
          (invoke-surrounding-output-with-border ,stream (function ,cont) ,@args)))))
 
 
-(defclass bordered-output-record (bordered-output-record-mixin) ())
+(defgeneric contents-moved-p (record)
+  (:documentation "Whether the border RECORD has to be drawn again.")
+  (:method (record)
+    (declare (ignore record))
+    nil))
+
+(defclass bordered-output-record (bordered-output-record-mixin)
+  ((contents-moved-p :initform nil :accessor contents-moved-p)))
+
+(defgeneric note-contents-moved (record)
+  (:documentation "Something inside RECORD has moved and the records around it were not told.")
+  (:method (record)
+    (declare (ignore record))
+    nil)
+  (:method ((record bordered-output-record))
+    (setf (contents-moved-p record) t)))
+
+(defun note-moved-inside (record)
+  "Tell all records around the contents of RECORD that something in it has moved."
+  (loop for around = record then (output-record-parent around)
+        while around
+        do (note-contents-moved around)))
+
+(defun renew-borders-around (record)
+  "Draw the borders around RECORD again that were told of a move and not drawn since."
+  (loop for around = (output-record-parent record) then (output-record-parent around)
+        while around
+        when (contents-moved-p around)
+          do (renew-border-and-extents around)))
 
 (defmethod recompute-extent-for-changed-child
     ((record bordered-output-record) child x1 y1 x2 y2)
   (declare (ignore child x1 y1 x2 y2))
+  (renew-border-and-extents record))
+
+(defun renew-border-and-extents (record)
+  "Draw the border RECORD again and tell the records around it if its extent changes."
   (with-bounding-rectangle* (ox1 oy1 ox2 oy2) record
-    (clear-output-record record)
-    (%prepare-bordered-output-record record)
+    (renew-border record)
     (when-let ((parent (output-record-parent record)))
       (with-bounding-rectangle* (nx1 ny1 nx2 ny2) record
         (when (or (/= ox1 nx1) (/= oy1 ny1) (/= ox2 nx2) (/= oy2 ny2))
           (recompute-extent-for-changed-child parent record ox1 oy1 ox2 oy2))))))
+
+(defun renew-border (record)
+  "Draw the border again around the contents of RECORD. The records around it hear nothing."
+  (setf (contents-moved-p record) nil)
+  (letf (((output-record-parent record) nil))
+    (clear-output-record record)
+    (%prepare-bordered-output-record record))
+  (with-bounding-rectangle* (x1 y1) record
+    (set-output-record-origin record x1 y1)))
+
+(defmethod tree-recompute-extent-aux ((record bordered-output-record))
+  (let ((contents (inner-record record)))
+    (with-bounding-rectangle* (ox1 oy1 ox2 oy2) contents
+      (tree-recompute-extent-aux contents)
+      (with-bounding-rectangle* (x1 y1 x2 y2) contents
+        (when (or (contents-moved-p record)
+                  (/= x1 ox1) (/= y1 oy1) (/= x2 ox2) (/= y2 oy2))
+          (renew-border record))))))
 
 (defun %prepare-bordered-output-record (border)
   (with-slots (under record over stream shape drawing-options) border

@@ -61,7 +61,7 @@
                  (catch 'leave (force-output near))
                  (let ((returned (join-own-process worker :timeout 5)))
                    (is (= 2 (length passes)))
-                   (is (eq (first passes) (if (eq mode :throw) worker owner)))
+                   (is (eq (first passes) (if (eq mode :history) owner worker)))
                    (is (eql returned (if (eq mode :history) 1 2)))))
             (sb-int:unencapsulate 'climi::output-changes-space-p 'competing-finish)
             (sb-int:unencapsulate 'clim-sys:condition-wait 'competing-finish)

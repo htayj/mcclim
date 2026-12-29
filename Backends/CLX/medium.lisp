@@ -52,9 +52,7 @@
 ;;; CLX-MEDIUM class
 
 (defclass clx-medium (basic-medium)
-  ((last-medium-device-region :initform nil
-                              :accessor last-medium-device-region)
-   ;; CLIPPING-REGION-TMP is reused to avoid consing in the most common case
+  (;; CLIPPING-REGION-TMP is reused to avoid consing in the most common case
    ;; when configuring the clipping region.
    (clipping-region-tmp :initform (vector 0 0 0 0))))
 
@@ -196,10 +194,19 @@ the picture falls behind on a slow connection. A wait for each repaint takes a r
     (setf (xlib:gcontext-join-style gc) (translate-join-shape js))
     (update-dash-pattern gc medium line-style)))
 
+(defun gcontext-device-region (gc)
+  "The device region that GC clips to, or NIL if that is not known. All media that draw on a
+window share its graphics context."
+  (getf (xlib:gcontext-plist gc) 'device-region))
+
+(defun (setf gcontext-device-region) (region gc)
+  (setf (getf (xlib:gcontext-plist gc) 'device-region) region))
+
 (defun %set-gc-clipping-region (medium gc)
   (declare (type clx-medium medium))
   (let ((clipping-region (medium-device-region medium))
         (tmp (slot-value medium 'clipping-region-tmp)))
+    (setf (gcontext-device-region gc) clipping-region)
     (typecase clipping-region
       (climi::nowhere-region
        (setf (xlib:gcontext-clip-mask gc) #()))
@@ -237,7 +244,7 @@ the picture falls behind on a slow connection. A wait for each repaint takes a r
            (xlib:free-gcontext mask-gc)
            (push #'(lambda ()
                      (xlib:free-pixmap mask)
-                     (setf (last-medium-device-region medium) nil))
+                     (setf (gcontext-device-region gc) nil))
                  ^cleanup)
            (setf (xlib:gcontext-clip-mask gc :yx-banded) mask)))))))
 
@@ -253,18 +260,15 @@ responsible for setting graphical context mask."))
          (bg.ink (medium-background medium))
          (bg.ink (if (colorp bg.ink) bg.ink +deep-pink+))
          (gc (ensure-gcontext medium)))
-    (with-slots (last-medium-device-region) medium
-      (setf (xlib:gcontext-function gc) boole-1)
-      (setf (xlib:gcontext-foreground gc) (X-pixel port ink)
-            (xlib:gcontext-background gc) (X-pixel port bg.ink))
-      (let ((fn (text-style-mapping port (medium-merged-text-style medium))))
-        (when (typep fn 'xlib:font)
-          (setf (xlib:gcontext-font gc) fn)))
-      (let ((device-region (medium-device-region medium)))
-        (unless (eq last-medium-device-region device-region)
-          (setf last-medium-device-region device-region)
-          (%set-gc-clipping-region medium gc)))
-      gc)))
+    (setf (xlib:gcontext-function gc) boole-1)
+    (setf (xlib:gcontext-foreground gc) (X-pixel port ink)
+          (xlib:gcontext-background gc) (X-pixel port bg.ink))
+    (let ((fn (text-style-mapping port (medium-merged-text-style medium))))
+      (when (typep fn 'xlib:font)
+        (setf (xlib:gcontext-font gc) fn)))
+    (unless (eq (gcontext-device-region gc) (medium-device-region medium))
+      (%set-gc-clipping-region medium gc))
+    gc))
 
 (defmethod medium-gcontext ((medium clx-medium) (ink uniform-compositum))
   (let ((opacity (climi::compositum-mask ink))

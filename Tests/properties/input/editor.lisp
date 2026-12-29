@@ -118,12 +118,12 @@
       (setf result (multiple-value-list (funcall function pane))))
     (values-list result)))
 
-(defun input-call-with-editor (function)
+(defun input-call-with-editor (function &optional (class 'standard-input-editing-stream))
   "Call FUNCTION on an input editing stream with an empty buffer and kill ring."
   (input-call-with-pane
    (lambda (pane)
      (block editing
-       (with-input-editing (pane)
+       (with-input-editing (pane :class class)
          (input-clear-kill-history)
          (return-from editing (funcall function pane)))))))
 
@@ -600,6 +600,294 @@
     (holds (equal (input-accept '(sequence integer)
                                 (input-type-with-mistakes text mistakes))
                   integers))))
+
+;;; Reading the input again
+
+(defun input-read-again (editor count &optional peeks)
+  "COUNT gestures from the start of the input. PEEKS says before which of them to peek."
+  (reset-scan-pointer editor 0)
+  (setf (climi::%stream-rescan-queued-p editor) nil)
+  (loop for index below count
+        for peeked = (and (nth index peeks) (read-gesture :stream editor :peek-p t))
+        for gesture = (read-gesture :stream editor)
+        do (when peeked (holds (eql peeked gesture)))
+        collect gesture))
+
+(defproperty input.editor.reads-again-what-is-before-the-cursor
+    ((text (gen-input-text)) (position (gen-natural))
+     (peeks (list (gen-boolean) :max-length 12)) (accelerator (gen-boolean)))
+    (:suite :mcclim.properties.input)
+  (when (find #\Newline text) (classify :several-lines))
+  (let ((position (mod position (1+ (length text)))) (signals 0))
+    (input-call-with-editor
+     (lambda (editor)
+       (input-send-text editor text)
+       (setf (stream-insertion-pointer editor) position)
+       (climi::with-accelerator-gestures ((if accelerator (list #\a) '()) :override t)
+         (handler-bind ((accelerator-gesture (lambda (condition)
+                                               (declare (ignore condition))
+                                               (incf signals))))
+           (holds (equal (coerce (input-read-again editor position peeks) 'string)
+                         (subseq text 0 position)))
+           (holds (= (stream-scan-pointer editor) position))
+           (holds (= signals (if accelerator (count #\a text :end position) 0)))
+           (holds (null (handler-case (read-gesture :stream editor :timeout 0)
+                          (climi::sheet-is-mute-for-input () nil))))))))))
+
+(defproperty input.editor.reading-again-looks-up-no-lines
+    ((count (gen-integer-in 2 80)))
+    (:suite :mcclim.properties.input :cost :stateful)
+  (let ((text (input-text-of-lines count)))
+    (input-call-with-editor
+     (lambda (editor)
+       (input-send-text editor text)
+       (let ((*input-found-lines* 0))
+         (input-read-again editor (length text))
+         (holds (<= *input-found-lines* 4) "~D lookups for ~D lines"
+                *input-found-lines* count))))))
+
+(define-regression input.editor.reads-again-what-is-before-the-cursor.pin
+    input.editor.reads-again-what-is-before-the-cursor
+  "ab
+
+b a" 5 (nil t nil t t) t)
+
+(define-regression input.editor.reading-again-looks-up-no-lines.pin
+    input.editor.reading-again-looks-up-no-lines
+  60)
+
+;;; A subclass with its own method for reading
+
+(defclass input-noting-stream (standard-input-editing-stream)
+  ((noted :initform '() :accessor input-noted)))
+
+(defmethod stream-read-gesture ((stream input-noting-stream) &key &allow-other-keys)
+  (multiple-value-bind (gesture reason) (call-next-method)
+    (push gesture (input-noted stream))
+    (values gesture reason)))
+
+(defproperty input.editor.a-subclass-reads-each-character
+    ((text (gen-input-text)))
+    (:suite :mcclim.properties.input)
+  (input-call-with-editor
+   (lambda (editor)
+     (input-send-text editor text)
+     (setf (input-noted editor) '())
+     (input-read-again editor (length text))
+     (holds (equal text (coerce (reverse (input-noted editor)) 'string))))
+   'input-noting-stream))
+
+(defun input-read-while-edited (class text position accelerator command)
+  "What is read up to the first ACCELERATOR, whose handler sends COMMAND, and what is left."
+  (input-call-with-editor
+   (lambda (editor)
+     (let ((edited nil))
+       (input-send-text editor text)
+       (setf (stream-insertion-pointer editor) position)
+       (reset-scan-pointer editor 0)
+       (setf (climi::%stream-rescan-queued-p editor) nil)
+       (climi::with-accelerator-gestures ((list accelerator) :override t)
+         (handler-bind ((accelerator-gesture
+                          (lambda (condition)
+                            (declare (ignore condition))
+                            (unless edited
+                              (setf edited t)
+                              (input-send editor (input-command-event editor command))))))
+           (list (loop collect (read-gesture :stream editor) until edited)
+                 (stream-scan-pointer editor)
+                 (input-editor-text editor))))))
+   class))
+
+(defproperty input.editor.a-handler-may-edit-the-input
+    ((before (gen-input-text)) (after (gen-input-text)) (position (gen-natural))
+     (accelerator (gen-member #\a #\Newline))
+     (command (gen-member :clear :kill-line :erase :newline :bob)))
+    (:suite :mcclim.properties.input)
+  (let* ((text (format nil "~A~C~A" before accelerator after))
+         (position (+ 1 (length before) (mod position (1+ (length after))))))
+    (holds (equal (input-read-while-edited 'input-noting-stream text position accelerator command)
+                  (input-read-while-edited 'standard-input-editing-stream
+                                           text position accelerator command)))))
+
+(define-regression input.editor.a-subclass-reads-each-character.pin
+    input.editor.a-subclass-reads-each-character
+  "ab c")
+
+(define-regression input.editor.a-handler-may-edit-the-input.cleared
+    input.editor.a-handler-may-edit-the-input
+  "b" "b" 1 #\a :clear)
+
+(define-regression input.editor.a-handler-may-edit-the-input.next-line-gone
+    input.editor.a-handler-may-edit-the-input
+  "b" "b" 0 #\Newline :clear)
+
+(define-planted-defect input.editor.reads-past-the-methods-of-a-subclass
+    (:suite :mcclim.properties.input :function climi::reads-the-short-way-p)
+  (lambda (stream)
+    (declare (ignore stream))
+    t))
+
+(define-planted-defect input.editor.goes-on-with-the-item-before-the-signal
+    (:suite :mcclim.properties.input :function climi::scan-place)
+  (lambda (stream scan)
+    (declare (ignore stream scan))
+    (list nil)))
+
+(define-planted-defect input.editor.reads-again-the-long-way
+    (:suite :mcclim.properties.input :function climi::scan-plain-character)
+  (lambda (stream peek-p)
+    (declare (ignore stream peek-p))
+    nil))
+
+(define-planted-defect input.editor.reads-again-past-the-cursor
+    (:suite :mcclim.properties.input :function climi::scan-before-edit-p)
+  (lambda (stream scan edit)
+    (or (call-original stream scan edit)
+        (not (cluffer:end-of-line-p scan)))))
+
+;;; Showing the input in chunks of lines
+
+(defproperty input.editor.chunks-hold-all-lines
+    ((count (gen-integer-in 1 300))
+     (heads (list (gen-integer-in 0 299) :max-length 30)))
+    (:suite :mcclim.properties.input)
+  (let ((chunks (climi::line-chunks count (lambda (number) (member number heads)))))
+    (destructuring-bind (least new greatest) climi::*input-chunk-sizes*
+      (declare (ignore new))
+      (holds (eql 0 (car (first chunks))))
+      (holds (eql count (cdr (first (last chunks)))))
+      (loop for ((start . end) next) on chunks
+            do (holds (<= 1 (- end start) greatest))
+               (when next
+                 (holds (= end (car next)))
+                 (holds (<= least (- end start)))))
+      (holds (equal chunks (climi::line-chunks
+                            count (lambda (number) (assoc number chunks))))
+             "the chunks do not stay as they are"))))
+
+(defun input-shown-texts (editor)
+  (let ((texts '()))
+    (climi::map-over-text-records
+     (lambda (record start end index)
+       (declare (ignore start end))
+       (push (list index
+                   (when (typep record 'climi::draw-text-output-record)
+                     (copy-seq (slot-value record 'climi::string)))
+                   (mapcar #'rational
+                           (multiple-value-list (output-record-position record))))
+             texts))
+     (climi::%stream-prompt-record editor))
+    (nreverse texts)))
+
+(defun input-redraw (editor)
+  (setf (climi::%stream-rescanning-p editor) nil)
+  (redraw-input-buffer editor))
+
+;;; The record around the input runs again only if the time of the buffer is another one.
+(defun input-forget-what-is-shown (editor)
+  (setf (climi::input-editor-display-timestamp editor) -1
+        (climi::output-record-cache-value (climi::%stream-prompt-record editor)) nil)
+  (clrhash (climi::input-chunk-heads editor)))
+
+(defproperty input.editor.shows-what-it-would-show-anew
+    ((count (gen-integer-in 1 100)) (position (gen-natural))
+     (operations (list (gen-input-editor-operation) :max-length 8)))
+    (:suite :mcclim.properties.input :cost :heavy)
+  (input-call-with-editor
+   (lambda (editor)
+     (replace-input editor (input-text-of-lines count))
+     (setf (stream-insertion-pointer editor)
+           (mod position (1+ (climi::stream-fill-pointer editor))))
+     (input-redraw editor)
+     (dolist (operation operations)
+       (apply #'input-send editor (input-operation-events editor operation))
+       (input-redraw editor))
+     (let ((shown (input-shown-texts editor)))
+       (input-forget-what-is-shown editor)
+       (input-redraw editor)
+       (holds (equal shown (input-shown-texts editor)))))))
+
+(define-regression input.editor.chunks-hold-all-lines.pin
+    input.editor.chunks-hold-all-lines
+  200 (3 40 150))
+
+(define-regression input.editor.shows-what-it-would-show-anew.pin
+    input.editor.shows-what-it-would-show-anew
+  100 150 ((:type #\a) (:command :newline) (:command :erase) (:command :kill-line)
+           (:command :kill-line) (:command :eob) (:type #\b)))
+
+(define-regression input.editor.shows-what-it-would-show-anew.cleared
+    input.editor.shows-what-it-would-show-anew
+  100 150 ((:type #\a) (:command :clear) (:type #\a)))
+
+(define-regression input.editor.shows-what-it-would-show-anew.one-chunk-and-several
+    input.editor.shows-what-it-would-show-anew
+  64 0 ((:type #\a) (:command :newline) (:type #\b) (:command :erase) (:command :erase)
+        (:type #\c) (:command :newline)))
+
+(define-regression input.editor.shows-what-it-would-show-anew.lines-that-move
+    input.editor.shows-what-it-would-show-anew
+  3 3 ((:command :newline) (:command :bob) (:command :delete-word) (:command :kill-line)))
+
+;;; An object in the input that edits the input when it is shown for the first time
+
+(defclass input-editing-item ()
+  ((edit :initarg :edit :accessor input-item-edit)))
+
+(defmethod print-object ((item input-editing-item) stream)
+  (alexandria:when-let ((edit (shiftf (input-item-edit item) nil)))
+    (funcall edit))
+  (write-string "item" stream))
+
+(defproperty input.editor.shows-a-text-that-gets-shorter
+    ((count (gen-integer-in 1 100)) (place (gen-natural)) (deletions (gen-integer-in 1 20)))
+    (:suite :mcclim.properties.input :cost :heavy)
+  (input-call-with-editor
+   (lambda (editor)
+     (replace-input editor (input-text-of-lines count))
+     (let* ((buffer (climi::editor-buffer editor))
+            (cursor (climi::find-cursor editor :edit))
+            (place (mod place count))
+            (item (make-instance 'input-editing-item
+                                 :edit (lambda ()
+                                         (loop repeat deletions
+                                               while (< (+ 2 place) (cluffer:line-count buffer))
+                                               do (climi::smooth-jump-line buffer cursor (1+ place))
+                                                  (climi::smooth-delete-line cursor))))))
+       (climi::smooth-jump-line buffer cursor place)
+       (climi::smooth-insert-item cursor item)
+       (input-redraw editor)
+       (holds (null (input-item-edit item)))
+       (let ((shown (input-shown-texts editor)))
+         (input-forget-what-is-shown editor)
+         (input-redraw editor)
+         (holds (equal shown (input-shown-texts editor))))))))
+
+(define-regression input.editor.shows-a-text-that-gets-shorter.one-chunk
+    input.editor.shows-a-text-that-gets-shorter
+  7 0 8)
+
+(define-regression input.editor.shows-a-text-that-gets-shorter.several-chunks
+    input.editor.shows-a-text-that-gets-shorter
+  100 3 20)
+
+(define-planted-defect input.editor.shows-lines-that-are-gone
+    (:suite :mcclim.properties.input :function climi::line-to-show)
+  (lambda (buffer lines number time)
+    (declare (ignore buffer time))
+    (aref lines number)))
+
+(define-planted-defect input.editor.never-divides-a-chunk
+    (:suite :mcclim.properties.input :function climi::line-chunks)
+  (lambda (count begins-chunk-p)
+    (declare (ignore begins-chunk-p))
+    (list (cons 0 count))))
+
+(define-planted-defect input.editor.shows-old-lines
+    (:suite :mcclim.properties.input :function climi::line-modified-p)
+  (lambda (line time)
+    (and (minusp time)
+         (call-original line time))))
 
 ;;; Kill and yank
 
