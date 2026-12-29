@@ -64,9 +64,9 @@ form begins.")
   "Where the top-level form begins that is compiled. A macro form in it can be expanded twice.
 NIL for code that is evaluated during the compilation; the same code is compiled as well if it
 defines something for the tests."
-  (let ((file (sb-c::source-info-file-info sb-c::*source-info*)))
-    (when (equal (ignore-errors (truename (sb-c::file-info-truename file)))
-                 *compile-file-truename*)
+  (let* ((file (sb-c::source-info-file-info sb-c::*source-info*))
+         (name (sb-c::file-info-truename file)))
+    (when (and (pathnamep name) (equal (probe-file name) *compile-file-truename*))
       (let ((positions (sb-c::file-info-positions file)))
         (aref positions (1- (length positions)))))))
 
