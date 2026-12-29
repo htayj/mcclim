@@ -3,7 +3,7 @@
 Branch `w/fix-sheets`, based on `3d487809`, with master merged in `f6b71410`.
 It covers the 27 known failures of `prop-sheets.md` and the queue findings 6 to 10 of `prop-input.md`.
 
-- **Prop-sheets: 22 fixed, 5 not a defect.** Prop-input: all 5 queue findings fixed.
+- **Prop-sheets: 22 fixed, 4 not a defect, 1 changed later.** Prop-input: all 5 queue findings fixed.
 - **The endless map and unmap loop is gone.** Its new replay counted 4,236 events
   before the fix and 2 after it.
 - **On the merged tree, `scripts/test` and `scripts/gui-replay-all` exit 0 and
@@ -108,7 +108,7 @@ a frame without disowning it first. It is in the same file and was left alone.
 | `sheets.geometry.resize-ungrafted` | fixed | spec, Genera | `e401170e` |
 | `sheets.mirrors.enable-ungrafted` | fixed | spec, Franz, Genera | `24efced7` |
 | `sheets.mirrors.icon-ungrafted` | fixed | none; as for the name | `a3f6867b` |
-| `sheets.mirrors.cursor-ungrafted` | not a defect | Genera signals an error too | `a49ee18c` |
+| `sheets.mirrors.cursor-ungrafted` | changed later | none; as for the icon. Genera signals an error, see [the differences on purpose](../parity/synthesis/divergences.md#on-purpose) | `6466f0f46` |
 | `sheets.mirrors.visibility` | fixed | spec, Franz | `1b6f84e4` |
 | `sheets.mirrors.stacking-after-reorder` | fixed | spec, Franz | `a126a512` |
 | `sheets.mirrors.stacking-after-grafting` | fixed | spec | `31afc371` |

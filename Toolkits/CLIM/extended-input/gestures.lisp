@@ -195,6 +195,9 @@
 ;;; A mapping from names which are symbols to lists of type PHYSICAL-GESTURE.
 (defvar *gesture-names* (make-hash-table))
 
+(defvar *gesture-names-changes* 0
+  "How many times *GESTURE-NAMES* has changed.")
+
 (defun find-gesture (name)
   (check-gesture-name name)
   (gethash name *gesture-names*))
@@ -269,6 +272,7 @@
     (clim-sys:with-lock-held (*gesture-cache-lock*)
       (clrhash *gesture-for-pointer-documetation-cache*)
       (setf *awaited-gesture-types* :unknown)
+      (incf *gesture-names-changes*)
       (if unique
           (setf (gethash name *gesture-names*) (list gesture-entry))
           (push gesture-entry (gethash name *gesture-names*))))))
@@ -278,6 +282,7 @@
   (clim-sys:with-lock-held (*gesture-cache-lock*)
     (clrhash *gesture-for-pointer-documetation-cache*)
     (setf *awaited-gesture-types* :unknown)
+    (incf *gesture-names-changes*)
     (remhash name *gesture-names*)))
 
 ;;; Extension: GESTURE-SPEC can be an atom which is treated like a device name
