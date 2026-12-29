@@ -27,3 +27,12 @@ larger examples in one Lisp, as a person would. `Tests/gui/README.md` says how t
 | SDL2, `logic-cube`: the application ended without a condition | The handler that Xlib has by itself ended the process after `BadWindow` | The series ran on a commit without the handler of this fork (64fc66a7c). Replay `sdl2-failing-requests` |
 | CLX, `dnd-commented`: 50 pixels differ from a repaint | They are the square that the example draws at the pointer without recording it, here over the menu bar | No fault. The picture of this example cannot be judged after `Pointer Tracking` |
 | CLX, `concurrent-text` does not end when it is closed | Not reproduced: the same inputs end on the present code. A cause that fits the stack: the process that flushed a pane went on for the others as long as they wrote, so the frame could stay in its flush | A flush is handed on after one pass, see `locks.md`. Tests in `Tests/locks/finish-limits.lisp`, replay `app-concurrent-text-closed` |
+
+## Finds of the driver
+
+| Find | Cause | State |
+|---|---|---|
+| CLX: "Received CLX WINDOW-ERROR" in the log when a window closes | At `UnmapNotify` the port asks for the state of the window, which may be gone. It handles the error, but the general handler had warned already | No warning for this one question. Replay `clx-window-gone-at-unmap` |
+
+A walk through the heap with `sb-vm:map-allocated-objects` missed frames that were certainly alive, so
+the driver counts frames and sheets with weak tables that are filled when they are made.

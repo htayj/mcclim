@@ -261,7 +261,8 @@
            (make-instance 'window-map-event :sheet sheet)))
       (:unmap-notify
        (if (eq +icccm-iconic-state+
-               (car (handler-case (xlib:get-property window :WM_STATE)
+               (car (handler-case (let ((*window-may-be-gone* t))
+                                    (xlib:get-property window :WM_STATE))
                       (xlib:window-error () nil))))
            (make-instance 'window-manager-iconify-event :sheet sheet)
            (make-instance 'window-unmap-event :sheet sheet)))

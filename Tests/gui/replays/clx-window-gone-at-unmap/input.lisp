@@ -1,0 +1,12 @@
+(in-package "GUI-DRIVER")
+
+(defun exercise ()
+  (wait-for-log "WINDOW ERROR")
+  (let* ((log (app-log))
+         (unexpected (search "UNEXPECTED" log))
+         (warning "Received CLX WINDOW-ERROR"))
+    (assert (search (format nil "~%ASKED") log) () "The port did not ask for the state")
+    (assert (not (search warning log :end2 unexpected)) ()
+            "The port warns of a window that may be gone")
+    (assert (search warning log :start2 unexpected) ()
+            "The port does not warn of an error that nobody expects")))
