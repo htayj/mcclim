@@ -98,7 +98,7 @@ forms."
             :reader freetype-font-face/file)
    (charset :initarg :charset
             :initform nil
-            :reader freetype-font-face/charset)
+            :accessor freetype-font-face/charset)
    (face    :initarg :face
             :initform nil
             :accessor freetype-font-face/face)))
@@ -638,6 +638,8 @@ or NIL if the current transformation is the identity transformation."
                                                                  :name found-style
                                                                  :file found-file
                                                                  :charset found-charset))))
+        ;; The faces that PORT-ALL-FONT-FAMILIES lists come without it.
+        (climi::orf (freetype-font-face/charset face-obj) found-charset)
         (make-instance 'freetype-font
                        :port port
                        :face face-obj

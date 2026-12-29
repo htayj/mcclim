@@ -604,6 +604,8 @@ and raster images are for output.
   font. A border around text is larger for that reason, and a line under it (`:shape :underline`) is at
   the baseline and no longer below it. The same goes for windows that draw with the fonts of the X
   server (`:clx`) or with `mcclim-fonts/clx-freetype` (`:clx-ff`).
+- With `mcclim-fonts/clx-freetype`, a text style of `make-font-replacement-text-style` takes only those
+  letters from another font that its own font does not have. It took all of them from another one.
 - With `mcclim-fonts/clx-freetype`, a string that takes letters from replacement fonts is as wide as all
   its pieces. It had the width of the last piece, so the text after it was drawn over it.
 
