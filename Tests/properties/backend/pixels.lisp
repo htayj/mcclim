@@ -143,25 +143,32 @@
   (backend-check-rectangles-on-pixmap rectangles))
 
 (define-backend-property backend.pixels.pattern-cells-are-exact
-    ((unit (gen-integer-in 1 3)) (left (gen-integer-in -8 80)) (top (gen-integer-in -8 60))
-     (colors (list (gen-backend-color) :min-length 12 :max-length 12)))
+    ((unit (gen-integer-in 1 3)) (scale (gen-member 1 2 1/2))
+     (left (gen-integer-in -8 80)) (top (gen-integer-in -8 60))
+     (colors (list (gen-backend-color) :min-length 1 :max-length 12)))
     (:needs (:pixels :read-pixels :pixmaps) :cost :heavy)
+  (classify scale)
   (let ((cells (make-array '(3 4))))
     (dotimes (index 12)
-      (setf (row-major-aref cells index) index))
-    (flet ((cell (pixel start)
-             (- pixel (floor (+ (/ start unit) 1/2)))))
+      (setf (row-major-aref cells index) (mod index (length colors))))
+    (flet ((cell (pixel start count)
+             (flet ((edge (index)
+                      (floor (+ (/ start unit) (* scale index) 1/2))))
+               (loop for index below count
+                       thereis (and (<= (edge index) pixel) (< pixel (edge (1+ index)))
+                                    index)))))
       (backend-check-on-pixmap
        (backend-picture
         (lambda (x y)
-          (let ((column (cell x left)) (row (cell y top)))
-            (backend-color-pixel (if (array-in-bounds-p cells row column)
+          (let ((column (cell x left 4)) (row (cell y top 3)))
+            (backend-color-pixel (if (and column row)
                                      (nth (aref cells row column) colors)
                                      :white)))))
        (lambda (medium)
          (backend-draw-rectangles medium '())
-         (draw-pattern* medium (make-pattern cells (mapcar #'backend-color-ink colors))
-                        (/ left unit) (/ top unit)))))))
+         (draw-design medium (make-pattern cells (mapcar #'backend-color-ink colors))
+                      :transformation (make-transformation scale 0 0 scale
+                                                           (/ left unit) (/ top unit))))))))
 
 (define-backend-property backend.pixmap.output-can-be-finished
     ((function (gen-member :finish :force :buffer)))

@@ -100,7 +100,10 @@
   backend.pixels.halves-are-rounded-up ((:draw 2 1 1 20 20 :red (0 0) nil)))
 (define-backend-regression backend.pixels.pattern-cells-are-exact.pin-1
   backend.pixels.pattern-cells-are-exact
-  2 5 9 (:red :green :blue :black :mixed :red :green :blue :black :mixed :red :green))
+  2 1 5 9 (:red :green :blue :black :mixed))
+(define-backend-regression backend.pixels.pattern-cells-are-exact.half-the-size
+  backend.pixels.pattern-cells-are-exact
+  1 1/2 5 9 (:red :green :blue :black :mixed))
 (define-backend-regression backend.pixmap.output-can-be-finished.pin-1
   backend.pixmap.output-can-be-finished :finish)
 (define-backend-regression backend.pixmap.output-can-be-finished.pin-2

@@ -229,9 +229,7 @@ same now.
 | `shows-pixels-of-p`, which decides whether a clip hides a recorded shape | The same rule, which is that of CLX as well |
 
 The color of a pattern at a pixel had to follow, in `design-ink` of a transformed pattern. The
-center of a pixel between two cells belongs to the cell on its left or above it. CLX already moved
-a pattern at half a pixel up but looked its colors up by the other rule, so that the first column
-was lost and the others were one further left.
+center of a pixel between two cells belongs to the cell on its left or above it.
 
 What applications notice on these backends, only for an edge or a text exactly at half a pixel:
 
@@ -239,8 +237,7 @@ What applications notice on these backends, only for an edge or a text exactly a
   size is the same.
 - A rectangle of width .5 shows a pixel from 0 to .5 and none from .5 to 1. It was the reverse.
 - A text is one pixel further right or down.
-- A pattern at half a pixel is one pixel further right or down. On CLX it now shows its first column
-  and row there.
+- A pattern at half a pixel is one pixel further right or down.
 - A pattern scaled to half its size shows the first of each two columns and rows, not the second.
   This is so on every backend.
 
