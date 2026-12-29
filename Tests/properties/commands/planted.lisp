@@ -88,3 +88,7 @@
     (:suite :mcclim.properties.commands :function climi::quoted-token)
   (lambda (token &key open)
     (format nil "\"~A~:[\"~;~]" token open)))
+
+(define-planted-defect commands.choice-ends-at-a-blank
+    (:suite :mcclim.properties.commands :function climi::choice-may-continue-p)
+  (constantly nil))
