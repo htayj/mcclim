@@ -1037,15 +1037,22 @@ somewhere else gets a new outline there."
             do (note-extent-before parent))))
 
 (defun paint-what-moved-around (record stream)
-  "Paint the cells and borders outside of RECORD that its redisplay has moved."
+  "Paint the rectangle around all cells and borders outside of RECORD that its redisplay has
+moved. A column of cells would make a region of hundreds of parts."
   (when *extents-before-redisplay*
-    (maphash (lambda (moved extent)
-               (when (and (typep moved '(or cell-output-record bordered-output-record))
-                          (not (region-equal moved extent))
-                          (not (record-inside-p moved record)))
-                 (stream-add-dirty-region stream extent)
-                 (stream-add-dirty-region stream (copy-bounding-rectangle moved))))
-             *extents-before-redisplay*)))
+    (let ((places '()))
+      (flet ((note-place (rectangle)
+               (unless (null-bounding-rectangle-p rectangle)
+                 (push (multiple-value-list (bounding-rectangle* rectangle)) places))))
+        (maphash (lambda (moved extent)
+                   (when (and (typep moved '(or cell-output-record bordered-output-record))
+                              (not (region-equal moved extent))
+                              (not (record-inside-p moved record)))
+                     (note-place extent)
+                     (note-place moved)))
+                 *extents-before-redisplay*))
+      (when places
+        (stream-add-dirty-region stream (rectangle-around places))))))
 
 (defun record-inside-p (record around)
   (loop for parent = record then (output-record-parent parent)
