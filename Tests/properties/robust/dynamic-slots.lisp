@@ -38,23 +38,23 @@ For one of a process also the value that it finds there first.")
     (own 'dynamic-slots-own)
     (empty 'dynamic-slots-empty)))
 
-(clim-sys:define-dynamic-slot-reader dynamic-slots-quick-plain (dynamic-slots-base plain))
-(clim-sys:define-dynamic-slot-reader dynamic-slots-quick-shared (dynamic-slots-base shared))
-(clim-sys:define-dynamic-slot-reader dynamic-slots-quick-own (dynamic-slots-base own))
-(clim-sys:define-dynamic-slot-reader dynamic-slots-quick-empty (dynamic-slots-base empty))
-
-(defun dynamic-slots-quick-read (object slot)
+(defun dynamic-slots-quick-reader (slot)
   (ecase slot
-    (plain (dynamic-slots-quick-plain object))
-    (shared (dynamic-slots-quick-shared object))
-    (own (dynamic-slots-quick-own object))
-    (empty (dynamic-slots-quick-empty object))))
+    (plain 'dynamic-slots-quick-plain)
+    (shared 'dynamic-slots-quick-shared)
+    (own 'dynamic-slots-quick-own)
+    (empty 'dynamic-slots-quick-empty)))
+
+;;; Defined only once: what they remember has to stay right when the class is defined again.
+(dolist (slot '(plain shared own empty))
+  (eval `(clim-sys:define-dynamic-slot-reader ,(dynamic-slots-quick-reader slot)
+             (dynamic-slots-base ,slot))))
 
 (defun dynamic-slots-perform (object slot operation value)
   (handler-case
       (ecase operation
         (:read (funcall (dynamic-slots-reader slot) object))
-        (:quick-read (dynamic-slots-quick-read object slot))
+        (:quick-read (funcall (dynamic-slots-quick-reader slot) object))
         (:slot-value (slot-value object slot))
         (:with-slots (with-slots (plain shared own empty) object
                        (ecase slot (plain plain) (shared shared) (own own) (empty empty))))
