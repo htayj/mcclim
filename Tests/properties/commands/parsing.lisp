@@ -296,67 +296,28 @@ user to correct the line."
   (map (lambda (words) (format nil "~{~A~^ ~}" words))
        (list (gen-member "a" "ab" "b" "c") :min-length 1 :max-length 3)))
 
-(defun commands-begins-longer-p (choice choices)
-  "Can the words of CHOICE be the abbreviated first words of a longer one of the CHOICES?"
-  (flet ((words (name) (uiop:split-string name :separator " ")))
-    (some (lambda (other)
-            (and (< (length (words choice)) (length (words other)))
-                 (every #'alexandria:starts-with-subseq (words choice) (words other))))
-          choices)))
-
-(defun commands-word-begins-another-p (choices text)
-  "Is a word of TEXT a whole word of one of the CHOICES and only the beginning of that of another,
-if the words before it fit both?"
-  (flet ((words (name) (uiop:split-string name :separator " ")))
-    (loop for word in (words text)
-          for before = '() then (append before (list previous))
-          for previous = word
-          for candidates = (loop for choice in choices
-                                 for words = (words choice)
-                                 when (and (< (length before) (length words))
-                                           (every #'alexandria:starts-with-subseq before words))
-                                   collect (nth (length before) words))
-          thereis (and (member word candidates :test #'string=)
-                       (some (lambda (candidate)
-                               (and (string/= word candidate)
-                                    (alexandria:starts-with-subseq word candidate)))
-                             candidates)))))
-
-(defun commands-choice-results (choices text)
-  "What the line and the string give for a choice named by TEXT and the integer 3."
+(defun commands-choice-results (choices text &optional (count-p t))
+  "What the line and the string give for a choice named by TEXT, and the integer 3 if COUNT-P."
   (commands-with-package ()
     (let* ((table (make-command-table (commands-symbol "TABLE")))
            (type `(command :command-table ,table))
-           (line (format nil "Do Thing ~A 3" text)))
+           (line (format nil "Do Thing ~A~:[~; 3~]" text count-p)))
       (eval `(define-command (,(commands-command 0) :command-table ,(command-table-name table)
                                                     :name "Do Thing")
-                 ((item '(member ,@choices)) (count 'integer))
-               (list item count)))
+                 ((item '(member ,@choices)) ,@(when count-p '((count 'integer))))
+               (list item ,@(when count-p '(count)))))
       (values (commands-line-result type line)
               (handler-case (values (accept-from-string type line))
                 (parse-error () :rejected))))))
 
 (defproperty commands.parser.string-gives-what-the-line-gives
     ((choices (list (gen-commands-choice) :min-length 2 :max-length 4))
-     (text (gen-commands-choice)))
+     (text (gen-commands-choice)) (count-p (gen-boolean)))
     (:suite :mcclim.properties.commands :cost :heavy)
-  "A typed line finishes a choice that begins a longer one at the blank, so these are left out.
-It also takes a word that is a whole word of one choice for that word, never for the beginning
-of a word of another choice, so these texts are left out too."
-  (let ((choices (remove-if (lambda (choice) (commands-begins-longer-p choice choices))
-                            (remove-duplicates choices :test #'string=))))
-    (if (commands-word-begins-another-p choices text)
-        (classify :word-begins-another)
-        (multiple-value-bind (typed string) (commands-choice-results choices text)
-          (classify (if (eq typed :rejected) :rejected :accepted))
-          (holds (equal typed string))))))
-
-(defproperty commands.parser.word-that-begins-another
-    ((case (gen-member '(("a b" "ab a") "a a") '(("ab c" "a a") "a c"))))
-    (:suite :mcclim.properties.commands
-     :known-failure "a typed word that is a whole word of one choice is not read as the beginning of another")
-  (multiple-value-bind (typed string) (apply #'commands-choice-results case)
-    (holds (equal typed string))))
+  (let ((choices (remove-duplicates choices :test #'string=)))
+    (multiple-value-bind (typed string) (commands-choice-results choices text count-p)
+      (classify (if (eq typed :rejected) :rejected :accepted))
+      (holds (equal typed string)))))
 
 (defproperty commands.strings.longest-choice
     ((case (gen-integer-in 0 10)))
@@ -373,9 +334,180 @@ of a word of another choice, so these texts are left out too."
                   (("red wine" "red water") "red water" "red water")
                   (("red wine" "red water") "red w" :rejected)
                   (("red wine" "water") "red x" :rejected)))
-    (let ((string (nth-value 1 (commands-choice-results choices text))))
-      (holds (equal (if (consp string) (rest string) string)
+    (dolist (result (multiple-value-list (commands-choice-results choices text)))
+      (holds (equal (if (consp result) (rest result) result)
                     (if (stringp expected) (list expected 3) expected))))))
+
+;;; Text that no argument reads
+
+(defparameter *commands-last-arguments*
+  '((nil "") (integer "3" 3) (string "one" "one") ((member :small :large) "small" :small)
+    (boolean "yes" t) (expression "(a b)" (a b)) ((sequence integer) "1,2" (1 2)))
+  "A type, a text and what it gives.")
+
+(defun commands-type-and-correct (type line rest)
+  "Type LINE and REST and press Return. The cursor stands at REST then, so that the key which
+deletes the rest of the line deletes it. Press Return again."
+  (let ((result nil))
+    (with-raster-image (pane :width 16 :height 16)
+      (input-type-text pane (concatenate 'string line rest))
+      (climi::stream-append-gesture pane (input-command-event pane :kill-line))
+      (input-type-text pane "")
+      (let ((climi::*killring-uses-clipboard* nil))
+        (setf result (accept type :stream pane :prompt nil))))
+    result))
+
+(defproperty commands.parser.unread-rest-is-an-error
+    ((index (gen-integer-in 0 6)) (rest (gen-member "" " " "   " " x" " 4" " :style list")))
+    (:suite :mcclim.properties.commands :cost :heavy)
+  (destructuring-bind (argument-type text . values) (nth index *commands-last-arguments*)
+    (commands-with-package ()
+      (let* ((table (make-command-table (commands-symbol "TABLE")))
+             (type `(command :command-table ,table))
+             (line (format nil "Do Thing~@[ ~A~]" (and argument-type text)))
+             (command (cons (commands-command 0)
+                            (if (equal values '((a b)))
+                                (list (list (commands-symbol "A") (commands-symbol "B")))
+                                values)))
+             (blank (string-left-trim " " rest)))
+        (eval `(define-command (,(commands-command 0) :command-table ,(command-table-name table)
+                                                      :name "Do Thing")
+                   ,(when argument-type `((value ',argument-type)))
+                 ,@(when argument-type '(value))))
+        (let ((*package* *commands-package*)
+              (whole (concatenate 'string line rest)))
+          (holds (equal (commands-line-result type whole)
+                        (if (string= blank "") command :rejected)))
+          (holds (equal (handler-case (values (accept-from-string type whole))
+                          (parse-error (condition)
+                            (holds (search blank (princ-to-string condition)))
+                            :rejected))
+                        (if (string= blank "") command :rejected)))
+          (unless (string= blank "")
+            (holds (equal (commands-type-and-correct type line rest) command)
+                   "the corrected line")))))))
+
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (define-presentation-type commands-first-character ()))
+
+(define-presentation-method accept
+    ((type commands-first-character) stream (view textual-view) &key)
+  (read-gesture :stream stream))
+
+(defparameter *commands-single-values*
+  (append '((commands-first-character "a" #\a)) (rest *commands-last-arguments*)))
+
+(defproperty commands.accept.unread-rest-of-a-single-value
+    ((index (gen-integer-in 0 6)) (rest (gen-member "" " " " x")) (string (gen-boolean)))
+    (:suite :mcclim.properties.commands)
+  "STRING is the way a dialog reads a field. A string takes all of the text."
+  (destructuring-bind (type text value) (nth index *commands-single-values*)
+    (let ((whole (concatenate 'string text rest)))
+      (commands-with-package ()
+        (let* ((*package* *commands-package*)
+               (value (if (eq type 'expression) (read-from-string text) value))
+               (expected (cond ((eq type 'string) whole)
+                               ((string= rest " x") :rejected)
+                               (t value))))
+          (holds (equal (if string
+                            (handler-case (values (climi::accept-all-of-string type whole))
+                              (parse-error () :rejected))
+                            (commands-line-result type whole))
+                        expected)))))))
+
+(defparameter *commands-values-before-blanks*
+  '((integer "3") (float "1.5") (boolean "yes") (symbol "foo") (keyword "foo") (expression "(a b)")
+    ((member :small :large) "small") ((member :small :large) "sm")
+    ((member :small :large) "\"small\"")
+    ((completion ("red" "red wine")) "red") ((completion ("red" "red wine")) "red wine")
+    ((subset :small :large) "small,large") ((sequence integer) "1,2")
+    ((or integer (member :small :large)) "small"))
+  "Types that do not count blanks, and a text of each.")
+
+(defproperty commands.accept.blanks-at-the-end-are-fine
+    ((index (gen-integer-in 0 13)) (count (gen-integer-in 1 3)) (string (gen-boolean)))
+    (:suite :mcclim.properties.commands)
+  (destructuring-bind (type text) (nth index *commands-values-before-blanks*)
+    (commands-with-package ()
+      (let* ((*package* *commands-package*)
+             (expected (accept-from-string type text))
+             (whole (concatenate 'string text
+                                 (make-string count :initial-element #\Space))))
+        (holds (equal (if string
+                          (handler-case (values (climi::accept-all-of-string type whole))
+                            (parse-error () :rejected))
+                          (commands-line-result type whole))
+                      expected))))))
+
+;;; Lists
+
+(defparameter *commands-lists*
+  '(((sequence integer) "1" "2") ((sequence string) "a" "b")
+    ((sequence boolean) "yes" "no") ((sequence expression) "(a b)" "c")
+    ((subset :small :large) "small" "large")
+    ((sequence (completion ("red" "red wine"))) "red" "red wine")
+    ((sequence (completion ("red" "red wine"))) "red wine" "red")
+    ((sequence-enumerated integer (member :small)) "1" "small"))
+  "Types of lists, and the texts of two elements.")
+
+(defproperty commands.accept.blank-behind-a-separator
+    ((index (gen-integer-in 0 7)) (blank (gen-boolean)) (argument (gen-boolean))
+     (end (gen-boolean)))
+    (:suite :mcclim.properties.commands)
+  "ARGUMENT is a list as the argument of a command, where a blank is a delimiter too."
+  (destructuring-bind (type first second) (nth index *commands-lists*)
+    (commands-with-package ()
+      (let* ((*package* *commands-package*)
+             (text (format nil "~A,~:[~; ~]~A~:[~; ~]" first blank second
+                           (and end (not (equal type '(sequence string))))))
+             (value (values (accept-from-string type (format nil "~A,~A" first second)))))
+        (holds (= (length value) 2))
+        (if argument
+            (let* ((table (make-command-table (commands-symbol "TABLE")))
+                   (command-type `(command :command-table ,table))
+                   (line (format nil "Do Thing ~A" text)))
+              (eval `(define-command (,(commands-command 0)
+                                      :command-table ,(command-table-name table)
+                                      :name "Do Thing")
+                         ((items ',type))
+                       (list items)))
+              (holds (equal (commands-line-result command-type line)
+                            (list (commands-command 0) value)))
+              (holds (equal (values (accept-from-string command-type line))
+                            (list (commands-command 0) value))))
+            (progn
+              (holds (equal (commands-line-result type text) value))
+              (holds (equal (values (climi::accept-all-of-string type text)) value))))))))
+
+(defproperty commands.accept.declared-delimiter-ends-the-value
+    ((index (gen-integer-in 0 6)))
+    (:suite :mcclim.properties.commands)
+  (destructuring-bind (type text value) (nth index *commands-single-values*)
+    (commands-with-package ()
+      (let ((*package* *commands-package*))
+        (with-raster-image (pane :width 16 :height 16)
+          (input-type-text pane (concatenate 'string text ";x"))
+          (holds (equal (with-input-editing (pane)
+                          (list (accept type :stream pane :prompt nil
+                                             :delimiter-gestures '(#\;))
+                                (read-gesture :stream pane)
+                                (accept 'string :stream pane :prompt nil)))
+                        (list (if (eq type 'expression) (read-from-string text) value)
+                              #\; "x"))))))))
+
+(defproperty commands.accept.keys-behind-return-are-the-next-input
+    ((index (gen-integer-in 0 6)) (next (gen-integer-in 0 99)))
+    (:suite :mcclim.properties.commands)
+  (destructuring-bind (type text value) (nth index *commands-single-values*)
+    (commands-with-package ()
+      (let ((*package* *commands-package*))
+        (with-raster-image (pane :width 16 :height 16)
+          (input-type-text pane text)
+          (input-type-text pane (princ-to-string next))
+          (holds (equal (list (accept type :stream pane :prompt nil)
+                              (accept 'integer :stream pane :prompt nil))
+                        (list (if (eq type 'expression) (read-from-string text) value)
+                              next))))))))
 
 ;;; An argument that has its delimiter and nothing else gets its default
 

@@ -244,3 +244,9 @@
   ((:ptranslator (:ptype :ratio) (:ptype :ratio) 0 :select t t 0)
    (:ptranslator (:ptype :integer) (:ptype :integer) 1 :select t t 0))
   ((:integer 3) (:ratio 2)) (:ratio :integer))
+
+(define-regression presentations.round-trip.or.first-type-reads-one-word
+    presentations.round-trip.or
+  (:ptyped (:ptype-or (:ptype :keyword)
+                      (:ptype-choice :member-alist (:pentry :listed "one more" 2)))
+   2))

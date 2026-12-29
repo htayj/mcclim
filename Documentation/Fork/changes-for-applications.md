@@ -202,6 +202,23 @@ and raster images are for output.
     from a string, and `red 3` gave `red wine`.
   - Now: the longest choice counts, and each of its words may be abbreviated. `red 3` is an error, as
     when it is typed. Do: write all the words of the choice.
+- **Text that nothing reads is an error.** (G)
+  - Before: `Number 3 x` ran the command with 3, and the rest of the typed line was dropped without a
+    word. So `Last red wine` ran with `red` if that was a choice too.
+  - Now: the error names the rest, the line stays, and the cursor stands at the rest. This holds for
+    commands and for a single `accept` on a window; a field of a dialog turns red. Blanks at the end
+    are fine. A delimiter that the program declared still ends the value.
+  - One blank behind the comma of a list may be typed now, as it may stand in a string: `red, blue`.
+  - Do: accept what may follow with another argument, or give `accept` a delimiter.
+    `accept-from-string` still leaves the rest and returns its position.
+- **A typed blank does not finish a choice or a command name if a longer one begins with it.** (own)
+  With `red` and `red wine`, `red wine` can be typed now. The next prompt comes when the next
+  characters show that `red` was meant; Return, Tab and a click finish as before. Blanks behind `red`
+  at the end of the input no longer make it `red wine`, and a blank behind a blank completes nothing.
+  The words may be abbreviated: with the commands `Set` and `Setup Foo`, `set foo` is `Setup Foo`, typed
+  and in a string. A string that fits several choices is an error, also at the end of the input.
+  Do: give `:partial-completers '(#\Space)` to `complete-input` or `completing-from-suggestions` in
+  your own types if their choices have blanks. Without it a blank still ends the choice.
 - **`accept` on a string stream stops at the end of the line** and leaves the newline or the delimiter
   in the stream. (G) Do: read that character before you read on with other functions.
 - **Types of what is presented without a type.** (G) Lists and vectors have the type `expression`, not
