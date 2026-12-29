@@ -127,6 +127,11 @@ notes for applications are in `../../reports/missing-names.md`.
   between quotation marks as one, so `accept` returns what was presented. The specification has no
   way to write one there. On Genera `present` of a string writes a backslash before a quotation mark
   or a backslash, and `accept` keeps it, so the string changes.
+- **In a string, a choice that begins a longer one can stand before another argument.** With `red`
+  and `red wine`, `red 3` gives `red` and 3 here. On Genera it is an error, though `red` alone is
+  accepted. A text that fits several choices is an error; on Genera nothing came back when it was
+  the whole string. The returned position is the end of the text that was read. Measured with
+  `Tests/properties/commands/genera/14-choices-with-blanks.lisp`.
 
 ## As on Genera, unlike the specification and Franz
 

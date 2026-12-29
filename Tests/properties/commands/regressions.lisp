@@ -152,3 +152,15 @@
 (define-regression commands.strings.quoted-words-as-on-genera.choice
     commands.strings.quoted-words-as-on-genera
   1 (#\Space))
+
+(define-regression commands.parser.string-gives-what-the-line-gives.blank
+    commands.parser.string-gives-what-the-line-gives
+  ("a b" "b") "a b")
+
+(define-regression commands.parser.string-gives-what-the-line-gives.first-word-only
+    commands.parser.string-gives-what-the-line-gives
+  ("a b" "b") "a")
+
+(define-regression commands.strings.longest-choice.begins-a-longer-one
+    commands.strings.longest-choice
+  0)
