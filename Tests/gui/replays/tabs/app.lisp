@@ -32,7 +32,7 @@
   (:menu-bar nil)
   (:pointer-documentation nil)
   (:panes (editor (make-pane 'tabbed-editor :ncolumns 40 :nlines 4 :value *tabbed*))
-          (drei (make-pane 'drei:drei-gadget-pane :value *tabbed*))
+          (drei (make-pane 'drei:drei-gadget-pane :initial-contents *tabbed*))
           (canvas :application :height 120 :scroll-bars nil))
   (:layouts (default (vertically () editor (60 drei) canvas))))
 

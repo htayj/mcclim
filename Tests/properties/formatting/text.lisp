@@ -1179,13 +1179,19 @@ CHARACTER-STYLE."
                                       (setf (stream-end-of-line-action stream) :wrap*)
                                       (write-string text stream)))))
         (holds (equal broken (lines (lambda (stream)
-                                      (filling-output (stream :fill-width width)
+                                      (filling-output (stream :fill-width width
+                                                              :break-characters '(#\Space #\Tab))
                                         (write-string text stream))))))
-        (holds (equal (list text)
-                      (lines (lambda (stream)
-                               (filling-output (stream :fill-width width
-                                                       :break-characters '(#\-))
-                                 (write-string text stream))))))))))
+        (holds (equal (list text) (lines (lambda (stream)
+                                           (filling-output (stream :fill-width width)
+                                             (write-string text stream))))))))
+    (flet ((filled (&rest options)
+             (with-output-to-string (stream)
+               (apply #'climi::call-with-filled-output stream
+                      (lambda (stream) (write-string text stream)) :fill-width 8 options))))
+      (holds (string= text (filled)))
+      (holds (string= (format nil "~A~%~A" first second)
+                      (filled :break-characters '(#\Space #\Tab)))))))
 
 (defproperty formatting.character-width.a-tab-is-a-column
     ((family (gen-member :fix :serif :sans-serif)) (size (gen-member :small :normal 20)))
