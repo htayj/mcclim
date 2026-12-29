@@ -1504,6 +1504,17 @@ nothing changes and when a small group changes."
                (delete-output-record child contents)
                (climi::move-output-record child 5 3))))))))
 
+(defun check-outlines (record)
+  "Each highlighted record inside of RECORD has its outline where it is."
+  (climi::map-over-output-records
+   (lambda (inner)
+     (climi::when-let ((outline (climi::get-property inner :highlight)))
+       (holds (climi::same-place-p (multiple-value-list (bounding-rectangle* outline))
+                                   (multiple-value-list (bounding-rectangle* inner)))
+              "~S has its outline at ~S" inner (bounding-rectangle outline)))
+     (check-outlines inner))
+   record))
+
 (defproperty redisplay.groups.show-what-a-repaint-shows
     ((pieces (list (gen-piece) :min-length 1 :max-length 6))
      (edits (list (gen-piece-edit) :min-length 1 :max-length 5))
@@ -1564,6 +1575,7 @@ that a program moves, adds or deletes while the body around them does not run."
                    (finish-output stream)
                    (setf hand-id (and by-hand (oddp step) id))
                    (redisplay record stream)
+                   (check-outlines record)
                    (let ((shown (redisplay-image stream)))
                      (dispatch-repaint stream +everywhere+)
                      (holds (images-equal (redisplay-image stream) shown)
