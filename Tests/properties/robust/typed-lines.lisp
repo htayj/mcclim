@@ -33,8 +33,8 @@
         (talk (find-pane-named frame 'talk)))
     (case step
       (:own (execute-frame-command frame '(com-line-arrived :own)))
-      (:sent (sb-thread:join-thread
-              (sb-thread:make-thread
+      (:sent (join-own-process
+              (start-own-process
                (lambda () (execute-command-in-frame frame '(com-line-arrived :sent)))))))
     (when step
       (line-queue-next-step frame))
