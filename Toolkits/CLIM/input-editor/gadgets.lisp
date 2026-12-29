@@ -269,7 +269,7 @@ line draws can reach into the line above and the line below."
   (cond ((handle-input-editor-event sheet event)
          (update-gadget sheet))
         ((and *unused-key-sheet* (sheet-ancestor-p sheet *unused-key-sheet*))
-         (dispatch-event *unused-key-sheet* event))
+         (handle-event *unused-key-sheet* event))
         (t
          (call-next-method))))
 
