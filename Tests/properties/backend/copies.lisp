@@ -235,7 +235,7 @@
                    for moved = (progn
                                  (backend-draw-rectangles medium rectangles)
                                  (medium-finish-output medium)
-                                 (climi::with-mirror-locked (window)
+                                 (climi::with-mirror-locked (window :geometry)
                                    (climb:move-mirror-pixels
                                     port window from-x from-y
                                     (+ from-x width) (+ from-y height)
