@@ -193,8 +193,12 @@ caller has given a place or that frame is on another display."
           (letf (((stream-end-of-line-action av-stream) :allow)
                  ((stream-end-of-page-action av-stream) :allow))
             (unwind-protect
-                 (loop (when-let ((command (read-frame-command frame)))
-                         (execute-frame-command frame command)))
+                 ;; While a field is edited, the gesture leaves only the field.
+                 (handler-bind ((abort-gesture (lambda (condition)
+                                                 (unless (typep condition 'leave-query)
+                                                   (abort condition)))))
+                   (loop (when-let ((command (read-frame-command frame)))
+                           (execute-frame-command frame command))))
               (setf openp nil)))
         (cancel ()
           (abort))

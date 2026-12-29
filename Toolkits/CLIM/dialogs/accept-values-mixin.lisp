@@ -365,11 +365,14 @@ condition that refused the input, or NIL. The fields are shown in red anyway.")
 ;;; inactive. When the previously selected query is executed, then its value is
 ;;; accepted and we close the dialog.
 
+(define-condition leave-query (abort-gesture) ()
+  (:documentation "Ends what edits a query. It is not a request to leave the dialog."))
+
 ;;; Escape the query to deactivate its dialog - close a stream, close drop-down
 ;;; and revert the query to the state from before it was invoked.
 (defun av-cancel-query (query)
   (declare (ignore query))
-  (signal 'abort-gesture :event :abort))
+  (signal 'leave-query :event :abort))
 
 ;;; Accept the query to deactivate its dialog - close a stream, close drop-down
 ;;; and update the query with new values.

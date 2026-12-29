@@ -210,7 +210,7 @@ A position is rounded to a pixel with `climi::round-coordinate`, half up, an int
 backends use. A filled shape with an edge on the center of a pixel follows it on all four sides:
 from 0.5 to 8.5 are pixels 1 to 8. This is as on Genera (CLIM 72.0) and unlike
 `Documentation/Specification/graphics.tex`, lines 203 to 212, which would give pixels 0 to 7. CLX
-does it; the renderer fills and clips half down, which is a known failure of the suite in section 7.
+and the renderer do it, also for clipping regions, cleared areas and the origin of a text.
 
 An output-recording stream answers `sheet-medium` with a medium of the core
 (`basic-medium`, or `output-copying-context-medium` on the document backends) while

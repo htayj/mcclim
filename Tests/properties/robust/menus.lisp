@@ -186,11 +186,24 @@
          (own (remove last-level choices :key #'third :test-not #'eql))
          (here (find (menu-model-hovered model) choices
                      :key (lambda (choice) (menu-label (first choice))) :test #'equal))
-         (position (position here own)))
-    (if (eq key :return)
-        (when here
-          (apply #'choose-in-menu-model model here))
-        (when own
+         (position (position here own))
+         (chain (menu-model-hierarchical model)))
+    (cond
+      ((or (eq key :return)
+           (and chain (eq key :right) position (eq :branch (second here))))
+       (when here
+         (apply #'choose-in-menu-model model here)
+         (when (and chain (eq :branch (second here)))
+           (let ((first (find (first here) (menu-model-choices model)
+                              :key (lambda (choice) (rest (first choice))) :test #'equal)))
+             (when first
+               (setf (menu-model-hovered model) (menu-label (first first))))))))
+      ((and chain (eq key :left) (plusp last-level))
+       (setf (menu-model-hovered model) (menu-label (alexandria:lastcar (menu-model-open model)))
+             (menu-model-open model) (butlast (menu-model-open model)))
+       (when (eql last-level (third (menu-model-pointed model)))
+         (setf (menu-model-pointed model) nil)))
+      (own
           (setf (menu-model-hovered model)
                 (menu-label
                  (first (cond ((eq key :home) (first own))
@@ -561,6 +574,91 @@ chooses the highlighted item, also with the pointer resting on another one."
                                     (run-frame-top-level frame)))))
        (layout-disown frame)
        (holds (null (sheets-port-live-windows port)))))))
+
+(defproperty robust.null.side-keys-go-between-columns-first
+    ((count (gen-integer-in 1 12)) (columns (gen-integer-in 1 4)) (start (gen-integer-in 0 11)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  "Right goes to the next column, and opens the menu of the item only in the last one. Left closes
+that menu and goes back to its item."
+  (robust-call-with-port
+   '(:robust-null)
+   (lambda (port)
+     (let* ((frame (make-application-frame 'menu-model-frame
+                                           :frame-manager (find-frame-manager :port port)))
+            (start (mod start count))
+            (last nil)
+            (*menu-model-body*
+              (lambda (pane)
+                (labels ((send (key)
+                           (setf (robust-port-calls port) 0)
+                           (robust-send-key port (sheet-mirror (frame-top-level-sheet frame)) key))
+                         (then (function)
+                           (push (list :paced function) (sheets-port-script port)))
+                         (shows (label menus)
+                           (holds (equal label (shown-highlight frame)))
+                           (holds (= menus (length (open-menu-windows port)))))
+                         (go-right (row)
+                           (shows (menu-choice-label (first row)) 1)
+                           (send :right)
+                           (cond ((rest row)
+                                  (then (lambda () (go-right (rest row)))))
+                                 (t
+                                  (setf last (first row))
+                                  (then #'go-back))))
+                         (go-back ()
+                           (shows "below" 2)
+                           (send :left)
+                           (then (lambda ()
+                                   (shows (menu-choice-label last) 1)
+                                   (send :return)
+                                   (then (lambda ()
+                                           (shows "below" 2)
+                                           (send :return))))))
+                         (start ()
+                           (let* ((pane (menu-window-pane (first (open-menu-windows port))))
+                                  (places (menu-choice-places pane count '()))
+                                  (here (assoc start places)))
+                             (climi::set-highlighted-presentation
+                              pane (fault-find-presentation
+                                    pane (lambda (record)
+                                           (equal (menu-choice-label start)
+                                                  (first (presentation-object record))))))
+                             (go-right
+                              (mapcar #'first
+                                      (sort (remove-if-not (lambda (place)
+                                                             (and (= (third place) (third here))
+                                                                  (<= (second here)
+                                                                      (second place))))
+                                                           places)
+                                            #'< :key #'second))))))
+                  (setf (sheets-port-script port) (list (list :paced #'start)))
+                  (holds (eql (hierarchical-menu-choose
+                               (loop for index below count
+                                     collect (list (menu-choice-label index)
+                                                   :items (list (list "below" :value index))))
+                               :associated-window pane :n-columns columns)
+                              last))))))
+       (holds (not (eq :exhausted (catch 'sheets-script-exhausted
+                                    (run-frame-top-level frame)))))
+       (layout-disown frame)
+       (holds (null (sheets-port-live-windows port)))))))
+
+(define-regression robust.null.side-keys-go-between-columns-first.columns
+  robust.null.side-keys-go-between-columns-first 6 3 0)
+
+(define-regression robust.null.side-keys-go-between-columns-first.one-column
+  robust.null.side-keys-go-between-columns-first 3 1 1)
+
+(define-regression robust.null.menus-follow-the-model.right-and-left
+  robust.null.menus-follow-the-model
+  ((:branch (:off (:branch (:leaf :leaf)) :leaf))) t :command 400 400
+  ((:key :down) (:key :right) (:key :right) (:key :left) (:key :down) (:key :left) (:key :right)
+   (:key :end) (:key :return)))
+
+(define-regression robust.null.menus-follow-the-model.left-after-a-click
+  robust.null.menus-follow-the-model
+  (:leaf (:branch (:leaf))) t :command 400 400
+  ((:click 0 1) (:key :left) (:press) (:key :right) (:key :return)))
 
 (define-regression robust.null.menu-keys-go-by-place.long
   robust.null.menu-keys-go-by-place 120 1 nil (119) 500 500 (:up :home :a :q :end))
@@ -1397,6 +1495,17 @@ chosen. After the wheel the item under the pointer is highlighted."
     (:suite :mcclim.properties.robust :function climi::pointer-place)
   (lambda (event)
     (list event)))
+
+(define-planted-defect robust.side-keys-stay-in-their-menu
+    (:suite :mcclim.properties.robust :function climi::key-along-chain)
+  (lambda (menu gesture)
+    (declare (ignore menu gesture))
+    nil))
+
+(define-planted-defect robust.side-keys-pass-over-the-columns
+    (:suite :mcclim.properties.robust :function climi::choice-beside)
+  (lambda (choice choices direction)
+    (values (call-original choice choices direction) t)))
 
 (define-planted-defect robust.keys-do-not-scroll-a-menu
     (:suite :mcclim.properties.robust :function climi::scroll-extent*)

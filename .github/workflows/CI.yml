@@ -225,13 +225,23 @@ jobs:
       run: nix develop -c sbcl --version
     - name: Check the verdicts of the comparison
       run: nix develop -c scripts/test-compare-speed
-    - name: Compare the speed with that of the merge base
+    - name: Choose the merge base to compare with
+      id: base
       env:
         PUSHED_OVER: ${{ github.ref == 'refs/heads/master' && github.event.before || '' }}
       run: |
         base=${PUSHED_OVER:-$(git merge-base origin/master HEAD)}
         [ "$base" != "$(git rev-parse HEAD)" ] || base=HEAD^
-        nix develop -c scripts/compare-speed --results speed-results --summary "$GITHUB_STEP_SUMMARY" "$base"
+        echo "commit=$base" >> "$GITHUB_OUTPUT"
+    - name: Compare the speed on CLX
+      run: >
+        nix develop -c scripts/compare-speed
+        --results speed-results/clx --summary "$GITHUB_STEP_SUMMARY" "${{ steps.base.outputs.commit }}"
+    - name: Compare the counts on SDL2
+      if: ${{ !cancelled() && steps.base.outcome == 'success' }}
+      run: >
+        nix develop -c scripts/compare-speed --backend sdl2 --counts
+        --results speed-results/sdl2 --summary "$GITHUB_STEP_SUMMARY" "${{ steps.base.outputs.commit }}"
     - name: Keep the numbers of each round
       if: always()
       uses: actions/upload-artifact@v4
