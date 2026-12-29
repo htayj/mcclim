@@ -339,13 +339,23 @@ sheet is not grafted: then only a scheduled event can still arrive."
   (queue-process-next-event queue :timeout 0)
   (first (queue-head queue)))
 
+(defun queue-cell-after (queue cell)
+  "The cell of QUEUE to go on with after CELL. If CELL was read meanwhile, so were all before it, and
+what is left begins at the head."
+  (if (or (rest cell) (eq cell (queue-tail queue)))
+      (rest cell)
+      (queue-head queue)))
+
 (defmethod queue-peek-if (predicate (queue simple-queue))
   (do-port-force-output queue)
   (check-schedule queue)
   ;; Slurp as many elements as available.
   (loop while (queue-process-next-event queue :timeout 0))
-  ;; PREDICATE can read the queue, which cuts the cell that it is called for off from the others.
-  (find-if predicate (copy-list (queue-head queue))))
+  (loop for cell = (queue-head queue) then (queue-cell-after queue cell)
+        while cell
+        do (let ((event (first cell)))
+             (when (funcall predicate event)
+               (return event)))))
 
 (defmethod queue-peek-discarding (predicate (queue simple-queue))
   (do-port-force-output queue)

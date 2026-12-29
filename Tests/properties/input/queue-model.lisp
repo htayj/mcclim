@@ -265,7 +265,7 @@ generation of the garbage collector would keep all of them. QUEUE-DRAIN returns 
 (defproperty input.queue.a-predicate-may-read-the-queue
     ((kind (gen-input-queue-kind)) (count (gen-integer-in 1 6)))
     (:suite :mcclim.properties.input)
-  "QUEUE-PEEK-IF goes through the events that were there when it was called."
+  "QUEUE-PEEK-IF goes on after an event that the predicate has read."
   (let* ((queue (input-make-queue kind))
          (events (loop repeat count
                        collect (input-make-event :key (aref (input-make-sheets) 0) 0 0))))
@@ -279,6 +279,38 @@ generation of the garbage collector would keep all of them. QUEUE-DRAIN returns 
 
 (define-regression input.queue.a-predicate-may-read-the-queue.simple
   input.queue.a-predicate-may-read-the-queue :simple 3)
+
+(defproperty input.queue.a-predicate-is-not-asked-about-read-events
+    ((waiting (gen-integer-in 0 12))
+     (reads (list (gen-integer-in 0 4) :max-length 12)))
+    (:suite :mcclim.properties.input)
+  "If the predicate of QUEUE-PEEK-IF reads events, the simple queue asks it next about the first
+event that is left after the one that it was asked about."
+  (let* ((queue (input-make-queue :simple))
+         (sheet (aref (input-make-sheets) 0))
+         (events (loop repeat waiting collect (input-make-event :key sheet 0 0)))
+         (left (copy-list events))
+         (last-asked nil)
+         (counts reads))
+    (dolist (event events)
+      (climi::queue-append queue event))
+    (holds (null (climi::queue-peek-if
+                  (lambda (event)
+                    (let ((place (position last-asked left)))
+                      (holds (eq event (nth (if place (1+ place) 0) left))))
+                    (loop repeat (or (pop counts) 0)
+                          do (holds (eq (pop left) (climi::queue-read-no-hang queue))))
+                    (setf last-asked event)
+                    nil)
+                  queue)))
+    (holds (equal left (input-queue-events queue)))
+    (holds (null (rest (member last-asked left))))))
+
+(define-regression input.queue.a-predicate-is-not-asked-about-read-events.several
+  input.queue.a-predicate-is-not-asked-about-read-events 5 (0 3 0))
+
+(define-regression input.queue.a-predicate-is-not-asked-about-read-events.all
+  input.queue.a-predicate-is-not-asked-about-read-events 3 (4))
 
 (defun input-plain-motion-p (event)
   (and (typep event 'pointer-motion-event)
