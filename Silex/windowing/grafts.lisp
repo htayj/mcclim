@@ -31,7 +31,8 @@
   "The screen of GRAFT has the REGION now. The windows stay where they are, so this does not go
 through (SETF SHEET-REGION), which would send their geometry to the port."
   (unless (region-equal region (sheet-region graft))
-    (setf (slot-value graft 'region) region)))
+    (setf (slot-value graft 'region) region)
+    (note-sheet-region-changed graft :port-did-it t)))
 
 (defmethod sheet-grafted-p ((sheet basic-sheet))
   (when-let ((parent (sheet-parent sheet)))

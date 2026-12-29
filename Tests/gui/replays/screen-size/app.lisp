@@ -20,6 +20,12 @@
   (gui-log:note "~A: ~:[failed~;passed~] ~{~S~^ ~}" name success values)
   (unless success (push name *failures*)))
 
+(defvar *noticed* '())
+
+(defmethod note-sheet-region-changed :after ((graft climi::graft) &key &allow-other-keys)
+  (gui-log:note "Noticed in ~A" (sb-thread:thread-name sb-thread:*current-thread*))
+  (push (list (graft-width graft) (graft-height graft)) *noticed*))
+
 (defun wait-for (function)
   (loop repeat 100 thereis (funcall function) do (sleep 1/20)))
 
@@ -65,6 +71,45 @@
     (sleep 1)
     (assert (equal place (window-place frame)))))
 
+(defun windows (frame)
+  (copy-list (sheet-children (graft (frame-top-level-sheet frame)))))
+
+(defun ask-near-corner (kind frame)
+  (let ((*application-frame* frame)
+        (pane (frame-standard-output frame)))
+    (ecase kind
+      (:menu (menu-choose '("One" "Two") :associated-window pane :x-position 1100 :y-position 700))
+      (:dialog (accepting-values (pane :own-window t :x-position 1000 :y-position 700)
+                 (accept 'integer :stream pane :default 1))))))
+
+(defun call-with-question (kind frame function)
+  "Call FUNCTION while a menu or a dialog is open near the corner of the large screen."
+  (let* ((before (windows frame))
+         (result :open)
+         (process (sb-thread:make-thread
+                   (lambda ()
+                     (setf result (catch 'done
+                                    (handler-case (progn (ask-near-corner kind frame) :answered)
+                                      (error (condition) (princ-to-string condition)))))))))
+    (assert (wait-for (lambda () (set-difference (windows frame) before))))
+    (sleep 1/2)
+    (let ((window (first (set-difference (windows frame) before))))
+      (gui-log:note "~A at ~S" kind (multiple-value-list (bounding-rectangle* (sheet-native-region window))))
+      (funcall function)
+      (sleep 1/2)
+      (gui-log:note "~A at ~S on the smaller screen" kind
+                    (multiple-value-list (bounding-rectangle* (sheet-native-region window))))
+      (gui-log:note "~A at ~S from its parent" kind
+                    (multiple-value-list
+                     (transform-position (sheet-transformation window) 0 0))))
+    (check (format nil "~A, still open" kind) (eq result :open) result)
+    (sb-thread:interrupt-thread process (lambda () (throw 'done :closed)))
+    (sb-thread:join-thread process :timeout 10 :default nil)
+    (check (format nil "~A, closed" kind)
+           (and (eq result :closed)
+                (wait-for (lambda () (null (set-difference (windows frame) before)))))
+           result)))
+
 (define-large-window-command (com-close) ()
   (frame-exit *application-frame*))
 
@@ -80,6 +125,13 @@
         (sleep 1)
         (check (format nil "~A, the open window stays" name) (equal place (window-place frame))
                (window-place frame)))
-      (check-screen name frame width height density))))
+      (check-screen name frame width height density)))
+  (check "Noticed" (equal '((1280 900) (800 600)) *noticed*) *noticed*)
+  (dolist (kind '(:menu :dialog))
+    (call-with-question kind frame (lambda ()
+                                     (xrandr "--output" "screen" "--mode" "small")
+                                     (sleep 1)))
+    (xrandr "--output" "screen" "--mode" "1280x900")
+    (sleep 1)))
 (gui-log:note "FAILED ~S" *failures*)
 (gui-log:leave :code (if *failures* 1 0))
