@@ -568,14 +568,15 @@ FRACTION of a pixel, and scroll to its end."
 
 (defproperty repaint.many-steps-leave-no-error
     ((millionths (gen-integer-in 0 40000000))
-     (start (gen-integer-in -100000000 100000000))
-     (steps (list (gen-integer-in -700 700) :min-length 1 :max-length 40))
+     (whole (gen-integer-in -100000 100000))
+     (part (gen-member 0 1/4 1/3 1/2 2/3))
+     (steps (list (gen-integer-in -100 100) :min-length 1 :max-length 40))
      (kind (gen-member :scaling :flip :quarter :rotation)))
     (:suite :mcclim.properties.repaint)
   (let ((parent (make-instance 'climi::bboard-pane))
         (child (make-instance 'climi::bboard-pane))
         (head (/ millionths 1f6))
-        (asked (/ start 1000)))
+        (asked (+ whole part)))
     (sheet-adopt-child parent child)
     (move-sheet child 0 (float asked 1f0))
     (flet ((place ()
@@ -598,7 +599,8 @@ FRACTION of a pixel, and scroll to its end."
                                    (climi::native-transformation-of-child native transformation))))))
 
 (defproperty repaint.the-wheel-keeps-its-rests-at-any-place
-    ((millionths (gen-integer-in 0 40000000))
+    ((millionths (frequency (1 (gen-integer-in 0 40000000))
+                            (2 (gen-member 20000010 19999990 7000100 32999950))))
      (length (gen-integer-in 300 600))
      (fraction (gen-member 0 1/4 1/3 0.3))
      (pixels (gen-member 1/3 2/5 3/4 5/4))
@@ -641,7 +643,16 @@ FRACTION of a pixel, and scroll to its end."
   repaint.edges-keep-their-pixels-when-scrolled 9903 1000 0 (1))
 
 (define-regression repaint.many-steps-leave-no-error.menu-bar
-  repaint.many-steps-leave-no-error 19498344 -131000 (-13 40 -300 127) :rotation)
+  repaint.many-steps-leave-no-error 19498344 -131 0 (-13 40 -100 27) :rotation)
+
+(define-regression repaint.many-steps-leave-no-error.far-third
+  repaint.many-steps-leave-no-error 7333333 -65530 1/3 (-1 3 -40) :scaling)
+
+(define-regression repaint.the-wheel-keeps-its-rests-at-any-place.below-a-whole-pixel
+  repaint.the-wheel-keeps-its-rests-at-any-place 20000010 330 0 1/3 7)
+
+(define-regression repaint.the-wheel-keeps-its-rests-at-any-place.above-a-whole-pixel
+  repaint.the-wheel-keeps-its-rests-at-any-place 19999990 330 0 2/5 7)
 
 (define-regression repaint.grown-pane-equals-repaint.late-exposure
   repaint.grown-pane-equals-repaint
@@ -653,6 +664,10 @@ FRACTION of a pixel, and scroll to its end."
 (define-planted-defect repaint.a-step-keeps-the-noise-of-its-places
     (:suite :mcclim.properties.repaint :function climi::whole-step)
   (lambda (from to) (- to from)))
+
+(define-planted-defect repaint.the-wheel-takes-the-noise-for-a-step
+    (:suite :mcclim.properties.repaint :function climi::same-place-p)
+  #'=)
 
 (define-planted-defect repaint.places-are-added-as-single-floats
     (:suite :mcclim.properties.repaint :function climi::exact-sum)

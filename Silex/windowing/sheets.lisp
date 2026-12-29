@@ -299,6 +299,10 @@ the part of a pixel at which it stands, and is never further than that error fro
         whole
         step)))
 
+(defun same-place-p (from to)
+  "True if a sheet does not move on its way from the coordinate FROM to TO."
+  (zerop (whole-step from to)))
+
 (defun translate-exactly (transformation dx dy)
   "TRANSFORMATION followed by the translation by DX and DY."
   (if (typep transformation '(or standard-translation standard-identity-transformation))
