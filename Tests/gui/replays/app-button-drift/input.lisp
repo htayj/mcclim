@@ -39,7 +39,7 @@
     (press first 1)
     (let* ((refused (places))
            (line (- (fourth refused) (fourth first)))
-           (lower (append (subseq first 0 2) (lower (subseq first 2) line))))
+           (lower (lower first line)))
       (snap "refused")
       (unless (< 10 line 40)
         (error "The refusal lowers the buttons by ~S" line))

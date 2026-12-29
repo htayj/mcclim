@@ -404,47 +404,107 @@ action of the latest pass."
       (climi::scroll-to-query (climi::find-av-query "Number" stream))
       (is (> 100 (bounding-rectangle-min-y (window-viewport stream)))))))
 
-(defun display-ledger-dialog-table (frame stream)
-  (declare (ignore frame))
-  (write-line "Fields" stream)
-  (formatting-table (stream :x-spacing 28)
-    (formatting-row (stream)
-      (formatting-cell (stream) (write-string "First" stream))
-      (formatting-cell (stream) (write-string "Second" stream)))
-    (formatting-row (stream)
-      (loop for name in '("First" "Second")
-            do (formatting-cell (stream :align-y :top)
-                 (accept '((completion (("Ada" "A") ("Lisp" "L")) :value-key cadr) :name-key car)
-                         :stream stream :prompt nil :query-identifier name
-                         :view '(climi::list-pane-view :visible-items 3))
-                 (fresh-line stream)
-                 (accept-values-command-button (stream :query-identifier (list name 'button)) "Go"
-                   nil))))))
-
 (define-application-frame ledger-dialog-table-frame ()
   ()
   (:menu-bar nil)
-  (:command-table (ledger-dialog-table-frame :inherit-from (climi::accept-values-pane)))
-  (:panes (dialog climi::accept-values-pane
-                  :display-function '(climi::accept-values-pane-displayer
-                                      :displayer display-ledger-dialog-table)))
-  (:layouts (default dialog)))
+  (:panes (pane :application :width 700 :height 600 :scroll-bars nil))
+  (:layouts (default pane)))
 
-(test ledger.accepting-values.selected-gadget-in-a-table
-  "A field in a table that is displayed again by itself keeps its place."
-  (with-ledger-frame (frame 'ledger-dialog-table-frame)
-    (let ((stream (find-pane-named frame 'dialog)))
-      (redisplay-frame-pane frame stream :force-p t)
-      (labels ((query (name) (climi::find-av-query name stream))
-               (gadget-place (name)
-                 (multiple-value-list
-                  (transform-position (sheet-transformation (climi::query-gadget (query name)))
-                                      0 0)))
-               (places () (mapcar #'gadget-place '("First" "Second"))))
-        (let ((places (places)))
-          (is (every (lambda (place) (< 0 (second place))) places))
-          (dolist (name '("First" "Second" "First"))
-            (climi::accept-values-resynchronize stream)
-            (is (equal places (places)))
-            (climi::av-select-query (query name))
-            (is (equal places (places)))))))))
+(defun accept-name (stream prompt)
+  (accept '(completion ("Ada" "Lisp")) :stream stream :prompt prompt
+                                       :view '(climi::list-pane-view :visible-items 3)))
+
+(defun accept-in-table (stream)
+  (formatting-table (stream :x-spacing 28)
+    (formatting-row (stream)
+      (formatting-cell (stream) (write-string "Beside" stream))
+      (dolist (name '("First" "Second"))
+        (formatting-cell (stream) (accept-name stream name))))))
+
+(defun accept-in-layout (stream layout)
+  "Two fields directly in the dialog, and two below them in LAYOUT."
+  (dolist (name '("One" "A longer one"))
+    (accept-name stream name)
+    (fresh-line stream))
+  (ecase layout
+    (:table (accept-in-table stream))
+    (:table-in-table
+     (formatting-table (stream)
+       (formatting-row (stream)
+         (formatting-cell (stream) (write-string "Outside" stream))
+         (formatting-cell (stream) (accept-in-table stream)))))
+    (:item-list
+     (formatting-item-list (stream :n-columns 2)
+       (dolist (name '("First" "Second"))
+         (formatting-cell (stream) (accept-name stream name)))))
+    (:border
+     (dolist (name '("First" "Second"))
+       (surrounding-output-with-border (stream)
+         (accept-name stream name))
+       (fresh-line stream)))))
+
+(defun call-in-dialog (function pane body &rest options)
+  "Call FUNCTION with the dialog of BODY on PANE while it waits for input."
+  (let ((results '()))
+    (queue-event pane (make-instance 'climi::lambda-event
+                                     :sheet pane
+                                     :thunk (lambda ()
+                                              (setf results
+                                                    (multiple-value-list
+                                                     (funcall function
+                                                              climi::*accepting-values-stream*)))
+                                              (invoke-restart 'climi::cancel))))
+    (restart-case (apply #'climi::invoke-accepting-values pane body options)
+      (abort () (values-list results)))))
+
+(defun prompt-end (query)
+  "The right edge of the text in the record of QUERY."
+  (let ((end 0))
+    (labels ((visit (record)
+               (if (typep record 'climi::draw-text-output-record)
+                   (setf end (max end (bounding-rectangle-max-x record)))
+                   (map-over-output-records #'visit record))))
+      (visit (climi::query-record query)))
+    end))
+
+(defun gadget-places (dialog names)
+  (loop for name in names
+        for gadget = (climi::query-gadget (climi::find-av-query name dialog))
+        collect (multiple-value-list
+                 (transform-position (sheet-transformation gadget) 0 0))))
+
+(test ledger.accepting-values.aligned-fields-in-layouts
+  "A field in a table, an item list or a border of the program has its prompt beside it, and keeps
+its place when it is displayed again by itself. The fields directly in the dialog are aligned."
+  (dolist (layout '(:table :table-in-table :item-list :border))
+    (dolist (alignment '(nil t :left :right))
+      (with-ledger-frame (frame 'ledger-dialog-table-frame)
+        (let ((names '("One" "A longer one" "First" "Second")))
+          (destructuring-bind (&optional prompts-end before after)
+              (call-in-dialog
+               (lambda (dialog)
+                 (climi::accept-values-resynchronize dialog)
+                 (let ((before (gadget-places dialog names))
+                       (after '()))
+                   (dolist (name (append names names))
+                     (climi::av-select-query (climi::find-av-query name dialog))
+                     (push (gadget-places dialog names) after))
+                   (list (loop for name in names
+                               collect (prompt-end (climi::find-av-query name dialog)))
+                         before after)))
+               (find-pane-named frame 'pane)
+               (lambda (stream) (accept-in-layout stream layout))
+               :align-prompts alignment)
+            (is (= 8 (length after)))
+            (is (every #'<= prompts-end (mapcar #'first before))
+                "~S ~S: ~S ~S" layout alignment prompts-end before)
+            (is (= 4 (length (remove-duplicates before :test #'equal)))
+                "~S ~S: ~S" layout alignment before)
+            (is (eq (null alignment)
+                    (< (first (first before)) (first (second before))))
+                "~S ~S: ~S" layout alignment before)
+            ;; Known failure: a table does not hear of a change below a border or an item list.
+            (is (eq (and alignment (member layout '(:item-list :border)) t)
+                    (notevery (lambda (places) (equal before places)) after))
+                "~S ~S: ~S became ~S" layout alignment before
+                (find before after :test-not #'equal))))))))

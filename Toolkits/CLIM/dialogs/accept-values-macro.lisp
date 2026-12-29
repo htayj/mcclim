@@ -494,16 +494,35 @@ before it runs would only be disabled."
 
 ;;; Support for ALIGN-PROMPTS.
 
-(defmethod stream-accept :around ((stream accept-values) ptype &rest args)
-  (declare (ignore ptype args))
+(defvar *in-row-of-program* nil
+  "Whether the output of the dialog goes to a row that is not one of its aligned prompts.")
+
+(defmethod invoke-with-output-to-output-record :around
+    ((stream accept-values) continuation record-type &rest initargs)
+  (declare (ignore continuation initargs))
+  (let ((*in-row-of-program*
+          (cond ((null record-type) *in-row-of-program*)
+                ((subtypep record-type '(or row-output-record column-output-record)) t)
+                ((subtypep record-type 'table-output-record) nil)
+                (t *in-row-of-program*))))
+    (call-next-method)))
+
+;;; A table lays out the rows below it, but not those inside of a cell. The table around the
+;;; aligned prompts does not reach a field in a row of the program, so that gets its own table.
+(defmethod stream-accept :around
+    ((stream accept-values) ptype &key (prompt t) &allow-other-keys)
+  (declare (ignore ptype))
   (let (result)
-    (flet ((maybe-table ()
-             (if (align-prompts stream)
-                 (formatting-row (stream)
-                   (setf result (multiple-value-list (call-next-method))))
-                 (setf result (multiple-value-list (call-next-method))))))
-      (maybe-table)
-      (apply #'values result))))
+    (flet ((run ()
+             (setf result (multiple-value-list (call-next-method)))))
+      (cond ((not (align-prompts stream))
+             (run))
+            (*in-row-of-program*
+             (formatting-table (stream :x-spacing (if prompt #\Space 0))
+               (formatting-row (stream) (run))))
+            (t
+             (formatting-row (stream) (run)))))
+    (values-list result)))
 
 (defmethod prompt-for-accept :around ((stream accept-values) ptype view &rest args)
   (declare (ignore ptype view args))
