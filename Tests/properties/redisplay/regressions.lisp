@@ -564,3 +564,15 @@
 (define-regression redisplay.layout.equals-a-plain-layout.painted-in-other-pieces
     redisplay.layout.equals-a-plain-layout
   ((:word :shade)) ((:drop-cell 0)) :rows :slanted :cells (:right :top))
+
+(define-regression redisplay.text.a-tab-follows-the-text-before-it.text
+  redisplay.text.a-tab-follows-the-text-before-it ("a" "abcd" "abcd" "a") :text)
+
+(define-regression redisplay.text.a-tab-follows-the-text-before-it.nested
+  redisplay.text.a-tab-follows-the-text-before-it ("a" "abcd" "abcd" "a") :nested)
+
+(define-regression redisplay.text.a-tab-follows-the-text-before-it.presentation
+  redisplay.text.a-tab-follows-the-text-before-it ("a" "abcd" "abcd" "a") :presentation)
+
+(define-regression redisplay.text.a-tab-follows-the-text-before-it.table
+  redisplay.text.a-tab-follows-the-text-before-it ("a" "abcd" "abcd" "a") :table)

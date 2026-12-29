@@ -129,7 +129,7 @@
                                               (make-pattern #2A((0 1 0 1))
                                                             (list +red+ +green+)))
                             13 2)))
-    (is (equal '("...." ".y.." "...." "....")
+    (is (equal '("...." ".r.." "...." "....")
                (drawn-cells (scaled 1/2 1/2) 4 4 :x -1 :y -1)))))
 
 (test design-ink.transformed-pattern.turned
@@ -145,9 +145,9 @@
     (is (equal '("..by" "..rg" "...." "....") (moved (make-scaling-transformation 1 -1))))))
 
 (test design-ink.transformed-pattern.moved
-  "After a move by half a pixel the pattern begins at the earlier pixel."
-  (loop for (dx dy column row) in '((1 2 1 2) (-1 0 -1 0) (1/2 0 0 0) (0.5 1.5 0 1)
-                                    (-1/2 -0.5 -1 -1) (1.25 0.75 1 1))
+  "After a move by half a pixel the pattern begins at the later pixel, like a rectangle."
+  (loop for (dx dy column row) in '((1 2 1 2) (-1 0 -1 0) (1/2 0 1 0) (0.5 1.5 1 2)
+                                    (-1/2 -0.5 0 0) (1.25 0.75 1 1))
         for moved = (transform-region (make-translation-transformation dx dy) (four-cells))
         do (is (equal '("...." ".rg." ".by." "....")
                       (drawn-cells moved 4 4 :x (1- column) :y (1- row))))))
