@@ -1164,7 +1164,7 @@ CHARACTER-STYLE."
                                                            (output-record-parent line)))))))))
 
 (defproperty formatting.text.a-line-may-end-after-a-tab
-    ((first (gen-member "a" "abc" "i i")) (second (gen-member "WWWWWW" "abcdefgh")))
+    ((first (gen-member "a" "abc" "iii")) (second (gen-member "WWWW" "abcdefgh")))
     (:suite :mcclim.properties.formatting)
   (let* ((text (formatting-tabbed (list first second)))
          (width (+ (formatting-tab-column) 10)))
@@ -1188,7 +1188,7 @@ CHARACTER-STYLE."
     (flet ((filled (&rest options)
              (with-output-to-string (stream)
                (apply #'climi::call-with-filled-output stream
-                      (lambda (stream) (write-string text stream)) :fill-width 8 options))))
+                      (lambda (stream) (write-string text stream)) :fill-width 5 options))))
       (holds (string= text (filled)))
       (holds (string= (format nil "~A~%~A" first second)
                       (filled :break-characters '(#\Space #\Tab)))))))
