@@ -145,6 +145,8 @@
    (keyboard-here-p :initform t :accessor port-keyboard-here-p
                     :documentation "False from the time the window system reports that no window
 of this port has the keyboard until it reports the return.")
+   (key-targets :initform (make-hash-table) :reader port-key-targets
+                :documentation "The sheet that got the press of each held key, by key code.")
    (keyboard-away-p :initform nil :accessor port-keyboard-away-p
                     :documentation "True while the focused sheet knows that the keyboard is away.")
    (pointer :initform nil :initarg :pointer :accessor port-pointer
@@ -347,6 +349,20 @@ these processes."
   (if-let ((window (port-pending-window port)))
     (window-keyboard-target window)
     (port-keyboard-input-focus port)))
+
+(defun window-keyboard-input-target (port window)
+  "Where a key or text goes that the window system reports for WINDOW. The choice of the program
+counts among the windows that share an event queue. Otherwise the keyboard moves to WINDOW."
+  (flet ((chosen-target ()
+           (when-let ((target (keyboard-input-target port)))
+             (let ((chosen (get-top-level-sheet target)))
+               (when (and chosen (share-event-queue-p chosen window))
+                 target)))))
+    (or (and (port-keyboard-here-p port) (chosen-target))
+        (progn
+          (distribute-event port (make-instance 'window-manager-focus-event :sheet window))
+          (chosen-target))
+        (window-keyboard-target window))))
 
 (defun focus-sheet (port new-sheet &optional event-window)
   "Publish a program's choice of NEW-SHEET, or the port's report for EVENT-WINDOW."
@@ -679,15 +695,25 @@ SHEET loses its port and its mirror afterwards, so that the drawing of that proc
               (window (get-top-level-sheet sheet)))
     (dispatch-event-copy window event)))
 
-(defmethod distribute-event :before ((port basic-port) (event key-press-event))
-  (unless (port-keyboard-here-p port)
-    (when-let ((window (get-top-level-sheet (event-sheet event))))
-      (distribute-event port (make-instance 'window-manager-focus-event :sheet window)))))
+(defun key-event-target (port event)
+  (let ((sheet (event-sheet event)))
+    (if-let ((window (get-top-level-sheet sheet)))
+      (window-keyboard-input-target port window)
+      (or (keyboard-input-target port) sheet))))
 
-(defmethod distribute-event ((port basic-port) (event keyboard-event))
-  (if-let ((focused (keyboard-input-target port)))
-    (dispatch-event-copy focused event)
-    (dispatch-event (event-sheet event) event)))
+(defmethod distribute-event ((port basic-port) (event key-press-event))
+  (let ((target (key-event-target port event)))
+    (with-port-locked (port)
+      (setf (gethash (keyboard-event-key-code event) (port-key-targets port)) target))
+    (dispatch-event-copy target event)))
+
+(defmethod distribute-event ((port basic-port) (event key-release-event))
+  (let* ((code (keyboard-event-key-code event))
+         (targets (port-key-targets port))
+         (target (with-port-locked (port)
+                   (prog1 (gethash code targets)
+                     (remhash code targets)))))
+    (dispatch-event-copy (or target (key-event-target port event)) event)))
 
 (defmethod handle-event ((sheet top-level-sheet-mixin)
                          (event window-manager-focus-event))
@@ -1056,6 +1082,9 @@ another grab, that one stays."
         (setf (port-focused-sheet port) nil))
       (when (eq window (port-pending-window port))
         (setf (port-pending-window port) nil))
+      (dohash ((code target) (port-key-targets port))
+        (when (in-window-p target)
+          (remhash code (port-key-targets port))))
       (when-let ((pointer (port-pointer port)))
         (when (in-window-p (pointer-sheet pointer))
           (setf (pointer-sheet pointer) nil))))))
