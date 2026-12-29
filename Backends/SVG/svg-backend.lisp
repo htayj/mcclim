@@ -22,19 +22,18 @@
        (unless ,foundp ,@body)
        ^resource-id)))
 
-(defun parse-server-path (server-path)
-  (destructuring-bind (port-type &rest args)
-      server-path
-    (list* port-type :id (gensym) args)))
-
 (defmethod find-port-type ((port (eql :svg)))
-  (values (find-class 'svg-port) 'parse-server-path))
+  (values (find-class 'svg-port) 'identity))
+
+(defun output-server-path (type args)
+  "A server path that no other output has, because the port holds what belongs to one output."
+  (list* type :id (gensym) args))
 
 ;;; Ensure that the "real" method receives a stream.
 (defmethod invoke-with-output-to-drawing-stream
     (cont (port (eql :svg)) destination &rest args &key (preview nil))
   (let* ((args (alx:remove-from-plist args :preview))
-         (port (find-port :server-path (list* port args))))
+         (port (find-port :server-path (output-server-path port args))))
     (unwind-protect
          (etypecase destination
            ((or string pathname)

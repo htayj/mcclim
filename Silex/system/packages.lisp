@@ -2113,6 +2113,7 @@
    #:dset #:dref #:dlet
    ;; classes with dynamic slots
    #:define-class-with-dynamic-slots
+   #:define-dynamic-slot-reader
    #:class-with-dynamic-slots
    #:object-with-dynamic-slots
    #:slot-dlet))
@@ -2147,6 +2148,8 @@
    #:window-ime-commit-event
    #:ime-text
    #:keyboard-event-repeat-p
+   #:sheet-wants-key-events-p
+   #:port-discard-composition
    #:ime-cursor-start
    #:ime-cursor-end
    #:pointer-scroll-event
@@ -2328,6 +2331,8 @@
    #:window-inside-edges
    #:window-inside-size
    #:select-file
+   #:make-command-timer
+   #:delete-timer
    ;; drawing
    #:with-output-to-drawing-stream
    #:invoke-with-output-to-drawing-stream
@@ -2366,6 +2371,9 @@
    #:shrink-mirror
    #:unshrink-mirror
    #:note-size-limits-changed
+   #:note-window-shown
+   #:window-frame-margins
+   #:+place-of-inside+
    #:raise-mirror
    #:bury-mirror
    #:set-mirror-name

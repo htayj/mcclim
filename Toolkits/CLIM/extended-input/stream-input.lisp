@@ -318,13 +318,10 @@ keys read."))
         ((abort-gesture (lambda (c)
                           (declare (ignore c))
                           (setf state *dead-key-table*))))
-      (loop with start-time = (get-internal-real-time)
-            with end-time = start-time
+      (loop with deadline = (clock-deadline timeout)
             do (multiple-value-bind (gesture reason)
                    (call-next-method stream
-                                     :timeout (when timeout
-                                                (- timeout (/ (- end-time start-time)
-                                                              internal-time-units-per-second)))
+                                     :timeout (and deadline (clock-seconds-until deadline))
                                      :peek-p peek-p
                                      :input-wait-test input-wait-test
                                      :input-wait-handler input-wait-handler
@@ -332,8 +329,7 @@ keys read."))
                                      pointer-button-press-handler)
                  (when (null gesture)
                    (return (values nil reason)))
-                 (setf end-time (get-internal-real-time)
-                       last-deadie-gesture gesture
+                 (setf last-deadie-gesture gesture
                        last-state state)
                  (merging-dead-keys (gesture state)
                    (return gesture)))))))

@@ -524,3 +524,11 @@ b" 1)
 (define-regression input.editor.an-accelerator-is-signalled-even-if-it-ends-the-input.form
     input.editor.an-accelerator-is-signalled-even-if-it-ends-the-input
   0)
+
+(define-regression input.editor.any-description-of-a-type-fits-into-the-message.lines
+    input.editor.any-description-of-a-type-fits-into-the-message
+  (:lines "a thing of two lines") "x")
+
+(define-regression input.editor.any-description-of-a-type-fits-into-the-message.failure
+    input.editor.any-description-of-a-type-fits-into-the-message
+  (:failure "of the type") "x")

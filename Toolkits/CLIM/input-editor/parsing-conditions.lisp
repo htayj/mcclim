@@ -29,13 +29,6 @@ for format."
   (error 'simple-parse-error
          :format-control format-string :format-arguments format-args))
 
-(defun input-parsing-error (token ptype condition)
-  (declare (ignore condition))
-  (simple-parse-error "Error parsing ~S for presentation type ~s." token ptype))
-
-(defun input-contains-junk (token pos)
-  (simple-parse-error "Junk in token ~s (~s)." token pos))
-
 ;;; What the user reads about a wrong input. FRAME-MANAGER-DISPLAY-INPUT-EDITOR-ERROR shows it.
 
 (defun input-in-words (input)
@@ -43,11 +36,18 @@ for format."
       (format nil "\"~A\"" input)
       (prin1-to-string input)))
 
+(defun on-one-line (text)
+  (format nil "~{~A~^ ~}"
+          (remove-if #'emptyp (uiop:split-string text :separator '(#\Space #\Tab #\Newline
+                                                                   #\Return #\Page)))))
+
 (defun type-in-words (type)
   "What the user has to type for TYPE, such as \"an integer between 0 and 10\"."
-  (handler-case (describe-presentation-type type nil 1)
-    (error ()
-      (format nil "of the type ~(~S~)" type))))
+  (let ((words (handler-case (on-one-line (describe-presentation-type type nil 1))
+                 (error () ""))))
+    (if (emptyp words)
+        (format nil "of the type ~(~S~)" type)
+        words)))
 
 (defun missing-input-in-words (type)
   (format nil "There is no input. It has to be ~A." (type-in-words type)))

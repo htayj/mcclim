@@ -76,13 +76,14 @@ method of its own is in appendix A and not repeated here.
 | class of the port | a subclass of `basic-port`. Its `initialize-instance :after` opens the connection, makes the graft and the pointer and starts the event process: nothing in the core calls `restart-port` for a new port | must | the caller of `find-port`, inside `*all-ports-lock*` |
 | `restart-port (port)` | default: kills and starts a process that loops over `process-next-event`. SDL2 replaces it and frees its resources | may | any |
 | `destroy-port (port)` | an `:around` method of the core forgets the port, ends its frames while the connection still works, marks the port dead and waits for the end of the event process. Then it calls the methods of the backend, which close the connection. In the event process itself they are called after its loop. A backend whose events arrive in a process of its own adds it to `port-processes`. Frames are disowned, as in Franz | may | any |
-| `process-next-event (port &key wait-function timeout)` | `t` after one event was distributed; `nil :timeout`; `nil :wait-function` when the function returned true. `timeout` is in seconds. For each event it calls `distribute-event`. An `:around` method of `basic-port` turns a lost connection into `port-terminated` | must for input | E; the reading process when `*multiprocessing-p*` is false |
+| `process-next-event (port &key wait-function timeout)` | `t` after one event was distributed; `nil :timeout`; `nil :wait-function` when the function returned true. `timeout` is in seconds, and `nil :timeout` never comes before they are over: measure with `climi::clock-deadline` and `climi::clock-time`, not with `get-internal-real-time`, which moves in steps of 1 to 4 ms. For each event it calls `distribute-event`. An `:around` method of `basic-port` turns a lost connection into `port-terminated` | must for input | E; the reading process when `*multiprocessing-p*` is false |
 | `port-connection-lost-p (port condition)` | whether the condition means the connection is gone. Default `nil`. An internal name | may | E and any |
 | `port-force-output (port)` | flush. Default nothing. Called before every read of an event queue, and after a repaint in a process that does not read the queue of the window | may | any |
 | `port-modifier-state (port)` | the modifier bits now | must for input | any |
 | `port-pointer`, initarg `:pointer` | the one pointer of the port | must for input | any |
 | `port-all-font-families (port &key invalidate-cache)` and the `font-family-*`, `font-face-*` readers | default: three families of fixed sizes | may | F |
-| `set-mirror-ime (port sheet enabled-p)`, `set-mirror-ime-region (port sheet region)` | tell an input method that text is wanted, and where. Default: remember it | may | F |
+| `set-mirror-ime (port sheet enabled-p)`, `set-mirror-ime-region (port sheet region)` | tell an input method that text is wanted, and where. Default: remember it. Turning it off gives up an open text, as `port-discard-composition` | may | F |
+| `port-discard-composition (port)` | give up the text that an input method has begun. The sheet that was told of it gets a `window-ime-preedit-event` without text. Default: nothing. SDL2 starts its text input anew, as `SDL_ClearComposition` does nothing on X11 | may | |
 | `invoke-with-port-locked (port continuation)` | default: the recursive lock of the port | may | any |
 
 The core owns, with no backend method wanted: `find-port`, `port-server-path`,
@@ -116,10 +117,12 @@ The frame manager decides which panes are such classes (2.9).
 | `set-mirror-geometry (port sheet region)` | asks for a place and size in the coordinates of the parent mirror (of the screen for a top-level sheet). The region may have fractions. Returns four edges, which the core stores as `sheet-mirror-geometry`. Every backend returns the edges it was given, not those the window got, so that slot holds fractions [run: 134.643] | must for windows | F |
 | `put-mirror-geometry (port sheet region)` | called in place of the former when the change came from a configuration event. Returns the edges. `Extensions/render` hangs the resize of its image on both | may | the process that handles the event |
 | `move-mirror-pixels (port sheet x1 y1 x2 y2 dx dy)` | copies that rectangle of the mirror by dx dy and returns true, or returns false and changes nothing. Default false. The mirror is locked | may | F |
-| `raise-mirror`, `bury-mirror (port sheet)` | stacking. The keyboard stays with the window that has it. No default method: an error on a backend without one | must for windows | F |
+| `raise-mirror`, `bury-mirror (port sheet)` | stacking. The keyboard stays with the window that has it. A window manager may refuse: i3 leaves the order as it is, for floating windows too, and changes it only when a window gets the keyboard. No default method: an error on a backend without one | must for windows | F |
 | `set-mirror-name (port sheet name)`, `set-mirror-icon (port sheet icon)` | title and icon of a top-level sheet. No default method | must for windows | F |
 | `shrink-mirror (port sheet)` | iconify. No default method | must for windows | F |
 | `note-size-limits-changed (port sheet)` | called after a top-level sheet was laid out. Tells the window manager the smallest and the largest size that `climi::window-size-limits` gives for the present size. The default does nothing. CLX and SDL2 also tell the limits in `set-mirror-geometry`, before the new size | may | |
+| `note-window-shown (port sheet)` | called when the window of a top-level sheet has appeared. From then on `set-mirror-geometry` and the reports are about the inside of the window, also with a window manager. Before, the place is that of the whole window. The default does nothing. CLX and SDL2 tell the window manager the gravity and the place | may | |
+| `window-frame-margins (port sheet)` | the width at the left and the height at the top of the frame that a window manager has put around the window, 0 and 0 by default. `position-sheet-carefully` keeps them on the screen | may | |
 | `unshrink-mirror (port sheet)` | only SDL2 has a method, and nothing calls it: a shrunk frame is enabled again through `enable-mirror` | unused | |
 | `set-sheet-pointer-cursor (port sheet cursor)` | show this cursor over the mirror; `cursor` is one of the 31 names in `*pointer-cursor-names*`, `nil` for the usual one, and a pattern on SDL2. `known-pointer-cursor` has the rule for anything else: `:default`, the arrow, and one warning for each name (`cursor-names` replay). Default: `nil`, nothing is shown | may | E and F |
 
@@ -140,8 +143,8 @@ sheet with the mirror; the core finds the inner sheet. `:x :y` are in the mirror
 
 | Class | Initargs the core reads | When |
 |---|---|---|
-| `key-press-event`, `key-release-event` | `:key-name` (a name of `Silex/windowing/standard-keys.lisp`), `:key-character`, `:modifier-state`, `:x :y`, `:sheet`; `:repeat-p` true if the server repeats a press | a key. A held key gives one press, then presses with `:repeat-p`, and one release at the end. A modifier key is not repeated. No release is promised once the keyboard has gone to another window |
-| `pointer-button-press-event`, `pointer-button-release-event` | `:pointer`, `:button`, `:button-state` (after the event), `:modifier-state`, `:x :y`, `:sheet` | a button |
+| `key-press-event`, `key-release-event` | `:key-name` (a name of `Silex/windowing/standard-keys.lisp`), `:key-character`, `:modifier-state`, `:x :y`, `:sheet`; `:repeat-p` true if the server repeats a press | a key. A held key gives one press, then presses with `:repeat-p`, and one release at the end. A modifier key is not repeated. `:sheet` is the window that the server names; the core finds the pane. A choice of the program counts only among the windows that share an event queue with that window. A release goes to the pane of its press. If a repeated press goes to another pane, the old one gets a release first. No release is promised once the keyboard has gone to another program, or for a closed window. The first press of a key that was down when the keyboard came has `:repeat-p` too. SDL2 knows such keys only on X11, not on Wayland. While text input is on, a key that gives text comes as text only, unless `sheet-wants-key-events-p` is true for the pane: then the press comes, its text, and the release |
+| `pointer-button-press-event`, `pointer-button-release-event` | `:pointer`, `:button`, `:button-state` (after the event), `:modifier-state`, `:x :y`, `:sheet` | a button. If nobody can see the window any more, for example on another desktop, no release is promised for a button that was held in it. The next press must come |
 | `pointer-scroll-event` | the same and `:delta-x :delta-y` | the wheel |
 | `pointer-motion-event` | `:pointer`, `:button-state`, `:modifier-state`, `:x :y`, `:sheet` | motion |
 | `pointer-enter-event`, `pointer-exit-event` | the same | the pointer crosses the edge of a mirror; not when it moves between a mirror and one inside it |
@@ -154,7 +157,7 @@ sheet with the mirror; the core finds the inner sheet. `:x :y` are in the mirror
 | `window-manager-unfocus-event` | `:sheet` | no window of the port has the keyboard any more; not for a grab |
 | `window-manager-iconify-event`, `window-manager-deiconify-event` | `:sheet` | the user minimised or restored the window |
 | `window-destroy-event` | `:sheet` | CLX only |
-| `window-ime-commit-event` | `:text`, `:sheet` (the focused sheet) | text from an input method (SDL2 only) |
+| `window-ime-commit-event` | `:text`, `:sheet` (the focused sheet) | text from the keyboard or an input method (SDL2 only). It follows its press before any other press or release. SDL does not tell which press a text belongs to. An input method can take a press for itself or give the text later; then a text comes without a press |
 | selection events | see 2.10 | CLX and SDL2 |
 
 `text-input-event` and `text-input-event-string` are exported from `CLIM-BACKEND`
@@ -211,6 +214,12 @@ backends use. A filled shape with an edge on the center of a pixel follows it on
 from 0.5 to 8.5 are pixels 1 to 8. This is as on Genera (CLIM 72.0) and unlike
 `Documentation/Specification/graphics.tex`, lines 203 to 212, which would give pixels 0 to 7. CLX
 and the renderer do it, also for clipping regions, cleared areas and the origin of a text.
+
+A level or upright line, or the outline of an upright rectangle, has whole pixels: its place is
+rounded in the same way to c, its thickness to t, 1 at least, and it has t rows or columns from
+c - floor(t/2). Butt ends are the rounded ends. This is as on Genera for thickness 1 to 4. Its ink
+can lie a pixel outside of the bounds of its record; repaints allow for that. Slanted lines may be
+smooth. The renderer scales the thickness with a scaled sheet, CLX does not.
 
 An output-recording stream answers `sheet-medium` with a medium of the core
 (`basic-medium`, or `output-copying-context-medium` on the document backends) while
@@ -825,7 +834,7 @@ are internal names.
 | `clim-backend:make-frame-manager` | climb, silica | own | clx | core | own | core | core | core | core |
 | `clim-backend:make-graft` | climb | own | clx | own | own | own | own | own | own |
 | `make-medium` | clim, climb, silica | own | own | own | own | own | own | own | own |
-| `medium-beep` | clim, climb | own | core | core | own | core | core | core | core |
+| `medium-beep` | clim, climb | own | core | own | own | core | core | core | core |
 | `medium-buffering-output-p` | clim, climb | own | core | core | core | core | core | core | core |
 | `(setf medium-buffering-output-p)` | clim, climb | own | core | core | core | core | core | core | core |
 | `medium-clear-area` | clim, climb | own | render | render | own | render | core | core | core |

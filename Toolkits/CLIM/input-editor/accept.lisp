@@ -152,10 +152,7 @@
         (when historyp
           (setf rest-args (list* :history real-history-type rest-args)))
         (when viewp
-          ;; This seems to be an extension of dubious utility. -- jd 2026-03-24
-          (typecase view
-            (symbol (setf rest-args (list* :view (funcall #'make-instance view) rest-args)))
-            (cons   (setf rest-args (list* :view (apply #'make-instance view) rest-args)))))
+          (setf rest-args (list* :view (ensure-view view) rest-args)))
         (with-accept-activators
             (stream (or activation-gestures additional-activation-gestures)
                     activatorsp additional-activators-p

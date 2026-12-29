@@ -52,7 +52,7 @@ puts a title and a border around it.")
 
 (defun fits-p (size width height)
   "Whether a window of SIZE fills the screen, but for the frame of a window manager."
-  (let ((frame (if (equal *shift* '(0 0)) 0 50)))
+  (let ((frame (if (string= (uiop:getenv "GUI_WM") "") 0 50)))
     (and (<= 0 (- width (first size)) frame)
          (<= 0 (- height (second size)) frame))))
 
