@@ -1088,6 +1088,20 @@ somewhere else gets a new outline there."
   (unless (stream-redisplaying-p sheet)
     (call-next-method)))
 
+(defun kept-in-place-p (record stream)
+  "Whether RECORD is a unit of the current redisplay of STREAM that has not moved."
+  (when-let ((comparison *redisplay-comparison*))
+    (when (eq stream (redisplay-comparison-stream comparison))
+      (when-let ((entry (gethash record (old-output-places
+                                         (redisplay-comparison-places comparison)))))
+        (same-place-p (rest entry) (record-place record))))))
+
+(defmethod note-output-record-got-sheet :around
+    ((record standard-updating-output-record) (sheet updating-output-stream-mixin))
+  "What has neither run nor moved still has its sheet."
+  (unless (kept-in-place-p record sheet)
+    (call-next-method)))
+
 ;;; Support for explicitly changing output records.
 ;;; Example where the child of a :SELECT output record may be moved:
 #+ (or)
