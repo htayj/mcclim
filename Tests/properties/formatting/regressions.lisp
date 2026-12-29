@@ -458,3 +458,19 @@
 (define-regression formatting.table.an-image-on-the-line-is-no-text.higher-than-the-table
   formatting.table.an-image-on-the-line-is-no-text
   100 "ab")
+
+(define-regression formatting.table.a-changed-cell-has-the-height-of-its-new-text.large-letters-added
+  formatting.table.a-changed-cell-has-the-height-of-its-new-text
+  ((((:large) (:small)))) nil ((0 nil :large)))
+
+(define-regression formatting.table.a-changed-cell-has-the-height-of-its-new-text.large-letters-deleted
+  formatting.table.a-changed-cell-has-the-height-of-its-new-text
+  ((((:large)))) nil ((0 nil :delete)))
+
+(define-regression formatting.table.a-changed-cell-has-the-height-of-its-new-text.a-presentation-cleared
+  formatting.table.a-changed-cell-has-the-height-of-its-new-text
+  ((((:large)))) nil ((0 t :clear)))
+
+(define-regression formatting.table.a-changed-cell-has-the-height-of-its-new-text.inside-a-nested-table
+  formatting.table.a-changed-cell-has-the-height-of-its-new-text
+  ((((:small)))) t ((0 t :large)))
