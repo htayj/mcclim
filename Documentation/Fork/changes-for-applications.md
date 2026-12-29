@@ -275,6 +275,15 @@ and raster images are for output.
   - Before: it also returned each motion of the pointer and the release after a click.
   - Now: it skips them, and the `:timeout` goes on meanwhile.
   - Do: use `tracking-pointer` or `event-read` for motions and releases.
+- **`read-line` on a pane waits for a whole line.** (S)
+  - Before: it returned what was typed so far, `""` if that was nothing. The second value was the wrong
+    way round, true for a line that ended with a newline, and an empty line was an end of file.
+  - Now: it waits until the user presses Return or Enter. The second value is true only if the input
+    ended before that. An empty line gives `""`. The same holds for `stream-read-line` and for streams
+    around a pane.
+  - Do: if you worked round this, take that out, above all a `not` round the second value, a handler for
+    the end of file after an empty line, and a loop that calls `read-line` until it has a text. To read
+    only what is there, use `read-char-no-hang`.
 - **Keys have the same names on CLX and SDL2.** (own)
 
   | Key | Before, CLX and SDL2 | Now |
@@ -325,6 +334,11 @@ and raster images are for output.
     holds for a font that a program names by its file.
   - A text style keeps its replacement. When the file is back, a style or a size that was not used before gets
     its own font. `port-all-font-families` with `:invalidate-cache t` looks again for all.
+- **A function given as a spacing gets the stream.** (S) This is for `:x-spacing`, `:y-spacing` and
+  `:multiple-columns-x-spacing` of tables and item lists, the separations of graphs, and margins.
+  - Before: it was called without arguments, so one that takes the stream was an error.
+  - Now: it is called on the stream, and the space is what its output takes.
+  - Do: give a function without arguments a parameter for the stream.
 - **`make-rgb-color` makes a new color each time.** (G)
   - Before: `(eq (make-rgb-color 1 0 0) +red+)` was true.
   - Now: it is false, also in `case`, `member` and `assoc`.
