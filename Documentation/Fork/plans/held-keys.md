@@ -1,6 +1,6 @@
 # Held keys, and keys beside text
 
-A proposal. Nothing here is built. It has three parts: a rule for what a port sends while a key is held, a
+Nothing here is built. The rule, the names and the order of the steps are decided. It has three parts: a rule for what a port sends while a key is held, a
 mark on repeated presses, and presses and releases of keys that also give text. The mark and the last part
 are extensions of this fork. The rule is point 5 of [silica-contract.md](../reports/silica-contract.md).
 
@@ -59,12 +59,13 @@ the end of a key gets fewer of them, which is what it wanted.
 `keyboard-event-repeat-p event`, exported from `CLIM-EXTENSIONS`. True for a press that the server repeats,
 false for everything else.
 
-With the rule above the core can tell this by itself for every port: a press of a key that is already down.
-SDL's own mark is then only a check. This is better than a mark that stays false on CLX, so the mark should
-come after the rule and not before it.
+Where the port has a mark of its own, as SDL has, that decides, both ways. A repeat that SDL marks is never
+taken for new, also right after the keyboard came back. A press that SDL does not mark is always new, also
+when a release was lost, for example to a menu, or when a second keyboard has the same key.
 
-The core forgets which keys are down when the keyboard leaves the window. The first press after that counts as
-new, although the key may have been held all the time.
+For a port without a mark the core reckons: with the rule above, a press of a key that is already down is a
+repeat. The core forgets which keys are down when the keyboard leaves the window. The first press after that
+counts as new, although the key may have been held all the time.
 
 ## 3. Presses and releases beside text
 
@@ -77,8 +78,20 @@ and then nothing changes. A pane that answers true gets, while text input is on,
 Such a pane must take its text only from the text events. A press of `d` has the character `d` too, and a
 pane that uses both inserts it twice. So standard streams, text fields and editors never answer true.
 
-An input method can take a press for itself. Then there is text and no press, so a program must not wait for
-a press that belongs to a text.
+**Only the text tells the letter.** The name and the character of a press need not. With a Russian layout,
+the key that types U+043D was seen on SDL2 as a press named `y`, by its place on a US keyboard.
+
+**The order.** The text of a press comes after it and before any other press or release, of the same key too.
+So a pane can pair them. No text before the next key event means that the press gave none. An input method
+can break this: it can take a press for itself, so that there is text and no press, or give the text later.
+Whether SDL tells a program that text belongs to a press has to be looked up. If it does, the press says so.
+
+### Giving up a composition
+
+A program must be able to give up text that an input method has begun and not finished, for example when a
+question takes the keyboard. `port-discard-composition port`, exported from `CLIM-EXTENSIONS`: the input
+method forgets the open text, no commit comes for it, and the pane hears of an empty composition. It does
+nothing where the port has no input method.
 
 Another way is a class of its own for these presses, which no pane handles. Then nobody has to ask for them.
 But every character typed anywhere would send two events more, a program that reads events itself would meet
@@ -87,9 +100,9 @@ a class it does not know, and a terminal would have to handle two classes for on
 ### The case, with this
 
 The pane of the question answers true. A press of `y` without the mark starts the second. A release of `y`,
-the loss of the keyboard (`note-input-focus-changed`) or a hidden window ends it. Text is ignored. A press
-that is marked neither starts nor ends anything, so a key that was already down when the question appeared
-does not answer it, as long as the window had the keyboard before.
+the loss of the keyboard (`note-input-focus-changed`) or a hidden window ends it. The text that follows the
+press tells whether the key is `y` in the layout of the user. A press that is marked neither starts nor ends
+anything, so a key that was already down when the question appeared does not answer it.
 
 ## Steps
 
@@ -97,13 +110,13 @@ does not answer it, as long as the window had the keyboard before.
 |---|---|---|
 | 1 | Measure the time stamps on CLX, and look for the XKB request in the library | none |
 | 2 | The rule in the contract, and the mend for CLX | replay with a held key on both, where the replay turns repeat on; planted: a release before each press |
-| 3 | The mark | law on the scripted port: random presses, repeats, releases and changes of the keyboard; the mark is true exactly for a second press without a release or a change between; planted: the first press marked, a key remembered after the keyboard left |
-| 4 | Presses beside text | replay on SDL2: a pane that asks gets press, repeats, release and text, a pane beside it only text, a text field each character once; planted in the replay's program: a field that asks |
+| 3 | The mark | law on the scripted port: random presses, repeats, releases and changes of the keyboard; without a mark of the port it is true exactly for a second press without a release or a change between, with one it is that mark; planted: the first press marked, a key remembered after the keyboard left, the reckoning put before the mark of the port |
+| 4 | Presses beside text | replay on SDL2: a pane that asks gets press, repeats, release and text, a pane beside it only text, a text field each character once; the same with a Russian, a German and a French layout; planted in the replay's program: a field that asks |
 
 Steps 2 and 3 are one piece, step 4 is another.
 
-## To decide
+## Open
 
-1. The rule as it stands above? Proposal: yes.
-2. The names `keyboard-event-repeat-p` and `sheet-wants-key-events-p`? Proposal: yes.
-3. The ordinary event classes for step 4 and not classes of their own? Proposal: the ordinary ones.
+1. The character of a press that is named by its place is wrong for a program without text input. What CLX
+   gives there is being measured.
+2. Whether SDL tells that text belongs to a press.
