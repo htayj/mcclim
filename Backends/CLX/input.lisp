@@ -141,6 +141,9 @@
       (when (and window (eq window (clx-port-wake-window port)))
         (return-from event-handler :awake))
       (case event-key
+        (:configure-notify
+         (when (and window (xlib:window-equal window (clx-port-window port)))
+           (note-screen-size port width height)))
         (:destroy-notify
          (when (and (not send-event-p) (eq (type-of window) 'xlib:window))
            (forget-late-drawable display window)))
@@ -266,7 +269,8 @@
            (make-instance 'window-map-event :sheet sheet)))
       (:unmap-notify
        (if (eq +icccm-iconic-state+
-               (car (handler-case (xlib:get-property window :WM_STATE)
+               (car (handler-case (let ((*window-may-be-gone* t))
+                                    (xlib:get-property window :WM_STATE))
                       (xlib:window-error () nil))))
            (make-instance 'window-manager-iconify-event :sheet sheet)
            (make-instance 'window-unmap-event :sheet sheet)))

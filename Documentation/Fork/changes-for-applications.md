@@ -545,6 +545,7 @@ and raster images are for output.
 - A text field keeps the newlines of its value and shows them as blanks. (G, F)
 - A text field shows its input cursor only if the keys go to it. Before, every field showed one,
   blue without the keyboard. Now a blue one means that another program has the keyboard. (own)
+- Escape closes the open list of an option pane and keeps the value. Before, no key closed it. (own)
 - A slider and an option pane count the small steps of the wheel. With `:number-of-quanta` a step goes
   to the next quantum; without, it is 1, or a tenth of the range if that is less.
 - The head of an unfilled arrow has the size of `:head-length` and `:head-width`. (S, F) It grew with the
@@ -673,6 +674,8 @@ and raster images are for output.
 - A request after the last port is gone signals `mcclim-sdl2::sdl2-loop-ended`. It was a plain error.
 - An object that is no text replaces a text that the program had put on the clipboard or the primary
   selection before. The older text came back when somebody asked for text. (X11)
+- With `mcclim-sdl2` loaded and no CLX, `find-port` and `run-frame-top-level` without a server path use
+  SDL2. They said that no backend was loaded. With both loaded the default is CLX, as before.
 
 ## CLX
 
@@ -705,6 +708,13 @@ and raster images are for output.
   error in the event process. A paste from a program that does not answer, or stops in the middle,
   ends after ten seconds with no text; with `:errorp t` it is an error.
   `clime:selection-error-failure` says why, for instance `:timeout`.
+- When the screen changes its size, `graft-width` and `graft-height` follow, on SDL2 too. A new window
+  that is as large as its contents, a menu and a dialog keep to the new size. Open windows stay
+  where they are, also a menu that is outside of the screen then. A method on
+  `note-sheet-region-changed` for the class of the graft notices the change.
+- A name that is no pointer cursor shows the arrow and gives one warning, on CLX and SDL2. CLX kept the
+  cursor before it, and SDL2 wrote to the log each time. SDL2 knows all the names of CLX now, such as
+  `:lower-right` and `:scroll-up`, and `clim-backend:*pointer-cursor-names*` lists them.
 
 ## Threads
 

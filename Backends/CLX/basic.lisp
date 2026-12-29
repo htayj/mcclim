@@ -66,11 +66,15 @@
 (defclass clx-basic-pointer (standard-pointer)
   ())
 
+(defvar *window-may-be-gone* nil
+  "True while a request is made for a window that another process may destroy.")
+
 (defun clx-error-handler (display error-name
                           &rest args
                           &key major asynchronous &allow-other-keys)
-  (warn "Received CLX ~A (~A) in process ~W for display ~W."
-        error-name major (clim-sys:process-name (clim-sys:current-process)) display)
+  (unless (and *window-may-be-gone* (not asynchronous) (eq error-name 'xlib:window-error))
+    (warn "Received CLX ~A (~A) in process ~W for display ~W."
+          error-name major (clim-sys:process-name (clim-sys:current-process)) display))
   ;; We ignore all asynchronous errors to keep the connection.
   ;; 42 is SetInputFocus, we ignore match-errors from that.
   (unless (or asynchronous
@@ -172,9 +176,9 @@ end of the connection first, as when the server is lost."
 
 (defmethod set-sheet-pointer-cursor
     ((port clx-basic-port) (sheet mirrored-sheet-mixin) cursor)
-  (let* ((cursor (gethash (or cursor :default) (clx-port-cursor-table port)))
+  (let* ((cursor (gethash (known-pointer-cursor cursor) (clx-port-cursor-table port)))
          (mirror (sheet-direct-mirror sheet)))
-    (when (and cursor mirror)
+    (when mirror
       (setf (xlib:window-cursor (window mirror)) cursor))))
 
 ;;; Graft
@@ -190,5 +194,7 @@ end of the connection first, as when the server is lost."
                                                  :port port :region region :mirror nil
                                                  :orientation orientation :units units))
          (mirror (climi::make-instance-for-setup 'clx-window :mirror root :sheet graft)))
-    (setf (sheet-direct-mirror graft) mirror)
+    (setf (sheet-direct-mirror graft) mirror
+          (xlib:window-event-mask root) (logior (xlib:window-event-mask root)
+                                                (xlib:make-event-mask :structure-notify)))
     graft))
