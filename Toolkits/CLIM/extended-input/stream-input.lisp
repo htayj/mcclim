@@ -415,7 +415,7 @@ keys read."))
   (declare (ignore type))
   (typecase gesture
     (key-press-event
-     (if-let ((character (and (zerop (event-modifier-state gesture))
+     (if-let ((character (and (zerop (modifiers-beside-character gesture))
                               (event-char gesture))))
        (values character 'character)
        (values gesture (type-of gesture))))

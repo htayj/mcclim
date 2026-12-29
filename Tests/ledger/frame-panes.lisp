@@ -372,3 +372,68 @@ and a forced redisplay."
         (is (equal (list "After" (+ width 50) (+ height 30)) (state)))
         (reset-frame frame :width 5000 :height 1)
         (is (equal (list "After" 600 100) (state)))))))
+
+(defclass own-rack (vrack-pane) ())
+
+(define-application-frame frame-of-racks () ()
+  (:menu-bar nil)
+  (:panes (canvas :application :scroll-bars :vertical :width 200 :height 100))
+  (:layouts (default (make-pane 'own-rack :contents (list (horizontally () canvas))))))
+
+(defmacro with-method-for-now ((function (&rest specializers) &body method-body) &body body)
+  "Run BODY while FUNCTION has a method with SPECIALIZERS, defined at that time."
+  (let ((method (gensym "METHOD")))
+    `(let ((,method (eval '(defmethod ,function ,specializers ,@method-body))))
+       (unwind-protect (progn ,@body)
+         (remove-method #',function ,method)))))
+
+(defvar *redisplayed* '())
+
+(defun redisplayed-sheets (frame &rest arguments)
+  (let ((*redisplayed* '()))
+    (apply #'redisplay-frame-panes frame arguments)
+    (reverse *redisplayed*)))
+
+(defun sheets-of (frame)
+  (let ((sheets '()))
+    (map-over-sheets (lambda (sheet) (push sheet sheets)) (frame-top-level-sheet frame))
+    (reverse sheets)))
+
+(test ledger.redisplay-asks-methods-of-the-program
+  "A method for a rack counts, also one that is defined after the frame was shown."
+  (with-ledger-frame (frame 'frame-of-racks)
+    (let ((racks (remove-if-not (lambda (sheet) (typep sheet 'own-rack)) (sheets-of frame))))
+      (is (= 1 (length racks)))
+      (dolist (arguments '(() (:force-p t)))
+        (is (null (apply #'redisplayed-sheets frame arguments)))
+        (with-method-for-now (redisplay-frame-pane
+                                 ((frame frame-of-racks) (pane own-rack) &key force-p)
+                               (push (list pane force-p) *redisplayed*))
+          (setf (pane-needs-redisplay (first racks)) :command-loop)
+          (is (equal (list (list (first racks) (getf arguments :force-p)))
+                     (apply #'redisplayed-sheets frame arguments)))
+          (setf (pane-needs-redisplay (first racks)) nil))
+        (with-method-for-now (redisplay-frame-pane :around
+                                 ((frame application-frame) (pane own-rack) &key force-p)
+                               (declare (ignore force-p))
+                               (push pane *redisplayed*)
+                               (call-next-method))
+          (is (equal racks (apply #'redisplayed-sheets frame arguments))))
+        (with-method-for-now (redisplay-frame-pane :around
+                                 ((frame frame-of-racks) pane &key force-p)
+                               (declare (ignore force-p))
+                               (push pane *redisplayed*)
+                               (call-next-method))
+          (is (equal (sheets-of frame) (apply #'redisplayed-sheets frame arguments))))
+        (is (null (apply #'redisplayed-sheets frame arguments)))))))
+
+(test ledger.redisplay-of-panes-without-a-stream
+  "A pane that is no stream is cleared if it needs a redisplay, and then needs none."
+  (with-ledger-frame (frame 'frame-of-racks)
+    (let ((rack (find-if (lambda (sheet) (typep sheet 'own-rack)) (sheets-of frame))))
+      (with-method-for-now (window-clear ((pane own-rack)) (push pane *redisplayed*))
+        (dolist (arguments '(() (:force-p t)))
+          (setf (pane-needs-redisplay rack) t)
+          (is (equal (list rack) (apply #'redisplayed-sheets frame arguments)))
+          (is (null (pane-needs-redisplay rack)))
+          (is (null (apply #'redisplayed-sheets frame arguments))))))))

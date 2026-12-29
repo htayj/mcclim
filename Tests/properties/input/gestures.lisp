@@ -72,12 +72,18 @@
 
 (defun input-gesture-matches-p (event specification)
   "The rule of section 22.3: the key or button and all modifiers agree. Newline
-and linefeed are one character in SBCL."
+and linefeed are one character in SBCL. Shift need not be named with a character that it
+has chosen, and a letter can be named without it."
   (destructuring-bind ((type key bits) (wanted-type wanted-key wanted-bits))
       (list (rest (subst :newline :linefeed event))
             (rest (subst :newline :linefeed specification)))
-    (and (eql key wanted-key)
-         (= bits wanted-bits)
+    (and (or (and (eql key wanted-key) (= bits wanted-bits))
+             (and (eq type :keyboard)
+                  (characterp key)
+                  (char/= key #\Space)
+                  (logbitp 0 bits)
+                  (or (and (eql key wanted-key) (= (logxor bits 1) wanted-bits))
+                      (and (eql (char-downcase key) wanted-key) (= bits wanted-bits)))))
          (or (eq (input-event-type type) wanted-type)
              (and (eq wanted-type :pointer-button) (not (eq type :keyboard)))))))
 
@@ -216,6 +222,39 @@ and linefeed are one character in SBCL."
                       "~S as ~S for the gesture ~S" key shape spec)
                (holds (eq (and (event-matches-gesture-name-p event spec) t) expected)
                       "~S as ~S for the literal ~S" key shape spec)))))
+
+;;; An event keeps the Shift that chose its character.
+
+(defparameter *input-shifted-presses*
+  '((#\_ (:control :shift) (#\_ :control) t)
+    (#\_ (:control :shift) (#\_ :control :shift) t)
+    (#\_ (:control :shift) (#\_ :meta) nil)
+    (#\_ (:control :shift) (#\_) nil)
+    (#\_ (:control) (#\_ :control :shift) nil)
+    (#\? (:control :shift) (:? :control) t)
+    (#\A (:control :shift) (#\A :control) t)
+    (#\A (:control :shift) (#\a :control :shift) t)
+    (#\A (:control :shift) (:a :control :shift) t)
+    (#\A (:control :shift) (#\a :control) nil)
+    (#\C (:control :shift) (:c :control) nil)
+    (#\C (:control) (:c :control) t)
+    (#\A (:shift) (#\A) t)
+    (#\Space (:shift) (#\Space) nil)
+    (#\Tab (:shift) (#\Tab) nil)
+    (nil (:control :shift) (:right :control) nil)
+    (nil (:control :shift) (:right :control :shift) t)
+    (nil (:shift) (:f1) nil))
+  "The character and the modifiers of a press, a gesture, and whether they match.")
+
+(defproperty input.gestures.shift-need-not-be-named-with-its-character
+    ((press (apply #'gen-member *input-shifted-presses*)))
+    (:suite :mcclim.properties.input)
+  (destructuring-bind (character modifiers spec expected) press
+    (let ((event (input-press nil (if character :other (first spec)) character
+                              (apply #'make-modifier-state modifiers))))
+      (holds (= (event-modifier-state event) (apply #'make-modifier-state modifiers)))
+      (holds (eq (and (event-matches-gesture-name-p event spec) t) expected)
+             "~S with ~S for the gesture ~S" character modifiers spec))))
 
 ;;; Names of keys. Silex/windowing/standard-keys.lisp has the standard ones.
 

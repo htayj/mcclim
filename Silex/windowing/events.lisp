@@ -265,6 +265,10 @@
         +everywhere+
         (call-next-method))))
 
+;;; A window whose sheets came or went gets it.
+(define-event-class window-unpainted-event (window-event) ()
+  (:default-initargs :region +nowhere+))
+
 (define-event-class window-manager-event            (standard-event)       ())
 (define-event-class window-manager-delete-event     (window-manager-event) ())
 (define-event-class window-manager-focus-event      (window-manager-event) ())

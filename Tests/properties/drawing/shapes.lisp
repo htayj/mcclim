@@ -417,17 +417,12 @@
          (dx (- (first to) (first from))) (dy (- (second to) (second from)))
          (length (sqrt (+ (* dx dx) (* dy dy))))
          (slope (/ (getf options :head-width) 2 (getf options :head-length)))
-         (tip (* 1/2 thickness (sqrt (+ 1 (/ (* slope slope))))))
-         (reach (max length (+ (getf options :head-length) tip thickness)))
-         (peak (+ (getf options :head-length) tip))
-         (overshoot (if (and from-head to-head (< length (* 2 peak)))
-                        ;; Both heads together are a rhombus of thin lines, with pointed joints.
-                        (let ((slope (/ (+ (getf options :head-width) thickness) 2 peak)))
-                          (+ 1 (* 1/2 (sqrt (+ 1 (/ (* slope slope)))))))
-                        3/2))
-         (half-width (+ 1 thickness (if (or from-head to-head)
-                                        (/ (getf options :head-width) 2)
-                                        0))))
+         (reach (max length (getf options :head-length)))
+         (overshoot 3/2)
+         ;; A head has the width that it is given, whatever the thickness of the line.
+         (half-width (+ 1 (max (/ thickness 2) (if (or from-head to-head)
+                                                   (/ (getf options :head-width) 2)
+                                                   0)))))
     (holds (drawing-pixels-alike-p
             image (drawing-arrow-image to from (list* :from-head to-head :to-head from-head
                                                       options)))
@@ -436,8 +431,8 @@
       (dolist (end (list (list from 1 from-head) (list to -1 to-head)))
         (destructuring-bind ((x y) direction head) end
           (let* ((barb (- (/ (getf options :head-width) 2)
-                          (* 1/2 thickness (sqrt (+ 1 (* slope slope))))))
-                 (away (/ (* direction (getf options :head-length)) length))
+                          (* thickness (sqrt (+ 1 (* slope slope))))))
+                 (away (/ (* direction (- (getf options :head-length) thickness)) length))
                  (side (/ barb length)))
             (flet ((painted-p (sign)
                      (let ((column (floor (+ x (* away dx) (* sign side dy))))
@@ -456,9 +451,9 @@
                    (along (/ (+ (* right dx) (* down dy)) length))
                    (across (/ (- (* right dy) (* down dx)) length)))
               (holds (<= (abs across) half-width) "at (~D ~D)" x y)
-              (holds (<= (if from-head (- overshoot) (- (- length reach) thickness 1)) along)
+              (holds (<= (if from-head (- overshoot) (- (- length reach) 3/2)) along)
                      "at (~D ~D)" x y)
-              (holds (<= along (if to-head (+ length overshoot) (+ reach thickness 1)))
+              (holds (<= along (if to-head (+ length overshoot) (+ reach 3/2)))
                      "at (~D ~D)" x y))))
         (holds (drawing-pixels-alike-p
                 image (with-raster-image (stream)

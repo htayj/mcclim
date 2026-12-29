@@ -422,12 +422,20 @@ text has become shorter."
                (noise-string (replay-noise-object item stream))
                (accept-result (replay-value-object item stream))
                (otherwise (write-item item stream)))))
-    (let ((scan (find-cursor stream :scan))
-          (inner-stream (encapsulating-stream-stream stream)))
-      (smooth-set-position scan line 0)
-      (loop until (cluffer:end-of-line-p scan) do
-        (let ((item (smooth-forward-item scan)))
-          (replay-item item inner-stream))))))
+    (let ((inner-stream (encapsulating-stream-stream stream))
+          (text (make-array 80 :element-type 'character :adjustable t :fill-pointer 0)))
+      ;; The stream measures its whole line for each piece of text that it gets.
+      (flet ((write-text ()
+               (when (plusp (length text))
+                 (stream-write-string inner-stream (coerce text 'simple-string))
+                 (setf (fill-pointer text) 0))))
+        (loop for item across (cluffer:items line)
+              do (cond ((characterp item)
+                        (vector-push-extend item text))
+                       (t
+                        (write-text)
+                        (replay-item item inner-stream))))
+        (write-text)))))
 
 (defun input-line-extent (record index y height)
   "The top and the bottom of the cursor at INDEX of RECORD, for text that is HEIGHT high.
