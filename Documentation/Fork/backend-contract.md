@@ -212,6 +212,12 @@ from 0.5 to 8.5 are pixels 1 to 8. This is as on Genera (CLIM 72.0) and unlike
 `Documentation/Specification/graphics.tex`, lines 203 to 212, which would give pixels 0 to 7. CLX
 and the renderer do it, also for clipping regions, cleared areas and the origin of a text.
 
+A level or upright line, or the outline of an upright rectangle, has whole pixels: its place is
+rounded in the same way to c, its thickness to t, 1 at least, and it has t rows or columns from
+c - floor(t/2). Butt ends are the rounded ends. This is as on Genera for thickness 1 to 4. Its ink
+can lie a pixel outside of the bounds of its record; repaints allow for that. Slanted lines may be
+smooth. The renderer scales the thickness with a scaled sheet, CLX does not.
+
 An output-recording stream answers `sheet-medium` with a medium of the core
 (`basic-medium`, or `output-copying-context-medium` on the document backends) while
 it records, not with the medium of the backend. `allocate-pixmap` and `text-size`
