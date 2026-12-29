@@ -341,7 +341,11 @@ the associated sheet can be determined."
 (defmethod* (setf output-record-position)
     :around (nx ny (record basic-output-record))
   (with-bounding-rectangle* (min-x min-y max-x max-y) record
-    (call-next-method)
+    (if (get-property record :highlight)
+        (multiple-value-bind (x y) (output-record-position record)
+          (call-next-method)
+          (carry-highlight record (- nx x) (- ny y)))
+        (call-next-method))
     (when-let ((parent (output-record-parent record)))
       (unless (and (typep parent 'compound-output-record)
                    (slot-value parent 'in-moving-p)) ; XXX
@@ -605,7 +609,11 @@ sheet it is one rectangle of the mirror: uniting many slanted ones takes too lon
 
 (defmethod clear-output-record :before ((record compound-output-record))
   (when-let ((sheet (find-output-record-sheet record)))
-    (map-over-output-records #'note-output-record-lost-sheet record 0 0 sheet)))
+    ;; A presentation that goes takes the record of its highlighting out of RECORD.
+    (let ((children '()))
+      (map-over-output-records (lambda (child) (push child children)) record)
+      (dolist (child (nreverse children))
+        (note-output-record-lost-sheet child sheet)))))
 
 (defmethod clear-output-record :around ((record compound-output-record))
   (multiple-value-bind (x1 y1 x2 y2) (bounding-rectangle* record)
