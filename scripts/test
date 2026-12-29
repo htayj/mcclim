@@ -10,7 +10,8 @@ the Silex, CLIM, Drei, Scigraph, Clouseau and mcclim-dot suites and the examples
 of the manual, and exits nonzero on a load error, a test failure or more warnings
 than scripts/warning-baseline.txt records. It fails before the first test if the test
 files define the same class, function, variable or test twice. At the end it checks that the
-planted defects of the property suites take the arguments of what they replace. Only the warnings of McCLIM and
+planted defects of the property suites take the arguments of what they replace, and that these
+suites load when one backend alone is chosen. Only the warnings of McCLIM and
 its own tests are counted.
 
   --update-baseline  rewrite scripts/warning-baseline.txt from this run
@@ -70,6 +71,14 @@ if [ "$status" -ne 0 ]; then
   echo "FAIL: tests failed (sbcl exit $status)"
   exit 1
 fi
+log="$scratch/one-backend.log"
+MCCLIM_BACKEND=scripted MCCLIM_PROPERTY_STAGE=load run_to_end \
+  sbcl --noinform --non-interactive --no-sysinit --no-userinit \
+  --load "$MCCLIM_ROOT/scripts/run-properties.lisp" > "$log" 2>&1 </dev/null || {
+  tail -n 60 "$log"
+  echo "FAIL: the property system does not load with one backend chosen"
+  exit 1
+}
 if [ -s "$MCCLIM_SKIPPED" ]; then
   echo "PASS, but $(cut -d: -f1 "$MCCLIM_SKIPPED" | sort -u | wc -l) tests were skipped"
 else

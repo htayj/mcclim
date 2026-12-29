@@ -797,3 +797,71 @@
 (define-regression redisplay.layout.an-empty-border-keeps-its-place.rounded
     redisplay.layout.an-empty-border-keeps-its-place
   :rounded 2 nil ("" "x" ""))
+
+(define-regression redisplay.gadget-in-a-kept-body.border-on-an-empty-line
+    redisplay.gadget-in-a-kept-body
+  :border t ((-1 10) (-1 10)))
+
+(define-regression redisplay.gadget-in-a-kept-body.high-border-behind-a-larger-text
+    redisplay.gadget-in-a-kept-body
+  :border t ((0 24) (1 24)))
+
+(define-regression redisplay.gadget-in-a-kept-body.gadget-behind-a-larger-text
+    redisplay.gadget-in-a-kept-body
+  :gadget t ((0 10) (1 24)))
+
+(define-regression redisplay.gadget-in-a-kept-body.border-lower-than-the-text
+    redisplay.gadget-in-a-kept-body
+  :border t ((1 60) (2 60) (2 10)))
+
+(define-regression redisplay.gadget-in-a-kept-body.gadget-lower-than-the-text
+    redisplay.gadget-in-a-kept-body
+  :gadget t ((1 60) (2 60) (2 10)))
+
+(define-regression redisplay.gadget-in-a-kept-body.cursor-set-before
+    redisplay.gadget-in-a-kept-body
+  :margin-before t ((1 10) (3 10)))
+
+(define-regression redisplay.gadget-in-a-kept-body.cursor-set-behind
+    redisplay.gadget-in-a-kept-body
+  :margin-behind t ((1 10) (3 10)))
+
+(define-regression redisplay.a-gadget-is-no-line-break.small-break-before
+    redisplay.a-gadget-is-no-line-break
+  nil 0 40 (2 40) :before 4)
+
+(define-regression redisplay.a-gadget-is-no-line-break.border-on-an-empty-line
+    redisplay.a-gadget-is-no-line-break
+  :rounded 3 20 (-1 10) nil 10)
+
+(define-regression redisplay.layout.a-break-in-a-cell-counts-from-the-cell.eight-to-nine
+    redisplay.layout.a-break-in-a-cell-counts-from-the-cell
+  (8 9) 60 :break)
+
+(define-regression redisplay.layout.a-break-in-a-cell-counts-from-the-cell.three-to-four
+    redisplay.layout.a-break-in-a-cell-counts-from-the-cell
+  (3 4) 60 :break)
+
+(define-regression redisplay.layout.a-break-in-a-cell-counts-from-the-cell.tab
+    redisplay.layout.a-break-in-a-cell-counts-from-the-cell
+  (2 5) 10 :tab)
+
+(define-regression redisplay.highlight.moves-inside-a-record-of-the-program.pin
+    redisplay.highlight.moves-inside-a-record-of-the-program
+  7 11)
+
+(define-regression redisplay.line.text-follows-a-border-that-grows.all-runs
+    redisplay.line.text-follows-a-border-that-grows
+  ("x" "xwwwwwwww" "x") nil nil)
+
+(define-regression redisplay.line.text-follows-a-border-that-grows.body-kept
+    redisplay.line.text-follows-a-border-that-grows
+  ("x" "xwwwwwwww" "x") t nil)
+
+(define-regression redisplay.line.text-follows-a-border-that-grows.after-kept
+    redisplay.line.text-follows-a-border-that-grows
+  ("x" "xwwwwwwww" "x") nil t)
+
+(define-regression redisplay.line.text-follows-a-border-that-grows.both-kept
+    redisplay.line.text-follows-a-border-that-grows
+  ("x" "xwwwwwwww" "x") t t)

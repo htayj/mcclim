@@ -142,7 +142,7 @@ sheet with the mirror; the core finds the inner sheet. `:x :y` are in the mirror
 
 | Class | Initargs the core reads | When |
 |---|---|---|
-| `key-press-event`, `key-release-event` | `:key-name` (a name of `Silex/windowing/standard-keys.lisp`), `:key-character`, `:modifier-state`, `:x :y`, `:sheet`; `:repeat-p` true if the server repeats a press | a key. A held key gives one press, then presses with `:repeat-p`, and one release at the end. A modifier key is not repeated. No release is promised once the keyboard has gone to another window |
+| `key-press-event`, `key-release-event` | `:key-name` (a name of `Silex/windowing/standard-keys.lisp`), `:key-character`, `:modifier-state`, `:x :y`, `:sheet`; `:repeat-p` true if the server repeats a press | a key. A held key gives one press, then presses with `:repeat-p`, and one release at the end. A modifier key is not repeated. `:sheet` is the window that the server names; the core finds the pane. A choice of the program counts only among the windows that share an event queue with that window. A release goes to the pane of its press. If a repeated press goes to another pane, the old one gets a release first. No release is promised once the keyboard has gone to another program, or for a closed window |
 | `pointer-button-press-event`, `pointer-button-release-event` | `:pointer`, `:button`, `:button-state` (after the event), `:modifier-state`, `:x :y`, `:sheet` | a button |
 | `pointer-scroll-event` | the same and `:delta-x :delta-y` | the wheel |
 | `pointer-motion-event` | `:pointer`, `:button-state`, `:modifier-state`, `:x :y`, `:sheet` | motion |
@@ -213,6 +213,12 @@ backends use. A filled shape with an edge on the center of a pixel follows it on
 from 0.5 to 8.5 are pixels 1 to 8. This is as on Genera (CLIM 72.0) and unlike
 `Documentation/Specification/graphics.tex`, lines 203 to 212, which would give pixels 0 to 7. CLX
 and the renderer do it, also for clipping regions, cleared areas and the origin of a text.
+
+A level or upright line, or the outline of an upright rectangle, has whole pixels: its place is
+rounded in the same way to c, its thickness to t, 1 at least, and it has t rows or columns from
+c - floor(t/2). Butt ends are the rounded ends. This is as on Genera for thickness 1 to 4. Its ink
+can lie a pixel outside of the bounds of its record; repaints allow for that. Slanted lines may be
+smooth. The renderer scales the thickness with a scaled sheet, CLX does not.
 
 An output-recording stream answers `sheet-medium` with a medium of the core
 (`basic-medium`, or `output-copying-context-medium` on the document backends) while

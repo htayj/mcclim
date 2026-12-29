@@ -428,3 +428,42 @@
 (define-planted-defect redisplay.an-empty-border-goes-to-the-origin
     (:suite :mcclim.properties.redisplay :function climi::return-empty-contents)
   (constantly nil))
+
+(define-planted-defect redisplay.a-gadget-is-like-a-line-break
+    (:suite :mcclim.properties.redisplay :function climi::one-gadget-p)
+  (constantly nil))
+
+(define-planted-defect redisplay.a-cursor-set-beside-a-gadget-is-not-seen
+    (:suite :mcclim.properties.redisplay :function climi::one-gadget-p)
+  (lambda (record)
+    (and (climi::shown-gadget-record (climi::sub-record record)) t)))
+
+(define-planted-defect redisplay.the-last-line-of-a-high-border-stays
+    (:suite :mcclim.properties.redisplay :function climi::ends-on-same-line-p)
+  (constantly t))
+
+(define-planted-defect redisplay.a-high-gadget-is-like-a-line-break
+    (:suite :mcclim.properties.redisplay :function climi::one-gadget-p)
+  (lambda (record)
+    (and (call-original record)
+         (<= (- (bounding-rectangle-min-y (climi::sub-record record))
+                (nth-value 1 (output-record-start-cursor-position record)))
+             (second (climi::output-record-start-line record))))))
+
+(define-planted-defect redisplay.a-break-in-a-cell-counts-from-the-pane
+    (:suite :mcclim.properties.redisplay :function climi::starts-at-another-column-p)
+  (lambda (record stream)
+    (< 1/100 (abs (- (stream-cursor-position stream)
+                     (output-record-start-cursor-position record))))))
+
+(define-planted-defect redisplay.every-parent-is-a-compound-record
+    (:suite :mcclim.properties.redisplay :function climi::moves-its-children-p)
+  (lambda (record)
+    (slot-value record 'climi::in-moving-p)))
+
+(define-planted-defect redisplay.a-kept-body-stays-in-its-column
+    (:suite :mcclim.properties.redisplay
+     :function climi::compute-new-output-records/update-parent)
+  (lambda (record stream &optional (dx 0) (dy 0))
+    (declare (ignore dx))
+    (call-original record stream 0 dy)))

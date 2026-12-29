@@ -358,3 +358,9 @@
   (lambda (stream line)
     (loop for item across (cluffer:items line)
           do (stream-write-char (climi::encapsulating-stream-stream stream) item))))
+
+(define-planted-defect input.only-the-cursor-is-scrolled-into-view
+    (:suite :mcclim.properties.input :function climi::scroll-to-input)
+  (lambda (stream)
+    (climi::scroll-extent* (climi::encapsulating-stream-stream* stream)
+                           (climi::editing-cursor stream))))

@@ -92,4 +92,6 @@ of `load`, writes to the output from before the window.
 work on `2a295295` that later became `19cef391`, and `00509af5`. The message was
 `PLANTED-SKIPPED robust.null.input-is-handled: fails without a planted defect`. This check does not
 print the trial or the condition. At `1e8b2919` the property passed with this seed in that check and
-in the plain suite. The reason is not known.
+in the plain suite. The reason is not known. The check prints both now. With seed 4613 nothing is
+skipped any more. The failure with seed 3119, the wheel over a closed menu, had another cause: the
+states above do not scroll their menus.
