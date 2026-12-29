@@ -921,6 +921,30 @@ that the frame manager chooses."
        pane
        (lambda (stream) (accept type :stream stream :prompt "Kept" :view view))))))
 
+(defvar *choices-drawn* 0)
+
+(defun draw-counted-choice (name stream)
+  (incf *choices-drawn*)
+  (draw-choice name stream))
+
+(test ledger.accepting-values.printer-runs-once-for-each-choice
+  "The drawings of the choices are kept when another field changes and when the dialog is displayed
+again."
+  (loop for (type view) in (append *boxes-of-choices* *panes-of-choices*)
+        for *choices-drawn* = 0
+        do (with-ledger-frame (frame 'ledger-dialog-table-frame)
+             (call-in-dialog
+              (lambda (dialog)
+                (is (= 3 *choices-drawn*) "~S ~S: ~D" type view *choices-drawn*)
+                (climi::av-change-query (climi::find-av-query "Other" dialog) "Lisp")
+                (climi::accept-values-resynchronize dialog)
+                (is (= 3 *choices-drawn*) "~S ~S: ~D" type view *choices-drawn*))
+              (find-pane-named frame 'pane)
+              (lambda (stream)
+                (accept 'string :stream stream :prompt "Other" :default "Ada")
+                (accept `((,type ,(list "Ada" "Lisp" "Cobol")) :printer draw-counted-choice)
+                        :stream stream :prompt "Kept" :view (list view)))))))
+
 (defun name-of-choice (gadget)
   (funcall (climi::list-pane-name-key gadget) (elt (climi::list-pane-items gadget) 1)))
 
