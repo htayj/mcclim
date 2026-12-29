@@ -359,6 +359,9 @@ and raster images are for output.
 - **`destroy-port` can take up to two seconds.** (own) It waits that long for a command that does not
   return, and then takes the windows of its frame away. It does not wait in a command of a frame on
   this port, or in the event process.
+- **A sheet that is adopted in an open window is painted, and so is the place of one that is disowned.**
+  (own) It happens with the next event of the window. Sheets with a window of their own are left to the window
+  system as before. Do: leave out a `dispatch-repaint` that made up for it; it does no harm.
 - **The frame manager of an ended port takes no frames.** (own) `adopt-frame`, and
   `make-application-frame` with this `:frame-manager`, signal `climi::port-is-terminated`. Do: ask
   `find-frame-manager` again, and do not keep a frame manager longer than its port.
