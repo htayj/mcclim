@@ -372,17 +372,18 @@ dialog says what is wrong with the first of them, and that field gets the keyboa
                                                'gadget-output-record)))
     (gadget record)))
 
-(defun go-to-query (query)
-  "Show the field of QUERY and give it the keyboard."
-  (let ((av (query-stream query)))
-    (scroll-extent* (encapsulating-stream-stream* av) (query-record query))
-    (cond ((av-query-disabled-p query))
-          ((av-query-prompt query)
-           (av-invoke-query query))
-          (t
-           (av-select-query query)
-           (when-let ((gadget (query-gadget query)))
-             (stream-set-input-focus gadget))))))
+(defun scroll-to-query (query)
+  (scroll-extent* (encapsulating-stream-stream* (query-stream query)) (query-record query)))
+
+(defun enter-query (query)
+  "Give the field of QUERY the keyboard."
+  (cond ((av-query-disabled-p query))
+        ((av-query-prompt query)
+         (av-invoke-query query))
+        (t
+         (av-select-query query)
+         (when-let ((gadget (query-gadget query)))
+           (stream-set-input-focus gadget)))))
 
 ;;; The dialog is displayed again after this, so the field is only entered then.
 (defun refuse-query (av query)
@@ -392,7 +393,8 @@ dialog says what is wrong with the first of them, and that field gets the keyboa
                                  :thunk (lambda ()
                                           (when (and (eq query (refused-query av))
                                                      (find query (queries av)))
-                                            (go-to-query query))))))
+                                            (scroll-to-query query)
+                                            (enter-query query))))))
 
 (defun av-verify (av)
   (let ((query-info '()))

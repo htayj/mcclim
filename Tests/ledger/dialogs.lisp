@@ -391,5 +391,5 @@ action of the latest pass."
       (change-space-requirements stream :height 1000)
       (scroll-extent stream 0 600)
       (is (< 100 (bounding-rectangle-min-y (window-viewport stream))))
-      (climi::go-to-query (climi::find-av-query "Number" stream))
+      (climi::scroll-to-query (climi::find-av-query "Number" stream))
       (is (> 100 (bounding-rectangle-min-y (window-viewport stream)))))))
