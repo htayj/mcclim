@@ -244,7 +244,7 @@ is skipped. With REFUSES it runs only for the subjects that lack that capability
 ;;; What the bodies use
 
 (defun backend-now ()
-  "Elapsed time in seconds. GET-INTERNAL-REAL-TIME moves in steps of 4 ms."
+  "Elapsed time in seconds. GET-INTERNAL-REAL-TIME moves in steps of 1 to 4 ms."
   (multiple-value-bind (seconds nanoseconds)
       (sb-unix:clock-gettime sb-unix:clock-monotonic)
     (+ seconds (/ nanoseconds 1000000000))))

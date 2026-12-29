@@ -293,7 +293,7 @@ place, and all were after a repaint of the whole pane. SDL2 had its ink in row 2
 ## One clock for waits and timers
 
 `backend.clx.port.timeout` failed once: a wait of 40 ms ended after 39.25 ms. The waits read
-`get-internal-real-time`, which moves in steps of 4 ms. The queues of events and their timers turned it
+`get-internal-real-time`, which moves with the tick of the kernel, in steps of 1 to 4 ms. The queues of events and their timers turned it
 into seconds as a single float as well, whose steps grow with the time that the program runs, to 8 ms
 after a day and 62 ms after ten.
 
@@ -302,6 +302,14 @@ whole nanoseconds, a fixnum. Seconds are only at the borders, `clock-deadline` f
 gives and `clock-seconds-until` for a wait of the system, which is rounded up. The queues, the timers,
 `process-wait-with-timeout`, the clipboard and the event loops of CLX and SDL2 use it.
 `climi::*clock-offset*` lets a test see a program that has run for days.
+
+200 waits of 7 ms each, on a kernel with a tick of 1 ms:
+
+| Wait | Before, first day | Before, after ten days | Now, both |
+|---|---|---|---|
+| Queue with a limit | 7.0 to 8.0 ms | 53 to 66 ms | 7.1 to 7.3 ms |
+| Timer | 7.0 to 8.0 ms | 0 to 0.03 ms, all early | 7.1 to 9.2 ms |
+| `process-wait-with-timeout` | 6.0 to 7.0 ms, 199 early | 6.0 to 7.1 ms, 198 early | 7.0 ms |
 
 ## Open
 

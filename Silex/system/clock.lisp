@@ -7,7 +7,8 @@
 
 (in-package #:clim-internals)
 
-;;; GET-INTERNAL-REAL-TIME moves in steps of 4 ms on Linux, so a wait measured with it can end too early.
+;;; GET-INTERNAL-REAL-TIME moves with the tick of the kernel, in steps of 1 to 4 ms, so a wait that is
+;;; measured with it can end too early.
 
 (defconstant +clock-units-per-second+ 1000000000)
 
@@ -29,8 +30,15 @@
 
 (defun clock-units (seconds)
   "SECONDS in units of the clock, rounded up."
-  (values (ceiling (* (if (floatp seconds) (coerce seconds 'double-float) seconds)
-                      +clock-units-per-second+))))
+  (flet ((whole-units (seconds)
+           (declare (type double-float seconds))
+           (values (ceiling (the (double-float -4d18 4d18)
+                                 (max -4d18 (min 4d18 (* seconds 1d9))))))))
+    (declare (inline whole-units))
+    (typecase seconds
+      (single-float (whole-units (coerce seconds 'double-float)))
+      (double-float (whole-units seconds))
+      (t (values (ceiling (* seconds +clock-units-per-second+)))))))
 
 (defun clock-seconds (units)
   "UNITS of the clock in seconds, as a float that is not less."
