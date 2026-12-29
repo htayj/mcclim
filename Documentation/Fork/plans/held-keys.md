@@ -1,7 +1,7 @@
 # Held keys, and keys beside text
 
-Steps 1 to 3 are built: the rule for a held key and the mark on a repeated press. Step 4, presses and
-releases of keys that also give text, is decided and not built. The rule is point 5 of
+All four steps are built: the rule for a held key, the mark on a repeated press, and presses and releases
+of keys that also give text. The rule is point 5 of
 [silica-contract.md](../reports/silica-contract.md).
 
 ## The case that asks for it
@@ -63,8 +63,10 @@ with the same key does not make a new press a repeat.
 
 On CLX, a key that is held while the keyboard goes to another window and comes back is marked as a repeat.
 SDL2 sends a release when the keyboard leaves, forgets the key, and does not mark the first press after the
-keyboard comes back. So there a program cannot tell that press from a new one. A port that gives no mark has
-no repeats to tell.
+keyboard comes back. So the port marks it. X sends a list of the keys that are down right after the keyboard
+has come. The port keeps it until the keyboard comes again, and takes a key out when it is let go. To ask
+for the keys later would be wrong: the answer already has a key that was pressed just then. Wayland has no
+such list in SDL2, and nothing is marked there. A port that gives no mark has no repeats to tell.
 
 ## 3. Presses and releases beside text
 
@@ -83,7 +85,7 @@ the key that types U+043D was seen on SDL2 as a press named `y`, by its place on
 **The order.** The text of a press comes after it and before any other press or release, of the same key too.
 So a pane can pair them. No text before the next key event means that the press gave none. An input method
 can break this: it can take a press for itself, so that there is text and no press, or give the text later.
-Whether SDL tells a program that text belongs to a press has to be looked up. If it does, the press says so.
+SDL does not tell a program which press a text belongs to.
 
 ### Giving up a composition
 
@@ -92,8 +94,8 @@ question takes the keyboard. `port-discard-composition port`, exported from `CLI
 method forgets the open text, no commit comes for it, and the pane hears of an empty composition. It does
 nothing where the port has no input method.
 
-`set-mirror-ime` with `nil` does the same. By reading, today it only makes the SDL2 port ignore the texts: the
-input method goes on, and can commit the old text when text input is on again.
+`set-mirror-ime` with `nil` does the same. The SDL2 port stops and starts the text input of SDL for it. By
+reading, `SDL_ClearComposition` does nothing on X11. Not tested with a real input method.
 
 Another way is a class of its own for these presses, which no pane handles. Then nobody has to ask for them.
 But every character typed anywhere would send two events more, a program that reads events itself would meet
@@ -104,8 +106,8 @@ a class it does not know, and a terminal would have to handle two classes for on
 The pane of the question answers true. A press of `y` without the mark starts the second. A release of `y`,
 the loss of the keyboard (`note-input-focus-changed`) or a hidden window ends it. The text that follows the
 press tells whether the key is `y` in the layout of the user. A press that is marked neither starts nor ends
-anything, so a key that was already down when the question appeared does not answer it. On SDL2 the pane has
-to leave out presses for a moment after the keyboard has come to its window, as the first one can be old.
+anything, so a key that was already down when the question appeared does not answer it. On Wayland the pane
+has to leave out presses for a moment after the keyboard has come to its window, as the first one can be old.
 
 ## Steps
 
@@ -148,4 +150,3 @@ In all the repeats of the measurement, the release and the press of a repeat had
 
 1. The character of a press on SDL2 without text input. Proposal: none if the key does not type it. How SDL
    can tell that has to be looked up.
-2. Whether SDL tells that text belongs to a press.
