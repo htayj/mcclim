@@ -45,6 +45,7 @@
     (setf (fdefinition 'processor-time) (lambda () (read-counter counter)))))
 
 (defun count-instructions (action stream)
-  "Write the median of the million instructions that a repetition takes."
+  "Write the least of the million instructions that a repetition takes, so without a garbage
+collection. One can add a quarter, and an action of two repetitions has no median without it."
   (let ((counts (nth-value 1 (run-action action :time))))
-    (write-measure stream action "instructions" (/ (median counts) 1000000.0))))
+    (write-measure stream action "instructions" (/ (reduce #'min counts) 1000000.0))))
