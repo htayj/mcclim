@@ -1484,7 +1484,6 @@ AltGr as Control and Alt, a press with Control comes as well, as before.
 - On SDL2 the replays `key-names`, `sdl2-text-focus-change`, `sdl2-text-ignored`, `app-text-field`,
   `escape-prefix`, `app-esa` and `keyboard-between-frames`. No input method was used.
 
-<<<<<<< HEAD
 ## The limits of a window while its size changes
 
 A new layout with a new size sent three requests: limits that hold both sizes, the size, and at once the
@@ -1498,7 +1497,7 @@ limits are told again for that size.
 
 A window manager that never answers a request would leave the limits too wide. The X conventions ask for an
 answer also to a refusal, so nothing is done about that.
-=======
+
 ## A press after a lost release
 
 The pane that got a press also gets the release, wherever the pointer is then. The port noted it with a
@@ -1525,4 +1524,3 @@ the contract says.
   change only the first is right.
 - The replays `closed-while-pressed`, `app-button-drift`, `pick-and-drag`, `press-beside-menu` and
   `menu-closed-by-key` on both.
->>>>>>> 494e4f6ae
