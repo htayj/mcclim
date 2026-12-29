@@ -50,6 +50,7 @@ check() {
         sdl2-2) export MCCLIM_TEST_HOOK=late ;;
         *) unset MCCLIM_TEST_HOOK ;;
       esac
+      if ((pass % 2)); then unset MCCLIM_TEST_POINTER_OUTSIDE; else export MCCLIM_TEST_POINTER_OUTSIDE=1; fi
       run_to_end "${server[@]}" "${resume[@]}" \
         --eval "(clim-user::check-restart :$backend)" --eval '(fork-scripts::end-run t)'
       echo "PASS: $state $backend restart $pass"
