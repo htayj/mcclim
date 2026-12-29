@@ -27,6 +27,11 @@
    (last-command
     :accessor last-command
     :initform nil)
+   (measured-style
+    :accessor measured-style
+    :initform nil
+    :documentation "The text style that the lines were measured with, its width and its
+height. Another list makes the widths of the lines out of date.")
    (last-kill-count
     :accessor last-kill-count
     :initform nil
@@ -215,16 +220,43 @@
 (defun word-break-item-p (item)
   (member item '(#\space #\newline)))
 
+(defun text-measures (editor)
+  "An object that stays the same as long as each text has the same width in EDITOR."
+  (let* ((text-style (medium-merged-text-style editor))
+         (width (text-style-width text-style editor))
+         (height (text-style-height text-style editor))
+         (font (with-sheet-medium (medium editor)
+                 (text-style-mapping (port medium) text-style))))
+    (destructuring-bind (&optional old-style old-width old-height old-font) (measured-style editor)
+      (if (and old-style
+               (text-style-equalp old-style text-style)
+               (= old-width width)
+               (= old-height height)
+               (eq old-font font))
+          (measured-style editor)
+          (setf (measured-style editor) (list text-style width height font))))))
+
+(defun edward-line-width (editor line measures)
+  "The width of LINE, which it keeps as long as neither its items nor MEASURES change."
+  (let ((measure (cluffer-clim:line-measure line)))
+    (if (and measure (eq (car measure) measures))
+        (cdr measure)
+        (let ((width (values (text-size editor (shown-line-string line)))))
+          (setf (cluffer-clim:line-measure line) (cons measures width))
+          width))))
+
 (defun edward-buffer-extent (editor)
   "Computes the space requied to show all text in the buffer."
   (let ((maximal-x 0)
-        (maximal-y 0)
-        (line-height (text-style-height (medium-text-style editor) editor)))
+        (measures (text-measures editor))
+        (buffer (editor-buffer editor)))
     (flet ((account-for-line (line)
-             (incf maximal-y line-height)
-             (maxf maximal-x (text-size editor (shown-line-string line)))))
-      (map-over-lines #'account-for-line (editor-buffer editor))
-      (values maximal-x maximal-y))))
+             (maxf maximal-x (edward-line-width editor line measures))))
+      (declare (dynamic-extent (function account-for-line)))
+      (map-over-lines #'account-for-line buffer))
+    (values maximal-x
+            (* (cluffer:line-count buffer)
+               (text-style-height (medium-text-style editor) editor)))))
 
 ;;; FIXME implement the soft line wrapping
 (defun edward-cursor-position-from-coordinates (editor rel-x rel-y)
@@ -763,6 +795,24 @@ also receives the character before, or NIL at the start."
          (set-mirror-ime-region port input-sheet
                                 (%edward-gadget-native-cursor-region sheet)))))))
 
+(defun pre-edit-active-p (slide)
+  (and (mark-attached-p slide)
+       (getf (mark-properties slide) :active)))
+
+(defun replace-pre-edit (editor text)
+  "Put TEXT in the place of the pre-edited text. Return false if there is none."
+  (let ((slide (find-slide editor :pre-edit)))
+    (when (pre-edit-active-p slide)
+      (smooth-replace-input slide text)
+      t)))
+
+(defun marked-part (start end)
+  "START and END, or NIL if there is no part between them. SDL sends -1 for a place or a length
+that the input method does not tell."
+  (if (< -1 start end)
+      (values start end)
+      (values nil nil)))
+
 (defun end-pre-edit (editor)
   (let ((slide (find-slide editor :pre-edit)))
     (remf (mark-properties slide) :active)
@@ -786,31 +836,27 @@ also receives the character before, or NIL at the start."
         (cursor-start (ime-cursor-start event))
         (cursor-end (ime-cursor-end event)))
     (cond ((emptyp ime-text)
-           ;; Empty strings can also indicate end of pre-edit.
+           (replace-pre-edit sheet "")
            (end-pre-edit sheet)
            ;; Update IME anchor because pre-edit does not trigger a
            ;; NOTE-INPUT-EDITOR-COMMAND-EXECUTED on purpose.
            (update-sheet-ime-position sheet))
           (t
            ;; Start preedit slide
-           (unless (and (mark-attached-p slide)
-                        (getf (mark-properties slide) :active))
+           (unless (pre-edit-active-p slide)
              (move-buffer-slide slide (edit-cursor sheet))
              (setf (getf (mark-properties slide) :active) t))
-           (smooth-replace-input slide ime-text)
-           (setf (getf (mark-properties slide) :cursor-start) cursor-start
-                 (getf (mark-properties slide) :cursor-end) cursor-end)))))
+           (replace-pre-edit sheet ime-text)
+           (multiple-value-bind (start end) (marked-part cursor-start cursor-end)
+             (setf (getf (mark-properties slide) :cursor-start) start
+                   (getf (mark-properties slide) :cursor-end) end))))))
 
 (defmethod ie-ime-commit-object
     ((sheet edward-mixin) (buffer cluffer:buffer)
      (event window-ime-commit-event) numeric-argument)
   (declare (ignore buffer numeric-argument))
-  (let* ((slide (find-slide sheet :pre-edit))
-         (ime-text (ime-text event)))
-    (when (not (emptyp ime-text))
-      (if (and (mark-attached-p slide)
-               (getf (mark-properties slide) :active))
-          (smooth-replace-input slide ime-text)
-          (smooth-insert-input (edit-cursor sheet) ime-text)))
-    ;; Pre-edit slide should be disabled regardless.
-    (end-pre-edit sheet)))
+  ;; An input method ends the pre-edited text with an empty one, before or after this event.
+  (let ((ime-text (ime-text event)))
+    (unless (replace-pre-edit sheet ime-text)
+      (smooth-insert-input (edit-cursor sheet) ime-text)))
+  (end-pre-edit sheet))

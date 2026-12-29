@@ -12,8 +12,8 @@
 (defclass null-frame-manager (standard-frame-manager)
   ())
 
-(defmethod climb:make-frame-manager ((port null-port))
-  (make-instance 'null-frame-manager :port port))
+(defmethod climb:make-frame-manager ((port null-port) &key palette)
+  (make-instance 'null-frame-manager :port port :palette palette))
 
 (defmethod clim:adopt-frame :after
     ((fm null-frame-manager) (frame clim:application-frame))

@@ -362,3 +362,43 @@
   robust.null.missing-grab-is-told-outside :nested t)
 (define-regression robust.null.missing-grab-is-told-outside.refused
   robust.null.missing-grab-is-told-outside :refused nil)
+
+
+(define-regression robust.null.abort-restores-frame.compose-plain
+  robust.null.abort-restores-frame :compose :plain)
+(define-regression robust.null.abort-restores-frame.parser-plain
+  robust.null.abort-restores-frame :parser :plain)
+(define-regression robust.null.abort-restores-frame.parsed-plain
+  robust.null.abort-restores-frame :parsed :plain)
+(define-regression robust.null.abort-restores-frame.partial-parser-plain
+  robust.null.abort-restores-frame :partial-parser :plain)
+(define-regression robust.null.top-level-restart-restores-frame.standard-output
+  robust.null.top-level-restart-restores-frame :standard-output)
+(define-regression robust.null.exit-restart-ends-frame.standard-output
+  robust.null.exit-restart-ends-frame :standard-output)
+(define-regression robust.null.second-fault-restores-frame.command-handler
+  robust.null.second-fault-restores-frame :command :handler)
+(define-regression robust.null.second-fault-restores-frame.track-cleanup
+  robust.null.second-fault-restores-frame :track :cleanup)
+(define-regression robust.null.second-fault-restores-frame.command-display
+  robust.null.second-fault-restores-frame :command :display)
+(define-regression robust.null.second-fault-restores-frame.menu-parser
+  robust.null.second-fault-restores-frame :menu :parser)
+(define-regression robust.null.second-fault-keeps-grab.pin-1
+  robust.null.second-fault-keeps-grab)
+(define-regression robust.raster.failed-command-is-displayed.pin-1
+  robust.raster.failed-command-is-displayed)
+(define-regression robust.null.layout-after-a-failed-one-is-complete.pin-1
+  robust.null.layout-after-a-failed-one-is-complete)
+(define-regression robust.null.frame-without-space-is-not-adopted.pin-1
+  robust.null.frame-without-space-is-not-adopted)
+(define-regression robust.raster.fault-in-hidden-window-is-repaired.shrink-display
+  robust.raster.fault-in-hidden-window-is-repaired :shrink :display)
+(define-regression robust.raster.fault-in-hidden-window-is-repaired.disable-command
+  robust.raster.fault-in-hidden-window-is-repaired :disable :command)
+(define-regression robust.null.refused-change-of-state-can-be-repeated.enable
+  robust.null.refused-change-of-state-can-be-repeated :enable)
+(define-regression robust.null.refused-change-of-state-can-be-repeated.disable
+  robust.null.refused-change-of-state-can-be-repeated :disable)
+(define-regression robust.null.refused-change-of-state-can-be-repeated.shrink
+  robust.null.refused-change-of-state-can-be-repeated :shrink)

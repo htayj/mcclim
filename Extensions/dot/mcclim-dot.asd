@@ -35,3 +35,12 @@
                (:file "edge-labels" :depends-on ("package")))
   :perform (test-op (operation component)
              (uiop:symbol-call '#:mcclim-dot.test '#:run-tests)))
+
+(defsystem "mcclim-dot/test-core"
+  :license "MIT"
+  :description "Tests for mcclim-dot that need no graphviz."
+  :depends-on ("mcclim-dot" "mcclim-raster-image" "closer-mop" "fiveam")
+  :pathname "test"
+  :components ((:file "core"))
+  :perform (test-op (operation component)
+             (uiop:symbol-call '#:mcclim-dot.test-core '#:run-tests)))

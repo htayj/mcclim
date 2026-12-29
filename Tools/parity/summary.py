@@ -134,8 +134,8 @@ Marked in the source and not stubs:
 {table(('Package', 'McCLIM', 'Franz'), [(p, counts['mcclim'].get(p, '-'), counts['franz'].get(p, '-'))
        for p in ('clim', 'clim-sys', 'clim-lisp', 'clim-extensions', 'clim-backend',
                  'clim-silica', 'clim-utils')])}
-Of the {len(ledger['mcclim_exports'])} exports of `clim`, `clim-sys`, `clim-extensions` and
-`clim-backend`, {exports['defined']} are defined, {exports['stub']} are stubs and
+Of the {len(ledger['mcclim_exports'])} exports of `clim`, `clim-sys`, `clim-extensions`,
+`clim-backend` and `clim-silica`, {exports['defined']} are defined, {exports['stub']} are stubs and
 {exports['exported-only']} name nothing in the image (some are only parameter or option names):
 {undefined}
 
