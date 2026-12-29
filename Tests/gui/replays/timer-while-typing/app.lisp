@@ -17,6 +17,18 @@
 (define-timer-while-typing-command (com-say :name t) ((word 'string))
   (gui-log:note "SAID ~S" word))
 
+(define-timer-while-typing-command (com-sent) ()
+  (gui-log:note "SENT"))
+
+(define-timer-while-typing-command (com-later :name t) ()
+  "Another process sends a command after two seconds."
+  (let ((frame *application-frame*))
+    (clim-sys:make-process (lambda ()
+                             (sleep 2)
+                             (execute-command-in-frame frame '(com-sent))
+                             (gui-log:note "ON ITS WAY")))
+    (gui-log:note "LATER")))
+
 (define-timer-while-typing-command (com-leave :name t) ()
   (frame-exit *application-frame*))
 

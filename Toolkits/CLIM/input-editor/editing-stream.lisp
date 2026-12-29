@@ -901,6 +901,8 @@ at once."
   (let ((scan-cursor (find-cursor stream :scan))
         (edit-cursor (find-cursor stream :edit)))
     (flet ((handle-real-gesture ()
+             (when (typed-line-empty-p *application-frame*)
+               (note-typed-line-empty *application-frame*))
              (multiple-value-bind (gesture unavailable-reason)
                  (if (%stream-rescanning-p stream)
                      (progn
@@ -932,8 +934,6 @@ at once."
                  ((stream-process-gesture stream gesture (type-of gesture))
                   ;; Processing succeeded, so something might have changed.
                   (redraw-input-buffer stream)
-                  (when (typed-line-empty-p)
-                    (note-typed-line-empty))
                   (immediate-rescan stream)))))
            (handle-scan-gesture ()
              (let ((gesture (smooth-forward-item scan-cursor)))
