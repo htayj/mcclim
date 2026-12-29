@@ -611,3 +611,25 @@ distance of at most 2, so that smooth and sharp edges agree."
     (is-true (clim-pdf::font-embeddable-p (font-file 8)))
     (is (not (clim-pdf::font-embeddable-p (font-file 2))))
     (is (not (clim-pdf::font-embeddable-p (font-file #x200))))))
+
+(test ledger.last-line-of-a-page
+  "A line of a page that no end of line follows, and graphics in such a line, belong to that page."
+  (labels ((write-line-without-end (stream)
+             (write-string "last" stream)
+             (with-room-for-graphics (stream)
+               (draw-rectangle* stream 0 0 50 40))
+             (write-string "words" stream))
+           (write-line-and-finish (stream)
+             (write-line-without-end stream)
+             (finish-output stream)))
+    (dolist (type '(:pdf :ps))
+      (if (document-program-p type)
+          (destructuring-bind (finished first last)
+              (document-pictures type (list #'write-line-and-finish #'write-line-without-end
+                                            #'write-line-without-end))
+            (is (< 1000 (loop for index below (array-total-size finished)
+                              count (zerop (ldb (byte 24 8) (row-major-aref finished index)))))
+                "~A" type)
+            (is (equalp finished first) "The first page of ~A" type)
+            (is (equalp finished last) "The last page of ~A" type))
+          (skip "The program for ~A is missing" type)))))
