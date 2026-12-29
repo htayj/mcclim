@@ -626,6 +626,9 @@ and raster images are for output.
 - Escape closes the open list of an option pane and keeps the value. Before, no key closed it. (own)
 - A slider and an option pane count the small steps of the wheel. With `:number-of-quanta` a step goes
   to the next quantum; without, it is 1, or a tenth of the range if that is less.
+- The wheel scrolls a pane by whole pixels, as its scroll bars do, and what is left of a pixel goes to the
+  next step. What stays in view is then copied and not drawn again. If a program has scrolled the pane to
+  a part of a pixel, the first step ends that. `scroll-extent` still goes where you say. (own)
 - The head of an unfilled arrow has the size of `:head-length` and `:head-width`. (S, F) It grew with the
   thickness of the line. Do: give larger values if you want the old size with thick lines.
 - Twenty columns of a text field are up to 20 pixels narrower with TrueType fonts.

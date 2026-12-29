@@ -478,6 +478,29 @@ and near zero rounding decides whether they meet."
          (holds (= (1+ before) (growth-move-count session)) "all was repainted")
          (growth-check session))))))
 
+(defproperty repaint.the-wheel-moves-pixels
+    ((lines (gen-member 4 19/5 1/3 73/48))
+     (steps (list (gen-integer-in -10 10) :min-length 1 :max-length 4)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  (growth-call-with-pane
+   :plain
+   (lambda (session)
+     (let ((pane (find-pane-named (growth-session-frame session) 'scrolled))
+           (climi::*mouse-scroll-distance* lines))
+       (flet ((place ()
+                (nth-value 1 (bounding-rectangle-position (pane-viewport-region pane)))))
+         (growth-perform session '(:lines 60))
+         (scroll-extent pane 0 300)
+         (dolist (tenths steps)
+           (let ((before (growth-move-count session)) (from (place)))
+             (climi::scroll-sheet pane 0 (/ tenths 10))
+             (holds (= (if (= from (place)) before (1+ before)) (growth-move-count session))
+                    "all was repainted")
+             (growth-check session))))))))
+
+(define-regression repaint.the-wheel-moves-pixels.pin-1
+  repaint.the-wheel-moves-pixels 73/48 (3 -7))
+
 (define-regression repaint.grown-pane-equals-repaint.late-exposure
   repaint.grown-pane-equals-repaint
   :plain ((:lines 40) (:scroll -100) (:late-expose 50 40 30)))
@@ -491,6 +514,12 @@ and near zero rounding decides whether they meet."
   (lambda (event)
     (untransform-region (sheet-native-transformation (event-sheet event))
                         (climi::window-event-native-region event))))
+
+(define-planted-defect repaint.the-wheel-stops-within-a-pixel
+    (:suite :mcclim.properties.repaint :function climi::wheel-place)
+  (lambda (place rest distance first last)
+    (declare (ignore rest))
+    (values (alexandria:clamp (+ (rational place) distance) first last) 0)))
 
 (define-planted-defect repaint.scrolling-leaves-the-gap
     (:suite :mcclim.properties.repaint :function climi::move-pixels)

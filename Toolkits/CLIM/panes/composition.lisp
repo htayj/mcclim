@@ -1285,7 +1285,10 @@ application since the last such change that a map or unmap event confirmed.")
 
 ;;; VIEWPORT
 
-(defclass viewport-pane (single-child-composite-pane) ())
+(defclass viewport-pane (single-child-composite-pane)
+  ((wheel-rests :initform nil :accessor viewport-wheel-rests
+                :documentation "The sheet that the wheel scrolled last, and the parts of a pixel
+that it still has to go to the right and down.")))
 
 (defmethod initialize-instance :after ((pane viewport-pane) &key)
   #+ (or) ;; useful for debugging
@@ -1304,6 +1307,8 @@ application since the last such change that a map or unmap event confirmed.")
       (move-sheet child x y)
       (multiple-value-bind (new-x new-y) (viewport-position)
         (unless (and (= old-x new-x) (= old-y new-y))
+          (when-let ((viewport (pane-viewport child)))
+            (setf (viewport-wheel-rests viewport) nil))
           (note-viewport-position-changed (pane-frame child) child new-x new-y))))))
 
 (defmethod allocate-space ((pane viewport-pane) width height)
@@ -1956,19 +1961,53 @@ and the scroll bar shows where it is then."
         ((pane-viewport pane) (values (pane-viewport pane) pane))
         (t (find-viewport-for-scroll (sheet-parent pane)))))
 
+(defun wheel-place (place rest distance first last)
+  "The whole pixel from FIRST to LAST that the wheel reaches from PLACE, and the part of a pixel
+that is left. REST was left by the step before. It is dropped where the direction turns."
+  (let* ((rest (if (minusp (* rest distance)) 0 rest))
+         (exact (+ (rational place) rest distance))
+         (first (ceiling first))
+         (last (floor last)))
+    (cond ((< last first) (values place 0))
+          ((<= exact first) (values first 0))
+          ((>= exact last) (values last 0))
+          ((minusp (if (zerop distance) rest distance)) (ceiling exact))
+          (t (floor exact)))))
+
+(defun viewport-places (viewport)
+  "Two lists, across and down: how far the origin of what VIEWPORT shows lies before the corner
+of VIEWPORT, and the least and the most that scrolling can make of it."
+  (let ((child (sheet-child viewport)))
+    (multiple-value-bind (min-x max-x min-y max-y width height from-left from-top)
+        (scroller-pane/scroll-boundaries viewport)
+      (declare (ignore min-x min-y width height))
+      (multiple-value-bind (x y) (transform-position (sheet-transformation child) 0 0)
+        (let ((left (- (- x) from-left)) (top (- (- y) from-top)))
+          (values (list (- x) left (+ left max-x))
+                  (list (- y) top (+ top max-y))))))))
+
 ;;; Distances are specified in the viewport coordinates. -- jd 2021-03-17
+;;; Only a pane that moves by whole pixels keeps what it shows, see MOVE-PIXELS.
 (defun scroll-sheet (sheet horizontal vertical)
-  (let ((delta (* *mouse-scroll-distance* (scroll-quantum sheet))))
-    (setf horizontal (* delta horizontal))
-    (setf vertical (* delta vertical)))
   (when-let ((viewport (pane-viewport sheet)))
-    (let ((transf (sheet-delta-transformation sheet viewport)))
-      (multiple-value-bind (current-x current-y)
-          (untransform-position transf 0 0)
-        (with-transformed-distance (transf horizontal vertical)
-          (scroll-extent sheet
-                         (+ current-x horizontal)
-                         (+ current-y vertical)))))))
+    (let ((step (rationalize (* *mouse-scroll-distance* (scroll-quantum sheet))))
+          (rests (viewport-wheel-rests viewport)))
+      (destructuring-bind (rest-x rest-y)
+          (if (eq (first rests) sheet) (rest rests) '(0 0))
+        (multiple-value-bind (across down) (viewport-places viewport)
+          (multiple-value-bind (x rest-x)
+              (apply #'wheel-place (first across) rest-x (* step (rationalize horizontal))
+                     (rest across))
+            (multiple-value-bind (y rest-y)
+                (apply #'wheel-place (first down) rest-y (* step (rationalize vertical))
+                       (rest down))
+              (let ((dx (- x (first across))) (dy (- y (first down))))
+                (unless (= 0 dx dy)
+                  (multiple-value-call #'scroll-extent sheet
+                    (untransform-position (sheet-delta-transformation sheet viewport) dx dy))))
+              (multiple-value-bind (across down) (viewport-places viewport)
+                (when (and (coordinate= x (first across)) (coordinate= y (first down)))
+                  (setf (viewport-wheel-rests viewport) (list sheet rest-x rest-y)))))))))))
 
 (defmethod handle-event ((sheet mouse-wheel-scroll-mixin)
                          (event pointer-scroll-event))
