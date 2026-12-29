@@ -1,0 +1,63 @@
+# Edges at one half, and the origin of tab stops
+
+What CLIM 72.0 on Genera 8.5 answered to two probes, each run once. Nothing runs them
+automatically. Both draw into a pane of their own and read the result; they need no input.
+
+## half-edges
+
+Which pixels a shape gets whose edges lie at .5. After `start.lisp` and `half-edges.lisp`,
+these forms give the pictures; each was one request, as a request may take 60 s at most:
+
+    (answers (subseq *filled* 0 4))
+    (answers (subseq *filled* 4 8))
+    (answers (subseq *filled* 8))
+    (answers (subseq *strokes* 0 3))
+    (answers (subseq *strokes* 3))
+
+`stop.lisp` closes the frame. `half-edges.expected` holds the pictures of all five. Rows
+and columns count from the corner of the window. The same shape at whole numbers stands 30
+to the right, which gives the origin: the first character of a row is x = 1, and row 13 is
+y = 10.
+
+An edge at .5 goes up to the next whole number, on all four sides, and the shape is filled
+as if its edges were whole:
+
+| Shape | Pixels, first to last |
+|---|---|
+| 10 to 18 | 10 to 17 |
+| 10.5 to 18.5 | 11 to 18 |
+| 10.5 to 18 | 11 to 17 |
+| 10 to 18.5 | 10 to 18 |
+| 10.5 to 11.5 | 11 |
+| 10 to 14.5 beside 14.5 to 18 | 10 to 14 beside 15 to 17, in either order |
+
+A polygon with the same corners gets the pixels of the rectangle. Outlines and upright lines
+of thickness 1 and 3 at .5 are those at the next whole number.
+
+The specification has a pixel inside whose centre lies on the left or upper edge, which
+would be 10 to 17 for the square from 10.5 to 18.5. Genera has it outside, and the one on
+the right or lower edge inside.
+
+Not asked: negative coordinates, other fractions, slanted edges, ellipses, transformations.
+
+## tab-origin
+
+Where tab stops count from. The probe uses the pane of the parity probes: evaluate
+`guest/streams`, `probes/prelude`, `guest/runner` and `guest/adapter` of `Tests/parity/genera`
+first, and `(take-results)` after it. For the answers in `tab-origin.expected` the runner also
+gave the type and text of a condition, hence the additional list around each answer.
+
+The answers are the cursor before and after `ab` and a tab, then the places in the pane of
+the marks drawn there. Characters are 8 wide in the default style.
+
+| Place | Cursor | In the pane |
+|---|---|---|
+| at x = 0 | to 64 | to 64 |
+| indented by 3 characters | 0 to 64 | 24 to 88 |
+| indented by 11 characters | 0 to 64 | 88 to 152 |
+| second cell, behind `x` | 0 to 64 | 16 to 80 |
+| second cell, behind `a wider cell` | 0 to 64 | 104 to 168 |
+
+So tab stops count from the begin of the indented part or of the cell, not from the pane.
+
+Not asked: a second indented line, nested indentation, a first cell.

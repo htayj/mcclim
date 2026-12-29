@@ -39,11 +39,15 @@
 (defmethod repaint-after-visibility-change ((sheet menu-unmanaged-top-level-sheet-pane))
   nil)
 
-(defun place-menu-window (window x y)
+(defun place-menu-window (window x y &optional (width (bounding-rectangle-width window))
+                                       (height (bounding-rectangle-height window)))
   "Move WINDOW to whole pixels and give it a size of whole pixels. The window system reports such a
-geometry as it is, and no other one leads to a new layout."
-  (multiple-value-bind (width height) (bounding-rectangle-size window)
-    (move-and-resize-sheet window (floor x) (floor y) (ceiling width) (ceiling height))))
+geometry as it is, and no other one leads to a new layout. RESIZE-SHEET and MOVE-SHEET compute with
+the present geometry, which can leave a small fraction, and then the window is a pixel larger."
+  (%set-sheet-region-and-transformation
+   window
+   (make-bounding-rectangle 0 0 (ceiling width) (ceiling height))
+   (make-translation-transformation (floor x) (floor y))))
 
 (defmethod frame-name ((frame menu-frame))
   'menu-frame)

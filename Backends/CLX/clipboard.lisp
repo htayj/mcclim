@@ -16,6 +16,10 @@
 ;;;   <- :SELECTION-NOTIFY - peer answers
 ;;;   xlib:get-property - get whatever peer sent us
 ;;;
+;;; A large text comes in pieces (INCR). The owner announces it with a property of the type INCR.
+;;; Each time the requestor deletes the property (<- :PROPERTY-NOTIFY :DELETED), the owner writes
+;;; the next piece (<- :PROPERTY-NOTIFY :NEW-VALUE). An empty one is the end.
+;;;
 ;;; Protocol description: https://tronche.com/gui/x/icccm/sec-2.html
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -35,7 +39,11 @@
   ((timestamp :initarg :timestamp :accessor %selection-token-timestamp)
    (remaining :initarg :remaining :accessor %selection-token-remaining)
    (property  :initarg :property  :accessor %selection-token-property)
-   (window    :initarg :window    :reader   %selection-token-window))
+   (window    :initarg :window    :reader   %selection-token-window)
+   (target    :initform nil       :accessor %selection-token-target
+              :documentation "The format of the pieces that are arriving, or NIL.")
+   (pieces    :initform '()       :accessor %selection-token-pieces)
+   (deadline  :initform (selection-deadline) :accessor %selection-token-deadline))
   (:default-initargs :timestamp nil :remaining nil :property nil))
 
 (defun make-selection-token (timestamp window)
@@ -55,6 +63,15 @@
 
 (defun selection-token-window (action)
   (%selection-token-window (sel:selection-token action)))
+
+(defvar *selection-patience* 10
+  "After so many seconds without an answer or a further piece a transfer is given up.")
+
+(defun selection-deadline ()
+  (+ (get-internal-real-time) (* *selection-patience* internal-time-units-per-second)))
+
+(defun postpone-deadline (action)
+  (setf (%selection-token-deadline (sel:selection-token action)) (selection-deadline)))
 
 
 ;;; Formats
@@ -144,6 +161,65 @@
          (values nil nil)))
       (t
        (values nil nil)))))
+
+
+;;; Sending in pieces. Only the event process does this.
+
+(defstruct (outgoing-transfer (:copier nil))
+  requestor property target payload event-mask
+  (start 0)
+  (deadline (selection-deadline)))
+
+(defmacro outgoing-transfers (port)
+  `(climi::ref-property ,port 'outgoing-transfers))
+
+(defun find-outgoing-transfer (port window property)
+  (find-if (lambda (transfer)
+             (and (xlib:window-equal window (outgoing-transfer-requestor transfer))
+                  (eq property (outgoing-transfer-property transfer))))
+           (outgoing-transfers port)))
+
+(defun forget-outgoing-transfer (port transfer)
+  (setf (outgoing-transfers port) (remove transfer (outgoing-transfers port))))
+
+(defun piece-size (display)
+  "The octets that fit into one request to change a property."
+  (* 4 (- (min 65535 (xlib:display-max-request-length display)) 8)))
+
+(defun announce-pieces (port requestor property target payload)
+  (when-let ((old (find-outgoing-transfer port requestor property)))
+    (forget-outgoing-transfer port old))
+  (let ((event-mask (xlib:window-event-mask requestor)))
+    (setf (xlib:window-event-mask requestor)
+          (logior event-mask (xlib:make-event-mask :property-change)))
+    (push (make-outgoing-transfer :requestor requestor :property property :target target
+                                  :payload payload :event-mask event-mask)
+          (outgoing-transfers port))
+    (xlib:change-property requestor property (list (length payload)) :incr 32)))
+
+(defun send-payload (port requestor property target payload)
+  "Return NIL if REQUESTOR does not exist any more."
+  (handler-case
+      (progn
+        (if (<= (length payload) (piece-size (clx-port-display port)))
+            (xlib:change-property requestor property payload target 8)
+            (announce-pieces port requestor property target payload))
+        t)
+    (xlib:window-error () nil)))
+
+(defun send-next-piece (port transfer)
+  (let* ((requestor (outgoing-transfer-requestor transfer))
+         (payload (outgoing-transfer-payload transfer))
+         (start (outgoing-transfer-start transfer))
+         (end (min (length payload) (+ start (piece-size (clx-port-display port))))))
+    (xlib:change-property requestor (outgoing-transfer-property transfer) payload
+                          (outgoing-transfer-target transfer) 8 :start start :end end)
+    (cond ((= start end)
+           (setf (xlib:window-event-mask requestor) (outgoing-transfer-event-mask transfer))
+           (forget-outgoing-transfer port transfer))
+          (t
+           (setf (outgoing-transfer-start transfer) end
+                 (outgoing-transfer-deadline transfer) (selection-deadline))))))
 
 
 ;;; Publishing and serving requests.
@@ -238,13 +314,13 @@
                          (when-let ((payload (sel:port-materialize-selection
                                               port box sheet
                                               value lisp-format target)))
-                           (xlib:change-property requestor property payload target 8)
-                           (xlib:send-event requestor :selection-notify nil
-                                                      :event-window requestor
-                                                      :selection box
-                                                      :target target
-                                                      :property property
-                                                      :time time)
+                           (when (send-payload port requestor property target payload)
+                             (xlib:send-event requestor :selection-notify nil
+                                                        :event-window requestor
+                                                        :selection box
+                                                        :target target
+                                                        :property property
+                                                        :time time))
                            (return-from clx-selection-request)))
                  (xlib:send-event requestor :selection-notify nil
                                             :event-window requestor
@@ -336,7 +412,9 @@
                           (selection-token-window action)
                           (selection-token-property action)
                           (selection-token-timestamp action))
-  (xlib:display-force-output (clx-port-display port)))
+  (xlib:display-force-output (clx-port-display port))
+  ;; The event process waits without a limit and does not know the deadline yet.
+  (climi::wake-event-process port))
 
 (defmethod sel:port-cancel-selection-request ((port clx-basic-port)
                                               (box symbol)
@@ -404,6 +482,7 @@
                                            :failure failure)))
 
 (defun request-next-target (port window box action)
+  (postpone-deadline action)
   (if-let ((format (pop (selection-token-remaining action))))
     (xlib:convert-selection box format window
                             (selection-token-property action)
@@ -418,11 +497,10 @@
                                               (sel:selection-formats action) targets))
     (request-next-target port window box action)))
 
-(defun internalize-target (port window target property box action)
-  (loop with wire-object = (xlib:get-property window property)
-        with sheet = (sel:selection-sheet action)
+(defun internalize-octets (port window target box action octets)
+  (loop with sheet = (sel:selection-sheet action)
         for format in (sel:selection-formats action)
-        for value = (sel:port-internalize-selection port box sheet wire-object target format)
+        for value = (sel:port-internalize-selection port box sheet octets target format)
         when value
           do (kill-outstanding-request port box action
                                        (make-instance 'sel:selection-paste-event
@@ -432,6 +510,59 @@
                                                       :format format))
              (return)
         finally (request-next-target port window box action)))
+
+(defun join-octets (parts)
+  (let ((octets (make-array (reduce #'+ parts :key #'length) :element-type '(unsigned-byte 8))))
+    (loop for part in parts
+          for start = 0 then end
+          for end = (+ start (length part))
+          do (replace octets part :start1 start))
+    octets))
+
+(defun property-type (window property)
+  (nth-value 1 (xlib:get-property window property :end 0)))
+
+(defun property-octets (window property &key delete-p)
+  "All octets of PROPERTY, which one answer of the server does not hold if there are many."
+  (loop with step = 64000
+        with after = nil
+        for start from 0 by step
+        collect (multiple-value-bind (octets type format rest)
+                    (xlib:get-property window property :start start :end (+ start step)
+                                                       :delete-p delete-p
+                                                       :result-type '(vector (unsigned-byte 8)))
+                  (declare (ignore type format))
+                  (setf after rest)
+                  octets)
+          into parts
+        until (zerop after)
+        finally (return (join-octets parts))))
+
+(defun internalize-target (port window target property box action)
+  (case (property-type window property)
+    ((nil) (request-next-target port window box action))
+    (:incr
+     (let ((token (sel:selection-token action)))
+       (setf (%selection-token-target token) target
+             (%selection-token-pieces token) '()))
+     (postpone-deadline action)
+     (xlib:delete-property window property))
+    (t
+     (internalize-octets port window target box action (property-octets window property)))))
+
+(defun receive-piece (port window property action)
+  "The value is complete only with the empty piece at the end."
+  (when (property-type window property)
+    (let ((token (sel:selection-token action))
+          (octets (property-octets window property :delete-p t)))
+      (cond ((plusp (length octets))
+             (push octets (%selection-token-pieces token))
+             (postpone-deadline action))
+            (t
+             (let ((pieces (nreverse (shiftf (%selection-token-pieces token) '())))
+                   (target (shiftf (%selection-token-target token) nil)))
+               (internalize-octets port window target (sel:selection-box action) action
+                                   (join-octets pieces))))))))
 
 ;;; NEGOTIATE-TARGETS and INTERNALIZE-TARGET both end with REQUEST-NEXT-TARGET. If these are local
 ;;; functions here, SBCL 2.6.8 removes the binding of the handlers twice, and the event process ends
@@ -452,3 +583,32 @@
                  (internalize-target port window target property box action)))
         (xlib:window-error ()
           (abort-outstanding-request port box action :degrafted))))))
+
+(defun process-property-notify (port window property state)
+  (if (eq state :deleted)
+      (when-let ((transfer (find-outgoing-transfer port window property)))
+        (send-next-piece port transfer))
+      (when-let ((action (find-outstanding-request port property)))
+        (when (%selection-token-target (sel:selection-token action))
+          (handler-case (receive-piece port window property action)
+            (xlib:window-error ()
+              (abort-outstanding-request port (sel:selection-box action) action :degrafted)))))))
+
+
+;;; Giving up
+
+(defun next-selection-deadline (port)
+  "When the event process has to look for transfers without progress, or NIL."
+  (let ((deadlines (nconc (mapcar #'outgoing-transfer-deadline (outgoing-transfers port))
+                          (loop for action in (outstanding-requests port)
+                                collect (%selection-token-deadline (sel:selection-token action))))))
+    (and deadlines (reduce #'min deadlines))))
+
+(defun give-up-selections (port)
+  (let ((now (get-internal-real-time)))
+    (dolist (transfer (outgoing-transfers port))
+      (when (<= (outgoing-transfer-deadline transfer) now)
+        (forget-outgoing-transfer port transfer)))
+    (dolist (action (outstanding-requests port))
+      (when (<= (%selection-token-deadline (sel:selection-token action)) now)
+        (abort-outstanding-request port (sel:selection-box action) action :timeout)))))
