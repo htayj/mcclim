@@ -362,6 +362,14 @@ and raster images are for output.
 
 ## CLX
 
+- **A key goes to the window that has the keyboard, not to another program in the same Lisp.** Before, a
+  program that opened a window and chose the keyboard for one of its panes got the keys, even if the window
+  system had left the keyboard with another program.
+  - Now: `(setf port-keyboard-input-focus)` and `stream-set-input-focus` choose among the windows of the
+    program, with its menus and dialogs. Windows that share an event queue count as one program. The
+    release of a key goes to the pane that got its press.
+  - Do: nothing, if the window manager gives a new window the keyboard. Without a window manager, a new
+    independent frame gets keys only when the user goes to it.
 - **A held key sends no releases until it comes up.** (own) Before, each repeat was a release and a press.
   Do: if you counted the releases as key strokes, count the presses.
 - See "Keys have the same names" above.
