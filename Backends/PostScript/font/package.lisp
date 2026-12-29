@@ -11,7 +11,6 @@
   (:use #:clim #:clim-extensions #:clim-lisp)
   (:export #:postscript-font-medium
            #:postscript-font-port
-           #:device-fonts
            #:postscript-font-name
            #:postscript-device-font-name
            #:postscript-device-font-name-font-file

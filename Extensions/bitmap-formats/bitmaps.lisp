@@ -9,13 +9,17 @@
 
 (in-package #:clim-internals)
 
+(defun unreadable-bitmap-file (pathname cause)
+  (error 'unsupported-bitmap-format
+         :format-control "~A cannot be read as an image: ~A"
+         :format-arguments (list pathname cause)))
+
 (defmacro define-opticl-reader (name opticl-reader)
   `(defun ,name (image-pathname)
-     (let* ((img (handler-case
-                     (,opticl-reader image-pathname)
-                   (error ()
-                     (error 'unsupported-bitmap-format)))))
-       (convert-opticl-img img))))
+     (convert-opticl-img
+      (handler-case (,opticl-reader image-pathname)
+        (error (cause)
+          (unreadable-bitmap-file image-pathname cause))))))
 
 (define-opticl-reader opticl-read-bitmap-file opticl:read-image-file)
 (define-opticl-reader opticl-read-gif-file opticl:read-gif-file)

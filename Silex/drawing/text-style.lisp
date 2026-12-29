@@ -177,20 +177,20 @@
 
 (declaim (inline normalize-font-size))
 (defun normalize-font-size (size)
-  (cond ((null size)
-         (let ((size* (text-style-size *default-text-style*)))
-           (etypecase size*
-             (number size*)
-             (symbol (getf +font-sizes+ size* nil)))))
-        ((eq size :smaller)
-         (getf +font-sizes+ (text-style-size *default-text-style*) nil))
-        ((eq size :larger)
-         (getf +font-sizes+ (text-style-size *default-text-style*) nil))
-        ((realp size)
-         (round (max size 2)))
-        ((getf +font-sizes+ size nil))
-        (t
-         (error "~s is not a valid text style size!" size))))
+  (let ((size (case size
+                (:smaller (find-smaller-size (text-style-size *default-text-style*)))
+                (:larger (find-larger-size (text-style-size *default-text-style*)))
+                (t size))))
+    (cond ((null size)
+           (let ((size* (text-style-size *default-text-style*)))
+             (etypecase size*
+               (number size*)
+               (symbol (getf +font-sizes+ size* nil)))))
+          ((realp size)
+           (round (max size 2)))
+          ((getf +font-sizes+ size nil))
+          (t
+           (error "~s is not a valid text style size!" size)))))
 
 (defun parse-text-style* (style)
   "Returns complete text-style without NIL components and with numeric size."
@@ -232,12 +232,12 @@
 
 (defun find-smaller-size (size)
   (if (numberp size)
-      (max (round (/ size +font-scaling-factor+)) +font-min-size+)
+      (min size (max (round (/ size +font-scaling-factor+)) +font-min-size+))
       (cadr (member size +smaller-sizes+))))
 
 (defun find-larger-size (size)
   (if (numberp size)
-      (min (round (* size +font-scaling-factor+)) +font-max-size+)
+      (max size (min (round (* size +font-scaling-factor+)) +font-max-size+))
       (cadr (member size +larger-sizes+))))
 
 (defmethod text-style-components ((text-style standard-text-style))

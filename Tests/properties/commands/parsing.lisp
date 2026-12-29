@@ -243,6 +243,29 @@ user to correct the line."
                         (list name object 3))
                  "text ~S" text))))))
 
+(defproperty commands.parser.tab-completes-in-an-open-mark
+    ((characters (list (gen-member #\a #\Space #\") :min-length 1 :max-length 6))
+     (typed (gen-integer-in 1 6)))
+    (:suite :mcclim.properties.commands :cost :heavy)
+  "TYPED is how many characters of the name are typed before Tab."
+  (commands-with-package ()
+    (let* ((table (make-command-table (commands-symbol "TABLE")))
+           (name (coerce characters 'string))
+           (start (subseq name 0 (min typed (length name)))))
+      (eval `(define-command (,(commands-command 0) :command-table ,(command-table-name table)
+                                                    :name "Do Thing")
+                 ((item '(member ,name "other")) (count 'integer))
+               (list item count)))
+      (with-raster-image (pane :width 16 :height 16)
+        (input-type-text pane (format nil "Do Thing ~A" (climi::quoted-token start :open t)) nil)
+        (climi::stream-append-gesture pane (input-press pane :tab #\Tab 0))
+        (input-type-text pane "\" 3")
+        (holds (equal (handler-case
+                          (accept `(command :command-table ,table) :stream pane :prompt nil)
+                        ((or parse-error climi::sheet-is-mute-for-input) () :rejected))
+                      (list (commands-command 0) name 3))
+               "name ~S, typed ~S" name start)))))
+
 (defparameter *commands-quoted-words*
   '(("subdir" ("subdir" 6) (:joined 6))
     ("\"sub dir\"" ("sub dir" 9) (:found 9))
@@ -269,7 +292,7 @@ user to correct the line."
 
 ;;; Choices with blanks
 
-(define-generator gen-commands-words () #'stringp
+(define-generator gen-commands-choice () #'stringp
   (map (lambda (words) (format nil "~{~A~^ ~}" words))
        (list (gen-member "a" "ab" "b" "c") :min-length 1 :max-length 3)))
 
@@ -296,8 +319,8 @@ user to correct the line."
                 (parse-error () :rejected))))))
 
 (defproperty commands.parser.string-gives-what-the-line-gives
-    ((choices (list (gen-commands-words) :min-length 2 :max-length 4))
-     (text (gen-commands-words)))
+    ((choices (list (gen-commands-choice) :min-length 2 :max-length 4))
+     (text (gen-commands-choice)))
     (:suite :mcclim.properties.commands :cost :heavy)
   "A typed line finishes a choice that begins a longer one at the blank, so these are left out."
   (let ((choices (remove-if (lambda (choice) (commands-begins-longer-p choice choices))
