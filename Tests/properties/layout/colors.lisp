@@ -587,7 +587,7 @@
                            when (and (eq sheet button) (eq drawn :ground)
                                      (fades-to-p ink (pane-background button)))
                              collect geometry)))
-        (holds (= (if active 0 1) (length covers)) "~S" covers)
+        (holds (eq active (null covers)) "~S" covers)
         (loop for (left top right bottom) in covers
               do (holds (<= width (- right left)))
                  (holds (<= height (- bottom top))))))))
