@@ -15,6 +15,7 @@
   port manager
   (frames (make-array 3 :initial-element nil))
   (chosen nil)
+  (reported nil)
   (here t)
   (serial 0)
   (holders (make-hash-table)))
@@ -81,11 +82,18 @@ order, first for the program of the window and then for the other one."
           thereis (and window (same-program-p index other)
                        (climi::sheet-ancestor-p sheet window))))
 
+(defun forget-report (world test)
+  "Forget which frame has still to read that it got the keyboard, if TEST is true of it."
+  (when (and (keyboard-world-reported world)
+             (funcall test (keyboard-world-reported world)))
+    (setf (keyboard-world-reported world) nil)))
+
 (defgeneric keyboard-step (kind world index &rest arguments))
 
 (defmethod keyboard-step ((kind (eql :report)) world index &rest arguments)
   (declare (ignore arguments))
   (setf (keyboard-world-here world) t
+        (keyboard-world-reported world) index
         (keyboard-world-chosen world) nil)
   (distribute-event (keyboard-world-port world)
                     (make-instance 'climb:window-manager-focus-event
@@ -94,17 +102,20 @@ order, first for the program of the window and then for the other one."
 (defmethod keyboard-step ((kind (eql :leave)) world index &rest arguments)
   (declare (ignore arguments))
   (setf (keyboard-world-here world) nil
+        (keyboard-world-reported world) nil
         (keyboard-world-chosen world) nil)
   (distribute-event (keyboard-world-port world)
                     (make-instance 'climb:window-manager-unfocus-event
                                    :sheet (keyboard-world-window world index))))
 
 (defmethod keyboard-step ((kind (eql :choose)) world index &rest arguments)
+  (forget-report world (lambda (reported) (same-program-p index reported)))
   (let ((pane (find-pane-named (keyboard-world-frame world index) (first arguments))))
     (setf (port-keyboard-input-focus (keyboard-world-port world)) pane
           (keyboard-world-chosen world) (when (keyboard-world-here world) pane))))
 
 (defmethod keyboard-step ((kind (eql :press)) world index &rest arguments)
+  (forget-report world (lambda (reported) (not (same-program-p index reported))))
   (destructuring-bind (code) arguments
     (let* ((held (gethash code (keyboard-world-holders world)))
            (chosen (keyboard-world-chosen world))
@@ -144,10 +155,18 @@ order, first for the program of the window and then for the other one."
           while event
           when (typep event '(or climb:window-manager-focus-event
                               climb:window-manager-unfocus-event))
-            do (handle-event (event-sheet event) event))))
+            do (handle-event (event-sheet event) event))
+    (forget-report world
+                   (lambda (reported)
+                     (when (same-program-p index reported)
+                       (let ((focus (port-keyboard-input-focus (keyboard-world-port world))))
+                         (holds (pane-of-program-p world index focus)
+                                "~S has the keyboard, not the program that got it" focus))
+                       t)))))
 
 (defmethod keyboard-step ((kind (eql :close)) world index &rest arguments)
   (declare (ignore arguments))
+  (forget-report world (constantly t))
   (close-keyboard-frame world index))
 
 (defun perform-keyboard-step (world step)
@@ -176,7 +195,7 @@ order, first for the program of the window and then for the other one."
     ((steps (list (gen-keyboard-step) :max-length 25)))
     (:suite :mcclim.properties.robust :cost :stateful)
   "A key goes to a pane of the program that has the window it was reported for, and there to the
-one that the program chose last. A release goes to the pane of its press. If a repeated press goes
+one that the program chose last. A program that has read the report has the published focus. A release goes to the pane of its press. If a repeated press goes
 to another pane, the old one gets a release first."
   (robust-call-with-port
    '(:robust-raster)
@@ -208,6 +227,10 @@ to another pane, the old one gets a release first."
 (define-regression robust.raster.keys-stay-in-their-program.dialog-while-other-is-late
   robust.raster.keys-stay-in-their-program
   ((:report 0) (:read 0) (:report 1) (:choose 2 lower) (:press 0 0) (:read 1) (:press 0 0)))
+
+(define-regression robust.raster.keys-stay-in-their-program.choice-after-report-for-other
+  robust.raster.keys-stay-in-their-program
+  ((:choose 0 upper) (:report 1) (:choose 2 lower) (:read 1)))
 
 (define-regression robust.raster.keys-stay-in-their-program.release-after-change
   robust.raster.keys-stay-in-their-program
