@@ -25,7 +25,14 @@
     (ask frame "escape" :exit-boxes boxes)
     (ask frame "names" :exit-boxes '(:exit :abort :help))
     (ask frame "no-abort")
+    ;; The frame gets the keyboard while it is busy, and hears of it only in the notice.
     (enable-frame other)
+    (climb:port-force-output (port frame))
+    (gui-log:note "BUSY")
+    (loop repeat 3000
+          until (probe-file (concatenate 'string (uiop:getenv "GUI_OUTPUT") "/focused.txt"))
+          do (sleep 1/100))
+    (ask frame "late" :exit-boxes boxes)
     (ask frame "associated" :exit-boxes boxes :associated-window (find-pane-named other 'out))
     (destroy-frame other)
     (gui-log:note "DONE")

@@ -88,7 +88,8 @@ processes. The first three are tests that exist and that no script ran.
 
    Items 3 to 6 have tests now, `layout.gadget.*` and `layout.setter.*`, and their faults are mended.
 7. `draw-design` of an elliptical arc, a polyline, both kinds of Bezier curves, a transformed
-   design, a compositum and an output record.
+   design, a compositum and an output record. Tested now, see [cover-drawing.md](cover-drawing.md)
+   and [draw-design.md](draw-design.md).
 8. `draw-arrow` and `draw-oval`, the ones that take points.
 9. `format-graph-from-root`. Tested now, by `formatting.graph.one-root-*`.
 10. `raise-frame`, with `raise-mirror` on CLX and SDL2.

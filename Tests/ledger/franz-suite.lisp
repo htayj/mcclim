@@ -280,6 +280,49 @@
                                                  (* 30 (1+ column)) (* 30 (1+ row)))))
                (leaf-rectangles root)))))
 
+(defun raster-extent (drawer)
+  "The edges of the record of what DRAWER draws on a raster image."
+  (let ((edges '()))
+    (with-raster-record (record stream) (funcall drawer stream)
+      (setf edges (multiple-value-list (bounding-rectangle* record))))
+    edges))
+
+(test ledger.extent-of-the-thinnest-line
+  "The graphic redisplay benchmark of Franz draws lines of thickness 0. They are one pixel wide, and
+a record that ends before that leaves pixels behind when it is erased."
+  (loop for (name function) in `((line ,(lambda (stream thickness)
+                                          (draw-line* stream 10 10 30 40 :line-thickness thickness)))
+                                 (rectangle ,(lambda (stream thickness)
+                                               (draw-rectangle* stream 10 10 30 40 :filled nil
+                                                                :line-thickness thickness)))
+                                 (polygon ,(lambda (stream thickness)
+                                             (draw-polygon* stream '(10 10 30 10 20 40) :filled nil
+                                                            :line-thickness thickness)))
+                                 (circle ,(lambda (stream thickness)
+                                            (draw-circle* stream 30 30 10 :filled nil
+                                                          :line-thickness thickness)))
+                                 (point ,(lambda (stream thickness)
+                                           (draw-point* stream 30 30 :line-thickness thickness))))
+        do (flet ((extent (thickness)
+                    (raster-extent (lambda (stream) (funcall function stream thickness)))))
+             (is (equalp (extent 1) (extent 0)) "~A" name)
+             (is (equalp (extent 1) (extent 1/2)) "~A" name))))
+
+(test ledger.text-of-one-character
+  "The tests of text in postscript-tests.lisp of Franz give DRAW-TEXT* a character."
+  (flet ((extent (text &rest options)
+           (raster-extent (lambda (stream) (apply #'draw-text* stream text 50 50 options)))))
+    (loop for options in '(() (:align-x :right :align-y :top) (:align-x :center :align-y :center))
+          do (is (equal (extent "A") (extent #\A)))
+             (is (equal (apply #'extent "A" options) (apply #'extent #\A options)))))
+  (with-output-to-drawing-stream (stream :raster :pattern :width 100 :height 100)
+    (with-sheet-medium (medium stream)
+      (finishes (draw-text* medium #\A 50 50 :align-x :center))
+      (finishes (draw-text medium #\A (make-point 50 50)))))
+  (with-ledger-frame (frame 'labelled-frame)
+    (with-sheet-medium (medium (frame-top-level-sheet frame))
+      (finishes (draw-text* medium #\A 50 50 :align-y :top)))))
+
 (test ledger.picked-cell-is-updated
   "The first redisplay test in test-suite.lisp of Franz: pick a cell, count it up, repeat."
   (with-output-to-drawing-stream (stream :raster :pattern :width 400 :height 100)
