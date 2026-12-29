@@ -133,3 +133,11 @@
   (lambda (pane new-value)
     (call-original pane new-value)
     (setf (slot-value (climi::scroller-pane-horizontal-scroll-bar pane) 'climi::value) new-value)))
+
+(define-planted-defect robust.closed-menu-scrolls
+    (:suite :mcclim.properties.robust :method (handle-event :around (basic-gadget pointer-scroll-event)))
+  (lambda (gadget event)
+    (let ((pane (climi::menu-scroll-pane-of gadget)))
+      (if (and pane (null (port pane)))
+          (climi::point-at-moved-items pane)
+          (call-original gadget event)))))

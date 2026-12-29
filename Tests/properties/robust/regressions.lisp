@@ -16,6 +16,10 @@
   robust.null.input-is-handled
   :workbench (((:press (13 5 11) :left) nil) ((:resize 1 1) nil)))
 
+(define-regression robust.null.input-is-handled.wheel-over-a-closed-menu
+  robust.null.input-is-handled
+  :workbench (((:click (24 5 5) :left) nil) ((:click (9 5 5) :left) t) ((:scroll :up) nil)))
+
 (define-regression robust.raster.hidden-document-is-redisplayed.pin-1
   robust.raster.hidden-document-is-redisplayed 0)
 
