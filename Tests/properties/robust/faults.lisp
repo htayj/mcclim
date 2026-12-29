@@ -1066,11 +1066,23 @@ queue has no port, and only a scheduled event can reach it."
       (fault-run '(:robust-null) nil (append (choose item) (choose again))
                  :debugged 0))))
 
-(defproperty robust.null.release-ends-press ((gesture (gen-member :drag :option)))
+(defun fault-check-pressed (pane)
+  "A check that the port waits for the release of a press in the pane named PANE, or in none."
+  (list :call (lambda (session)
+                (holds (eq (climi::port-pressed-sheet (robust-port session))
+                           (and pane (find-pane-named (robust-frame session) pane)))))))
+
+(defproperty robust.null.release-ends-press
+    ((gesture (gen-member :drag :aborted-drag :option)))
     (:suite :mcclim.properties.robust :cost :stateful)
   (fault-run '(:robust-null) nil
              (ecase gesture
                (:drag '((:row 1) (:press :middle) (:row 2) (:release :middle)))
+               (:aborted-drag `((:row 1) (:press :middle) (:row 2)
+                                (:do ,(fault-leave :abort))
+                                ,(fault-check-pressed 'document)
+                                (:release :middle)
+                                ,(fault-check-pressed nil)))
                (:option '((:pane option) (:press :left) (:release :left)
                           (:pane document) (:press :left) (:release :left))))
              :debugged 0))
