@@ -33,6 +33,13 @@ larger examples in one Lisp, as a person would. `Tests/gui/README.md` says how t
 | Find | Cause | State |
 |---|---|---|
 | CLX: "Received CLX WINDOW-ERROR" in the log when a window closes | At `UnmapNotify` the port asks for the state of the window, which may be gone. It handles the error, but the general handler had warned already | No warning for this one question. Replay `clx-window-gone-at-unmap` |
+| Both backends: Escape does not close the open list of an option pane | The list followed the pointer only | Escape closes it and keeps the value. Replay `option-pane-closed-by-key` |
+| SDL2: one X colormap more for each window that was opened and closed | The SDL library, here 2.32.74: `SDL_CreateWindow` and `SDL_DestroyWindow` alone do the same without McCLIM | Not mended. The driver does not count colormaps |
+
+Not faults: `gadget-test` draws random circles at each repaint; Scigraph keeps closed viewers to use
+them again; while a program is in the debugger, its own windows do not answer, because the debugger
+runs in the same process with its own events; a click on the window of another program leaves an open
+menu open, on both backends.
 
 A walk through the heap with `sb-vm:map-allocated-objects` missed frames that were certainly alive, so
 the driver counts frames and sheets with weak tables that are filled when they are made.
