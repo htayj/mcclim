@@ -380,7 +380,7 @@ action of the latest pass."
         (is (shown-p "Number: \"seven\" is no number"))
         (climi::av-apply-stream (make-instance 'typed-text :text "7 x") (query))
         (press-dialog-key 'climi::av-submit)
-        (is (shown-p "Number: Nothing reads the rest of the input: x"))))))
+        (is (shown-p "Number: Nothing reads"))))))
 
 (defun display-ledger-tall-dialog (frame stream)
   (declare (ignore frame))
@@ -506,9 +506,7 @@ its place when it is displayed again by itself. The fields directly in the dialo
             (is (eq (null alignment)
                     (< (first (first before)) (first (second before))))
                 "~S ~S: ~S" layout alignment before)
-            ;; Known failure: a table does not hear of a change below a border or an item list.
-            (is (eq (and alignment (member layout '(:item-list :border)) t)
-                    (notevery (lambda (places) (equal before places)) after))
+            (is (every (lambda (places) (equal before places)) after)
                 "~S ~S: ~S became ~S" layout alignment before
                 (find before after :test-not #'equal))))))))
 

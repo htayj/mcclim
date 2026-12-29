@@ -501,6 +501,8 @@ no place."
 
 ;;; A gadget keeps what the user has done to it only if it is not made again.
 
+(defclass stream-with-gadgets (sheet-multiple-child-mixin redisplay-stream) ())
+
 (defclass kept-box (sheet-leaf-mixin climi::basic-pane) ())
 
 (defmethod compose-space ((box kept-box) &key width height)
@@ -552,7 +554,7 @@ no place."
   (climi::with-port (port :raster :width 1 :height 1)
     (let ((line (first lines)))
       (flet ((show ()
-               (let ((stream (make-redisplay-stream port '(500 200))))
+               (let ((stream (make-redisplay-stream port '(500 200) 'stream-with-gadgets)))
                  (values stream
                          (prog1 (updating-output (stream :unique-id :document)
                                   (kept-display stream content line table-p))
