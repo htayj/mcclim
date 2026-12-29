@@ -332,9 +332,6 @@ SEND-BUTTON-RELEASE has the time 0."
                 (sdl2-ffi.functions:sdl-wait-event-timeout event timeout))))
     (= rc 1)))
 
-(defun %poll-sdl2 (event)
-  (= 1 (sdl2-ffi.functions:sdl-poll-event event)))
-
 ;;; This implements semantics of process-next-event but without distributing
 ;;; the event - there is no need for the port argument.
 (defun %next-sdl2 (wait-function timeout)
@@ -347,12 +344,6 @@ SEND-BUTTON-RELEASE has the time 0."
       (if (maybe-funcall wait-function)
           (values nil :wait-function)
           (values nil :timeout)))))
-
-(defun sdl2-window (window-id)
-  (let ((window (sdl2-ffi.functions:sdl-get-window-from-id window-id)))
-    (if (autowrap:wrapper-null-p window)
-        (log:warn "Window ~s doesn't exist." window-id)
-        window)))
 
 ;;; The function HANDLE-SDL2-EVENT performs libsdl calls and must be called
 ;;; from the same thread. All methods for that function must be specified with
