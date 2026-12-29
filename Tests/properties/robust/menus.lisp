@@ -380,6 +380,93 @@ and the keyboard where it was."
        (layout-disown frame)
        (holds (null (sheets-port-live-windows port)))))))
 
+;;; The shape of a menu
+
+(defun menu-grid (pane count)
+  "The number of columns and of rows in which the menu in PANE shows its COUNT items."
+  (let ((places (loop for index below count
+                      for record = (menu-item-record pane (make-list count :initial-element :leaf)
+                                                     (list index))
+                      collect (multiple-value-list (bounding-rectangle* record)))))
+    (flet ((different (key)
+             (length (remove-duplicates (mapcar key places) :test #'=))))
+      (list (different #'first) (different #'second)))))
+
+(defun menu-grid-asked-for (count n-rows n-columns row-wise)
+  (let* ((columns (or n-columns (ceiling count n-rows)))
+         (rows (if n-columns (ceiling count n-columns) n-rows)))
+    (if row-wise
+        (list (min count columns) (ceiling count columns))
+        (list (ceiling count rows) (min count rows)))))
+
+(defproperty robust.null.menus-have-the-shape-asked-for
+    ((count (gen-integer-in 1 40))
+     (n-rows (gen-member nil nil 1 2 3 7)) (n-columns (gen-member nil nil 1 2 3 7))
+     (max-width (gen-member nil nil 120 200 400)) (max-height (gen-member nil nil 100 150 300))
+     (row-wise (gen-boolean)) (label (gen-member nil "Title")))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  "The numbers of rows and columns go before the greatest size, which holds for the whole window.
+A menu can not be lower than its scroll bar and its label need, which is less than 100."
+  (robust-call-with-port
+   '(:robust-null)
+   (lambda (port)
+     (let* ((grid nil) (size nil)
+            (frame (make-application-frame 'menu-model-frame
+                                           :frame-manager (find-frame-manager :port port)))
+            (*menu-model-body*
+              (lambda (pane)
+                (sheets-server-move-pointer port 990 990)
+                (setf (sheets-port-script port)
+                      (list (list :paced
+                                  (lambda ()
+                                    (setf (robust-port-calls port) 0)
+                                    (let ((window (first (open-menu-windows port))))
+                                      (setf grid (menu-grid (menu-window-pane window) count)
+                                            size (list (sheets-window-width window)
+                                                       (sheets-window-height window))))))
+                            (list :paced
+                                  (lambda ()
+                                    (robust-send-key
+                                     port (sheet-mirror (frame-top-level-sheet frame))
+                                     :escape)))))
+                (menu-choose (loop for index below count
+                                   collect (list (menu-label (list index)) :value index))
+                             :associated-window pane :label label :row-wise row-wise
+                             :n-rows n-rows :n-columns n-columns
+                             :max-width max-width :max-height max-height))))
+       (holds (not (eq :exhausted (catch 'sheets-script-exhausted
+                                    (run-frame-top-level frame)))))
+       (cond ((or n-rows n-columns)
+              (holds (equal (menu-grid-asked-for count n-rows n-columns row-wise) grid)))
+             ((not max-height)
+              (holds (equal (list 1 count) grid))))
+       (when max-width
+         (holds (<= (first size) max-width)))
+       (when max-height
+         (holds (<= (second size) max-height)))
+       (layout-disown frame)))))
+
+(define-regression robust.null.menus-have-the-shape-asked-for.no-columns-given
+  robust.null.menus-have-the-shape-asked-for 2 nil nil nil nil t nil)
+
+(define-regression robust.null.menus-have-the-shape-asked-for.rows
+  robust.null.menus-have-the-shape-asked-for 7 2 nil nil nil t nil)
+
+(define-regression robust.null.menus-have-the-shape-asked-for.greatest-width
+  robust.null.menus-have-the-shape-asked-for 7 nil nil 120 nil t "Title")
+
+(define-regression robust.null.menus-have-the-shape-asked-for.greatest-height
+  robust.null.menus-have-the-shape-asked-for 40 nil nil nil 100 t "Title")
+
+(define-regression robust.null.menus-have-the-shape-asked-for.columns-before-height
+  robust.null.menus-have-the-shape-asked-for 40 nil 1 nil 100 nil "Title")
+
+(define-planted-defect robust.menu-limits-without-its-border
+    (:suite :mcclim.properties.robust :function climi::size-inside-menu)
+  (lambda (menu max-width max-height)
+    (declare (ignore menu))
+    (list max-width max-height)))
+
 ;;; A menu is painted once
 
 (defun point-at-menu-item (port index)

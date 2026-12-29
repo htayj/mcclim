@@ -79,6 +79,23 @@ a menu that scrolls, a submenu and a submenu of a menu bar, and one more for a h
 The replays `hierarchical-menu`, `menu-bar-edges`, `menu-crossing`, `press-beside-menu` and
 `tooltip-highlight` ended with 0 on both.
 
+## Rows, columns and the greatest size
+
+| Argument | Before | Now | From |
+|---|---|---|---|
+| none | One column | The same | Genera |
+| `:n-rows` | No effect, as `:n-columns` was 1 | That many rows | Specification |
+| `:n-columns nil` | As many columns as fit | The same as not given | own |
+| `:max-width` | No effect | The window is not wider. One column stays | Specification, one column from Genera |
+| `:max-height` | No effect | As many columns as it takes, and the window is not higher. What does not fit scrolls | Specification |
+
+`:n-rows` and `:n-columns` go before the greatest size: the items keep that shape, and the menu scrolls. The
+greatest size holds for the whole window with its label, scroll bar and border. Whether it does on
+Genera was not asked, as that needs an open menu. Genera signals an error when the last row or column is
+not full; here it stays allowed.
+
+`robust.null.menus-have-the-shape-asked-for` fails on the code before the change.
+
 ## Not done, not tested
 
 - The window of a menu still gets four or five geometries before it is shown, and its panes are laid out for
@@ -89,6 +106,9 @@ The replays `hierarchical-menu`, `menu-bar-edges`, `menu-crossing`, `press-besid
   a menu open?
 - A menu of a menu bar that is higher than the screen does not scroll.
 - `menu-choose` has no arrow keys.
-- From reading the code, not measured: `:n-rows`, `:max-width` and `:max-height` of `menu-choose` still
-  have no or little effect, only the text of an item is sensitive in a wide menu, and a scroll bar shows
-  where nothing can scroll.
+- A menu with a scroll bar can not be lower than the shortest scroll bar with the label and the border: 82
+  with a title on the test port. A smaller `:max-height` gives that height.
+- With `:max-width` an item that is wider is cut off at the right, as a menu has only a vertical scroll
+  bar unless `:scroll-bars` asks for more. It can still be chosen.
+- From reading the code, not measured: only the text of an item is sensitive in a wide menu, and a
+  scroll bar shows where nothing can scroll. The first is so on Genera too.
