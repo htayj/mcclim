@@ -109,6 +109,9 @@ random.
   `:scroll-bars`. A program can draw several menus into the window of one `with-menu`: the scroll bar comes
   back when a later one needs it. `robust.null.menus-have-a-scroll-bar-when-it-scrolls` fails on the code
   before the change.
+- A menu of 5 items, `1e14356ad` against `419bb2019`: 118 to 83 X requests on CLX, 8.45 to 7.82 million
+  instructions (median of five runs). A menu of 40 items keeps its scroll bar: 266 X requests as before,
+  31.18 and 31.30 million instructions, which is within the spread of one build.
 - On purpose, as on Genera: the sensitive part of an item is as wide as the item, not as its cell. In one
   column of `draw-standard-menu` there, items of 20, 22 and 24 have sensitive parts of 20, 22 and 24. A press
   in the rest of the cell does nothing.
