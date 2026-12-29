@@ -931,6 +931,31 @@ upgrade from the saved image. `scripts/test-ends` passed 49 checks;
 lint reported 1,215 files and 584 known findings. We did not build the
 manual or test a standalone executable.
 
+### Nothing left to compile for the first window
+
+A prepared image still compiled when it opened the window that it had prepared, at `2415176f0`:
+
+| Pointer | CLX-TTF | SDL2 |
+|---|---:|---:|
+| Inside of the window | 7 | 11 |
+| Outside | 0 | 1 |
+
+- `make-graft` meets the null port and then the native one. A generic function that meets a second
+  class makes a cache for several classes then, but fills it at the next call, which was the one after
+  the restart. The same happened to `read-frame-command` with a second class of frame. So the
+  preparation opens two windows of its own before the program's now, each with a port of its own. The
+  program's window is opened once, as before, since its code can have side effects.
+- The events of the pointer, its cursor on SDL2 and the search for a presentation under it were never
+  used. So the preparation moves the pointer into the window, does the search that a reader does when
+  it starts to wait, and moves the pointer back. Where the window system does not let a program move
+  the pointer, it goes on after a second.
+
+Now nothing is compiled in any of these cases. `scripts/test-prepare-for-save program` makes an image
+with only the call that the manual shows, for each backend, and counts what SBCL compiles while the
+first window opens after a restart. It fails with a list if that is not zero. More calls before
+saving would hide what one call leaves out: after two more on the null port, `make-graft` was not on
+the list.
+
 ### What survives a save
 
 Do not ship an SDL2 image from before the restart fix. No open windows are

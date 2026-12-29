@@ -19,12 +19,17 @@ if [[ ${1:-} == --quick ]]; then
 fi
 
 save() {
-  local -a display=() prepare=()
-  if [[ $1 == used ]]; then
-    display=("${server[@]}")
-    prepare=(--eval '(clim-user::check-preparation :clx-ttf)' --eval '(clim-user::check-window :clx-ttf)'
-             --eval '(clim-user::check-preparation :sdl2)' --eval '(clim-user::check-window :sdl2)')
-  fi
+  local -a display=() prepare=(--eval '(clim-user::check-null-preparation)' --eval '(clime:prepare-classes)')
+  case $1 in
+    used)
+      display=("${server[@]}")
+      prepare+=(--eval '(clim-user::check-preparation :clx-ttf)' --eval '(clim-user::check-window :clx-ttf)'
+                --eval '(clim-user::check-preparation :sdl2)' --eval '(clim-user::check-window :sdl2)') ;;
+    clx-ttf|sdl2)
+      # Only the call that the manual shows, as any other can compile what this one leaves out.
+      display=("${server[@]}")
+      prepare=(--eval "(clime:prepare-for-save :server-path :$1 :frame-class 'clim-user::program-window)") ;;
+  esac
   flock "$build_cache/$checkout_id.lock" "${display[@]}" sbcl "${options[@]}" \
     --load "$MCCLIM_ROOT/scripts/setup.lisp" \
     --eval '(asdf:load-system "mcclim")' \
@@ -64,6 +69,17 @@ check() {
   echo "PASS: $state refused a live SDL2 port"
 }
 
+check_program() {
+  local pass
+  save "$1"
+  for pass in inside outside; do
+    if [ $pass = inside ]; then unset MCCLIM_TEST_POINTER_OUTSIDE; else export MCCLIM_TEST_POINTER_OUTSIDE=1; fi
+    run_to_end "${server[@]}" sbcl --core "$MCCLIM_TEST_CORE" "${options[@]}" \
+      --eval "(clim-user::check-program-restart :$1)" --eval '(fork-scripts::end-run t)'
+    echo "PASS: program $1 compiles nothing, pointer $pass"
+  done
+}
+
 check_freetype() {
   export FONTCONFIG_FILE=$MCCLIM_FONTS_CONF
   flock "$build_cache/$checkout_id.lock" sbcl "${options[@]}" \
@@ -80,8 +96,9 @@ check_freetype() {
 }
 
 case ${1:-both} in
-  both) check clean; check used ;;
+  both) check clean; check used; check_program clx-ttf; check_program sdl2 ;;
+  program) check_program clx-ttf; check_program sdl2 ;;
   clean|used) check "$1" ;;
   freetype) check_freetype ;;
-  *) echo 'Usage: scripts/test-prepare-for-save [--quick] [clean|used|freetype]' >&2; exit 2 ;;
+  *) echo 'Usage: scripts/test-prepare-for-save [--quick] [clean|used|program|freetype]' >&2; exit 2 ;;
 esac
