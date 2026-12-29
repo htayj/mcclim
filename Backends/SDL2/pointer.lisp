@@ -204,14 +204,18 @@
       (cffi:foreign-funcall "SDL_PumpEvents" :void)
       (setf (held-buttons pointer) 0))))
 
-(define-sdl2-request release-buttons-in (x11-window)
-  "Release the buttons that are held in the window with the number X11-WINDOW, which is hidden."
+(define-sdl2-request release-buttons-in (x11-window hidden-p)
+  "Release the buttons that are held in the window with the number X11-WINDOW, if HIDDEN-P is true
+or nobody can see the window now."
   (dolist (port (sdl2-clients *sdl2-port*))
     (let ((mirror (first (last-position (port-pointer port)))))
       (when (and mirror
                  (not (sdl2-resource-deallocated-p mirror))
                  (multiple-value-bind (display window) (find-x11-window (sdl2-mirror-window mirror))
-                   (and display (= x11-window (cffi:pointer-address window)))))
+                   (and display
+                        (= x11-window (cffi:pointer-address window))
+                        (or hidden-p
+                            (not (nth-value 3 (x11-window-state display window)))))))
         (release-held-buttons mirror)))))
 
 (defun forget-held-buttons (mirror)

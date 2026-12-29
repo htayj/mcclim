@@ -308,15 +308,22 @@ release and a press with the same time."
                (setf *x11-held-press-p* (held-key-event-p type key time))))))))
 
 ;;; SDL2 says nothing of a window that a window manager has taken out of its frame by the time that
-;;; SDL2 reads that the window is hidden. A request made here would run at once, inside of SDL2.
+;;; SDL2 reads that the window is hidden. If the window manager hides only the frame, for another
+;;; desktop, the window itself is not hidden, but the pointer leaves it.
+;;; A request made here would run at once, inside of SDL2.
+(defconstant +x11-leave-notify+ 8)
 (defconstant +x11-unmap-notify+ 18)
 
-(defun note-x11-unmap-event (x11-event)
-  (when (and (= +x11-unmap-notify+ (cffi:mem-ref x11-event :int))
-             (plusp (cffi:foreign-funcall "SDL_GetMouseState" :pointer (cffi:null-pointer)
-                                                              :pointer (cffi:null-pointer) :uint32)))
-    (sdl2:push-user-event :clim-release-buttons-in
-                          (list (cffi:mem-ref x11-event :unsigned-long 40)))))
+(defun note-x11-hiding-event (x11-event)
+  (let ((type (cffi:mem-ref x11-event :int)))
+    (when (and (or (= type +x11-unmap-notify+) (= type +x11-leave-notify+))
+               (plusp (cffi:foreign-funcall "SDL_GetMouseState" :pointer (cffi:null-pointer)
+                                                                :pointer (cffi:null-pointer) :uint32)))
+      (if (= type +x11-unmap-notify+)
+          (sdl2:push-user-event :clim-release-buttons-in
+                                (list (cffi:mem-ref x11-event :unsigned-long 40) t))
+          (sdl2:push-user-event :clim-release-buttons-in
+                                (list (cffi:mem-ref x11-event :unsigned-long 32) nil))))))
 
 (defun repeated-button-event-p (type window-id button)
   (when (and *x11-button-time* (plusp *x11-button-time*))
@@ -334,7 +341,7 @@ release and a press with the same time."
               (when (= +sdl-syswm-x11+ (cffi:mem-ref message :int 4))
                 (let ((x11-event (cffi:inc-pointer message 8)))
                   (note-x11-key-event x11-event)
-                  (note-x11-unmap-event x11-event)
+                  (note-x11-hiding-event x11-event)
                   (setf *x11-button-time* (x11-button-time x11-event)))))
             nil)
            ((= type +sdl-keydown+)
