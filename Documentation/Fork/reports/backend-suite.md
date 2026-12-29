@@ -239,7 +239,7 @@ What applications notice on these backends, only for an edge or a text exactly a
 - A text is one pixel further right or down.
 - A pattern at half a pixel is one pixel further right or down.
 - A pattern scaled to half its size shows the first of each two columns and rows, not the second.
-  This is so on every backend.
+  CLX did so before.
 
 Not changed: the outlines and lines of the renderer, antialiased polygons, whose pixel at such an
 edge is half covered as before, and the copies of images and pixmaps, which went up already.
