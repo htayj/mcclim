@@ -103,17 +103,17 @@
   "How many seconds of output a program sends before it waits for the server. Without a wait
 the picture falls behind on a slow connection. A wait for each repaint takes a round trip.")
 
+(defun send-port-output (port)
+  (if (< (- (get-internal-real-time) (clx-port-last-wait port))
+         (* *longest-lead* internal-time-units-per-second))
+      (xlib:display-force-output (clx-port-display port))
+      (wait-for-server port)))
+
 (defun send-medium-output (medium)
   (when-let ((port (port medium)))
     (show-buffered-output medium)
-    (flet ((send ()
-             (climi::when-port-alive (port)
-               (if (< (- (get-internal-real-time) (clx-port-last-wait port))
-                      (* *longest-lead* internal-time-units-per-second))
-                   (xlib:display-force-output (clx-port-display port))
-                   (wait-for-server port)))))
-      (unless (climi::send-with-repaints-p (medium-sheet medium) #'send)
-        (send)))))
+    (unless (climi::send-with-repaints-p (medium-sheet medium) #'send-port-output)
+      (send-port-output port))))
 
 (defmethod medium-finish-output ((medium clx-medium))
   (when-let ((port (port medium)))
