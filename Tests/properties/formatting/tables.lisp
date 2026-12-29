@@ -644,10 +644,10 @@ cell or, if EQUALIZE, of the widest cell of the table."
                                  (nth-value 1 (stream-cursor-position stream)))))))
 
 (define-generator gen-formatting-cell-change () #'listp
-  (tuple (gen-integer-in 0 5) (gen-boolean) (gen-member :small :large :newline :delete :clear)))
+  (tuple (gen-integer-in 0 5) (gen-boolean) (gen-member :small :large :newline :delete :clear :to-the-next)))
 
 (defun formatting-change-cell (stream cells inner index inner-p change)
-  "Change one of CELLS by hand, or the presentation in it that INNER lists."
+  "Change one of CELLS by hand, or the presentation that INNER lists for it."
   (let* ((index (mod index (length cells)))
          (record (elt (if inner-p inner cells) index)))
     (ecase change
@@ -662,7 +662,12 @@ cell or, if EQUALIZE, of the widest cell of the table."
        (let ((count (output-record-count record)))
          (when (plusp count)
            (delete-output-record (elt (output-record-children record) (1- count)) record))))
-      (:clear (clear-output-record record)))))
+      (:clear (clear-output-record record))
+      (:to-the-next
+       (let ((group (elt inner index)))
+         (when (output-record-parent group)
+           (delete-output-record group (output-record-parent group)))
+         (add-output-record group (elt cells (mod (1+ index) (length cells)))))))))
 
 (defproperty formatting.table.a-changed-cell-has-the-height-of-its-new-text
     ((rows (list (gen-formatting-sized-row) :min-length 1 :max-length 3)) (nested (gen-boolean))

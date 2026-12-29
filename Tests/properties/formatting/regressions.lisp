@@ -502,3 +502,15 @@
 (define-regression formatting.table.a-changed-cell-has-the-height-of-its-new-text.two-changes-before-the-question
   formatting.table.a-changed-cell-has-the-height-of-its-new-text
   ((((:small) (:small)))) t nil ((0 t :small) (0 t :large)))
+
+(define-regression formatting.table.a-changed-cell-has-the-height-of-its-new-text.letters-in-an-emptied-group
+  formatting.table.a-changed-cell-has-the-height-of-its-new-text
+  ((((:large)))) nil t ((0 t :clear) (0 t :large)))
+
+(define-regression formatting.table.a-changed-cell-has-the-height-of-its-new-text.the-other-cell-of-a-nested-table
+  formatting.table.a-changed-cell-has-the-height-of-its-new-text
+  ((((:small)) ((:small)))) t t ((0 t :large) (0 t :clear) (1 t :large)))
+
+(define-regression formatting.table.a-changed-cell-has-the-height-of-its-new-text.a-group-in-another-cell
+  formatting.table.a-changed-cell-has-the-height-of-its-new-text
+  ((((:large)) ((:small)))) nil nil ((0 nil :to-the-next) (0 t :clear) (0 t :large)))
