@@ -159,14 +159,15 @@ has it."
 ;;; This macro is used to ensure that the cursor is restored to its old state
 ;;; after the operation. -- jd 2024-01-05
 (defmacro with-cursor-off ((cursor) &body body)
-  `(letf ((#1=(cursor-visibility ,cursor) #1#)
-          (#2=(cursor-position ,cursor)   #2#)
-          (#3=(cursor-offset ,cursor)     #3#)
-          (#4=(cursor-extent ,cursor)     #4#)
-          (#5=(cursor-line-size ,cursor)  #5#)
-          (#6=(cursor-line-texts ,cursor) #6#)
-          (#7=(cursor-first-baseline ,cursor) #7#))
-     ,@body))
+  (alexandria:once-only (cursor)
+    `(letf ((#1=(cursor-visibility ,cursor) #1#)
+            (#2=(cursor-position ,cursor)   #2#)
+            (#3=(cursor-offset ,cursor)     #3#)
+            (#4=(cursor-extent ,cursor)     #4#)
+            (#5=(cursor-line-size ,cursor)  #5#)
+            (#6=(cursor-line-texts ,cursor) #6#)
+            (#7=(cursor-first-baseline ,cursor) #7#))
+       ,@body)))
 
 (defmethod bounding-rectangle* ((cursor standard-text-cursor))
   (with-slots (x y dx dy ex ey) cursor
