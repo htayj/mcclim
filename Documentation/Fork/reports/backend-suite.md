@@ -290,6 +290,19 @@ was taken for hidden, and its pixels inside of the clip were not drawn. CLX had 
 line of 40 pixels at 20.5, with a clip from 21, none was there after drawing or after a repaint of its
 place, and all were after a repaint of the whole pane. SDL2 had its ink in row 20, outside of the clip.
 
+## One clock for waits and timers
+
+`backend.clx.port.timeout` failed once: a wait of 40 ms ended after 39.25 ms. The waits read
+`get-internal-real-time`, which moves in steps of 4 ms. The queues of events and their timers turned it
+into seconds as a single float as well, whose steps grow with the time that the program runs, to 8 ms
+after a day and 62 ms after ten.
+
+`Silex/system/clock.lisp` has the one clock now: `clock-time`, the monotonic clock of the system in
+whole nanoseconds, a fixnum. Seconds are only at the borders, `clock-deadline` for a limit that a caller
+gives and `clock-seconds-until` for a wait of the system, which is rounded up. The queues, the timers,
+`process-wait-with-timeout`, the clipboard and the event loops of CLX and SDL2 use it.
+`climi::*clock-offset*` lets a test see a program that has run for days.
+
 ## Open
 
 - **SDL2 copies `clim-sys:*multiprocessing-p*` when it is loaded** (`Backends/SDL2/utilities.lisp`).

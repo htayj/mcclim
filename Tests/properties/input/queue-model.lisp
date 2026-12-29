@@ -369,6 +369,62 @@ generation of the garbage collector would keep all of them. QUEUE-DRAIN returns 
     (holds (equal (climi::queue-drain queue)
                   (loop for index from 0 below count collect index)))))
 
+;;; A program can run for months. Its clock is as exact as on the first day then.
+
+(defun input-exact-time ()
+  "What CLOCK-TIME has to be, in nanoseconds."
+  (multiple-value-bind (seconds nanoseconds) (sb-unix:clock-gettime sb-unix:clock-monotonic)
+    (+ (* seconds (expt 10 9)) nanoseconds climi::*clock-offset*)))
+
+(defmacro with-input-clock-after ((days) &body body)
+  `(let ((climi::*clock-offset* (* ,days 24 60 60 (expt 10 9)))) ,@body))
+
+(defproperty input.queue.timers-are-exact-at-any-age
+    ((kind (gen-input-queue-kind)) (days (gen-integer-in 0 1000)) (delay (gen-integer-in 0 1000)))
+    (:suite :mcclim.properties.input)
+  (with-input-clock-after (days)
+    (let* ((queue (input-make-queue kind))
+           (start (input-exact-time)))
+      (climi::queue-schedule queue :timer (/ delay 1000))
+      (let ((due (- (climi::event-schedule-time queue) (* delay (expt 10 6)))))
+        (holds (<= start due) "~F ms too early" (/ (- start due) 1000000))
+        (holds (<= due (input-exact-time)) "~F ms too late"
+               (/ (- due (input-exact-time)) 1000000))))))
+
+(defproperty input.waits-do-not-end-early
+    ((how (gen-member :queue :timer :process-wait :decay-loop)) (days (gen-integer-in 0 1000))
+     (delay (gen-integer-in 0 40)))
+    (:suite :mcclim.properties.input :cost :heavy)
+  (classify how)
+  (with-input-clock-after (days)
+    (let ((queue (input-make-queue :concurrent)) (seconds (/ delay 1000))
+          (start (input-exact-time)))
+      (ecase how
+        (:queue (holds (equal (multiple-value-list (climi::queue-read-or-wait queue seconds nil))
+                              '(nil :timeout))))
+        (:timer (climi::queue-schedule queue :timer seconds)
+         (holds (eq (climi::queue-read queue) :timer)))
+        (:process-wait (holds (null (clim-sys:process-wait-with-timeout
+                                     "a wait" seconds (constantly nil)))))
+        (:decay-loop (climi::with-timeout-decay-loop (rest seconds)
+                       (when (zerop rest) (return))
+                       (sleep rest))))
+      (let ((elapsed (/ (- (input-exact-time) start) 1000000)))
+        (holds (<= delay elapsed) "~F ms instead of ~D" elapsed delay)
+        (holds (< elapsed (+ delay 5000)) "~F ms instead of ~D" elapsed delay)))))
+
+(define-regression input.queue.timers-are-exact-at-any-age.first-day
+  input.queue.timers-are-exact-at-any-age :concurrent 0 10)
+
+(define-regression input.queue.timers-are-exact-at-any-age.ten-days
+  input.queue.timers-are-exact-at-any-age :simple 10 10)
+
+(define-regression input.waits-do-not-end-early.queue-after-ten-days
+  input.waits-do-not-end-early :queue 10 7)
+
+(define-regression input.waits-do-not-end-early.timer-after-ten-days
+  input.waits-do-not-end-early :timer 10 7)
+
 (defproperty input.events.default-timestamps-increase
     ((timestamps (list (gen-integer-in -1 100))))
     (:suite :mcclim.properties.input)

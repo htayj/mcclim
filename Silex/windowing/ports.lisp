@@ -881,8 +881,7 @@ SHEET loses its port and its mirror afterwards, so that the drawing of that proc
 
 (defun wait-for-port-sheets (port)
   "Release the sheets of PORT and wait until no process runs any, but not for the current one."
-  (loop with deadline = (+ (get-internal-real-time)
-                           (* *port-release-seconds* internal-time-units-per-second))
+  (loop with deadline = (clock-deadline *port-release-seconds*)
         with sheets = '()
         with processes = '()
         do (setf (values sheets processes) (release-port-sheets port nil sheets))
@@ -890,7 +889,7 @@ SHEET loses its port and its mirror afterwards, so that the drawing of that proc
                    (port-alive-p port)
                    (not (member (current-process) processes))
                    (not (member (current-process) (port-processes port)))
-                   (< (get-internal-real-time) deadline))
+                   (< (clock-time) deadline))
         do (sleep 1/100)))
 
 ;;; The sheets are closed while the connection still works. A process that did not leave in time

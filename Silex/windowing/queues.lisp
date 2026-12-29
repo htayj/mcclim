@@ -46,23 +46,18 @@
 (defclass schedule-mixin ()
   ((schedule-time :initform nil
                   :accessor event-schedule-time
-                  :documentation "The next time an event should be scheduled.")
+                  :documentation "The CLOCK-TIME of the next event in the schedule.")
    (schedule :initform nil
              :accessor schedule-queue
              :documentation "Time ordered queue of events to schedule."))
   (:documentation "Experimental timer event extension."))
 
-(declaim (inline now compute-decay))
-(defun now ()
-  (/ (get-internal-real-time)
-     #.(float internal-time-units-per-second)))
-
-;; Given two alarm times compute remaining time (in seconds). If both times are
-;; NIL returns NIL.
+;; Given two alarm times, as CLOCK-TIME has them, compute remaining time (in seconds).
+;; If both times are NIL returns NIL.
 (defun compute-decay (time-1 time-2)
-  (cond ((and time-1 time-2) (max 0 (- (min time-1 time-2) (now))))
-        (time-1              (max 0 (- time-1 (now))))
-        (time-2              (max 0 (- time-2 (now))))
+  (cond ((and time-1 time-2) (clock-seconds-until (min time-1 time-2)))
+        (time-1              (clock-seconds-until time-1))
+        (time-2              (clock-seconds-until time-2))
         (t                   nil)))
 
 ;;; Once the garbage collector has moved a cell to an old generation, everything that can be reached from
@@ -76,7 +71,7 @@
 (defgeneric check-schedule (queue)
   (:method ((queue schedule-mixin))
     (when-let ((schedule-time (event-schedule-time queue)))
-      (loop with now = (now)
+      (loop with now = (clock-time)
             while (and schedule-time (>= now schedule-time))
             do (let* ((cell (schedule-queue queue))
                       (next-entry (second cell)))
@@ -87,7 +82,7 @@
 
 (defmethod queue-schedule ((queue schedule-mixin) event delay)
   (with-slots (schedule) queue
-    (let* ((alarm (+ (now) delay))
+    (let* ((alarm (clock-deadline delay))
            (entry (make-schedule-entry alarm event)))
       (cond ((null schedule) ; no other events scheduled
              (push entry schedule)
@@ -203,13 +198,13 @@ use condition-variables nor locks."))
 sheet is not grafted: then only a scheduled event can still arrive."
   (if-let ((port (queue-port queue)))
     (process-next-event port :timeout timeout :wait-function wait-function)
-    (loop with deadline = (and timeout (+ (now) timeout))
+    (loop with deadline = (clock-deadline timeout)
           do (cond ((maybe-funcall wait-function)
                     (return (values nil :wait-function)))
-                   ((and deadline (>= (now) deadline))
+                   ((and deadline (>= (clock-time) deadline))
                     (return (values nil :timeout)))
                    ((or deadline wait-function)
-                    (sleep (if deadline (min 0.01 (- deadline (now))) 0.01)))
+                    (sleep (if deadline (min 0.01 (clock-seconds-until deadline)) 0.01)))
                    (t
                     (error 'sheet-is-not-grafted))))))
 
@@ -372,12 +367,12 @@ sheet is not grafted: then only a scheduled event can still arrive."
            (return-from queue-listen-or-wait
              t))))
   (loop
-    with timeout-time = (and timeout (+ timeout (now)))
+    with timeout-time = (clock-deadline timeout)
     do (cond ((maybe-funcall wait-function)
               (return (values nil :wait-function)))
              ((queue-head queue)
               (return t))
-             ((and timeout-time (> (now) timeout-time))
+             ((and timeout-time (>= (clock-time) timeout-time))
               (return (values nil :timeout)))
              (t
               (let* ((alarm (event-schedule-time queue))
@@ -481,7 +476,7 @@ sheet is not grafted: then only a scheduled event can still arrive."
 
 (defun wait-for-queued-event (queue timeout wait-function readp)
   (do-port-force-output queue)
-  (let ((deadline (and timeout (+ timeout (now))))
+  (let ((deadline (clock-deadline timeout))
         (lock (queue-lock queue))
         (pass-wakeup nil))
     (unwind-protect
@@ -494,7 +489,7 @@ sheet is not grafted: then only a scheduled event can still arrive."
                (unless readp (return t))
                (return (prog1 (read-for-current-process queue)
                          (setf pass-wakeup nil))))
-             (when (and deadline (> (now) deadline))
+             (when (and deadline (>= (clock-time) deadline))
                (return (values nil :timeout)))
              (let ((delay (compute-decay deadline (event-schedule-time queue))))
                (when (and wait-function (not readp))

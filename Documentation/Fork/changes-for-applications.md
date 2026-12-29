@@ -673,6 +673,8 @@ and raster images are for output.
 
 - `immediate-sheet-input-mixin` has an event queue. Dispatch still handles events at once. (S)
 - Without multiprocessing, `event-read-with-timeout` delivers a timer due before the time limit.
+- A wait with a time limit and a timer never end before their time. They could end up to 4 ms early, and
+  their clock lost precision while the program ran: its steps were 62 ms after ten days.
 - Counts such as Meta-5 repeat motion and deletion. (G)
 - The input cursor is as high as its line.
 - A cursor whose `cursor-visibility` is `:off` is not drawn. It was dark grey before, for example in

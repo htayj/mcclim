@@ -373,3 +373,13 @@
   (lambda (stream)
     (climi::scroll-extent* (climi::encapsulating-stream-stream* stream)
                            (climi::editing-cursor stream))))
+
+(define-planted-defect input.clock-moves-in-steps
+    (:suite :mcclim.properties.input :function climi::clock-time)
+  (lambda ()
+    (* 4000000 (floor (call-original) 4000000))))
+
+(define-planted-defect input.clock-is-a-single-float
+    (:suite :mcclim.properties.input :function climi::clock-time)
+  (lambda ()
+    (round (* (rational (coerce (/ (call-original) (expt 10 9)) 'single-float)) (expt 10 9)))))
