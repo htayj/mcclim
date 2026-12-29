@@ -319,8 +319,25 @@ and raster images are for output.
   point.
 - **`medium-clear-area` follows the transformation of the medium.** Do: do not transform the corners
   yourself.
+- **`copy-area` moves the target with the transformation, too.** (S)
+  - Before: inside `with-translation` or `with-scaling`, `copy-area` on a pane or its medium transformed
+    the position of the source, but not that of the target. So did `medium-copy-area` within one medium.
+  - Now: both positions are transformed. Width and height are not.
+  - Do: do not add the transformation to the position of the target yourself.
+- **Copies on a stream that records follow the drawing options.** (S)
+  - Before: `copy-area`, `copy-from-pixmap`, `copy-to-pixmap` and `medium-copy-area` ignored the
+    transformation and the clipping region while the stream recorded, which is the normal state of an
+    application pane.
+  - Now: both positions are transformed, and only what is inside the clipping region of the target changes.
+  - Do: remove what you added to the positions for this reason.
+  - From Genera or Franz: `copy-area` takes its positions there as they are and ignores the clipping
+    region. Do: copy outside of `with-translation`, `with-scaling` and clipping regions, or give
+    positions in user coordinates.
 - **A raster image begins at 0,0 and has the `:width` and `:height` that you give.** Output at negative
   coordinates made it larger before. Do: move such output, or it is cut off.
+- **`make-design-from-output-record` returns a design that replays the record at its place.** (S, G)
+  It was a pattern that began at 0,0. Do: do not move it to the place of the record any more. The design
+  keeps the record, not a copy: do not change the record while you use the design.
 
 ## SDL2
 
@@ -356,6 +373,15 @@ and raster images are for output.
   close a cycle of history waits signals `climi::output-history-deadlock` naming the processes
   and panes. Do not draw while holding an application lock that a display function needs:
   McCLIM cannot see or break that cycle.
+- **Clearing and replaying take the output history of the pane.** (own) This concerns
+  `medium-clear-area` and `replay` on a stream pane, and `window-erase-viewport`. Another
+  process could leave its transformation or clipping region on the window before.
+  - A `replay-output-record` method that waits for a process which wants to write to the same
+    pane hangs, now also when the program calls `replay` itself. Do: do not wait there.
+- **A repaint of a stream pane starts with plain drawing options.** (own) A `handle-repaint`
+  method no longer finds a transformation, a clipping region, an ink, a line style or a text
+  style that the program left on the medium of the window. They are there again after the
+  repaint. Do: set what the method needs in the method.
 - **Inside `updating-output` or another operation holding an output history**, `finish-output`
   takes effect when the outermost history lock is released. Previously that request was lost.
   A deferred `force-output` stays a force unless the same stream also had a `finish-output`.
@@ -444,6 +470,10 @@ and raster images are for output.
   does nothing. It closed the menu. (own)
 - `hierarchical-menu-choose` keeps a menu open while the menu of one of its items is, and opens that
   beside it. The title stays with the first menu. It was the same as `menu-choose`. (F)
+- `:n-rows`, `:max-width` and `:max-height` of `menu-choose` had no effect. Now `:n-rows` sets the number
+  of rows, and the other two limit the whole window, which scrolls if need be. `:n-columns nil` is the same as no
+  `:n-columns`: one column, unless `:n-rows` or `:max-height` is given. (S, G) Several columns are filled
+  column by column; for rows give `:row-wise t`. (G; the specification has `t` as the default)
 - A menu is painted when the window system shows it, no longer already when it is enabled. A program that
   draws in a menu itself sees one repaint. A highlighted presentation is repainted once. (own)
 - A submenu of a menu bar opens on the other side of its item when the screen ends there. An item is
@@ -503,6 +533,8 @@ and raster images are for output.
   the fields of a dialog that you are not typing in. (G, S)
 - A pointer gesture of the type `:pointer-button` also matches a click and a hold.
 - During a drag the pointer has the cursor `:move`.
+- Bind or push accelerator gestures: a change in place (`nconc`, `(setf car)`) to the list in
+  `*accelerator-gestures*` is not seen before the next `with-accelerator-gestures`.
 
 ## Drawing and text
 
@@ -513,6 +545,8 @@ and raster images are for output.
 - A `region-union` of areas is painted as one shape and is one output record. Translucent overlaps are
   no longer darker. (S)
 - A polygon that crosses itself has holes on SDL2 and in raster images, as on CLX.
+- `draw-design` of an intersection or a complement of regions, and of `compose-out`, keeps to the
+  `:clipping-region` that is given with it. It was ignored. (S)
 - `text-size` gives the width by which the cursor moves. (G, S)
 - `filling-output` fills to 80 characters by default and does not split long words. (G)
 - The `:fill-width` of `filling-output` is the width of the lines. (G, S, F)
@@ -527,6 +561,11 @@ and raster images are for output.
   and `format-items` require an output recording stream; passing an ordinary stream now
   signals a `type-error` that names `output-recording-stream`.
 - `:end-of-page-action :wrap` scrolls. (G; S goes back to the top)
+- Bezier curves are smooth and drawn whole, so their pixels change. The lines that they are drawn with were
+  up to six pixels beside the curve. One that goes beyond its end, or out and back on one line, could lose
+  its tip or vanish. SVG has the curves themselves.
+- `:smaller` never makes a small text style larger, nor `:larger` a large one smaller. Without another size
+  they are relative to the default text style.
 - PDF, PostScript and SVG draw patterns and translucent inks. `:point` lines in PDF and PostScript are
   half as thick again, which is their right thickness. SVG text has the size it is measured in.
 - **`cursor-visibility` is `:off` in a window of `open-window-stream`** unless you pass
@@ -541,9 +580,16 @@ and raster images are for output.
 - TrueType files are opened when they are needed, so the first window opens sooner.
 - The width of a character is its advance. In italic styles it was too small before.
 - A character without a glyph is a question mark and a warning in PDF and PostScript, not an error.
+- Text at the end of a page of PDF or PostScript stays on it without a newline. It came on the next page, or
+  was lost on the last one.
+- A PostScript document contains the fonts of `make-device-font-text-style` that its text uses. They were
+  only named before, so the text came out in another font.
 
 ## SDL2
 
+- A character with Super or Hyper is a press and a release and no longer text, as with Control and Meta.
+  Super+c in a text field does not type a c.
+- A release always follows its press, also when Alt or Control is released before the key.
 - **Copy and paste now share text with other programs.** Control-C copies, Control-Y yanks,
   and the middle button pastes the primary selection (SDL 2.26 or later). This includes the
   Listener, text fields and text editors. SDL takes a copy at publication. Closing the pane or
@@ -649,6 +695,11 @@ All are in `CLIM` unless a package is named.
 - **Sizes for one layout:** an element of `:layouts` can end with lists such as `(a :height 40)`. The
   pane `a` has that size in this layout and its own again in the next. (F)
 - **A pattern or a pixmap as a label** is drawn by the buttons and by label panes. (F)
+- **The last line of a page** in PostScript and PDF is printed also if no end of line follows it. It
+  went to the next page, and that of the last page was lost. (F)
+- **`draw-text` and `draw-text*` take a character**, as the specification says. It was an error. (F)
+- **Lines thinner than one device unit** are drawn one unit wide. Their output records are now as
+  large, so that redisplay leaves nothing of them behind. (F)
 - **An option pane without `:items`** can be laid out. It was an error. (F)
 - **`:label` of an option pane** is taken and is its `gadget-label`. It is not shown. (G, F)
 - **A graft makes pixmaps and menus:** `with-output-to-pixmap`, `allocate-pixmap` and

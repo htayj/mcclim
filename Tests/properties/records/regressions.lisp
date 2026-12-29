@@ -245,3 +245,7 @@
 (define-regression records.large-tree-extent.moved-tree-keeps-its-nodes
     records.large-tree-extent
   ((0 0 2 2 12 5)) ((:move 0 100 0)) (0 0 0))
+
+(define-regression records.changes-inside-a-record-stay-inside.nested
+    records.changes-inside-a-record-stay-inside
+  ((:red 3 20 10) (:blue 5 12 30)))

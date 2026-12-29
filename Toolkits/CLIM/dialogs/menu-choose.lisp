@@ -168,7 +168,10 @@
   default-presentation)
 
 (defclass menu-pane (clim-stream-pane)
-  ((menu-frame)))
+  ((menu-frame)
+   (greatest-size :initform '(nil nil) :accessor menu-greatest-size
+                  :documentation "The width and the height that the visible part must not exceed.
+Each can be NIL.")))
 
 (defmethod pane-default-colors ((pane menu-pane))
   (values +black+ *3d-normal-color*))
@@ -254,7 +257,7 @@
      &key associated-window printer presentation-type
      default-item
      text-style label cache unique-id id-test cache-value cache-test
-     max-width max-height n-rows (n-columns 1) x-spacing y-spacing row-wise
+     max-width max-height n-rows n-columns x-spacing y-spacing row-wise
      cell-align-x cell-align-y (scroll-bars :vertical)
      ;; We provide pointer documentation by default.
      (pointer-documentation *pointer-documentation-output*)
@@ -265,7 +268,8 @@ the item and the event. The item can be one of a menu that was open before."
   (flet ((submenu-items (item)
            (menu-item-option item :items 'menu-item-no-items))
          (drawer (stream type)
-           (setf default-presentation
+           (setf (menu-greatest-size stream) (size-inside-menu stream max-width max-height)
+                 default-presentation
                  (draw-standard-menu stream type items default-item
                                      :item-printer
                                      (cond
@@ -274,10 +278,10 @@ the item and the event. The item can be one of a menu that was open before."
                                           (present menu-item presentation-type :stream stream)))
                                        (printer printer)
                                        (t #'print-menu-item))
-                                     :max-width max-width
-                                     :max-height max-height
+                                     :max-width (room-after-cursor stream 0)
+                                     :max-height (room-after-cursor stream 1)
                                      :n-rows n-rows
-                                     :n-columns n-columns
+                                     :n-columns (if (or n-rows max-height) n-columns (or n-columns 1))
                                      :x-spacing x-spacing
                                      :y-spacing y-spacing
                                      :row-wise row-wise
@@ -368,6 +372,22 @@ room or that menu is itself left of the one before, which the new menu would cov
           (values (if (and (<= right max-left) (not leftwards)) right (- left width))
                   top))))))
 
+(defun size-inside-menu (menu max-width max-height)
+  "What the window of MENU leaves for its contents if it is at most MAX-WIDTH wide and MAX-HEIGHT
+high with its label, scroll bars and border. Both can be NIL."
+  (multiple-value-bind (outer-width outer-height)
+      (bounding-rectangle-size (get-top-level-sheet menu))
+    (multiple-value-bind (width height)
+        (bounding-rectangle-size (or (pane-viewport menu) menu))
+      (flet ((inside (greatest outer inner)
+               (and greatest (max 1 (- (floor greatest) (ceiling (- outer inner)))))))
+        (list (inside max-width outer-width width)
+              (inside max-height outer-height height))))))
+
+(defun room-after-cursor (menu axis)
+  (when-let ((greatest (nth axis (menu-greatest-size menu))))
+    (max 1 (- greatest (nth axis (multiple-value-list (stream-cursor-position menu)))))))
+
 (defun max-x-y (frame)
   "Return the maximum X and Y coordinate values for a menu for
 `frame' (essentially, the screen resolution with a slight
@@ -391,6 +411,11 @@ maximum size according to `frame')."
   ;; Make sure the menu isn't higher or wider than the screen.
   (multiple-value-bind (menu-width menu-height)
       (menu-size (stream-output-history menu) *application-frame*)
+    (destructuring-bind (greatest-width greatest-height) (menu-greatest-size menu)
+      (when greatest-width
+        (minf menu-width greatest-width))
+      (when greatest-height
+        (minf menu-height greatest-height)))
     (change-space-requirements menu
                                :width menu-width
                                :height menu-height

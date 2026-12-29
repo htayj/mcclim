@@ -34,7 +34,8 @@ A sheet with more than 8 children paints its whole background.
 A program can leave a transformation on the medium of a sheet. The background and the clipping region of a
 repaint went through it, so a part of the sheet kept the old picture. Both are in the coordinates of the
 sheet now, and the background covers all of it. Franz does the same in `medium-clear-area`; there is no
-note about Genera. The handler of a program still finds its transformation. A clipping region
+note about Genera. The handler of a program still finds its transformation, except on a stream pane, where a repaint
+starts with plain drawing options (see `locks.md`). A clipping region
 that a program leaves did no harm before, because a repaint puts its own in its place.
 
 A second fault had the same cause. A repaint gave the medium its clipping region back through the

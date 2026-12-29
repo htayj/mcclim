@@ -293,6 +293,7 @@ COUNT specifies how many breaks we want to collect."
       (break-line))))
 
 (defun create-string (source start end)
+  (setf source (string source))
   (orf start 0)
   (orf end (length source))
   (let* ((length (max 0 (- end start)))
