@@ -293,3 +293,22 @@
 (define-planted-defect formatting.image-counts-as-text
     (:suite :mcclim.properties.formatting :function climi::last-line-height)
   (lambda (record) (max (call-original record) (bounding-rectangle-height record))))
+
+(define-planted-defect formatting.a-line-ends-after-a-whole-step
+    (:suite :mcclim.properties.formatting :function climi::bisect-from-start)
+  (lambda (start end step predicate)
+    (let ((result (call-original start end step predicate)))
+      (if (< (+ start step) end)
+          (max start (min result (+ start step)))
+          result))))
+
+(define-planted-defect formatting.the-end-of-a-line-is-looked-for-in-all-text
+    (:suite :mcclim.properties.formatting :function climi::bisect-from-start)
+  (lambda (start end step predicate)
+    (declare (ignore step))
+    (climi::bisect start end predicate)))
+
+(define-planted-defect formatting.all-text-is-measured-for-each-line
+    (:suite :mcclim.properties.formatting :function climi::text-exceeds-line-p)
+  (lambda (stream cursor record start)
+    (nth-value 8 (climi::stream-cursor-motion stream cursor record :start start :end nil))))
