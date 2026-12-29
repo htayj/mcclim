@@ -591,3 +591,18 @@
 
 (define-regression formatting.text.a-line-may-end-after-a-tab.pin
   formatting.text.a-line-may-end-after-a-tab "abc" "abcdefgh")
+
+(define-regression formatting.table.parts-stay-in-order.rows
+  formatting.table.parts-stay-in-order :rows (:nothing :border :nothing :outline :nothing) 1)
+
+(define-regression formatting.table.parts-stay-in-order.columns
+  formatting.table.parts-stay-in-order :columns (:nothing :border :nothing :outline :nothing) 1)
+
+(define-regression formatting.table.parts-stay-in-order.cells
+  formatting.table.parts-stay-in-order :cells (:nothing :border :nothing :outline :nothing) 1)
+
+(define-regression formatting.table.parts-stay-in-order.column-cells
+  formatting.table.parts-stay-in-order :column-cells (:nothing :border :nothing :outline :nothing) 1)
+
+(define-regression formatting.table.parts-stay-in-order.items
+  formatting.table.parts-stay-in-order :items (:nothing :border :nothing :outline :nothing) 1)

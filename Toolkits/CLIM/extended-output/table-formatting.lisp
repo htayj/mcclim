@@ -288,6 +288,12 @@ which RECORD is a part of. The corner lies at whole pixels, so the height is tha
           (with-output-to-output-record (stream nil nil :parent cell)
             (ensure-gutter stream left top width height))))))
 
+(defun add-table-part (stream record)
+  "Add RECORD, a row, a column or a cell, behind what was written before it. One line in a border
+is a word of the text line around it, which is not in the table until it is closed."
+  (stream-close-text-output-record stream)
+  (stream-add-output-record stream record))
+
 (define-formatting-macro (formatting-cell standard-cell-output-record)
     ((align-x :default :left)
      (align-y :default :top)
@@ -297,7 +303,7 @@ which RECORD is a part of. The corner lies at whole pixels, so the height is tha
                  :transform (parse-space stream (or min-height 0) :vertical)))
   ((stream record)
    (add-gutter stream record)
-   (stream-add-output-record stream record)
+   (add-table-part stream record)
    record))
 
 (defmethod note-output-record-child-changed :before
@@ -373,7 +379,7 @@ which RECORD is a part of. The corner lies at whole pixels, so the height is tha
 (define-formatting-macro (formatting-row standard-row-output-record)
     ()
   ((stream record)
-   (stream-add-output-record stream record)
+   (add-table-part stream record)
    record))
 
 
@@ -391,7 +397,7 @@ which RECORD is a part of. The corner lies at whole pixels, so the height is tha
 (define-formatting-macro (formatting-column standard-column-output-record)
     ()
   ((stream record)
-   (stream-add-output-record stream record)
+   (add-table-part stream record)
    record))
 
 
