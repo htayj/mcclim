@@ -183,7 +183,7 @@ parent they would take part in its extent, and all children are read when they g
         (*discarded-output-records* *discarded-output-records*))
     (discard-old-contents record stream)
     (setf (output-record-complete-p record) nil
-          (output-record-start-offset record) (stream-text-offset stream cursor)
+          (output-record-start-offset record) (stream-line-offset stream)
           (output-record-start-line record) (line-state stream))
     (let ((placed-p (shiftf (cursor-placed-p cursor) nil))
           (texts-before (rest (cursor-line-texts cursor)))
@@ -470,15 +470,12 @@ high border it depends on the text before the border."
              (<= (abs (- top start-y)) 1/100))))))
 
 (defun starts-at-another-column-p (record stream)
-  (< 1/100 (abs (- (stream-text-offset stream (stream-text-cursor stream))
-                   (output-record-start-offset record)))))
+  (< 1/100 (abs (- (stream-line-offset stream) (output-record-start-offset record)))))
 
-(defun line-break-or-tab-moves-sideways-p (record stream)
-  "Whether the first line of RECORD starts at another column than before and RECORD has a line
-break or a tab. Its other lines start at the margin and its tabs count from there, so it can
-not move as a whole."
-  (and (starts-at-another-column-p record stream)
-       (not (and (one-gadget-p record) (ends-on-same-line-p record stream)))
+(defun bound-to-its-column-p (record stream)
+  "Whether RECORD has a line break or a tab. Its other lines start at the margin and its tabs count
+from there, so it can not move sideways as a whole."
+  (and (not (and (one-gadget-p record) (ends-on-same-line-p record stream)))
        (or (line-break-p record)
            (text-with-tab-p record))))
 
@@ -594,6 +591,7 @@ besides its own texts, and the baseline of the first line that has ended."
 
 (defun update-output-record (record stream cache-value all-new)
   (let ((fixed-position (output-record-fixed-position record))
+        (sideways-p nil)
         (shift 0))
     ;; INV when there is a sub-record then it is not the first invocation. During
     ;; REDISPLAY a body that runs continues at the cursor, as in CLIM on Genera.
@@ -610,7 +608,8 @@ besides its own texts, and the baseline of the first line that has ended."
                          cache-value
                          (output-record-cache-value record)))
            (and (not fixed-position)
-                (or (line-break-or-tab-moves-sideways-p record stream)
+                (or (and (setf sideways-p (starts-at-another-column-p record stream))
+                         (bound-to-its-column-p record stream))
                     (null (setf shift (first-line-shift record stream))))))
        (let ((*current-updating-output* record)
              (*discarded-output-records* *discarded-output-records*))
@@ -635,8 +634,8 @@ besides its own texts, and the baseline of the first line that has ended."
         (let* ((dx (- cx sx))
                (dy (- cy sy)))
           (set-updating-output-status record (if (= dx dy shift 0) :select :modify))
-          (setf (output-record-start-offset record)
-                (stream-text-offset stream (stream-text-cursor stream)))
+          (when sideways-p
+            (setf (output-record-start-offset record) (stream-line-offset stream)))
           ;; The distance is that of the start. The origin of a row of a table is at its
           ;; cells, which the table has put somewhere else.
           (let ((lines-p (line-break-p record)))

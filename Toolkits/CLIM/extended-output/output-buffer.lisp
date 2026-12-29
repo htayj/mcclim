@@ -197,6 +197,17 @@
         (:top-to-bottom (- cy y1))
         (:bottom-to-top (- y2 cy))))))
 
+(defun stream-line-offset (stream)
+  "STREAM-TEXT-OFFSET of the cursor of STREAM. The left edge of the page does not depend on the size
+of the sheet, so a line from left to right does not ask whether that has changed."
+  (let ((layout (stream-page-layout stream))
+        (cursor (stream-text-cursor stream)))
+    (if (and (eq (layout-line-direction layout) :left-to-right)
+             (not (eq (layout-last-viewport layout) +nowhere+)))
+        (- (cursor-position cursor)
+           (bounding-rectangle-min-x (slot-value layout 'page-region)))
+        (stream-text-offset stream cursor))))
+
 ;;; To measure the text line metrics CLIM II defines the function TEXT-SIZE
 ;;; which returns values:
 ;;;
