@@ -18,7 +18,8 @@ documentation only.
 
 ## The rules now
 
-- The highlighted item is the one that a click or a key chooses.
+- The highlighted item is the one that Return chooses. A click chooses the item under the pointer, and the
+  press highlights it first.
 - A press in a menu on no item does nothing. A press beside all open menus, Escape and an abort gesture
   close them all, and the value is `nil`.
 - The release of the button that opened a menu neither chooses nor closes.
@@ -142,6 +143,24 @@ Properties: `long-bar-menus-reach-every-item` (five pins) and `open-submenus-fol
 three planted defects. Replay: `menu-bar-long`, with a screen of 800x480 from its file `screen`. The staying on
 an arrow is tested by the replay only, and so is the exact height on SDL2.
 
+## The keys of `menu-choose`
+
+The specification and Franz CLIM say nothing about keys in a menu, and Genera was not asked. The rules follow the
+menus of a menu bar:
+
+- The arrow keys go to the next item in the same row or column and pass inactive items. After the last one comes
+  the first. Home and End go to the first and the last item, a letter to the next item that starts with it.
+- Return and Space choose the highlighted item, also one of a menu that was open before. Escape closes all.
+- A menu scrolls to the item that a key reaches.
+- The keys do not move the pointer. The highlight follows the pointer again when that moves over a menu or out
+  of it. Scrolling, or a menu that opens under the pointer, changes nothing.
+
+Before, the highlight was set from the place of the pointer each time the menu waited for input, also before each
+key. For a key too the returned event is a pointer event, at the middle of the item.
+
+Properties: `menu-keys-go-by-place` (four pins), and keys and presses without a motion in `menus-follow-the-model`
+(two pins), with three planted defects. Both fail on the old code. Replay: `menu-keys`.
+
 ## Not done, not tested
 
 - The window of a menu still gets four or five geometries before it is shown, and its panes are laid out for
@@ -150,7 +169,6 @@ an arrow is tested by the replay only, and so is the exact height on SDL2.
 - No whole suite and no other replay was run.
 - Not asked on Genera, as it needs the mouse there: does a press on an inactive item or a divider leave
   a menu open?
-- `menu-choose` has no arrow keys.
 - A menu that scrolls can not be lower than the shortest scroll bar with the label and the border: 82
   with a title on the test port. A smaller `:max-height` gives that height.
 - With `:max-width` an item that is wider is cut off at the right, as a menu has only a vertical scroll
