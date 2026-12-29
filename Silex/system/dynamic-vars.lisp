@@ -61,6 +61,9 @@
 
 (defgeneric dynamic-variable-bindings (dvar))
 (defgeneric (setf dynamic-variable-bindings) (value dvar))
+(defgeneric dynamic-variable-entry (dvar)
+  (:documentation "The entry (process . bindings) of the current process. It stays the same one as
+long as the process lives, so a binding form looks it up once."))
 (defgeneric dynamic-variable-value (dvar))
 (defgeneric (setf dynamic-variable-value) (value dvar))
 (defgeneric dynamic-variable-bound-p (dvar))
@@ -121,11 +124,11 @@
    (loop for dvar in vars
          for dsym = (gensym)
          for dval = (if vals (pop vals) '+fake-unbound+)
-         collect `(,dsym ,dvar)
+         collect `(,dsym (dynamic-variable-entry ,dvar))
            into vsyms
-         collect `(push ,dval (dynamic-variable-bindings ,dsym))
+         collect `(push ,dval (cdr ,dsym))
            into binds
-         collect `(pop (dynamic-variable-bindings ,dsym))
+         collect `(pop (cdr ,dsym))
            into frees
          finally
             (return (values vsyms binds frees)))
@@ -157,6 +160,12 @@
                                 :key #'car))))
   bindings)
 
+(defun ensure-tls-entry (table bindings)
+  (let ((process (clim-sys:current-process)))
+    (or (find-tls-entry process table)
+        (progn (add-tls-entry process table bindings)
+               (find-tls-entry process table)))))
+
 
 
 (defvar +fake-unbound+ 'unbound)
@@ -176,6 +185,9 @@
     (if entry
         (cdr entry)
         +cell-unbound+)))
+
+(defmethod dynamic-variable-entry ((dvar dynamic-variable))
+  (ensure-tls-entry (dynamic-variable-tls-table dvar) +cell-unbound+))
 
 (defmethod (setf dynamic-variable-bindings) (value (dvar dynamic-variable))
   (let* ((process (clim-sys:current-process))
@@ -239,6 +251,12 @@
             ((cdr entry))
             (t
              (setf (cdr entry) (make-new-tls-bindings)))))))
+
+(defmethod dynamic-variable-entry ((tvar thread-local-variable))
+  (let ((entry (ensure-tls-entry (dynamic-variable-tls-table tvar) '())))
+    (unless (cdr entry)
+      (dynamic-variable-bindings tvar))
+    entry))
 
 
 ;;; Slot definitions
@@ -430,7 +448,22 @@
                       :key #'mop:slot-definition-name)))
     (slot-dvar object slotd)))
 
+(defun cached-slot-dvar (object slot-name cache)
+  "Like SLOT-DVAR*. The car of CACHE is a cons of the slots of a class and the location of the
+slot in it. A class that is defined again has a new list of slots."
+  (let ((slots (mop:class-slots (class-of object)))
+        (known (car cache)))
+    (if (eq slots (car known))
+        (instance-access object (cdr known))
+        (prog1 (slot-dvar* object slot-name)
+          (let ((slotd (find slot-name slots :key #'mop:slot-definition-name)))
+            (setf (car cache) (cons slots (mop:slot-definition-location slotd))))))))
+
 (defmacro slot-dlet (bindings &body body)
   `(dlet ,(loop for ((object slot-name) val) in bindings
-                collect `((slot-dvar* ,object ,slot-name) ,val))
+                collect (if (constantp slot-name)
+                            `((cached-slot-dvar ,object ,slot-name
+                                                (load-time-value (list '(nil))))
+                              ,val)
+                            `((slot-dvar* ,object ,slot-name) ,val)))
      ,@body))
