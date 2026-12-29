@@ -443,8 +443,20 @@ output record. SHEETS are the children that STREAM had before."
     (sheet-disown-child stream sheet))
   (dispatch-repaint stream (sheet-region stream)))
 
-(defun erase-inline-dialog (dialog stream position sheets)
-  "Leave STREAM as it was before DIALOG, with its cursor at POSITION and SHEETS as its children."
+(defun give-keyboard-back (pane sheets focus)
+  "Give the keyboard to FOCUS, or else to PANE, if it is at a gadget of a dialog that ends. SHEETS are
+the children that PANE had before the dialog."
+  (when-let* ((port (port pane))
+              (holder (port-keyboard-input-focus port)))
+    (flet ((inside-p (sheet) (sheet-ancestor-p holder sheet)))
+      (when (or (not (sheet-grafted-p holder))
+                (and (not (eq holder pane)) (inside-p pane) (notany #'inside-p sheets)))
+        (stream-set-input-focus (if (and focus (sheet-grafted-p focus)) focus pane))))))
+
+(defun erase-inline-dialog (dialog stream position sheets focus)
+  "Leave STREAM as it was before DIALOG, with its cursor at POSITION and SHEETS as its children, and
+the keyboard at FOCUS if a gadget of DIALOG has it."
+  (give-keyboard-back (encapsulating-stream-stream* stream) sheets focus)
   (stream-close-text-output-record stream)
   (if-let ((record (av-record dialog)))
     (progn
@@ -501,6 +513,8 @@ before it runs would only be disabled."
         (let* ((pane-frame (pane-frame stream))
                (position (multiple-value-list (stream-cursor-position stream)))
                (sheets (copy-list (sheet-children (encapsulating-stream-stream* stream))))
+               (focus (when-let ((port (port pane-frame)))
+                        (port-keyboard-input-focus port)))
                (old-pretty (frame-pretty-name pane-frame))
                (new-pretty (format nil "~a - Accepting Values" old-pretty)))
           (letf (((frame-pretty-name pane-frame) new-pretty))
@@ -513,7 +527,7 @@ before it runs would only be disabled."
                   (lambda ()
                     (call-beside-av-actions (lambda () (accept-values-top-level frame))))
                   pane-frame (frame-command-table frame))
-              (erase-inline-dialog frame stream position sheets)))))))
+              (erase-inline-dialog frame stream position sheets focus)))))))
 
 
 ;;; Support for ALIGN-PROMPTS.
