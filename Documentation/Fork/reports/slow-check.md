@@ -95,7 +95,9 @@ two. One comparison of 20 rounds, elapsed time, has shown it:
 
 That the same code compared with itself stays quiet, however often, shows only the noise of one
 build. This is why `--strict` counts the instructions of each action that takes more time, three times
-for each side, and prints them beside the time.
+for each side, and prints them beside the time. The count of a pass is the lowest one of its
+repetitions. A garbage collection counts as instructions too: a table of 1000 rows takes 954 million
+without one, the same within 0.1 % in every pass, and 995 to 1179 million with one.
 
 It works the other way round too: `Clear 200 small areas` took 4.2 % more in another comparison, with
 an error of 0.9 %, and 3.4 % more instructions. That was a small real price.

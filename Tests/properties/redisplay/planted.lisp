@@ -293,6 +293,41 @@
     (:suite :mcclim.properties.redisplay :function climi::only-line-known-p)
   (constantly t))
 
+(define-planted-defect redisplay.unrecorded-output-loses-the-options-around-it
+    (:suite :mcclim.properties.redisplay :function climi::call-with-window-options)
+  (lambda (function stream options)
+    (declare (ignore stream options))
+    (funcall function)))
+
+(define-planted-defect redisplay.unrecorded-bodies-always-set-the-options
+    (:suite :mcclim.properties.redisplay :function climi::plain-window-options-p)
+  (constantly nil))
+
+(define-planted-defect redisplay.unrecorded-body-leaves-what-it-sets
+    (:suite :mcclim.properties.redisplay :function climi::call-with-plain-window)
+  (lambda (function stream medium)
+    (declare (ignore stream medium))
+    (funcall function)))
+
+(define-planted-defect redisplay.unrecorded-body-is-not-marked
+    (:suite :mcclim.properties.redisplay :function climi::call-with-plain-window)
+  (lambda (function stream medium)
+    (unwind-protect (funcall function)
+      (unless (climi::plain-window-options-p medium stream)
+        (climi::take-window-options medium stream)))))
+
+(define-planted-defect redisplay.unrecorded-text-is-drawn-without-the-options
+    (:suite :mcclim.properties.redisplay :function climi::call-and-close-text)
+  (lambda (stream continuation)
+    (funcall continuation stream)))
+
+(define-planted-defect redisplay.repaint-keeps-the-options-around-it
+    (:suite :mcclim.properties.redisplay
+     :method (climi::invoke-with-repaint-state (t standard-output-recording-stream)))
+  (lambda (function stream)
+    (declare (ignore stream))
+    (funcall function)))
+
 (define-planted-defect redisplay.body-left-by-a-throw-forgets-the-lines-before-it
     (:suite :mcclim.properties.redisplay
      :function climi::compute-new-output-records/invoke-displayer)
@@ -308,3 +343,26 @@
   (lambda (stream cursor)
     (climi::raise-texts stream (rest (climi::cursor-line-texts cursor))
                         (climi::cursor-offset-y cursor))))
+
+;;; What a layout computes
+
+(define-planted-defect redisplay.layout-forgets-a-moved-cell
+    (:suite :mcclim.properties.redisplay :function climi::move-cell)
+  (lambda (cell x y moved)
+    (declare (ignore moved))
+    (call-original cell x y (make-hash-table :test #'eq))))
+
+(define-planted-defect redisplay.layout-computes-the-row-only
+    (:suite :mcclim.properties.redisplay :function climi::move-cell)
+  (lambda (cell x y moved)
+    (let ((around (make-hash-table :test #'eq)))
+      (call-original cell x y around)
+      (unless (zerop (hash-table-count around))
+        (setf (gethash (output-record-parent cell) moved) t)))))
+
+(define-planted-defect redisplay.layout-leaves-a-cell-that-is-near
+    (:suite :mcclim.properties.redisplay :function climi::move-cell)
+  (lambda (cell x y moved)
+    (multiple-value-bind (old-x old-y) (output-record-position cell)
+      (unless (and (< (abs (- x old-x)) 3) (< (abs (- y old-y)) 3))
+        (call-original cell x y moved)))))

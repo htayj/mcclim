@@ -1,0 +1,331 @@
+(cl:in-package #:clim-properties)
+
+;;; Tables that change in every way between two redisplays, and what a layout does to them.
+
+(defstruct (changing-model (:copier nil))
+  (rows '()) (next-id 0) (spacing 4) (style :normal) (offset 0) (sizes '((200 160) (120 90))))
+
+(defun changing-new-id (model)
+  (incf (changing-model-next-id model)))
+
+(defun changing-start-model (rows)
+  "Each row is a list of its number and its cells, and each cell of its number and its content."
+  (let ((model (make-changing-model)))
+    (setf (changing-model-rows model)
+          (loop for row in rows
+                collect (cons (changing-new-id model)
+                              (loop for content in row
+                                    collect (list (changing-new-id model) content)))))
+    model))
+
+(define-generator gen-changing-content () #'symbolp
+  (gen-member :word :other-word :long :lines :box :nothing :table :items :bordered :clipped
+              :shade))
+
+(define-generator gen-changing-step () #'listp
+  (frequency
+   (2 (tuple (gen-member :nothing)))
+   (6 (tuple (gen-member :set) (gen-integer-in 0 5) (gen-integer-in 0 3) (gen-changing-content)))
+   (2 (tuple (gen-member :add-row :drop-row :drop-cell) (gen-integer-in 0 5)))
+   (2 (tuple (gen-member :add-cell) (gen-integer-in 0 5) (gen-integer-in 0 3)
+             (gen-changing-content)))
+   (2 (tuple (gen-member :move-cell) (gen-integer-in 0 9) (gen-integer-in -9 9)
+             (gen-integer-in -9 9)))
+   (1 (tuple (gen-member :spacing :offset) (gen-integer-in 0 12)))
+   (1 (tuple (gen-member :style :size)))))
+
+(defun changing-insert (new index list)
+  (let ((index (min index (length list))))
+    (append (subseq list 0 index) (list new) (nthcdr index list))))
+
+(defun changing-cells (record)
+  (append (when (cell-output-record-p record) (list record))
+          (let ((children '()))
+            (map-over-output-records (lambda (child) (push child children)) record)
+            (mapcan #'changing-cells (nreverse children)))))
+
+(defun changing-change (model stream record step)
+  "Change MODEL, or what is recorded, by STEP."
+  (symbol-macrolet ((rows (changing-model-rows model)))
+    (setf rows (copy-tree rows))
+    (destructuring-bind (kind &optional (a 0) (b 0) content) step
+      (let ((row (when rows (nth (mod a (length rows)) rows))))
+        (ecase kind
+          (:nothing)
+          (:set (when (rest row)
+                  (setf (second (nth (mod b (length (rest row))) (rest row))) content)))
+          (:add-row (setf rows (changing-insert (list (changing-new-id model)
+                                                    (list (changing-new-id model) :word)
+                                                    (list (changing-new-id model) :box))
+                                              a rows)))
+          (:drop-row (setf rows (remove row rows)))
+          (:add-cell (when row
+                       (setf (rest row) (changing-insert (list (changing-new-id model) content)
+                                                       b (rest row)))))
+          (:drop-cell (when row (setf (rest row) (rest (rest row)))))
+          (:move-cell
+           (let ((cells (changing-cells record)))
+             (when cells
+               (let ((cell (nth (mod a (length cells)) cells)))
+                 (multiple-value-bind (x y) (output-record-position cell)
+                   (setf (output-record-position cell) (values (+ x b) (+ y content))))))))
+          (:spacing (setf (changing-model-spacing model) a))
+          (:offset (setf (changing-model-offset model) a))
+          (:style (setf (changing-model-style model)
+                        (if (eq (changing-model-style model) :normal) :very-large :normal)))
+          (:size (setf (changing-model-sizes model) (reverse (changing-model-sizes model)))
+           (redisplay-set-size stream (first (changing-model-sizes model)))))))))
+
+(defun changing-draw-content (stream content)
+  (ecase content
+    (:word (write-string "ab" stream))
+    (:other-word (write-string "ba" stream))
+    (:long (write-string "much longer" stream))
+    (:lines (write-line "one" stream) (write-string "two" stream))
+    (:box (draw-rectangle* stream 3 2 20 14 :ink +red+))
+    (:nothing)
+    (:items (formatting-item-list (stream :n-columns 2)
+              (formatting-cell (stream) (write-string "x" stream))
+              (formatting-cell (stream) (draw-rectangle* stream 0 0 6 6 :ink +blue+))))
+    (:bordered (surrounding-output-with-border (stream) (write-string "in" stream)))
+    (:clipped (with-drawing-options (stream :clipping-region (make-rectangle* 4 3 9 9))
+                (draw-rectangle* stream 1 1 20 7 :ink +red+)))
+    ;; The clip holds no part of the rectangle, only the center of a pixel that it covers in part.
+    (:shade (with-drawing-options (stream :clipping-region (make-rectangle* 209/20 2 16 10))
+              (draw-rectangle* stream 2 2 52/5 10 :ink +red+)))
+    (:table (formatting-table (stream)
+              (formatting-row (stream)
+                (formatting-cell (stream) (write-string "in" stream))
+                (formatting-cell (stream) (draw-rectangle* stream 0 0 6 6 :ink +blue+)))))))
+
+(defun changing-display (stream model shape around cached align)
+  (let ((style (changing-model-style model)) (spacing (changing-model-spacing model)))
+    (labels ((cached-p (kind)
+               (member cached (list kind :both)))
+             (cell (cell)
+               (destructuring-bind (id content) cell
+                 (flet ((body ()
+                          (formatting-cell (stream :align-x (first align) :align-y (second align))
+                            (changing-draw-content stream content))))
+                   (if (cached-p :cells)
+                       (updating-output (stream :unique-id id :cache-value (list content style)
+                                                :cache-test #'equal)
+                         (body))
+                       (body)))))
+             (row (row)
+               (flet ((body ()
+                        (if (eq shape :columns)
+                            (formatting-column (stream) (mapc #'cell (rest row)))
+                            (formatting-row (stream) (mapc #'cell (rest row))))))
+                 (if (cached-p :rows)
+                     (updating-output (stream :unique-id (first row)
+                                              :cache-value (list row style) :cache-test #'equal)
+                       (body))
+                     (body))))
+             (table ()
+               (if (eq shape :items)
+                   (formatting-item-list (stream :n-columns 2 :x-spacing spacing
+                                                 :y-spacing spacing)
+                     (dolist (row (changing-model-rows model))
+                       (mapc #'cell (rest row))))
+                   (formatting-table (stream :x-spacing spacing :y-spacing spacing
+                                             :multiple-columns (and (eq shape :several) 2)
+                                             :equalize-column-widths (eq shape :equal))
+                     (mapc #'row (changing-model-rows model))))))
+      (with-text-size (stream style)
+        (setf (stream-cursor-position stream) (values (changing-model-offset model) 5))
+        (ecase around
+          (:plain (table))
+          (:border (surrounding-output-with-border (stream) (table)))
+          (:presentation (with-output-as-presentation (stream model 'expression) (table)))
+          (:turned (with-rotation (stream (/ pi 2)) (table)))
+          (:slanted (with-rotation (stream 3/10) (table)))
+          (:scaled (with-scaling (stream 2 3/2) (table))))
+        (write-string "after" stream)))))
+
+(define-generator gen-changing-align () #'listp
+  (tuple (gen-member :left :right :center) (gen-member :top :bottom :center :baseline)))
+
+(defun changing-call-with-steps (function rows steps shape around cached align)
+  "Show ROWS and redisplay after each of STEPS. Call FUNCTION with the stream, the record and the
+step, which is :FIRST for the first display."
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let* ((model (changing-start-model rows))
+           (stream (make-redisplay-stream port (first (changing-model-sizes model)))))
+      (unwind-protect
+           (let ((record (updating-output (stream :unique-id :document)
+                           (changing-display stream model shape around cached align))))
+             (finish-output stream)
+             (funcall function stream record :first)
+             (dolist (step steps)
+               (classify (first step))
+               (changing-change model stream record step)
+               (redisplay record stream)
+               (finish-output stream)
+               (funcall function stream record step)))
+        (destroy-redisplay-stream stream)))))
+
+;;; The end of a layout computes only the extents that it can have changed. Computing all of them
+;;; after it changes nothing. The place of an empty record does not matter.
+
+(defun changing-compounds (record)
+  (when (typep record 'climi::compound-output-record)
+    (cons record
+          (let ((children '()))
+            (map-over-output-records (lambda (child) (push child children)) record)
+            (mapcan #'changing-compounds (nreverse children))))))
+
+(defun changing-edges (record)
+  (if (climi::null-bounding-rectangle-p record)
+      '(:empty)
+      (mapcar #'redisplay-round (multiple-value-list (bounding-rectangle* record)))))
+
+(defun changing-path (record)
+  (loop for parent = record then (output-record-parent parent)
+        while parent collect (class-name (class-of parent))))
+
+(defun changing-call-computing-all-extents (function report)
+  "Call FUNCTION. Call REPORT with each record whose extent a layout leaves wrong, and with its
+edges before and after all extents are computed."
+  (sb-int:encapsulate
+   'climi::finish-moving-cells 'compute-all
+   (lambda (finish record around)
+     (multiple-value-prog1 (funcall finish record around)
+       (let ((left (loop for compound in (changing-compounds record)
+                         collect (cons compound (changing-edges compound)))))
+         (climi::tree-recompute-extent record)
+         (loop for (compound . edges) in left
+               for right = (changing-edges compound)
+               unless (redisplay-equal edges right)
+                 do (funcall report compound edges right))))))
+  (unwind-protect (funcall function)
+    (sb-int:unencapsulate 'climi::finish-moving-cells 'compute-all)))
+
+(defun changing-shade-p (record)
+  "Whether a clipped record in RECORD shows only a pixel that its contents cover in part."
+  (some (lambda (compound)
+          (and (typep compound 'climi::clipping-output-record)
+               (< 0 (bounding-rectangle-width compound) 1)))
+        (changing-compounds record)))
+
+(defproperty redisplay.layout.leaves-every-extent-right
+    ((rows (list (list (gen-changing-content) :min-length 1 :max-length 3)
+                 :min-length 1 :max-length 4))
+     (steps (list (gen-changing-step) :max-length 5))
+     (shape (gen-member :rows :rows :columns :several :equal :items))
+     (around (gen-member :plain :border :presentation :turned :slanted :scaled))
+     (cached (gen-member :rows :cells :both :none)) (align (gen-changing-align)))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (let ((corrected '()))
+    (changing-call-computing-all-extents
+     (lambda ()
+       (changing-call-with-steps
+        (lambda (stream record step)
+          (declare (ignore stream))
+          (when (changing-shade-p record) (classify :shade))
+          (holds (null corrected) "after ~S ~D extents are wrong, first ~S" step
+                 (length corrected) (first (last corrected))))
+        rows steps shape around cached align))
+     (lambda (record before after)
+       (push (list (changing-path record) before after) corrected)))))
+
+;;; A layout computes only what is around the cells that it moved. The same script is run once
+;;; more with a layout that moves every cell and computes everything.
+
+(defun changing-plain-move (move cell x y around)
+  (declare (ignore move around))
+  (let ((parent (output-record-parent cell)))
+    (unless (or (climi::null-bounding-rectangle-p cell) (climi::cell-at-p cell x y))
+      (climi::note-moved-inside parent))
+    (alexandria:if-let ((moving (when (typep parent 'climi::compound-output-record) parent)))
+      (climi::letf (((slot-value moving 'climi::in-moving-p) t))
+        (setf (output-record-position cell) (values x y)))
+      (setf (output-record-position cell) (values x y)))))
+
+(defun changing-plain-finish (finish record around)
+  (declare (ignore finish around))
+  (climi::tree-recompute-extent record)
+  (climi::renew-borders-around record)
+  record)
+
+(defun changing-call-with-plain-layout (function)
+  (sb-int:encapsulate 'climi::move-cell 'plain #'changing-plain-move)
+  (sb-int:encapsulate 'climi::finish-moving-cells 'plain #'changing-plain-finish)
+  (unwind-protect (funcall function)
+    (sb-int:unencapsulate 'climi::move-cell 'plain)
+    (sb-int:unencapsulate 'climi::finish-moving-cells 'plain)))
+
+(defun changing-call-noting-repaints (function report)
+  "Call REPORT with each region that a redisplay paints."
+  (sb-int:encapsulate 'climi::paint-redisplayed-region 'note
+                      (lambda (paint stream region)
+                        (funcall report region)
+                        (funcall paint stream region)))
+  (unwind-protect (funcall function)
+    (sb-int:unencapsulate 'climi::paint-redisplayed-region 'note)))
+
+(defun changing-area (region)
+  (let ((area 0))
+    (map-over-region-set-regions
+     (lambda (part)
+       (unless (region-equal part +nowhere+)
+         (incf area (* (bounding-rectangle-width part) (bounding-rectangle-height part)))))
+     region)
+    area))
+
+(defun changing-same-area-p (a b)
+  "Whether two regions cover the same, into whatever rectangles they are divided."
+  (> 1/100 (+ (changing-area (region-difference a b)) (changing-area (region-difference b a)))))
+
+(defun changing-describe-records (record)
+  "Every record under RECORD, those with children too, with its extent. That of an empty one has
+no place."
+  (let ((parts '()))
+    (labels ((visit (record)
+               (push (if (and (typep record 'climi::compound-output-record)
+                              (climi::null-bounding-rectangle-p record))
+                         (list (type-of record) :empty)
+                         (redisplay-describe-record record))
+                     parts)
+               (when (typep record 'climi::compound-output-record)
+                 (map-over-output-records #'visit record))))
+      (visit record))
+    (nreverse parts)))
+
+(defun changing-run (rows steps shape around cached align)
+  "A list for each display: the step, the records, the repainted regions and the picture."
+  (let ((shown '()) (painted '()))
+    (changing-call-noting-repaints
+     (lambda ()
+       (changing-call-with-steps
+        (lambda (stream record step)
+          (push (list step (changing-describe-records record)
+                      (reverse painted)
+                      (redisplay-image stream))
+                shown)
+          (setf painted '()))
+        rows steps shape around cached align))
+     (lambda (region) (push region painted)))
+    (nreverse shown)))
+
+(defproperty redisplay.layout.equals-a-plain-layout
+    ((rows (list (list (gen-changing-content) :min-length 1 :max-length 3)
+                 :min-length 1 :max-length 4))
+     (steps (list (gen-changing-step) :max-length 5))
+     (shape (gen-member :rows :rows :columns :several :equal :items))
+     (around (gen-member :plain :border :presentation :turned :slanted :scaled))
+     (cached (gen-member :rows :cells :both :none)) (align (gen-changing-align)))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (classify shape)
+  (loop for (step records painted image)
+          in (changing-run rows steps shape around cached align)
+        for (nil plain-records plain-painted plain-image)
+          in (changing-call-with-plain-layout
+              (lambda () (changing-run rows steps shape around cached align)))
+        do (holds (redisplay-equal records plain-records) "records after ~S: ~S" step
+                  (first-difference records plain-records))
+           (holds (and (= (length painted) (length plain-painted))
+                       (every #'changing-same-area-p painted plain-painted))
+                  "painted after ~S: ~S instead of ~S"
+                  step painted plain-painted)
+           (holds (zerop (image-diff-count image plain-image)) "picture after ~S" step)))

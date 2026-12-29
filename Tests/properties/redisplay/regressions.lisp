@@ -423,6 +423,78 @@
     redisplay.line.kept-layout-keeps-its-place
   :far-below nil (10 40 25 40))
 
+(define-regression redisplay.unrecorded-output.has-the-options-around-it.ink
+    redisplay.unrecorded-output.has-the-options-around-it
+  (:ink))
+
+(define-regression redisplay.unrecorded-output.has-the-options-around-it.line-style
+    redisplay.unrecorded-output.has-the-options-around-it
+  (:line-style))
+
+(define-regression redisplay.unrecorded-output.has-the-options-around-it.text-style
+    redisplay.unrecorded-output.has-the-options-around-it
+  (:text-style))
+
+(define-regression redisplay.unrecorded-output.has-the-options-around-it.transformation
+    redisplay.unrecorded-output.has-the-options-around-it
+  (:transformation))
+
+(define-regression redisplay.unrecorded-output.has-the-options-around-it.clipping-region
+    redisplay.unrecorded-output.has-the-options-around-it
+  (:clipping-region))
+
+(define-regression redisplay.unrecorded-output.has-the-options-around-it.text-in-a-clip
+    redisplay.unrecorded-output.has-the-options-around-it
+  (:clipping-region :text-style))
+
+(define-regression redisplay.unrecorded-output.allocates-little-without-options
+    redisplay.unrecorded-output.allocates-little-without-options
+  2000)
+
+(define-regression redisplay.unrecorded-output.leaves-the-options-as-they-were.ink
+    redisplay.unrecorded-output.leaves-the-options-as-they-were
+  (:ink))
+
+(define-regression redisplay.unrecorded-output.leaves-the-options-as-they-were.place
+    redisplay.unrecorded-output.leaves-the-options-as-they-were
+  (:transformation :clipping-region))
+
+(define-regression redisplay.repaint.ignores-the-options-around-it.finish-output.recording
+    redisplay.repaint.ignores-the-options-around-it
+  (:transformation :clipping-region :ink) t :outside :finish-output)
+
+(define-regression redisplay.repaint.ignores-the-options-around-it.finish-output.unrecorded
+    redisplay.repaint.ignores-the-options-around-it
+  (:transformation :clipping-region :ink) nil :outside :finish-output)
+
+(define-regression redisplay.repaint.ignores-the-options-around-it.finish-output.unrecorded-inside
+    redisplay.repaint.ignores-the-options-around-it
+  (:transformation :clipping-region :ink) nil :inside :finish-output)
+
+(define-regression redisplay.repaint.ignores-the-options-around-it.handle-repaint.recording
+    redisplay.repaint.ignores-the-options-around-it
+  (:transformation :clipping-region :ink) t :outside :handle-repaint)
+
+(define-regression redisplay.repaint.ignores-the-options-around-it.handle-repaint.unrecorded
+    redisplay.repaint.ignores-the-options-around-it
+  (:transformation :clipping-region :ink) nil :outside :handle-repaint)
+
+(define-regression redisplay.repaint.ignores-the-options-around-it.handle-repaint.unrecorded-inside
+    redisplay.repaint.ignores-the-options-around-it
+  (:transformation :clipping-region :ink) nil :inside :handle-repaint)
+
+(define-regression redisplay.repaint.ignores-the-options-around-it.dispatch-repaint.recording
+    redisplay.repaint.ignores-the-options-around-it
+  (:transformation :clipping-region :ink) t :outside :dispatch-repaint)
+
+(define-regression redisplay.repaint.ignores-the-options-around-it.dispatch-repaint.unrecorded
+    redisplay.repaint.ignores-the-options-around-it
+  (:transformation :clipping-region :ink) nil :outside :dispatch-repaint)
+
+(define-regression redisplay.repaint.ignores-the-options-around-it.dispatch-repaint.unrecorded-inside
+    redisplay.repaint.ignores-the-options-around-it
+  (:transformation :clipping-region :ink) nil :inside :dispatch-repaint)
+
 (define-regression redisplay.line.kept-text-moves-for-a-part-after-it.body-left-by-a-throw
     redisplay.line.kept-text-moves-for-a-part-after-it
   (10 40) :text ("ag" :left) nil nil)
@@ -442,3 +514,53 @@
 (define-regression redisplay.shows-what-a-repaint-shows.other-record-erased-with-a-change
     redisplay.shows-what-a-repaint-shows
   ((:piece 1 :solid 1 5 5)) ((:piece-edit :stray-and-value 0 1 0)) 5 t)
+
+(define-regression redisplay.layout.leaves-every-extent-right.cells-with-records-of-their-own
+    redisplay.layout.leaves-every-extent-right
+  ((:clipped :bordered) (:table :items) (:shade :word))
+  ((:set 2 1 :long) (:nothing)) :rows :border :rows (:center :center))
+
+(define-regression redisplay.layout.leaves-every-extent-right.one-cell-of-the-same-size
+    redisplay.layout.leaves-every-extent-right
+  ((:word :box) (:word :table) (:word :bordered))
+  ((:set 1 0 :other-word)) :rows :plain :rows (:left :top))
+
+(define-regression redisplay.layout.leaves-every-extent-right.halves-of-a-pixel
+    redisplay.layout.leaves-every-extent-right
+  ((:shade) (:long) (:shade)) ((:set 1 0 :word) (:style)) :rows :scaled :cells (:center :center))
+
+(define-regression redisplay.layout.leaves-every-extent-right.item-list
+    redisplay.layout.leaves-every-extent-right
+  ((:word :clipped :shade) (:bordered :table)) ((:set 0 0 :long) (:drop-row 0))
+  :items :presentation :cells (:right :bottom))
+
+(define-regression redisplay.layout.leaves-every-extent-right.emptied-row
+    redisplay.layout.leaves-every-extent-right
+  ((:word)) ((:drop-cell 0) (:move-cell 0 0 0)) :rows :border :rows (:left :top))
+
+(define-regression redisplay.layout.equals-a-plain-layout.cells-with-records-of-their-own
+    redisplay.layout.equals-a-plain-layout
+  ((:clipped :bordered) (:table :items) (:shade :word))
+  ((:set 2 1 :long) (:nothing)) :rows :border :rows (:center :center))
+
+(define-regression redisplay.layout.equals-a-plain-layout.one-cell-of-the-same-size
+    redisplay.layout.equals-a-plain-layout
+  ((:word :box) (:word :table) (:word :bordered))
+  ((:set 1 0 :other-word)) :rows :plain :rows (:left :top))
+
+(define-regression redisplay.layout.equals-a-plain-layout.halves-of-a-pixel
+    redisplay.layout.equals-a-plain-layout
+  ((:shade) (:long) (:shade)) ((:set 1 0 :word) (:style)) :rows :scaled :cells (:center :center))
+
+(define-regression redisplay.layout.equals-a-plain-layout.item-list
+    redisplay.layout.equals-a-plain-layout
+  ((:word :clipped :shade) (:bordered :table)) ((:set 0 0 :long) (:drop-row 0))
+  :items :presentation :cells (:right :bottom))
+
+(define-regression redisplay.layout.equals-a-plain-layout.emptied-row
+    redisplay.layout.equals-a-plain-layout
+  ((:word)) ((:drop-cell 0) (:move-cell 0 0 0)) :rows :border :rows (:left :top))
+
+(define-regression redisplay.layout.equals-a-plain-layout.painted-in-other-pieces
+    redisplay.layout.equals-a-plain-layout
+  ((:word :shade)) ((:drop-cell 0)) :rows :slanted :cells (:right :top))
