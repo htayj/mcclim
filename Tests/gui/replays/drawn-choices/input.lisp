@@ -27,6 +27,14 @@
         do (unless (equal expected color)
              (error "~A: ~A has the color ~A and not ~A" picture id color expected))))
 
+(defun expect-faded-red (picture)
+  "The red picture of the inactive button on white is halfway between the two."
+  (destructuring-bind (x y)
+      (mapcar #'parse-integer (rest (uiop:split-string (first (last (log-lines "INACTIVE "))))))
+    (let ((color (mapcar #'parse-integer (uiop:split-string (color-at picture x y)))))
+      (unless (every (lambda (part wanted) (<= (abs (- part wanted)) 3)) color '(255 128 128))
+        (error "~A: the inactive button has the color ~S" picture color)))))
+
 (defun press (id value)
   (settle)
   (destructuring-bind (x y) (rest (assoc id (buttons) :test #'string=))
@@ -41,6 +49,7 @@
     (wait-until (lambda () (< shown (length (log-lines "SHOWN")))))
     (settle)
     (expect-colors (format nil "~A-open" command))
+    (expect-faded-red (format nil "~A-open" command))
     (press "BLUE" first-value)
     (expect-colors (format nil "~A-blue" command))
     (press "GREEN" second-value)

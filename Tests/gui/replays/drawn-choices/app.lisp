@@ -3,9 +3,21 @@
 (defparameter *inks* (list :red +red+ :green +green+ :blue +blue+))
 
 (define-application-frame drawn-choices () ()
-  (:panes (interactor :interactor))
-  (:layouts (default interactor))
+  (:panes (interactor :interactor)
+          (inactive :toggle-button :active nil :background +white+
+                                   :label (make-pattern (make-array '(30 80) :initial-element 0)
+                                                        (list +red+))))
+  (:layouts (default (vertically () (+fill+ interactor) inactive)))
   (:geometry :width 500 :height 400))
+
+(defun note-inactive-button (button)
+  (with-bounding-rectangle* (x1 y1 x2 y2) (sheet-region button)
+    (declare (ignore x2))
+    (multiple-value-bind (x y)
+        (transform-position (climi::sheet-delta-transformation
+                             button (frame-top-level-sheet (pane-frame button)))
+                            (+ x1 50) (/ (+ y1 y2) 2))
+      (gui-log:note "INACTIVE ~D ~D" (round x) (round y)))))
 
 (defun note-buttons (pane)
   "Log a place in the picture of each button in PANE, in the order of the window from above."
@@ -23,6 +35,7 @@
      pane)
     (loop for (y x id) in (sort places #'< :key #'first)
           do (gui-log:note "BUTTON ~A ~D ~D" id x y))
+    (note-inactive-button (find-pane-named (pane-frame pane) 'inactive))
     (gui-log:note "SHOWN")))
 
 (defun ask-color (stream type view default)

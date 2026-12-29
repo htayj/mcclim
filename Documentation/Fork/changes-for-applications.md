@@ -658,6 +658,7 @@ and raster images are for output.
   `nil`, and drawing the slider was an error. (own; Genera and Franz start at 0 also outside the range)
 - An output record can be the label of a gadget, like a pattern or a pixmap. A toggle button is at
   least as high as its indicator, also with a low picture as its label. (own)
+- A picture as the label of an inactive gadget is faded. It was drawn twice in its full colours. (F)
 - A label of `nil` is no label, and a tab page with the title `nil` has none. (F) Both showed `NIL`.
 - The default button of a dialog has a heavy border. (S)
 - If a frame has a `:background`, the edges and scroll bars of its panes are shades of it.

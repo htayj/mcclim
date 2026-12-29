@@ -393,7 +393,13 @@ stands for something inactive."
            options))
 
   (defun draw-engraved-label* (pane x1 y1 x2 y2)
-    (draw-engraved pane
-                   (lambda (distance ink)
-                     (draw-label* pane (+ x1 distance) (+ y1 distance)
-                                  (+ x2 distance) (+ y2 distance) :ink ink)))))
+    (cond ((label-picture-size (gadget-label pane))
+           (draw-label* pane x1 y1 x2 y2)
+           (draw-rectangle* pane x1 y1 x2 y2
+                            :ink (compose-in (effective-gadget-background pane)
+                                             (make-opacity 1/2))))
+          (t
+           (draw-engraved pane
+                          (lambda (distance ink)
+                            (draw-label* pane (+ x1 distance) (+ y1 distance)
+                                         (+ x2 distance) (+ y2 distance) :ink ink)))))))
