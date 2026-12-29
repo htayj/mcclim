@@ -608,6 +608,13 @@ and raster images are for output.
   was lost on the last one.
 - A PostScript document contains the fonts of `make-device-font-text-style` that its text uses. They were
   only named before, so the text came out in another font.
+- A line of stream output in PDF and PostScript is as high as its font, as on the screen. Its baseline was
+  below its tallest letter, so "one" stood higher than "One". Such lines now stand lower, by up to the
+  difference between the ascent of the font and the height of their letters. The same holds for a string of several lines
+  that `draw-text*` aligns at its top, center or bottom, and the output records of text are as high as the
+  font. A border around text is larger for that reason, and a line under it (`:shape :underline`) is at
+  the baseline and no longer below it. The same goes for windows that draw with the fonts of the X
+  server (`:clx`) or with `mcclim-fonts/clx-freetype` (`:clx-ff`).
 
 ## SDL2
 
