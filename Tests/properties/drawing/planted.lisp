@@ -229,3 +229,9 @@
         (multiple-value-bind (x2 y2) (point-position end)
           (<= (expt (- (* (- x x1) (- y2 y1)) (* (- y y1) (- x2 x1))) 2)
               (* (expt distance 2) (+ (expt (- x2 x1) 2) (expt (- y2 y1) 2)))))))))
+
+(define-planted-defect drawing.broken-picture-without-a-cause
+    (:suite :mcclim.properties.drawing :function climi::unreadable-bitmap-file)
+  (lambda (pathname cause)
+    (declare (ignore pathname cause))
+    (error 'unsupported-bitmap-format)))

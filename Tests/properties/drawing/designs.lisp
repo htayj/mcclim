@@ -584,6 +584,31 @@
                       (<= (+ y top) row) (<= (+ row 1) (+ y bottom)))
                  "pixel (~D ~D) is outside ~S at (~D ~D)" column row rectangle x y))))))
 
+(defun drawing-write-broken-picture (file contents)
+  (ecase contents
+    ((:empty :text)
+     (with-open-file (stream file :direction :output :if-exists :supersede)
+       (when (eq contents :text)
+         (write-string "This is no picture." stream))))
+    (:cut
+     (climi::write-bitmap-file (make-pattern (make-array '(8 8) :initial-element 0) (list +red+))
+                                file :format :png)
+     (let ((bytes (alexandria:read-file-into-byte-vector file)))
+       (alexandria:write-byte-vector-into-file (subseq bytes 0 (floor (length bytes) 2)) file
+                                               :if-exists :supersede)))))
+
+(defproperty drawing.pictures.broken-file-is-named-with-the-cause
+    ((contents (gen-member :empty :text :cut)) (type (gen-member :png :jpeg :gif :tiff)))
+    (:suite :mcclim.properties.drawing)
+  (uiop:with-temporary-file (:pathname file :type "png")
+    (drawing-write-broken-picture file contents)
+    (let ((condition (handler-case (progn (make-pattern-from-bitmap-file file :format type) nil)
+                       (unsupported-bitmap-format (condition) condition))))
+      (holds condition "the broken file is read")
+      (holds (search (pathname-name file) (princ-to-string condition)))
+      (holds (some (lambda (argument) (typep argument 'error))
+                   (simple-condition-format-arguments condition))))))
+
 ;;; Comparison with the vector backends
 
 (defun drawing-program-missing (program)

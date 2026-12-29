@@ -299,3 +299,11 @@
 (define-regression drawing.design.of-an-output-record-is-an-ink.two-rectangles
     drawing.design.of-an-output-record-is-an-ink
   (:rect 10 12 20 20) (:rect 20 20 30 10) (:rgb 0 0 0) (:rgb 1 0 0) 5 -3 1/2)
+
+(define-regression drawing.pictures.broken-file-is-named-with-the-cause.text
+    drawing.pictures.broken-file-is-named-with-the-cause
+  :text :png)
+
+(define-regression drawing.pictures.broken-file-is-named-with-the-cause.cut
+    drawing.pictures.broken-file-is-named-with-the-cause
+  :cut :png)
