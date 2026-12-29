@@ -419,6 +419,5 @@
 (define-planted-defect input.the-editor-keeps-accelerators-to-itself
     (:suite :mcclim.properties.input :function climi::signal-editor-gesture)
   (lambda (event)
-    (let ((*accelerator-gestures* '()))
-      (call-original event))
+    (call-original event)
     (setf *accelerator-gestures* '())))

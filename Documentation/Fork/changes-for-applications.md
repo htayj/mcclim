@@ -236,6 +236,9 @@ and raster images are for output.
     frame or your condition to use other words or another place.
   - A failed completion is `simple-completion-error` for typed input too. It was `simple-parse-error`,
     which still is its superclass.
+  - Text that nothing reads, a keyword without a value, and a text that is none of several types, no
+    command name or no command table are other subclasses of `parse-error`. They were
+    `simple-parse-error`, so handle `parse-error`.
 - **A typed blank does not finish a choice or a command name if a longer one begins with it.** (own)
   With `red` and `red wine`, `red wine` can be typed now. The next prompt comes when the next
   characters show that `red` was meant; Return, Tab and a click finish as before. Blanks behind `red`
