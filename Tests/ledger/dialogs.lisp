@@ -205,3 +205,65 @@ action of the latest pass."
         (is (equal sheets (sheet-children pane)))
         (is (equal place (multiple-value-list (stream-cursor-position pane))))
         (is (= count (output-record-count (stream-output-history pane))))))))
+
+(defvar *drawing-passes* 0)
+
+(defun display-ledger-drawing (frame stream)
+  (declare (ignore frame))
+  (incf *drawing-passes*)
+  (let ((color (accept '(member :red :blue) :stream stream :prompt "Color" :default :red))
+        (circle (accept 'boolean :stream stream :prompt "Circle" :default t)))
+    (accept-values-command-button (stream) "Nothing"
+      nil)
+    (draw-rectangle* stream 100 100 120 120 :ink (if (eq color :red) +red+ +blue+))
+    (when circle
+      (draw-circle* stream 150 110 10))))
+
+(define-application-frame ledger-drawing-frame ()
+  ((every-pass :initarg :every-pass :reader ledger-drawing-every-pass))
+  (:menu-bar nil)
+  (:command-table (ledger-drawing-frame :inherit-from (climi::accept-values-pane)))
+  (:panes (dialog climi::accept-values-pane
+                  :display-function
+                  `(climi::accept-values-pane-displayer
+                    :displayer display-ledger-drawing
+                    :resynchronize-every-pass ,(ledger-drawing-every-pass *application-frame*))))
+  (:layouts (default dialog)))
+
+(defun dialog-drawing (stream)
+  "The color of the rectangle on STREAM and whether there is a circle."
+  (let ((color nil) (circle nil))
+    (labels ((visit (record)
+               (typecase record
+                 (climi::draw-rectangle-output-record
+                  (when (member (displayed-output-record-ink record) (list +red+ +blue+))
+                    (setf color (displayed-output-record-ink record))))
+                 (climi::draw-ellipse-output-record (setf circle t))
+                 (t (map-over-output-records #'visit record)))))
+      (visit (stream-output-history stream)))
+    (list color circle)))
+
+(test ledger.accepting-values.drawing-follows
+  "The body of a dialog runs again after each change, and once more if the caller wants that."
+  (loop for (every-pass passes) in '((nil 1) (t 2))
+        do (with-ledger-frame (frame 'ledger-drawing-frame :every-pass every-pass)
+             (let ((stream (find-pane-named frame 'dialog)))
+               (redisplay-frame-pane frame stream :force-p t)
+               (is (equal (list +red+ t) (dialog-drawing stream)))
+               (flet ((passes-of (function)
+                        (let ((*drawing-passes* 0))
+                          (funcall function)
+                          *drawing-passes*))
+                      (change (field value)
+                        (climi::av-change-query (climi::find-av-query field stream) value)))
+                 (is (= passes (passes-of (lambda () (change "Color" :blue)))))
+                 (is (equal (list +blue+ t) (dialog-drawing stream)))
+                 (is (= passes (passes-of (lambda () (change "Circle" nil)))))
+                 (is (equal (list +blue+ nil) (dialog-drawing stream)))
+                 (let ((button (climi::find-av-button "Nothing" stream)))
+                   (is (= passes
+                          (passes-of
+                           (lambda ()
+                             (climi::av-execute-action
+                              stream (climi::av-command-button-action button)
+                              (climi::av-command-button-resynchronize button))))))))))))
