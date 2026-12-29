@@ -57,6 +57,18 @@ and raster images are for output.
 
 - **Presentation methods have the names of Genera.** (G) The internal functions with `%` in their
   names are gone. Do: use `define-presentation-method`, or `present-method` and the like.
+- **SBCL no longer warns of a wrong keyword in calls of CLIM's generic functions,** such as
+  `(compose-space pane :widht 10)`. (own)
+  - Before: a warning when the call is compiled, and an error when it runs.
+  - Now: only the error when it runs, a `program-error`. The first window opens sooner for it, since
+    SBCL compiled a check of the keywords for each combination of methods.
+  - Not seen at all: a wrong keyword in `apply`, in `funcall` of a function in a variable, one that is
+    not a constant, and one that another method of the same function has, also for a class that is
+    not that of your object.
+  - Do, to have all warnings and checks of SBCL back:
+    `(pushnew :mcclim-strict-keywords *features*)` before McCLIM is compiled. Compile McCLIM and your
+    program again after a change of this feature.
+  - Methods with keywords of their own work as before, and need no `&allow-other-keys`.
 
 ## Redisplay and output records
 

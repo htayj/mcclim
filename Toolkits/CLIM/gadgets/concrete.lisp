@@ -1321,7 +1321,7 @@ Returns two values, the item itself, and the index within the item list."
         (generic-list-pane-handle-click-from-event pane event))
       (when (next-method-p) (call-next-method))))
 
-(defgeneric (setf list-pane-items)
+(define-keyword-generic (setf list-pane-items)
     (newval pane &key invoke-callback)
   (:documentation
    "Set the current list of items for this list pane.
