@@ -358,3 +358,100 @@ a record that ends before that leaves pixels behind when it is erased."
           (redisplay record stream)
           (is (equal (list index) written))))
       (is (equalp #(1 0 3 1) counts)))))
+
+(define-application-frame history-frame ()
+  ((history :initarg :history :reader history-frame-history))
+  (:menu-bar nil)
+  (:panes (pane :application :scroll-bars nil
+                             :output-record (history-frame-history *application-frame*)))
+  (:layouts (default pane)))
+
+(test ledger.output-record-of-a-pane
+  "The output record of a pane is given by its class or as an object, and gets the stream."
+  (dolist (history (list 'standard-sequence-output-history
+                         (find-class 'standard-tree-output-history)
+                         (make-instance 'standard-sequence-output-history)
+                         (make-instance 'standard-tree-output-history)))
+    (with-ledger-frame (frame 'history-frame :history history)
+      (let* ((pane (find-pane-named frame 'pane))
+             (record (stream-output-history pane)))
+        (cond ((symbolp history) (is (typep record history)))
+              ((typep history 'class) (is (eq history (class-of record))))
+              (t (is (eq history record))))
+        (is (eq pane (climi::output-history-stream record)))
+        (window-clear pane)
+        (draw-rectangle* pane 0 0 10 10)
+        (is (= 1 (output-record-count record)))
+        (window-clear pane)
+        (is (= 0 (output-record-count record)))))))
+
+(define-application-frame drawn-menu-frame () ()
+  (:menu-bar nil)
+  (:panes (pane :application :scroll-bars nil))
+  (:layouts (default pane)))
+
+(defun drawn-menu-extent (pane drawer)
+  "The right and the lower edge of what a menu with the output of DRAWER contains when it opens."
+  (block opened
+    (with-menu (menu pane :scroll-bars nil)
+      (let ((*genera-menu* menu))
+        (menu-choose-from-drawer menu 'menu-item
+                                 (lambda (menu type)
+                                   (declare (ignore type))
+                                   (funcall drawer menu))
+                                 :default-presentation
+                                 (lambda ()
+                                   (with-bounding-rectangle* (:x2 x2 :y2 y2)
+                                       (stream-output-history menu)
+                                     (return-from opened (list x2 y2)))))))))
+
+(test ledger.menu-choose-from-drawer.unfinished-line
+  "A menu has the output that does not end its line, as Franz's menu of the compass."
+  (with-ledger-frame (frame 'drawn-menu-frame)
+    (let ((pane (find-pane-named frame 'pane)))
+      (is (< 0 (first (drawn-menu-extent pane (lambda (menu) (write-string "a menu" menu))))))
+      (destructuring-bind (right bottom)
+          (drawn-menu-extent pane (lambda (menu)
+                                    (with-room-for-graphics (menu :first-quadrant nil)
+                                      (draw-rectangle* menu -30 -40 30 40))))
+        (is (<= 60 right))
+        (is (<= 80 bottom))))))
+
+(test ledger.text-style-of-a-menu
+  "The text style of a menu can be a list, and it is the style of the items."
+  (with-ledger-frame (frame 'drawn-menu-frame)
+    (flet ((style (&rest options)
+             (block printed
+               (apply #'menu-choose '("item")
+                      :associated-window (find-pane-named frame 'pane)
+                      :printer (lambda (item stream)
+                                 (declare (ignore item))
+                                 (return-from printed
+                                   (multiple-value-list
+                                    (text-style-components (medium-merged-text-style stream)))))
+                      options))))
+      (is (eq :sans-serif (first (style))))
+      (is (equal '(:fix :bold :huge) (style :text-style '(:fix :bold :huge))))
+      (is (equal '(:fix :bold :huge) (style :text-style (make-text-style :fix :bold :huge))))
+      (is (equal '(:sans-serif :bold) (subseq (style :text-style '(nil :bold nil)) 0 2))))))
+
+(test ledger.label-of-a-menu
+  "The label of a menu can be a list of the text and its text style, as in Franz."
+  (with-ledger-frame (frame 'drawn-menu-frame)
+    (flet ((label (label)
+             (with-menu (menu (find-pane-named frame 'pane) :label label)
+               (let ((pane (loop for sheet = menu then (sheet-parent sheet)
+                               when (typep sheet 'climi::label-pane)
+                                 return sheet)))
+                 (list (clime:label-pane-label pane)
+                       (multiple-value-list (text-style-components (pane-text-style pane))))))))
+      (is (equal '("Foo" (:serif :bold :huge))
+                 (label '("Foo" :text-style (:serif :bold :huge)))))
+      (is (equal (label "Foo") (label '("Foo")))))))
+
+(test ledger.present-with-a-listed-view
+  "PRESENT takes the same views as ACCEPT: the name of a class, or a list with its options."
+  (dolist (view (list 'climi::text-editor-view '(climi::text-editor-view :nlines 5)
+                      climi::+text-editor-view+))
+    (is (string= "text" (with-output-to-string (stream)
+                          (present "text" 'string :stream stream :view view))))))
