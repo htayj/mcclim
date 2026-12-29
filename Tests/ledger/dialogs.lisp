@@ -682,9 +682,6 @@ cursor and its selection. It was never taken off its pane, which would take the 
 (defparameter *boxes-of-choices*
   '((completion climi::radio-box-view) (subset-completion climi::check-box-view)))
 
-(defun gadget-heights (buttons)
-  (loop for button in buttons collect (space-requirement-height (compose-space button))))
-
 (test ledger.accepting-values.choices-of-a-printer
   "The buttons of a radio box and of a check box show what the :PRINTER of the type draws."
   (loop for (type view) in *boxes-of-choices*
@@ -730,18 +727,12 @@ cursor and its selection. It was never taken off its pane, which would take the 
 
 (test ledger.toggle-button.room-for-its-indicator
   "A button is as high as its indicator, also when its label is a lower picture."
-  (loop for heights in (loop for (type view) in *boxes-of-choices*
-                             collect (call-with-choices #'gadget-heights
-                                                        `((,type ("Ada" "Lisp"))
-                                                          :printer draw-low-choice)
-                                                        (list view)))
-        for named = (call-with-choices #'gadget-heights '(completion ("Ada" "Lisp"))
-                                       '(climi::radio-box-view))
-        do (is (every #'>= heights named) "~S, with names ~S" heights named)))
-
-(defun draw-low-choice (name stream)
-  (declare (ignore name))
-  (draw-rectangle* stream 0 0 40 2 :ink +red+))
+  (with-ledger-frame (frame 'ledger-dialog-table-frame)
+    (with-look-and-feel-realization ((frame-manager frame) frame)
+      (flet ((height (label)
+               (space-requirement-height (compose-space (make-pane 'toggle-button :label label)))))
+        (is (= (height "Ada")
+               (height (make-pattern (make-array '(2 40) :initial-element 0) (list +red+)))))))))
 
 (test ledger.label-of-an-output-record
   "A record as a label is drawn with its upper left corner at the given place."
