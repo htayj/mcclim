@@ -434,6 +434,9 @@ and raster images are for output.
 - **The frame manager of an ended port takes no frames.** (own) `adopt-frame`, and
   `make-application-frame` with this `:frame-manager`, signal `climi::port-is-terminated`. Do: ask
   `find-frame-manager` again, and do not keep a frame manager longer than its port.
+- **`find-port` with an SVG server path that is in use gives the same port.** (own) It made a new one
+  each time. `with-output-to-drawing-stream` has a port of its own for each output, as before. Do:
+  nothing, unless you drew several outputs at once on ports from `find-port`.
 
 ## Threads
 

@@ -61,9 +61,11 @@ own, all at the same time. The nine subjects take about a minute and a half with
 
 | Subject | Known failures |
 |---|---|
-| `clx`, `clx-fb` | none |
-| `svg` | `port.found-again`: each output has a port of its own, which is wanted |
-| `scripted`, `null`, `sdl2`, `raster`, `ps`, `pdf` | none |
+| all | none |
+
+SVG gave each server path an id of its own, so `find-port` never found a port again. Only the path
+of an output has the id now, as the paths of PostScript and PDF have the stream. Two outputs at the
+same time, one inside of the other or in two processes, do not mix.
 
 **A destroyed port on CLX.** `destroy-port` closed the display and only then stopped the event
 process. In between that process read from a closed display and signalled an error that
