@@ -1463,7 +1463,7 @@ and again for the release, from the modifiers of that moment. With Alt or Contro
 release of the key never came. A key that began as text could get a release without a press. Super and Hyper
 did not count as command modifiers, so Super+c typed a c.
 
-Now a release follows the decision for its press, and a press with Super or Hyper is a key event, as with
+Now a release comes only if a sheet got the press, and a press with Super or Hyper is a key event, as with
 Control and Meta. SDL sends the text of such a key too. It is dropped if it is the character of that press.
 The port forgets the held keys when the keyboard goes to another program.
 

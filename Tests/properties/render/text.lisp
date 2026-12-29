@@ -192,26 +192,57 @@
   "Each of PIECES with its distance from the start of the line."
   (loop with text = ""
         for (piece . more) on pieces
-        collect (list piece (nth-value 2 (text-size stream text)))
+        collect (list piece (nth-value 2 (text-size stream text)) 0)
         do (setf text (format nil "~A~A~:[~;~C~]" text piece more #\Tab))))
 
-(defun render-along-text (stream x y dx dy glyphs-turn)
-  "The place that is DX and DY away from X and Y, in the direction of the text drawn there and
-in the units of its letters."
-  (multiple-value-bind (dx dy)
-      (multiple-value-call #'untransform-distance (medium-transformation stream)
-        (transform-distance (climi::draw-text-transformation* stream x y (1+ x) y glyphs-turn)
-                            dx dy))
-    (values (+ x dx) (+ y dy))))
+(defun render-text-steps (stream x y glyphs-turn)
+  "A function that adds a distance along the text drawn at X and Y, and one across it, to a
+place. Both are in the units of the letters."
+  (let ((text (climi::draw-text-transformation* stream x y (1+ x) y glyphs-turn))
+        (medium (medium-transformation stream)))
+    (lambda (x y dx dy)
+      (multiple-value-bind (dx dy)
+          (multiple-value-call #'untransform-distance medium (transform-distance text dx dy))
+        (values (+ x dx) (+ y dy))))))
 
-(defun render-draw-piece (stream piece x y distance glyphs-turn)
-  "Draw PIECE of the line of text at X and Y at DISTANCE from its start."
-  (multiple-value-bind (piece-x piece-y)
-      (render-along-text stream x y distance 0 glyphs-turn)
-    (multiple-value-bind (toward-x toward-y)
-        (render-along-text stream x y (+ distance 1000) 0 glyphs-turn)
+(defun render-draw-piece (stream steps piece x y dx dy glyphs-turn)
+  "Draw PIECE of the text that starts at X and Y at DX and DY from there."
+  (multiple-value-bind (piece-x piece-y) (funcall steps x y dx dy)
+    (multiple-value-bind (toward-x toward-y) (funcall steps x y (+ dx 1000) dy)
       (draw-text* stream piece piece-x piece-y :toward-x toward-x :toward-y toward-y
                                                :transform-glyphs glyphs-turn))))
+
+(defun render-aligned-start (stream steps text x y align-x align-y)
+  "Where the first line of TEXT starts if it is drawn at X and Y."
+  (multiple-value-bind (left top right bottom) (climb:text-bounding-rectangle* stream text)
+    (funcall steps x y
+             (ecase align-x
+               (:baseline 0) (:left (- left)) (:right (- right)) (:center (/ (+ left right) -2)))
+             (ecase align-y
+               (:baseline 0) (:top (- top)) (:bottom (- bottom))
+               (:center (/ (+ top bottom) -2))))))
+
+(defun render-text-as-pieces-p (text pieces style motion align-x align-y glyphs-turn)
+  "Whether TEXT is drawn as what the function PIECES returns for a stream: pieces with their
+distances from the start of the text."
+  ;; Between two pixels the rounding errors of a rotation would decide.
+  (let ((start-x 421/7) (start-y 211/7))
+    (flet ((image (function)
+             (with-raster-image (stream :width 240 :height 120)
+               (with-drawing-options (stream :transformation (getf *render-motions* motion)
+                                             :text-style (apply #'make-text-style style))
+                 (funcall function stream)))))
+      (images-equal
+       (image (lambda (stream)
+                (draw-text* stream text start-x start-y :align-x align-x :align-y align-y
+                                                        :transform-glyphs glyphs-turn)))
+       (image (lambda (stream)
+                (let ((steps (render-text-steps stream start-x start-y glyphs-turn)))
+                  (multiple-value-bind (x y)
+                      (render-aligned-start stream steps text start-x start-y align-x align-y)
+                    (loop for (piece dx dy) in (funcall pieces stream)
+                          do (render-draw-piece stream steps piece x y dx dy
+                                                glyphs-turn))))))))))
 
 (defproperty render.text-with-tabs-is-its-pieces-at-the-stops
     ((pieces (list (gen-member "" "W" "j," "AV") :min-length 2 :max-length 4))
@@ -222,32 +253,27 @@ in the units of its letters."
      (motion (gen-key *render-motions*)) (glyphs-turn (gen-boolean)))
     (:suite :mcclim.properties.render)
   (classify align-x) (classify align-y) (classify motion)
-  (let ((text (format nil (format nil "~~{~~A~~^~C~~}" #\Tab) pieces))
-        ;; Between two pixels the rounding errors of a rotation would decide.
-        (start-x 421/7) (start-y 211/7))
-    (flet ((image (function)
-             (with-raster-image (stream :width 240 :height 60)
-               (with-drawing-options (stream :transformation (getf *render-motions* motion)
-                                             :text-style (apply #'make-text-style style))
-                 (funcall function stream)))))
-      (holds (images-equal
-              (image (lambda (stream)
-                       (draw-text* stream text start-x start-y :align-x align-x :align-y align-y
-                                                     :transform-glyphs glyphs-turn)))
-              (image (lambda (stream)
-                       (multiple-value-bind (left top right bottom)
-                           (climb:text-bounding-rectangle* stream text)
-                         (let ((dx (ecase align-x
-                                     (:baseline 0) (:left (- left)) (:right (- right))
-                                     (:center (/ (+ left right) -2))))
-                               (dy (ecase align-y
-                                     (:baseline 0) (:top (- top)) (:bottom (- bottom))
-                                     (:center (/ (+ top bottom) -2)))))
-                           (multiple-value-bind (x y)
-                               (render-along-text stream start-x start-y dx dy glyphs-turn)
-                             (loop for (piece distance) in (render-tabbed-pieces stream pieces)
-                                   do (render-draw-piece stream piece x y distance
-                                                         glyphs-turn))))))))))))
+  (holds (render-text-as-pieces-p (format nil (format nil "~~{~~A~~^~C~~}" #\Tab) pieces)
+                                  (lambda (stream) (render-tabbed-pieces stream pieces))
+                                  style motion align-x align-y glyphs-turn)))
+
+(defproperty render.lines-of-a-text-are-parallel
+    ((lines (list (gen-member "" "WWWWWWWW" "ijklmnop" "AV AV AV") :min-length 2 :max-length 4))
+     (style (tuple (gen-member :fix :serif :sans-serif) (gen-member :roman :bold :italic)
+                   (gen-integer-in 6 12)))
+     (align-x (gen-member :baseline :left :center :right))
+     (align-y (gen-member :baseline :top :center :bottom))
+     (motion (gen-key *render-motions*)) (glyphs-turn (gen-boolean)))
+    (:suite :mcclim.properties.render)
+  (classify motion)
+  (holds (render-text-as-pieces-p (format nil "~{~A~^~%~}" lines)
+                                  (lambda (stream)
+                                    (loop with advance = (nth-value 3 (text-size stream
+                                                                                 (format nil " ~%")))
+                                          for line in lines
+                                          for distance from 0 by advance
+                                          collect (list line 0 distance)))
+                                  style motion align-x align-y glyphs-turn)))
 
 (defun render-document (type function)
   "The lines of a document of TYPE on which FUNCTION draws, without its dates."

@@ -222,6 +222,3 @@
   (defnavi)
   (deffuns)
   (defkeypad))
-
-(defun compute-keyboard-event-character (key-code key-name modifier-state)
-  (find-keysym-character (or key-code key-name) modifier-state))

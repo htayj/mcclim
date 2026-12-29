@@ -37,12 +37,6 @@
 (defmacro ensure-help-buffer (window key &body body)
   `(ensure-gethash ,key (help-buffers ,window) ,@body))
 
-(defun release-help-buffer (window key)
-  (let ((ht (help-buffers window)))
-    (when-let ((pixmap (gethash key ht)))
-      (remhash key ht)
-      (deallocate-pixmap pixmap))))
-
 (defun release-mirror-resources (mirror)
   (free-clx-drawable-resources (mirror mirror))
   (let ((help-buffers (help-buffers mirror)))

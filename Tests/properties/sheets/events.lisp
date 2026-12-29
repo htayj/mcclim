@@ -92,16 +92,31 @@ left before its parent."
                (and (sheets-world-pressed world)
                     (sheets-node-sheet (sheets-world-pressed world)))))))
 
+(defun sheets-window-node (node)
+  (find :top (sheets-path node) :key #'sheets-node-kind))
+
+(defun sheets-check-key (world event deliveries)
+  "A key goes to the chosen sheet of the window that it was reported for."
+  (let* ((source (sheets-find-node world (event-sheet event)))
+         (window (sheets-window-node source))
+         (focus (sheets-world-focus world))
+         (keys (remove 'climb:window-manager-focus-event deliveries
+                       :key #'second :test (lambda (type event) (typep event type)))))
+    (when (and window (not (and focus (eq window (sheets-window-node focus)))))
+      (setf focus (sheets-focus-target world window)
+            (sheets-world-focus world) focus))
+    (holds (equal (mapcar #'first keys) (list (sheets-node-sheet (or focus source)))))
+    (loop for (sheet delivered) in deliveries
+          do (holds (eq (event-sheet delivered) sheet))
+             (unless (typep delivered 'keyboard-event)
+               (holds (eq sheet (sheets-node-sheet window)))))))
+
 (defun sheets-check-event (world event deliveries)
   (typecase event
     (pointer-event
      (sheets-check-pointer-event world event deliveries))
     (keyboard-event
-     (let ((focus (sheets-world-focus world)))
-       (holds (equal (mapcar #'first deliveries)
-                     (list (if focus (sheets-node-sheet focus) (event-sheet event)))))
-       (holds (eq (event-sheet (second (first deliveries)))
-                  (first (first deliveries))))))
+     (sheets-check-key world event deliveries))
     (t
      (when (and (typep event 'climb:window-unmap-event)
                 (sheets-world-pressed world)
@@ -189,6 +204,7 @@ one has left."
   "Clear what a port remembers about the focus: see SHEETS.HYGIENE.FOCUS and
 SHEETS.HYGIENE.TOP-LEVEL-FOCUS."
   (setf (climi::port-focused-sheet (sheets-world-port world)) nil
+        (climi::port-pending-window (sheets-world-port world)) nil
         (sheets-world-focus world) nil)
   (dolist (node (sheets-world-nodes world))
     (when (eq (sheets-node-kind node) :top)

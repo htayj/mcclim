@@ -311,11 +311,6 @@ parent they would take part in its extent, and all children are read when they g
     (delete-record-from-map cache child))
   nil)
 
-(defun output-record-cache-ok (record cache-value)
-    (funcall (output-record-cache-test record)
-             cache-value
-             (output-record-cache-value record)))
-
 ;;; FIXME these are implemented without puting much thought into it. Sorry!
 (progn
   (defmethod output-record-contents-ok ((record updating-output-record))
@@ -398,19 +393,6 @@ it. The bodies that run inside another one take their records out and put them b
                 (output-record-fixed-position record) fixed-position)
           (update-output-record record stream cache-value all-new)))
     record))
-
-;;; EXPERIMENTAL this function updates the output record by appending the new
-;;; displayer after an old one.
-(defun append-output-record (record stream continuation)
-  (setf (output-record-displayer record)
-        (let ((old (output-record-displayer record)))
-          (lambda (stream)
-            (funcall old stream)
-            (funcall continuation stream))))
-  (with-stream-page-layout (stream (record-text-cursor record)
-                                   (record-page-layout record))
-    (update-output-record record stream (output-record-cache-value record) t))
-  record)
 
 (defun update-record-page-layout (record stream)
   (let ((src-layout (stream-page-layout stream))
@@ -760,7 +742,8 @@ the UPDATING-OUTPUT records among them if RUNS-P."
           (let ((dx (- x1 old-x1)) (dy (- y1 old-y1)))
             (flet ((note-outline (record)
                      (when-let ((outline (get-property record :highlight)))
-                       (push (list record outline (record-place record dx dy))
+                       (push (list record (outline-before outline dx dy)
+                                   (record-place record dx dy))
                              (redisplay-comparison-highlighted comparison)))))
               (when (and compare-p (eq record root))
                 (note-outline record))
@@ -928,6 +911,47 @@ in its body, then comes that of the body in the one around it."
     (loop for ((nil . path) (nil . next)) on (sort numbers #'< :key #'car)
           always (or (null next) (earlier-path-p path next)))))
 
+(defun outline-before (outline dx dy)
+  "The rectangle around OUTLINE before its record has moved by DX and DY."
+  (with-bounding-rectangle* (x1 y1 x2 y2) outline
+    (make-bounding-rectangle (- x1 dx) (- y1 dy) (- x2 dx) (- y2 dy))))
+
+(defun renew-outline (record)
+  (unless (get-property record :highlight-record)
+    (set-property record :highlight (highlight-repaint-region record))))
+
+(defun repaint-highlight (stream region)
+  (if (and *redisplay-comparison*
+           (eq stream (redisplay-comparison-stream *redisplay-comparison*)))
+      (stream-add-dirty-region stream region)
+      (dispatch-repaint stream region)))
+
+(defun carry-highlight (record dx dy)
+  "RECORD has moved by DX and DY. Its outline, or the record of what its type has drawn to
+highlight it, goes with it."
+  (renew-outline record)
+  (when-let ((drawing (get-property record :highlight-record)))
+    (let ((old-region (get-property record :highlight))
+          (parent (output-record-parent drawing)))
+      (set-property record :highlight (outline-before old-region (- dx) (- dy)))
+      (unless (or (null parent) (slot-value parent 'in-moving-p))
+        (move-output-record drawing dx dy)
+        (when-let ((stream (find-output-record-sheet drawing)))
+          (repaint-highlight stream old-region)
+          (repaint-highlight stream (get-property record :highlight)))))))
+
+(defun drop-highlight-record (record)
+  "Take what the type of RECORD has drawn to highlight it out of the output."
+  (when-let ((drawing (get-property record :highlight-record)))
+    (rem-property record :highlight-record)
+    (rem-property record :highlight)
+    (when-let ((parent (output-record-parent drawing)))
+      (let ((stream (find-output-record-sheet drawing))
+            (region (copy-bounding-rectangle drawing)))
+        (delete-output-record drawing parent)
+        (when stream
+          (repaint-highlight stream region))))))
+
 (defun outlines-inside (old-places places)
   "The highlighted records inside of the units that are gone or somewhere else, as in
 LEFT-OUTLINES, and those of them that are still shown."
@@ -941,7 +965,9 @@ LEFT-OUTLINES, and those of them that are still shown."
                  (let ((dx (- x1 (second entry))) (dy (- y1 (third entry))))
                    (labels ((visit (record)
                               (when-let ((outline (get-property record :highlight)))
-                                (push (list record outline (record-place record dx dy)) old)
+                                (push (list record (outline-before outline dx dy)
+                                            (record-place record dx dy))
+                                      old)
                                 (when new
                                   (push (list record outline (record-place record)) shown)))
                               (when (typep record 'compound-output-record)
@@ -950,14 +976,16 @@ LEFT-OUTLINES, and those of them that are still shown."
     (values old shown)))
 
 (defun left-outlines (old-highlighted highlighted)
-  "The outlines of the highlighted records that are gone or somewhere else. A record that is
-somewhere else gets a new outline there."
+  "The outlines of the highlighted records that are gone or somewhere else, and the new ones of
+those that are somewhere else."
   (loop for (record outline place) in old-highlighted
         for new-place = (third (assoc record highlighted))
         unless (same-place-p place new-place)
           collect outline
-          and do (when new-place
-                   (set-property record :highlight (highlight-repaint-region record)))))
+          and if new-place
+                collect (progn (renew-outline record) (get-property record :highlight))
+              else
+                do (drop-highlight-record record)))
 
 (defun rectangle-around (places)
   (if (null places)
@@ -995,6 +1023,92 @@ somewhere else gets a new outline there."
         while parent
           thereis (typep parent '(or table-output-record item-list-output-record
                                   graph-output-record text-displayed-output-record))))
+
+;;; A body that is redisplayed by itself changes the extents of the records around it while it
+;;; runs. When these hear of the change, only what was noted before tells the old extents.
+
+(defvar *extents-before-redisplay* nil
+  "NIL or a hash table from records to their extents before the current redisplay.")
+
+(defun note-extent-before (record)
+  (when (and *extents-before-redisplay*
+             (not (nth-value 1 (gethash record *extents-before-redisplay*))))
+    (setf (gethash record *extents-before-redisplay*) (copy-bounding-rectangle record))))
+
+(defun extent-before (record)
+  (or (and *extents-before-redisplay*
+           (gethash record *extents-before-redisplay*))
+      (copy-bounding-rectangle record)))
+
+(defun formatted-around-p (record)
+  "Whether a record around RECORD may move or draw something when RECORD changes."
+  (loop for parent = (output-record-parent record) then (output-record-parent parent)
+        while parent
+          thereis (typep parent '(or table-output-record item-list-output-record
+                                  bordered-output-record))))
+
+(defun extents-around (record)
+  (when (formatted-around-p record)
+    (let ((extents (make-hash-table :test #'eq)))
+      (loop for parent = (output-record-parent record) then (output-record-parent parent)
+            while parent
+            do (setf (gethash parent extents) (copy-bounding-rectangle parent)))
+      extents)))
+
+(defun note-cell-moves (cell)
+  "Note the extents of CELL and of the borders between it and its table before it moves."
+  (when *extents-before-redisplay*
+    (note-extent-before cell)
+    (loop for parent = (output-record-parent cell) then (output-record-parent parent)
+          until (typep parent '(or null table-output-record item-list-output-record))
+          when (typep parent 'bordered-output-record)
+            do (note-extent-before parent))))
+
+(defconstant +most-painted-rectangles+ 8)
+
+(defun few-rectangles (places)
+  "At most +MOST-PAINTED-RECTANGLES+ rectangles that cover PLACES, lists of edges. Those that lie
+close together share one, as a region of hundreds of parts costs more than what it saves."
+  (let ((rectangles '()))
+    (flet ((area (place)
+             (destructuring-bind (x1 y1 x2 y2) place
+               (* (- x2 x1) (- y2 y1))))
+           (around (a b)
+             (mapcar #'funcall '(min min max max) a b)))
+      (declare (inline area around))
+      (dolist (place places rectangles)
+        (let ((best nil) (least nil) (own (area place)))
+          (loop for rest on rectangles
+                for loss = (- (area (around (first rest) place)) (area (first rest)) own)
+                when (or (null least) (< loss least))
+                  do (setf best rest least loss))
+          (if (and best
+                   (or (<= least own)
+                       (= (length rectangles) +most-painted-rectangles+)))
+              (setf (first best) (around (first best) place))
+              (push place rectangles)))))))
+
+(defun paint-what-moved-around (record stream)
+  "Paint the cells and borders outside of RECORD that its redisplay has moved."
+  (when *extents-before-redisplay*
+    (let ((places '()))
+      (flet ((note-place (rectangle)
+               (unless (null-bounding-rectangle-p rectangle)
+                 (push (multiple-value-list (bounding-rectangle* rectangle)) places))))
+        (maphash (lambda (moved extent)
+                   (when (and (typep moved '(or cell-output-record bordered-output-record))
+                              (not (region-equal moved extent))
+                              (not (record-inside-p moved record)))
+                     (note-place extent)
+                     (note-place moved)))
+                 *extents-before-redisplay*))
+      (loop for (x1 y1 x2 y2) in (few-rectangles places)
+            do (stream-add-dirty-region stream (make-bounding-rectangle x1 y1 x2 y2))))))
+
+(defun record-inside-p (record around)
+  (loop for parent = record then (output-record-parent parent)
+        while parent
+          thereis (eq parent around)))
 
 (defun note-compared-sets (&rest sets)
   (when-let ((comparison *redisplay-comparison*))
@@ -1056,7 +1170,8 @@ somewhere else gets a new outline there."
   (with-stream-page-layout (stream (record-text-cursor record)
                                    (record-page-layout record))
     (let ((*current-updating-output* record)
-          (stream-cursor (stream-text-cursor stream)))
+          (stream-cursor (stream-text-cursor stream))
+          (extents (unless (stream-redisplaying-p stream) (extents-around record))))
       (empty-stream-cursor stream stream-cursor)
       (setf (cursor-position stream-cursor)
             (redisplay-start-position record x y parent-x parent-y))
@@ -1077,11 +1192,13 @@ somewhere else gets a new outline there."
           (multiple-value-bind (erases moves draws erase-overlapping move-overlapping)
               (compute-difference-set record check-overlapping)
             (note-compared-sets erases moves draws erase-overlapping move-overlapping)
-            (let ((*stream-to-flush* stream))
+            (let ((*stream-to-flush* stream)
+                  (*extents-before-redisplay* extents))
               (note-output-record-child-changed
                (output-record-parent record) record :change
                nil (old-bounds record) stream
-               erases moves draws erase-overlapping move-overlapping)))))))
+               erases moves draws erase-overlapping move-overlapping)
+              (paint-what-moved-around record stream)))))))
   (force-output stream))
 
 (defmethod redisplay-output-record ((record output-record)
@@ -1232,6 +1349,17 @@ somewhere else gets a new outline there."
 ;;; Notification protocol for the record change propagation. The function
 ;;; NOTE-OUTPUT-RECORD-CHILD-CHANGED propagates changes upwards.
 
+(defun moves-cells-p (record)
+  "Whether RECORD is or holds cells of a table or an item list around it, whose places it cannot
+know. New cells are at 0, 0, and columns can change in a row that keeps its extent."
+  (loop for part = record then (output-record-parent part)
+        until (typep part '(or null cell-output-record))
+        do (typecase part
+             ((or row-output-record column-output-record)
+              (return t))
+             ((or table-output-record item-list-output-record)
+              (return (not (eq part record)))))))
+
 (defmethod propagate-output-record-changes-p
     (record child mode
      &optional old-position
@@ -1240,7 +1368,8 @@ somewhere else gets a new outline there."
   (declare (ignore mode old-position))
   (and record
        (or (null old-bounding-rectangle)
-           (not (region-equal child old-bounding-rectangle)))))
+           (not (region-equal child old-bounding-rectangle))
+           (moves-cells-p child))))
 
 (defmethod propagate-output-record-changes
     (record child mode &optional old-position old-bounding-rectangle
@@ -1266,7 +1395,7 @@ somewhere else gets a new outline there."
     (return-from note-output-record-child-changed))
   (if (propagate-output-record-changes-p
        record child mode old-position old-bounding-rectangle)
-      (let ((old-bbox (copy-bounding-rectangle record)))
+      (let ((old-bbox (extent-before record)))
         (multiple-value-bind (mode erases moves draws
                               erase-overlapping move-overlapping)
             (with-stream-history-locked (stream :propagate)
