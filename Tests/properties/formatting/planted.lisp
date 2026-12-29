@@ -382,3 +382,8 @@
   (lambda (stream continuation &rest options)
     (apply #'call-original stream continuation
            (append options '(:break-characters (#\Space #\Tab))))))
+
+(define-planted-defect formatting.a-bordered-part-comes-late
+    (:suite :mcclim.properties.formatting :function climi::add-table-part)
+  (lambda (stream record)
+    (stream-add-output-record stream record)))
