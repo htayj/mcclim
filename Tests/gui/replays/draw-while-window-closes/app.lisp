@@ -5,6 +5,7 @@
   (:pane :application :scroll-bars nil :width 200 :height 100))
 
 (defvar *drawer* nil)
+(defvar *hold-at* nil)
 (defvar *holding* nil)
 (defvar *go-on* nil)
 
@@ -13,17 +14,31 @@
         thereis (funcall test)
         do (sleep 1/100)))
 
-;;; The process has what it needs of the window and stands before the call that shows its output.
-(let ((showing (if (string= (uiop:getenv "GUI_BACKEND") "sdl2")
-                   (uiop:find-symbol* "%MIRROR-FORCE-OUTPUT" "MCCLIM-SDL2")
-                   (uiop:find-symbol* "COPY-AREA" "XLIB"))))
+(defun hold ()
+  (setf *holding* t)
+  (wait-for 15 (lambda () *go-on*)))
+
+(defun hold-before (place name package)
+  "Let the process that draws wait before it calls the function, for which it has all it needs."
   (sb-ext:without-package-locks
-    (sb-int:encapsulate showing 'hold
+    (sb-int:encapsulate (uiop:find-symbol* name package) 'hold
                         (lambda (function &rest arguments)
-                          (when (eq (clim-sys:current-process) *drawer*)
-                            (setf *holding* t)
-                            (wait-for 15 (lambda () *go-on*)))
+                          (when (and (eq (clim-sys:current-process) *drawer*)
+                                     (eq *hold-at* place))
+                            (setf *hold-at* nil)
+                            (hold))
                           (apply function arguments)))))
+
+;;; SDL2 draws in its own memory and asks the window system only to show it.
+(defparameter *places*
+  (cond ((string= (uiop:getenv "GUI_BACKEND") "sdl2")
+         (hold-before :showing "%MIRROR-FORCE-OUTPUT" "MCCLIM-SDL2")
+         '(:showing :leaving))
+        (t
+         (hold-before :showing "COPY-AREA" "XLIB")
+         (hold-before :drawing "DRAW-RECTANGLE" "XLIB")
+         (hold-before :writing "RENDER-COMPOSITE-GLYPHS" "XLIB")
+         '(:showing :leaving :drawing :writing))))
 
 (defun open-frame ()
   (let ((frame (make-application-frame 'painted-frame)))
@@ -36,13 +51,16 @@
   (setf *drawer* (clim-sys:current-process))
   (handler-case (with-output-buffered (pane)
                   (draw-rectangle* pane 0 0 50 50)
+                  (draw-text* pane "text" 10 30)
                   (finish-output pane)
+                  (when (eq *hold-at* :leaving)
+                    (hold))
                   :quiet)
     (error (condition) condition)))
 
-(defun check-closing (what close)
-  "Close a window while another process shows its output there. SDL2 waits for that process."
-  (setf *holding* nil *go-on* nil)
+(defun check-closing (what close place)
+  "Close a window or the port while another process draws there. SDL2 waits for that process."
+  (setf *holding* nil *go-on* nil *hold-at* place)
   (let* ((frame (open-frame))
          (window (frame-top-level-sheet frame))
          (pane (frame-standard-output frame))
@@ -50,10 +68,12 @@
     (assert (wait-for 10 (lambda () *holding*)))
     (let ((closer (sb-thread:make-thread (lambda () (funcall close frame)))))
       (wait-for 2 (lambda () (null (climi::sheet-direct-mirror window))))
+      (unless (eq place :showing)
+        (sb-thread:join-thread closer :timeout 5 :default nil))
       (setf *go-on* t)
       (let ((result (sb-thread:join-thread drawer :timeout 20 :default :hangs)))
         (sb-thread:join-thread closer :timeout 20 :default nil)
-        (gui-log:note "~:[WRONG~;RIGHT~] ~A: ~A" (eq result :quiet) what result)))))
+        (gui-log:note "~:[WRONG~;RIGHT~] ~A, ~(~A~): ~A" (eq result :quiet) what place result)))))
 
 (defun close-window (frame)
   (let ((window (frame-top-level-sheet frame)))
@@ -66,6 +86,7 @@
 (open-frame)
 (wait-for 60 (lambda ()
                (probe-file (concatenate 'string (uiop:getenv "GUI_OUTPUT") "/seen.txt"))))
-(check-closing "window" #'close-window)
-(check-closing "port" #'close-port)
+(dolist (place *places*)
+  (check-closing "window" #'close-window place)
+  (check-closing "port" #'close-port place))
 (gui-log:note "DONE")

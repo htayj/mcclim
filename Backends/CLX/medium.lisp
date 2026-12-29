@@ -110,10 +110,11 @@ the picture falls behind on a slow connection. A wait for each repaint takes a r
       (wait-for-server port)))
 
 (defun send-medium-output (medium)
-  (when-let ((port (port medium)))
-    (show-buffered-output medium)
-    (unless (climi::send-with-repaints-p (medium-sheet medium) #'send-port-output)
-      (send-port-output port))))
+  (climi::when-medium-is-connected (medium)
+    (when-let ((port (port medium)))
+      (show-buffered-output medium)
+      (unless (climi::send-with-repaints-p (medium-sheet medium) #'send-port-output)
+        (send-port-output port)))))
 
 (defmethod medium-finish-output ((medium clx-medium))
   (when-let ((port (port medium)))
@@ -487,7 +488,8 @@ can be anywhere.")
               (declare (ignorable ,mi ,gc ,tr))
               ,@body))
        (declare (dynamic-extent (function ,cont)))
-       (invoke-with-clx-graphics (function ,cont) ,medium ,corners ,filled))))
+       (climi::when-medium-is-connected (,medium)
+         (invoke-with-clx-graphics (function ,cont) ,medium ,corners ,filled)))))
 
 
 ;;; Medium-specific Drawing Functions
@@ -604,6 +606,12 @@ can be anywhere.")
               ;; Thing is not representable in the font.
               (return i)
               (setf (aref dst j) elt))))))
+
+(defmethod medium-draw-text* :around ((medium clx-medium) string x y start end align-x align-y
+                                      toward-x toward-y transform-glyphs)
+  (declare (ignore string x y start end align-x align-y toward-x toward-y transform-glyphs))
+  (climi::when-medium-is-connected (medium)
+    (call-next-method)))
 
 (defmethod medium-draw-text* ((medium clx-medium) string x y
                               start end
