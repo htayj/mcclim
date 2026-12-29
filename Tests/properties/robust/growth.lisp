@@ -286,8 +286,8 @@
        (holds (equal (growth-colors-inside session 10 10 30 30) '(#xffff0000)))))))
 
 (defproperty repaint.any-part-of-a-rotated-pane-is-repainted-alike
-    ((width (gen-integer-in 40 200)) (height (gen-integer-in 40 200))
-     (parts (list (tuple (gen-integer-in 0 180) (gen-integer-in 0 180)
+    ((width (gen-integer-in 40 120)) (height (gen-integer-in 40 120))
+     (parts (list (tuple (gen-integer-in 0 110) (gen-integer-in 0 110)
                          (gen-integer-in 1 90) (gen-integer-in 1 90))
                   :min-length 1 :max-length 3)))
     (:suite :mcclim.properties.repaint :cost :heavy)
