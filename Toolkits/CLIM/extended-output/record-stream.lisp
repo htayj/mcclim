@@ -1063,11 +1063,7 @@ is still drawing. If that one ends meanwhile, it leaves the plain options to thi
                (stream-add-string-output string seg-start i)
                (stream-add-newline-output stream nil)
                (setq seg-start (1+ i))
-               (setf force-p t))
-              (#\tab
-               (stream-add-string-output string seg-start i)
-               (stream-add-string-output "        " 0 8)
-               (setq seg-start (1+ i)))))
+               (setf force-p t))))
           (unless (= seg-start end)
             (stream-add-string-output string seg-start end)))))
     (when force-p

@@ -52,6 +52,73 @@
                 (propagate-output-record-changes parent child :none nil nil
                                                  '(1) '(2) '(3) '(4) '(5)))))))
 
+(defun record-extent (record)
+  (multiple-value-list (bounding-rectangle* record)))
+
+(test ledger.propagate-output-record-changes.extent
+  "The extent of a parent that was not told follows a child that is new, moved, changed or gone."
+  (with-ledger-frame (frame 'ledger-command-frame)
+    (let* ((pane (frame-standard-output frame))
+           (parent (with-new-output-record (pane)
+                     (draw-rectangle* pane 10 10 20 20)))
+           (child (with-output-to-output-record (pane)
+                    (draw-rectangle* pane 40 40 60 50))))
+      (flet ((check (mode expected change)
+               (let ((old (climi::copy-bounding-rectangle child))
+                     (extent (record-extent parent)))
+                 (funcall change)
+                 (setf (climi::rectangle-edges* parent) (values-list extent))
+                 (is (equal extent (record-extent parent)))
+                 (is (eq :change (propagate-output-record-changes parent child mode nil old)))
+                 (is (equalp expected (record-extent parent))
+                     "~S: ~S" mode (record-extent parent)))))
+        (check :add '(10 10 60 50) (lambda () (add-output-record child parent)))
+        (check :move '(5 10 25 30)
+               (lambda () (setf (output-record-position child) (values 5 20))))
+        (check :change '(5 10 90 90)
+               (lambda ()
+                 (add-output-record (with-output-to-output-record (pane)
+                                      (draw-rectangle* pane 80 80 90 90))
+                                    child)))
+        (check :delete '(10 10 20 20) (lambda () (delete-output-record child parent)))))))
+
+(test ledger.extent-of-bevel-joints
+  "The extent of an outline with cut off corners reaches just to its corners."
+  (with-ledger-frame (frame 'ledger-command-frame)
+    (let ((pane (frame-standard-output frame))
+          (off (/ 5 (sqrt 2))))
+      (flet ((check (expected points closed)
+               (dolist (joint '(:bevel :none))
+                 (let ((extent (record-extent
+                                (with-output-to-output-record (pane)
+                                  (draw-polygon* pane points
+                                                 :closed closed :filled nil :line-thickness 10
+                                                 :line-joint-shape joint
+                                                 :line-cap-shape :butt)))))
+                   (is (every (lambda (a b) (< (abs (- a b)) 1/100)) expected extent)
+                       "~S ~S: ~S, not ~S" joint points extent expected)))))
+        (check '(45 45 105 85) '(50 50 100 50 100 80 50 80) t)
+        (check (list (- 50 off) (- 50 off) (+ 150 off) (+ 150 off))
+               '(100 50 150 100 100 150 50 100) t)
+        (check (list 45 45 (+ 100 (sqrt 5)) 105) '(50 50 100 75 50 100) nil)))))
+
+(test ledger.part-of-a-pixmap
+  "A part that is recorded fills in the rest of the pixmap, and must lie in it."
+  (with-ledger-frame (frame 'ledger-command-frame)
+    (let* ((pane (frame-standard-output frame))
+           (pixmap (allocate-pixmap pane 40 30)))
+      (flet ((extent (&rest part)
+               (record-extent (with-output-to-output-record (pane)
+                                (apply #'climi::draw-pixmap* pane pixmap 100 200 part)))))
+        (is (equalp '(100 200 140 230) (extent)))
+        (is (equalp '(100 200 115 230) (extent :from-x 25)))
+        (is (equalp '(100 200 140 220) (extent :from-y 10)))
+        (is (equalp '(100 200 110 205) (extent :from-x 30 :from-y 25 :copy-ws 10 :copy-hs 5)))
+        (signals error (extent :from-x 31 :copy-ws 10))
+        (signals error (extent :from-y 26 :copy-hs 5))
+        (signals error (extent :from-x 40)))
+      (deallocate-pixmap pixmap))))
+
 (test ledger.note-output-record-child-changed
   "The sets are positional, and reach INCREMENTAL-REDISPLAY unchanged."
   (with-updating-box (pane record size)

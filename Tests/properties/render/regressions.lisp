@@ -161,6 +161,14 @@
 (define-regression render.a-line-is-noted-near-itself.outside-of-the-image
   render.a-line-is-noted-near-itself (-9 -8 -5 -6) 1)
 
+(define-regression render.text-moves-with-a-rectangle.a-quarter-below-half
+    render.text-moves-with-a-rectangle
+  17/4 1)
+
+(define-regression render.pattern-shows-every-pixel-once.half
+    render.pattern-shows-every-pixel-once
+  3/2 1 1 1)
+
 (define-regression render.text-with-tabs-is-its-pieces-at-the-stops.turned
   render.text-with-tabs-is-its-pieces-at-the-stops
   ("W" "j," "") (:sans-serif :roman 10) :baseline :baseline :turned t)
