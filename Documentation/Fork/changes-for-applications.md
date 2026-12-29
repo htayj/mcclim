@@ -203,6 +203,8 @@ and raster images are for output.
   With `red` and `red wine`, `red wine` can be typed now. The next prompt comes when the next
   characters show that `red` was meant; Return, Tab and a click finish as before. Blanks behind `red`
   at the end of the input no longer make it `red wine`, and a blank behind a blank completes nothing.
+  The words may be abbreviated: with the commands `Set` and `Setup Foo`, `set foo` is `Setup Foo`, typed
+  and in a string. A string that fits several choices is an error, also at the end of the input.
 - **`accept` on a string stream stops at the end of the line** and leaves the newline or the delimiter
   in the stream. (G) Do: read that character before you read on with other functions.
 - **Types of what is presented without a type.** (G) Lists and vectors have the type `expression`, not
