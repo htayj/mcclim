@@ -36,6 +36,35 @@
     (is (eq +white+ (right-ink :type :ledger :level 1
                                :designs (list +black+ +white+ +black+))))))
 
+(defun bitmap-of-text (text)
+  (uiop:with-temporary-file (:stream stream :pathname pathname :type "xbm")
+    (write-string text stream)
+    (finish-output stream)
+    (multiple-value-list (read-bitmap-file :bitmap pathname))))
+
+(test ledger.x11-bitmaps
+  "A bitmap file of X11 is read with its lowest bit on the left, whatever its name is."
+  (is (equalp (list #2A((1 0 0 0 0 0 0 0 1 0) (0 1 1 1 1 0 0 0 0 1))
+                    (list +background-ink+ +foreground-ink+))
+              (bitmap-of-text (format nil "/* by hand */~%#define arrow_width 10
+#define arrow_height 2~%#define arrow_x_hot 3~%#define arrow_y_hot 1
+static unsigned char arrow_bits[] = {~%   0x01, 0x01,~%   0x1E, 0xfe};~%"))))
+  (signals unsupported-bitmap-format
+    (bitmap-of-text (format nil "#define a_width 8~%#define a_height 2~%char a_bits[] = {0x01};")))
+  (signals unsupported-bitmap-format
+    (bitmap-of-text (format nil "#define a_width 8~%#define a_height 1~%short a_bits[] = {0x0100};"))))
+
+(test ledger.write-bitmap-file
+  "The file is the first argument, and what a format cannot hold is an error."
+  (uiop:with-temporary-file (:pathname pathname :type "png")
+    (is (eq pathname (write-bitmap-file pathname #2A((0 1)) :designs (list +red+ +blue+)
+                                                            :format :png)))
+    (is (clime:design-equalp +blue+ (design-ink (make-pattern-from-bitmap-file pathname) 1 0)))
+    (signals unsupported-bitmap-format (write-bitmap-file pathname #2A((0 2))))
+    (signals unsupported-bitmap-format
+      (write-bitmap-file pathname #2A((0)) :designs (list (compose-in +red+ (make-opacity 1/2)))
+                                           :format :pixmap))))
+
 (defun xpm-ink (colors)
   "The ink of the pixel of an XPM file whose only color has the keys COLORS."
   (uiop:with-temporary-file (:stream stream :pathname pathname :type "xpm")

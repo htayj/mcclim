@@ -175,5 +175,8 @@
       (is (null (add-color-to-palette palette +red+ (make-dynamic-color +red+))))
       (is (null (remove-color-from-palette palette +red+)))
       (signals error (add-color-to-palette palette 3))
-      (is (search "is full" (princ-to-string
-                             (make-condition 'palette-full :palette palette)))))))
+      (let ((condition (make-condition 'palette-full :palette palette :color +red+)))
+        (is (search "is full" (princ-to-string condition)))
+        (is (eq palette (palette-full-palette condition)))
+        (is (eq +red+ (palette-full-color condition))))
+      (is (null (palette-full-color (make-condition 'palette-full :palette palette)))))))

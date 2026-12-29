@@ -340,3 +340,27 @@
 (define-regression drawing.pictures.broken-file-is-named-with-the-cause.cut
     drawing.pictures.broken-file-is-named-with-the-cause
   :cut :png)
+
+(define-regression drawing.pictures.written-and-read-are-the-same.png
+    drawing.pictures.written-and-read-are-the-same
+  (2 3 (0)) ((255 0 128) :transparent :foreground) :png t nil)
+
+(define-regression drawing.pictures.written-and-read-are-the-same.tiff
+    drawing.pictures.written-and-read-are-the-same
+  (2 3 (0)) ((255 0 128) :transparent (1 2 3)) :tiff nil nil)
+
+(define-regression drawing.pictures.written-and-read-are-the-same.pixmap
+    drawing.pictures.written-and-read-are-the-same
+  (2 3 (0)) ((255 0 128) :transparent (1 2 3)) :pixmap nil t)
+
+(define-regression drawing.pictures.written-and-read-are-the-same.pixmap-of-pixels
+    drawing.pictures.written-and-read-are-the-same
+  (2 3 (0)) ((255 0 128) :transparent (1 2 3)) :xpm t nil)
+
+(define-regression drawing.pictures.bitmaps-written-and-read-are-the-same.wide
+    drawing.pictures.bitmaps-written-and-read-are-the-same
+  (3 11 (0 0 1)) nil nil "data")
+
+(define-regression drawing.pictures.bitmaps-written-and-read-are-the-same.stream-of-bytes
+    drawing.pictures.bitmaps-written-and-read-are-the-same
+  (1 8 (1)) :x11 (unsigned-byte 8) "xbm")

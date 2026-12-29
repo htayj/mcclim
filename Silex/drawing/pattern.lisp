@@ -259,11 +259,31 @@ non-NIL returns INDEXED-PATTERN and design-inks for it.")
                         :format-control "Load mcclim-bitmaps to read image files."))
              (truename pathname))))
 
-(defun write-bitmap-file (image pathname &key (format :bitmap))
-  "Write the image-pattern to file named by PATHNAME. FORMAT is a keyword symbol
-naming any defined bitmap file format defined by
-CLIM-EXTENSIONS:DEFINE-BITMAP-FILE-WRITER. Returns a written file pathname."
+(defun pixel-pattern (array)
+  (make-instance 'image-pattern
+                 :array (if (typep array '(simple-array (unsigned-byte 32) (* *)))
+                            array
+                            (let ((pixels (make-array (array-dimensions array)
+                                                      :element-type '(unsigned-byte 32))))
+                              (dotimes (index (array-total-size array) pixels)
+                                (setf (row-major-aref pixels index)
+                                      (row-major-aref array index)))))))
+
+(defun write-bitmap-file (pathname array &key designs (format :bitmap))
+  "Write ARRAY to the file named by PATHNAME, or to a stream. DESIGNS are the inks that the
+elements of ARRAY number. Without them the elements are pixels, as READ-BITMAP-FILE returns
+them, or for the format :BITMAP the numbers 0 and 1."
+  (make-bitmap-file-from-pattern pathname
+                                 (if (emptyp designs)
+                                     (pixel-pattern array)
+                                     (make-pattern array designs))
+                                 :format format))
+
+(defun make-bitmap-file-from-pattern (pathname image &key (format :bitmap))
+  "Write the pattern IMAGE to the file named by PATHNAME, or to a stream. FORMAT is a keyword
+symbol naming a format of CLIM-EXTENSIONS:DEFINE-BITMAP-FILE-WRITER. Returns PATHNAME."
   (funcall (or (gethash format *bitmap-file-writers*)
+               (and (eq format :x11) (gethash :bitmap *bitmap-file-writers*))
                (gethash :fallback *bitmap-file-writers*)
                (error 'unsupported-bitmap-format
                       :format-control "Load mcclim-bitmaps to write image files."))
