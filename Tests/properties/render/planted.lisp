@@ -117,7 +117,7 @@
 (define-planted-defect render.whole-edges-become-ratios
     (:suite :mcclim.properties.render :function mcclim-render::first-pixel)
   (lambda (edge)
-    (values (ceiling (- edge 1/2)))))
+    (values (floor (+ edge 1/2)))))
 
 (define-planted-defect render.opaque-pixels-are-blended-roughly
     (:suite :mcclim.properties.render :function mcclim-render::fill-image-mask)

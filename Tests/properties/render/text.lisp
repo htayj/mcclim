@@ -33,7 +33,7 @@
 (defun render-clipped-p (clip x y)
   (if (rectanglep clip)
       (with-bounding-rectangle* (x1 y1 x2 y2) clip
-        (not (and (<= x1 (+ x 1/2)) (< (+ x 1/2) x2) (<= y1 (+ y 1/2)) (< (+ y 1/2) y2))))
+        (not (and (< x1 (+ x 1/2)) (<= (+ x 1/2) x2) (< y1 (+ y 1/2)) (<= (+ y 1/2) y2))))
       (not (region-contains-position-p clip (+ x mcclim-render::+pixel-center+)
                                        (+ y mcclim-render::+pixel-center+)))))
 

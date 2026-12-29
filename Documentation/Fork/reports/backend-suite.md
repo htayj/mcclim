@@ -190,7 +190,7 @@ What they found, listed as known failures:
 
 | Backends | Failure |
 |---|---|
-| raster, clx-fb, sdl2 | The renderer rounds an edge on the center of a pixel down. The rule is half up, as on CLX and on Genera, see section 2.6 of the contract |
+| raster, clx-fb, sdl2 | The renderer rounds an edge on the center of a pixel down. The rule is half up, as on CLX and on Genera, see section 2.6 of the contract. Mended, see below |
 | clx, clx-fb, sdl2 | Finishing or forcing the output to a pixmap is an error. Each has a method that takes the pixmap for a window. Mended, see below |
 | sdl2 | A top-level sheet that is enabled when it gets its window is not shown. Frames do not meet this: they enable the sheet afterwards |
 
@@ -213,6 +213,30 @@ drawable. The methods took it for a window:
 A pixmap has nothing to show, so CLX says that its output is not held back, and still waits for
 the server, and CLX-fb and SDL2 copy only a window to the screen. An application can now call
 these functions wherever it draws.
+
+## The renderer rounds halves up
+
+An edge exactly on the center of a pixel went down in the renderer and up on CLX. Genera takes it
+up on all four sides, for rectangles, for polygons with the same corners and for shapes that share
+an edge (`Tests/properties/render/genera/half-edges.lisp`). RasterImage, CLX-fb and SDL2 do the
+same now.
+
+| Place | Change |
+|---|---|
+| `first-pixel`, for filled rectangles, cleared areas, rectangular clipping regions and the origin of a text | `round-coordinate` instead of `(ceiling (- edge 1/2))` |
+| `+pixel-center+`, for other clipping regions | A point just before the center instead of just after it |
+| `fill-strips`, for clipping regions of several rectangles | The exception for an edge between that point and the center lies on the other side |
+| `shows-pixels-of-p`, which decides whether a clip hides a recorded shape | The same rule, which is that of CLX as well |
+
+What applications notice on these backends, only for an edge or a text exactly at half a pixel:
+
+- A filled rectangle, a cleared area or a clipping region is one pixel further right or down. Its
+  size is the same.
+- A rectangle of width .5 shows a pixel from 0 to .5 and none from .5 to 1. It was the reverse.
+- A text is one pixel further right or down.
+
+Not changed: the outlines and lines of the renderer, antialiased polygons, whose pixel at such an
+edge is half covered as before, and the copies of images and pixmaps, which went up already.
 
 ## Open
 

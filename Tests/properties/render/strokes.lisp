@@ -406,7 +406,7 @@ the distance from a place to the ink, or minus the distance to its edge."
     (:suite :mcclim.properties.render)
   (classify kind)
   (flet ((inside-p (start length index)
-           (and (<= start (+ index 1/2)) (< (+ index 1/2) (+ start length)))))
+           (and (< start (+ index 1/2)) (<= (+ index 1/2) (+ start length)))))
     (render-check-rectangle
      (render-rectangle-levels kind offset x y (+ x width) (+ y height))
      (lambda (column row)
@@ -432,7 +432,7 @@ the distance from a place to the ink, or minus the distance to its edge."
     (flet ((inside-p (levels index)
              (let ((level (nth index levels)))
                (or (< 128 level)
-                   (and (= level 128) (= index (position 0 levels :test #'<)))))))
+                   (and (= level 128) (= index (position 0 levels :test #'< :from-end t)))))))
       (render-check-rectangle
        (render-rectangle-levels kind offset x y x2 y2)
        (lambda (column row)
@@ -452,8 +452,8 @@ the distance from a place to the ink, or minus the distance to its edge."
     (render-check-rectangle
      levels
      (lambda (column row)
-       (and (< -1 (- column (ceiling (- x 1/2))) width)
-            (< -1 (- row (ceiling (- y 1/2))) height))))))
+       (and (< -1 (- column (floor (+ x 1/2))) width)
+            (< -1 (- row (floor (+ y 1/2))) height))))))
 
 (defproperty render.text-moves-with-a-rectangle
     ((x (gen-render-place)) (y (gen-render-place)))
