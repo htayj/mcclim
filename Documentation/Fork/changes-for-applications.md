@@ -280,10 +280,11 @@ and raster images are for output.
     way round, true for a line that ended with a newline, and an empty line was an end of file.
   - Now: it waits until the user presses Return or Enter. The second value is true only if the input
     ended before that. An empty line gives `""`. The same holds for `stream-read-line` and for streams
-    around a pane.
+    around a pane. Backspace takes the last character away; the pane shows nothing of the typed text.
   - Do: if you worked round this, take that out, above all a `not` round the second value, a handler for
     the end of file after an empty line, and a loop that calls `read-line` until it has a text. To read
     only what is there, use `read-char-no-hang`.
+    For a line that the user sees and edits, use `(accept 'string :stream pane)`.
 - **Keys have the same names on CLX and SDL2.** (own)
 
   | Key | Before, CLX and SDL2 | Now |

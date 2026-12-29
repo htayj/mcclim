@@ -250,17 +250,22 @@
      (when-let ((char (event-char gesture)))
        (values char 'character)))))
 
-;;; The key that ends a line gives #\Return on both backends.
+;;; The key that ends a line gives #\Return on both backends. Nothing is echoed, so there
+;;; is nothing to erase on the pane. A character of another key, such as Escape or Delete,
+;;; is no part of the text, as in Franz CLIM.
 (defun read-typed-line (stream)
   "Wait for a whole line. The values are those of STREAM-READ-LINE."
-  (let ((end-of-file nil))
-    (values (with-output-to-string (line)
-              (loop for char = (stream-read-char stream)
-                    do (case char
-                         (:eof (setf end-of-file t) (return))
-                         ((#\Newline #\Return) (return))
-                         (t (write-char char line)))))
-            end-of-file)))
+  (let ((line (make-array 80 :element-type 'character :adjustable t :fill-pointer 0)))
+    (flet ((finish (end-of-file)
+             (return-from read-typed-line (values (coerce line 'simple-string) end-of-file))))
+      (loop for char = (stream-read-char stream)
+            do (case char
+                 (:eof (finish t))
+                 ((#\Newline #\Return) (finish nil))
+                 (#\Backspace (when (plusp (fill-pointer line))
+                               (decf (fill-pointer line))))
+                 (t (when (or (graphic-char-p char) (char= char #\Tab))
+                      (vector-push-extend char line))))))))
 
 (defmethod stream-read-char ((stream standard-input-stream))
   (multiple-value-bind (gesture reason)
