@@ -521,7 +521,8 @@ FRACTION of a pixel, and scroll to its end."
     pane))
 
 (defproperty repaint.edges-keep-their-pixels-when-scrolled
-    ((head (or (gen-member 0 19.498344 20.5 7.3333335 10.49999) (gen-real-in 0 40)))
+    ((millionths (frequency (1 (gen-member 0 19498344 20500000 7333333 10499990))
+                            (2 (gen-integer-in 0 40000000))))
      (length (gen-member 600 1000 10000 100000))
      (fraction (gen-member 0 1/4 1/3 1/2 0.5 2/3))
      (distances (list (gen-member -1 -13 -30 -100 7 13) :min-length 1 :max-length 5)))
@@ -529,7 +530,7 @@ FRACTION of a pixel, and scroll to its end."
   (growth-call-with-pane
    :plain
    (lambda (session)
-     (let ((pane (scroll-below-a-head session (float head 1f0) length fraction)))
+     (let ((pane (scroll-below-a-head session (/ millionths 1f6) length fraction)))
        (flet ((place ()
                 (nth-value 1 (transform-position (sheet-native-transformation pane) 0 0))))
          (dolist (distance distances)
@@ -540,13 +541,13 @@ FRACTION of a pixel, and scroll to its end."
              (growth-check session))))))))
 
 (define-regression repaint.edges-keep-their-pixels-when-scrolled.menu-bar
-  repaint.edges-keep-their-pixels-when-scrolled 19.498344 600 1/2 (-13 -100 7))
+  repaint.edges-keep-their-pixels-when-scrolled 19498344 600 1/2 (-13 -100 7))
 
 (define-regression repaint.edges-keep-their-pixels-when-scrolled.half
-  repaint.edges-keep-their-pixels-when-scrolled 20.5 1000 0 (-13 -100 7))
+  repaint.edges-keep-their-pixels-when-scrolled 20500000 1000 0 (-13 -100 7))
 
 (define-regression repaint.edges-keep-their-pixels-when-scrolled.far
-  repaint.edges-keep-their-pixels-when-scrolled 19.498344 100000 1/2 (-13 -100 7))
+  repaint.edges-keep-their-pixels-when-scrolled 19498344 100000 1/2 (-13 -100 7))
 
 (define-regression repaint.grown-pane-equals-repaint.late-exposure
   repaint.grown-pane-equals-repaint
