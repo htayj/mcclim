@@ -325,6 +325,14 @@
     formatting.graph.objects-need-not-be-stored
   (:graph (:node 10 5 0 1) (:node 20 8 1)) :cyclic :vertical 3)
 
+(define-regression formatting.text.takes-its-room-unrecorded.size-inside
+    formatting.text.takes-its-room-unrecorded
+  "ag" 40 :inside)
+
+(define-regression formatting.text.takes-its-room-unrecorded.size-outside
+    formatting.text.takes-its-room-unrecorded
+  "ag" 40 :outside)
+
 (define-regression formatting.extents-are-read-a-few-times-for-each-cell.rows
   formatting.extents-are-read-a-few-times-for-each-cell
   :rows)

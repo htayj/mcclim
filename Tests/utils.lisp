@@ -344,3 +344,76 @@
 (test validate-parse-space
   (for-all ((spec (gen-invalid-space-spec)))
     (is (not (typep spec 'climi::space-spec)))))
+
+(define-application-frame spacing-frame () ()
+  (:pane :application :width 400 :height 300))
+
+(defun call-with-spacing-pane (function)
+  (let* ((port (find-port :server-path '(:null)))
+         (frame (make-application-frame 'spacing-frame
+                                        :frame-manager (find-frame-manager :port port))))
+    (unwind-protect
+         (progn (enable-frame frame)
+                (funcall function (frame-standard-output frame)))
+      (destroy-frame frame)
+      (destroy-port port))))
+
+(defun draw-gap (stream)
+  (draw-rectangle* stream 0 0 30 20))
+
+(defun output-size (stream function)
+  (let ((record (with-output-to-output-record (stream) (funcall function stream))))
+    (list (bounding-rectangle-width record) (bounding-rectangle-height record))))
+
+(test parse-space.function
+  "The space is what the function takes when it is called on the stream."
+  (call-with-spacing-pane
+   (lambda (stream &aux (cursor (multiple-value-list (stream-cursor-position stream))))
+     (is (= 30 (climi::parse-space stream #'draw-gap :horizontal)))
+     (is (= 20 (climi::parse-space stream #'draw-gap :vertical)))
+     (is (= (text-size stream "some")
+            (climi::parse-space stream (lambda (s) (write-string "some" s)) :horizontal)))
+     (is (equal cursor (multiple-value-list (stream-cursor-position stream))))
+     (is (zerop (output-record-count (stream-output-history stream)))))))
+
+(test parse-space.function-in-tables-lists-and-graphs
+  "A function gives the picture that its size gives as numbers."
+  (flet ((table (x-spacing y-spacing)
+           (lambda (stream)
+             (formatting-table (stream :x-spacing x-spacing :y-spacing y-spacing)
+               (dotimes (row 2)
+                 (formatting-row (stream)
+                   (dotimes (column 2)
+                     (formatting-cell (stream) (draw-rectangle* stream 0 0 10 10))))))))
+         (columns (spacing)
+           (lambda (stream)
+             (formatting-table (stream :x-spacing 5 :y-spacing 5 :multiple-columns 2
+                                       :multiple-columns-x-spacing spacing)
+               (dotimes (row 4)
+                 (formatting-row (stream)
+                   (formatting-cell (stream) (draw-rectangle* stream 0 0 10 10)))))))
+         (items (x-spacing y-spacing)
+           (lambda (stream)
+             (formatting-item-list (stream :x-spacing x-spacing :y-spacing y-spacing
+                                           :n-columns 2)
+               (dotimes (item 4)
+                 (formatting-cell (stream) (draw-rectangle* stream 0 0 10 10))))))
+         (graph (generation within)
+           (lambda (stream)
+             (format-graph-from-roots
+              '(:a) (lambda (node stream)
+                      (declare (ignore node))
+                      (draw-rectangle* stream 0 0 10 10))
+              (lambda (node) (and (eq node :a) '(:b :c)))
+              :stream stream :generation-separation generation
+              :within-generation-separation within))))
+    (call-with-spacing-pane
+     (lambda (stream)
+       (loop for (by-function by-number)
+               in (list (list (table #'draw-gap #'draw-gap) (table 30 20))
+                        (list (columns #'draw-gap) (columns 30))
+                        (list (items #'draw-gap #'draw-gap) (items 30 20))
+                        (list (graph #'draw-gap #'draw-gap) (graph 30 20)))
+             do (is (equal (output-size stream by-number)
+                           (output-size stream by-function))))
+       (is (equal '(50 40) (output-size stream (table #'draw-gap #'draw-gap))))))))

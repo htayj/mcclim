@@ -702,3 +702,72 @@ style change while it is :SHOWN or while it is :HIDDEN."
     (:suite :mcclim.properties.input :function climi::marked-part)
   (lambda (start end)
     (values start end)))
+
+;;; Return with Shift
+
+(define-application-frame return-frame ()
+  ((ended :initform nil :accessor return-frame-ended))
+  (:menu-bar nil)
+  (:panes (editor :text-editor :ncolumns 12 :nlines 4 :value "ab")
+          (field :text-field :value "ab"
+                             :activate-callback (lambda (gadget)
+                                                  (setf (return-frame-ended (pane-frame gadget)) t))))
+  (:layouts (default (vertically (:width 200 :height 160) editor field))))
+
+(defun gadget-after-return (name key modifiers)
+  (robust-call-with-port
+   '(:robust-raster)
+   (lambda (port)
+     (let* ((manager (find-frame-manager :port port))
+            (frame (make-application-frame 'return-frame :frame-manager manager))
+            (*application-frame* frame))
+       (enable-frame frame)
+       (unwind-protect
+            (let ((gadget (find-pane-named frame name)))
+              (setf (climi::cursor-linear-position (climi::edit-cursor gadget)) 2)
+              (handle-event gadget (input-press gadget key #\Return modifiers))
+              (list (gadget-value gadget) (return-frame-ended frame)))
+         (disown-frame manager frame))))))
+
+(defun input-line-after-return (key modifiers)
+  (input-call-with-pane
+   (lambda (pane)
+     (loop for character across "ab"
+           do (climi::stream-append-gesture pane (input-character-event pane character)))
+     (climi::stream-append-gesture pane (input-press pane key #\Return modifiers))
+     (handler-case (list (accept 'string :stream pane :prompt nil) t)
+       (climi::sheet-is-mute-for-input () (list "ab" nil))))))
+
+(defun text-after-return (place key modifiers)
+  "The text that is left by KEY after ab in PLACE, and whether that ended the input."
+  (if (eq place :input-line)
+      (input-line-after-return key modifiers)
+      (gadget-after-return place key modifiers)))
+
+(defproperty input.editor.return-with-shift-is-return
+    ((place (gen-member 'editor 'field :input-line)) (key (gen-member :return :kp-enter)))
+    (:suite :mcclim.properties.input :cost :stateful)
+  (let ((expected (if (eq place 'editor)
+                      (list (format nil "ab~%") nil)
+                      (list "ab" t))))
+    (holds (equal (text-after-return place key 0) expected))
+    (holds (equal (text-after-return place key +shift-key+) expected))))
+
+(define-regression input.editor.return-with-shift-is-return.editor
+    input.editor.return-with-shift-is-return
+  editor :return)
+
+(define-regression input.editor.return-with-shift-is-return.field
+    input.editor.return-with-shift-is-return
+  field :return)
+
+(define-regression input.editor.return-with-shift-is-return.input-line
+    input.editor.return-with-shift-is-return
+  :input-line :return)
+
+(define-planted-defect input.shift-keeps-return-from-ending-the-input
+    (:suite :mcclim.properties.input :function climi::activation-gesture-p)
+  (lambda (gesture)
+    (and (not (and (typep gesture 'keyboard-event)
+                   (eql (event-modifier-state gesture) +shift-key+)))
+         (call-original gesture))))

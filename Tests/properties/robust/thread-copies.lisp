@@ -112,7 +112,7 @@ copy, which has the latter, ends without waiting."
   (lambda (continuation stream)
     (let ((transformation (medium-transformation stream))
           (region (climi::medium-region stream)))
-      (with-output-recording-options (stream :record nil :draw t)
+      (climi::with-recording-context (stream :record nil :draw t)
         (climi::letf (((medium-transformation stream) transformation)
                       ((climi::medium-region stream) region))
           (funcall continuation))))))

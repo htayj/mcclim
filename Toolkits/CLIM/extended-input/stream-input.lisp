@@ -250,6 +250,23 @@
      (when-let ((char (event-char gesture)))
        (values char 'character)))))
 
+;;; The key that ends a line gives #\Return on both backends. Nothing is echoed, so there
+;;; is nothing to erase on the pane. A character of another key, such as Escape or Delete,
+;;; is no part of the text, as in Franz CLIM.
+(defun read-typed-line (stream)
+  "Wait for a whole line. The values are those of STREAM-READ-LINE."
+  (let ((line (make-array 80 :element-type 'character :adjustable t :fill-pointer 0)))
+    (flet ((finish (end-of-file)
+             (return-from read-typed-line (values (coerce line 'simple-string) end-of-file))))
+      (loop for char = (stream-read-char stream)
+            do (case char
+                 (:eof (finish t))
+                 ((#\Newline #\Return) (finish nil))
+                 (#\Backspace (when (plusp (fill-pointer line))
+                               (decf (fill-pointer line))))
+                 (t (when (or (graphic-char-p char) (char= char #\Tab))
+                      (vector-push-extend char line))))))))
+
 (defmethod stream-read-char ((stream standard-input-stream))
   (multiple-value-bind (gesture reason)
       (stream-read-gesture stream
@@ -272,20 +289,8 @@
 (defmethod stream-peek-char ((stream standard-input-stream))
   (stream-read-gesture stream :peek-p t))
 
-;;; STREAM-READ-LINE returns a second value of t if terminated by the fact,
-;;; that there is no input (currently) available.
 (defmethod stream-read-line ((stream standard-input-stream))
-  (loop with input-buffer = (stream-input-buffer stream)
-        with result = (make-array 1 :element-type 'character
-                                    :adjustable t
-                                    :fill-pointer 0)
-        for char = (queue-read-no-hang input-buffer)
-        do (cond ((null char)
-                  (return (values result nil)))
-                 ((char= #\Newline char)
-                  (return (values result t)))
-                 (t
-                  (vector-push-extend char result)))))
+  (read-typed-line stream))
 
 
 ;;; 22.2 Extended Input Streams
@@ -518,23 +523,9 @@ keys read."))
                     (stream-unread-gesture estream gesture))
                   (return gesture))))
 
-;;; STREAM-READ-LINE returns a second value of t if terminated by the fact,
-;;; that there is no input (currently) available.
 (defmethod stream-read-line ((stream standard-extended-input-stream))
-  (loop with input-buffer = (stream-input-buffer stream)
-        with result = (make-array 1 :element-type 'character
-                                    :adjustable t
-                                    :fill-pointer 0)
-        for char = (queue-read-no-hang input-buffer)
-        do (cond ((null char)
-                  (return (values result nil)))
-                 ((not (characterp char))
-                  ;; Ignore gesturs that are not characters.
-                  )
-                 ((char= #\Newline char)
-                  (return (values result t)))
-                 (t
-                  (vector-push-extend char result)))))
+  (with-encapsulating-stream (estream stream)
+    (read-typed-line estream)))
 
 
 ;;; STREAM-READ-GESTURE on arbitrary streams. Defined for convenience.

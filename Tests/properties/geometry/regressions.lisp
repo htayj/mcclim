@@ -219,6 +219,10 @@
     geometry.membership.elliptical-arc
   (:ellipse 0 0 1 0 0 1/2 0.1308996938995747d0 0.2617993877991494d0) 0 0 (:tr -5 -6 3 3 0 0))
 
+(define-regression geometry.membership.elliptical-arc.image-as-thin-as-a-hair
+    geometry.membership.elliptical-arc
+  (:ellipse 0 0 6 8 -21 -3 0.0d0 0.1308996938995747d0) 0 0 (:tr -215/3 -18 24 6 0 0))
+
 (define-regression geometry.membership.polybezier.one-curve
     geometry.membership.polybezier
   ((0 2 2 2 2 0)) (:tr 1 0 0 1 0 0))

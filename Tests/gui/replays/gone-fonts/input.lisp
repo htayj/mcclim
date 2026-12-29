@@ -1,0 +1,15 @@
+(in-package "GUI-DRIVER")
+
+(defun exercise ()
+  (settle)
+  (xd "windowfocus" *win*)
+  ;; Twelve faces, and two of them have their file.
+  (wait-for-log "DRAWN 10 warnings")
+  (snap "replaced")
+  (click 150 260)
+  (let ((start (length (app-log))))
+    (xd "key" "ctrl+r")
+    (assert (wait-until (lambda () (search "DRAWN 10 warnings" (app-log) :start2 start)))))
+  (xd "key" "ctrl+b")
+  (wait-for-log "BACK Bold T, 10 warnings")
+  (xd "key" "ctrl+q"))
