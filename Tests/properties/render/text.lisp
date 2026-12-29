@@ -157,6 +157,35 @@
                "#x~8,'0X instead of #x~8,'0X at (~D ~D)" (row-major-aref actual index)
                (row-major-aref expected index) (mod index 48) (floor index 48))))))
 
+;;; Tables and graphs measure each of their texts, so text of a single piece takes no detour.
+
+(defun render-bytes-of-a-call (function)
+  (funcall function)
+  (let ((before (sb-ext:get-bytes-consed)))
+    (loop repeat 1000 do (funcall function))
+    (/ (- (sb-ext:get-bytes-consed) before) 1000)))
+
+(defproperty render.a-single-piece-of-text-takes-no-detour
+    ((string (gen-member "a" "abc 12" "WWW")) (separator (gen-member #\Tab #\Newline)))
+    (:suite :mcclim.properties.render)
+  (with-raster-image (stream :width 48 :height 40)
+    (let ((medium (sheet-medium stream)))
+      (flet ((detours (string)
+               (loop for name in '(climi::multiline-text-size climi::multiline-text-bounds
+                                   climi::draw-multiline-text)
+                     for call in (list (lambda () (text-size medium string))
+                                       (lambda ()
+                                         (climb:text-bounding-rectangle* medium string))
+                                       (lambda ()
+                                         (medium-draw-text* medium string 5 20 0 nil
+                                                            :baseline :baseline 6 20 nil)))
+                     collect (plusp (formatting-count-calls name (constantly t) call)))))
+        (holds (equal '(nil nil nil) (detours string)))
+        (holds (equal '(t t t) (detours (format nil "~A~Cb" string separator))))
+        (let ((bytes (render-bytes-of-a-call
+                      (lambda () (climb:text-bounding-rectangle* medium string)))))
+          (holds (< bytes 400) "~D bytes" (round bytes)))))))
+
 ;;; Text with tabs is drawn as its pieces are at the stops.
 
 (defun render-tabbed-pieces (stream pieces)

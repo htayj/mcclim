@@ -45,6 +45,8 @@
 
 (define-gesture-name :newline :keyboard (#\newline))
 (define-gesture-name :newline :keyboard (#\return)  :unique nil)
+(define-gesture-name :newline :keyboard (#\newline :shift) :unique nil)
+(define-gesture-name :newline :keyboard (#\return :shift)  :unique nil)
 
 ;;; Other keyboard gestures.
 (define-gesture-name :return  :keyboard (#\return))

@@ -99,7 +99,7 @@ them: SDL2 has a `distribute-event :before` method for enter events and its own
 | `make-graft (port &key orientation units)` | a new `graft` (a sheet). The `:around` method on `basic-port` pushes it on `port-grafts` under the port lock. Only `find-graft` passes `:reuse`, to return a matching graft if another caller published it first. The `:around` method accepts this keyword; the backend method need not accept or inspect it. A direct call always makes a new graft. The default graft has the region 0 0 100 100 and no size [run, on Null] | must | the caller of `find-graft` |
 | `graft-width`, `graft-height (graft &key units)` | the size in `:device`, `:inches`, `:millimeters`; 1 for `:screen-sized` | must | any |
 | region of the graft | 0 0 width height in device units, given as `:region` | must | |
-| `note-graft-region (graft region)` | the port calls it when its screen has a new size (`screen-size` replay). `graft-width` and `graft-height` follow; the pixels per inch stay. It calls `note-sheet-region-changed` for the graft with `:port-did-it t`, in the process of the caller: the event process on CLX, the process of SDL on SDL2. A method of a program must return soon there and must not wait for a window. No event is sent and no open window is moved or laid out again: that is left to the window manager. A menu or a dialog that is open stays in its place too. Without a window manager it can be outside of the smaller screen then; it goes on working and can be closed from the program. CLX hears it from the root window. SDL2 gets no event, so it asks SDL with each window event and before it makes a window | must, if the screen can change | the event process |
+| `note-graft-region (graft region)` | the port calls it when its screen has a new size (`screen-size` replay). `graft-width` and `graft-height` follow; the pixels per inch stay. It calls `note-sheet-region-changed` for the graft with `:port-did-it t`, in the process of the caller: the event process on CLX, the process of SDL on SDL2. A method of a program must return soon there and must not wait for a window. No event is sent and no open window is moved or laid out again: that is left to the window manager. A menu or a dialog that is open stays in its place too. Without a window manager it can be outside of the smaller screen then; it goes on working and can be closed from the program. CLX hears it from the root window. SDL2 gets no event, so it asks SDL with each window event and before it makes a window | must, if the screen can change | the event process. An open menu comes back onto the screen, in the process that reads its events |
 | `graft-orientation`, `graft-units` | readers of the initargs. Only `:default` and `:device` are honoured by the window backends | may | any |
 | mirror of the graft | whatever `realize-mirror` of a child needs as the parent | may | |
 
@@ -140,7 +140,7 @@ sheet with the mirror; the core finds the inner sheet. `:x :y` are in the mirror
 
 | Class | Initargs the core reads | When |
 |---|---|---|
-| `key-press-event`, `key-release-event` | `:key-name` (a name of `Silex/windowing/standard-keys.lisp`), `:key-character`, `:modifier-state`, `:x :y`, `:sheet` | a key |
+| `key-press-event`, `key-release-event` | `:key-name` (a name of `Silex/windowing/standard-keys.lisp`), `:key-character`, `:modifier-state`, `:x :y`, `:sheet`; `:repeat-p` true if the server repeats a press | a key. A held key gives one press, then presses with `:repeat-p`, and one release at the end. A modifier key is not repeated. No release is promised once the keyboard has gone to another window |
 | `pointer-button-press-event`, `pointer-button-release-event` | `:pointer`, `:button`, `:button-state` (after the event), `:modifier-state`, `:x :y`, `:sheet` | a button |
 | `pointer-scroll-event` | the same and `:delta-x :delta-y` | the wheel |
 | `pointer-motion-event` | `:pointer`, `:button-state`, `:modifier-state`, `:x :y`, `:sheet` | motion |
@@ -374,7 +374,7 @@ All [read].
 | `Silex/silex.asd`, `Libraries/Drei/drei-mcclim.asd` | their tests need `mcclim-null` |
 | `Extensions/fonts/freetype.lisp` | a second CLX port class, in an extension, built on internals of `clim-clx` and `xlib` |
 | `Toolkits/CLIM/frames/frames.lisp`, documentation of the frame types | `:override-redirect`, `:dialog`, `:dock` are described as what CLX supports; only CLX reads them |
-| `Toolkits/CLIM/extended-input/gestures.lisp`, `gesture-key-name-designator` | compares keys by a designator because CLX sends no character for Escape |
+| `Toolkits/CLIM/extended-input/gestures.lisp`, `gesture-key-name-designator` | compares keys by a designator, so that `:escape` and `#\Escape` are the same key |
 | `Silex/drawing/pattern.lisp` | the bitmap format `:x11` is the default of `make-pattern-from-bitmap-file` |
 | `Silex/windowing/selections.lisp`, `request-selection` | takes a `nil` `port-event-process` to mean that no process reads events, and then calls `process-next-event` itself. True for Null, false for SDL2 |
 | `Silex/windowing/sheets.lisp`, `+mirror-requests-limit+` | remembers 32 unanswered geometry requests, for "a server that reports no geometry of inner windows" |
@@ -428,7 +428,6 @@ geometry and design helpers (`pattern-array`, `%rgba-value`, `uniform-compositum
 | A menu | an override-redirect window | a borderless window, which a window manager may place | `fix-sdl2.md` |
 | A letter typed without Control or Meta | a key event | text of the input method while one is enabled | `fix-port.md` |
 | Name of a letter key | `:\|a\|` | `:a` | `fix-port.md` |
-| Escape | no character | `#\Escape` | `fix-port.md` |
 | Right Super | Super | Super and Hyper | `fix-port.md` |
 | Wheel | one event of delta 1 per notch, horizontal too | precise deltas of SDL | [read] |
 | Inner windows | optional, `:mirroring :full` | never | [read] |

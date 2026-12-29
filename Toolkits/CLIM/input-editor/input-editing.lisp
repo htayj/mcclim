@@ -332,6 +332,14 @@ next one. A presentation that was clicked on ends only its own ACCEPT."
       :eof
       (stream-read-gesture stream)))
 
+;;; The string is followed by an activation gesture, which is no part of a line.
+(defmethod stream-read-line ((stream string-input-stream))
+  (let* ((string (stream-input-buffer stream))
+         (start (min (stream-scan-pointer stream) (length string)))
+         (newline (position #\Newline string :start start)))
+    (setf (stream-scan-pointer stream) (if newline (1+ newline) (length string)))
+    (values (coerce (subseq string start newline) 'string) (null newline))))
+
 (defmethod stream-listen ((stream string-input-stream))
   (< (stream-scan-pointer stream) (length (stream-input-buffer stream))))
 
