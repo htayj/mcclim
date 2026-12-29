@@ -378,3 +378,17 @@
                        (funcall drawer stream)
                        (climi::stream-close-text-output-record stream)))
                    stream width)))
+
+(define-planted-defect input.messages-name-no-key
+    (:suite :mcclim.properties.input :function climi::key-in-words)
+  (lambda (gesture)
+    (declare (ignore gesture))
+    nil))
+
+(define-planted-defect input.messages-are-the-same-for-every-program
+    (:suite :mcclim.properties.input
+     :function climi::frame-manager-display-input-editor-error)
+  (lambda (frame-manager frame stream condition)
+    (declare (ignore frame-manager frame))
+    (with-input-editor-typeout (stream :erase t)
+      (princ condition stream))))

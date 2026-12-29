@@ -47,6 +47,16 @@
       (simple-parse-error "Not all arguments of the command were supplied."))
     complete-command))
 
+(defun unread-keyword-text (stream start condition)
+  "What is wrong where STREAM should have a keyword at START: the word that looks like one, or
+all the rest."
+  (let ((text (string-trim " " (if (typep stream 'string-input-stream)
+                                   (subseq (stream-input-buffer stream) start)
+                                   (completion-error-input-so-far condition)))))
+    (or (and (alexandria:starts-with #\: text)
+             (no-completion-unmatched condition))
+        text)))
+
 (define-presentation-method accept
     ((type keyword-argument-name) stream (view textual-view) &key)
   (flet ((completer (so-far action)
@@ -57,9 +67,13 @@
                                             :name-key #'keyword-arg-name-from-symbol
                                             :value-key #'identity))))
     (multiple-value-bind (keyword success string)
-        (complete-input stream #'completer :partial-completers '(#\Space))
+        (let ((start (stream-scan-pointer stream)))
+          (handler-case (complete-input stream #'completer :partial-completers '(#\Space))
+            (no-completion (condition)
+              (error 'unread-input :text (unread-keyword-text stream start condition)
+                                   :keywords keywords))))
       (cond ((not success)
-             (simple-parse-error "No keyword argument named ~S" string))
+             (error 'unread-input :text string :keywords keywords))
             (keyword
              (values keyword type))
             (t
@@ -108,7 +122,8 @@
                       (when (or (null gesture)
                                 (activation-gesture-p gesture))
                         (when (eq type :val)
-                          (simple-parse-error "The last keyword argument has no value."))
+                          (error 'missing-keyword-value
+                                 :keyword (alexandria:lastcar (command-args))))
                         (read-gesture :stream stream)
                         (return-from command-line-parse-command
                           (cons command-name (command-args))))

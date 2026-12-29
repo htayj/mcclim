@@ -127,11 +127,21 @@ possibilities. The presentation action POSSIBILITIES-MENU calls it.")
 stream, it returns a function that makes this ACCEPT return the default.")
 
 (defun invalid-completion (function so-far)
-  (let ((possibilities (nth-value 4 (funcall function so-far :possibilities))))
-    (error 'simple-completion-error
-           :input-so-far so-far
-           :format-control "Invalid completion: ~A~@[ (the possibilities are ~{~A~^, ~})~]"
-           :format-arguments (list so-far (mapcar #'first possibilities)))))
+  (flet ((choices (text)
+           (multiple-value-bind (string successp object count possibilities)
+               (funcall function text :possibilities)
+             (declare (ignore string successp object))
+             (and count (plusp count) (mapcar #'first possibilities)))))
+    (let ((text (coerce (string-right-trim " " so-far) 'simple-string)))
+      (error 'no-completion
+             :input-so-far so-far
+             :unmatched (loop for end = (position #\Space text)
+                                then (position #\Space text :start (1+ end))
+                              for words = (subseq text 0 end)
+                              when (null (choices words))
+                                return words
+                              while end)
+             :choices (choices text)))))
 
 (defun without-blanks-at-the-end (function text)
   "TEXT without the blanks at its end if FUNCTION completes that, unless a choice has them."
@@ -381,7 +391,7 @@ the end of the input. Return the same values as COMPLETE-INPUT."
                          (update-input-string action)
                        (if successp
                            (finish-input-string object successp string)
-                           (simple-parse-error "Completion for ~s failed." so-far))))
+                           (invalid-completion function so-far))))
                    (accept-input-string (action)
                      (cond (allow-any-input
                             (accept-any-input action))

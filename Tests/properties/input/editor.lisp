@@ -1429,8 +1429,9 @@ how the pane looks after each of them."
              "beeps")
       (holds (equal (first again) (first gone)) "the pane keeps its place"))))
 
-(defun input-message-rows (text width)
-  "The rows of the message TEXT in a pane of WIDTH, lists of their text and right edge."
+(defun input-message-rows (type typed width)
+  "The rows of the message about the text TYPED for TYPE in a pane of WIDTH, lists of their text
+and right edge."
   (let ((rows '()))
     (labels ((visit (record)
                (if (typep record 'climi::draw-text-output-record)
@@ -1439,14 +1440,14 @@ how the pane looks after each of them."
                      (push (list (slot-value record 'climi::string) right top) rows))
                    (map-over-output-records #'visit record))))
       (with-raster-image (pane :width width :height 400)
-        (input-type-text pane "a")
+        (input-type-text pane typed)
         (block typing
           (handler-bind ((climi::sheet-is-mute-for-input
                            (lambda (condition)
                              (declare (ignore condition))
                              (visit (climi::stream-typeout-record climi::*input-editing-stream*))
                              (return-from typing))))
-            (accept `(input-refused ,text) :stream pane :prompt nil)))))
+            (accept type :stream pane :prompt nil)))))
     (mapcar (lambda (row) (subseq row 0 2)) (sort (nreverse rows) #'< :key #'third))))
 
 (defproperty input.editor.a-message-fits-the-pane
@@ -1457,7 +1458,7 @@ how the pane looks after each of them."
   (let ((words (loop for length in lengths
                      for index from 0
                      collect (make-string length :initial-element (code-char (+ 65 index))))))
-    (let ((rows (input-message-rows (format nil "~{~A~^ ~}" words) width)))
+    (let ((rows (input-message-rows `(input-refused ,(format nil "~{~A~^ ~}" words)) "a" width)))
       (holds (not (null rows)))
       (loop for (nil right) in rows
             do (holds (<= right width)))
@@ -1480,6 +1481,40 @@ how the pane looks after each of them."
                                    when (string= text (first pieces))
                                      maximize right))
                           "~S was split though there was room" word)))))))))
+
+(defun input-message (type typed)
+  (format nil "~{~A~^ ~}" (mapcar #'first (input-message-rows type typed 3000))))
+
+(define-condition input-own-error (parse-error) ())
+
+(define-presentation-type-abbreviation input-own () '(and string (satisfies input-own-p)))
+
+(defun input-own-p (object)
+  (declare (ignore object))
+  (error 'input-own-error))
+
+(defmethod climi::frame-manager-display-input-editor-error
+    (frame-manager frame stream (condition input-own-error))
+  (declare (ignore frame-manager frame))
+  (with-input-editor-typeout (stream :erase t)
+    (write-string "our own words" stream)))
+
+(defproperty input.editor.a-program-can-word-its-errors ((text (gen-member "a" "b c")))
+    (:suite :mcclim.properties.input :cost :light)
+  (holds (string= "our own words" (string-trim " " (input-message 'input-own text)))))
+
+(add-gesture-name :input-leave :keyboard '(#\x :control) :unique t)
+
+(defproperty input.editor.a-message-names-the-key-that-leaves
+    ((gestures (gen-member '(:input-leave "Control-X") '((:g :control :meta) "Control-Meta-G")
+                           '(:nothing nil))))
+    (:suite :mcclim.properties.input :cost :light)
+  (destructuring-bind (gesture key) gestures
+    (let* ((*abort-gestures* (if key (list gesture) '()))
+           (message (input-message 'integer "x")))
+      (if key
+          (holds (search key message))
+          (holds (not (search "press" message)))))))
 
 ;;; Help
 

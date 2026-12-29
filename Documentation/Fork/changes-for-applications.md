@@ -217,6 +217,17 @@ and raster images are for output.
 - **Messages in `with-input-editor-typeout` fit the visible width and break between words.** (own) In a
   narrow pane the last letters of each line were hidden, and words were split. Only a word that is longer
   than a line is still split. Do: give `with-end-of-line-action` in the body if lines shall not break.
+- **The messages about wrong input use plain words.** (own)
+  - Before: `Input |12X| is not of required type INTEGER.` or `Completion for "gren" failed.`, and always
+    `Continue editing or issue a gesture :ABORT.`
+  - Now: `"12x" is not an integer.` and `"gren" is not one of Red, Green, or Blue.` The text is as it was
+    typed, the type is named by `describe-presentation-type`, and the key by what `*abort-gestures*` has.
+  - Do: give your own types a `:description`, because the user reads it now. Do not compare the text of
+    these conditions.
+  - `clime:frame-manager-display-input-editor-error` shows the message. (F) Define a method on it for your
+    frame or your condition to use other words or another place.
+  - A failed completion is `simple-completion-error` for typed input too. It was `simple-parse-error`,
+    which still is its superclass.
 - **A typed blank does not finish a choice or a command name if a longer one begins with it.** (own)
   With `red` and `red wine`, `red wine` can be typed now. The next prompt comes when the next
   characters show that `red` was meant; Return, Tab and a click finish as before. Blanks behind `red`

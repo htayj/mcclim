@@ -480,3 +480,11 @@ b" 1)
 (define-regression input.editor.a-message-fits-the-pane.long-word
     input.editor.a-message-fits-the-pane
   (4 40 4) 160)
+
+(define-regression input.editor.a-program-can-word-its-errors.one-word
+    input.editor.a-program-can-word-its-errors
+  "a")
+
+(define-regression input.editor.a-message-names-the-key-that-leaves.control
+    input.editor.a-message-names-the-key-that-leaves
+  (:input-leave "Control-X"))

@@ -35,7 +35,7 @@
            do (suggest (symbol-name name) table)))
     (if success
         table
-        (simple-parse-error "~A is not the name of a command table" string))))
+        (input-not-of-required-type string type))))
 
 ;;; A type indicating empty input. For example, if one types <space>
 ;;; to get the default value of a keyword argument, and then types
@@ -120,7 +120,7 @@
       (unless success
         (if (emptyp string)
             (empty-input-for-type type)
-            (simple-parse-error "No command named ~S" string)))
+            (input-not-of-required-type string type)))
       (when (input-editing-stream-p stream)
         (throw-object-ptype* object type))
       (values object type))))

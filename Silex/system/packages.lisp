@@ -1745,6 +1745,7 @@
    #:frame-manager-default-exit-boxes
    #:frame-manager-dialog-view
    #:frame-manager-display-help
+   #:frame-manager-display-input-editor-error
    #:frame-manager-display-pointer-documentation
    #:frame-manager-display-pointer-documentation-string
    #:frame-manager-exit-box-labels
