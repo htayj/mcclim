@@ -26,6 +26,7 @@ picture with that of a full refresh. The frames ran on the null port and on the 
 | dialogs | A form as the prompt of a command button was evaluated too early, and its value was refused | `ledger.accept-values-command-button.prompt` |
 | dialogs | The gadgets of a dialog that failed stayed on the pane | `ledger.accepting-values.failed-display` |
 | menus | A menu was empty if its drawer did not end its line | `ledger.menu-choose-from-drawer.unfinished-line` |
+| dialogs | A drawing in a dialog did not follow the fields | `ledger.accepting-values.drawing-follows` |
 | gallery | An output history given to a pane got no stream, and `window-clear` failed | `ledger.output-record-of-a-pane` |
 | gallery, frames | A text style given as a list was refused as a pane option | `ledger.pane-text-style-as-a-list` |
 | frames | `(:command-table name)` was refused | in the frames of `Tests/ledger/franz-suite.lisp` |

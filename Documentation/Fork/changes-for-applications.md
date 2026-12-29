@@ -719,6 +719,10 @@ All are in `CLIM` unless a package is named.
 - **A menu shows all output of its drawer** in `menu-choose-from-drawer`, also a last line without an
   end. That line was missing and did not count for the size, and `with-room-for-graphics` writes in
   such a line. (F)
+- **The body of `accepting-values` runs again after each change of a field and after each command
+  button,** as in the specification, so a drawing or a text in it follows the fields. Only the field
+  itself was displayed again. With `:resynchronize-every-pass`, and after a button with
+  `:resynchronize`, it runs twice. A body must be able to run at any time. (S)
 - **An option pane without `:items`** can be laid out. It was an error. (F)
 - **`:label` of an option pane** is taken and is its `gadget-label`. It is not shown. (G, F)
 - **A graft makes pixmaps and menus:** `with-output-to-pixmap`, `allocate-pixmap` and

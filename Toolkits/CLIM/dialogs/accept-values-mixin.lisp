@@ -23,10 +23,10 @@
 ;;; the STREAM-VIEW is GADGET-VIEW, then we pick up the most appropriate gadget
 ;;; for interacting with the user. I.e. for range types it may be a slider.
 ;;;
-;;; Depending on the value of the flag RESYNCHRONIZE-EVERY-PASS successfully
-;;; modifying the query will result in either redisplaying only this query, or
-;;; re-running whole continuation to update queries, Other actions, like chaning
-;;; the query selection, will only redisplay queries that changed appearance.
+;;; Modifying a query or executing a button re-runs the whole continuation, and if
+;;; RESYNCHRONIZE-EVERY-PASS is true once more, so that queries can depend on later
+;;; ones. Other actions, like changing the query selection, will only redisplay
+;;; queries that changed appearance.
 ;;;
 ;;; When the query is resynchronized, it is possible that the quary has changed
 ;;; its presentation type, default value and such; this implementations makes an
@@ -48,7 +48,7 @@
    (selected-query :accessor selected-query :initform nil)
    ;; A top-level record containing all displayed queries. Subject of redisplay.
    (av-record :accessor av-record :initform nil)
-   ;; When true, each successful query change resynchronzie whole dialog.
+   ;; When true, the dialog is resynchronized twice after each change.
    (resynchronize-every-pass
     :initarg :resynchronize-every-pass
     :accessor resynchronize-every-pass
@@ -486,9 +486,11 @@ now, nor does its layout. What is asked of the dialog of that one is done after 
             (funcall continuation)
             (do-queued-av-actions)
             (let ((stream (av-query-dialog query)))
-              (if (or *av-forced-resync-p*
-                      (and *av-resynchronize-p* (resynchronize-every-pass stream)))
-                  (accept-values-resynchronize stream)
+              (if (or *av-forced-resync-p* *av-resynchronize-p*)
+                  (progn
+                    (accept-values-resynchronize stream)
+                    (when (or *av-forced-resync-p* (resynchronize-every-pass stream))
+                      (accept-values-resynchronize stream)))
                   (apply #'accept-values-redisplay-queries stream *av-updated-queries*))))))))
 
 (defmacro with-av-focus-manager ((query exit-fn modifyp resyncp &key opens-dialog-p) &body body)
@@ -556,7 +558,7 @@ now, nor does its layout. What is asked of the dialog of that one is done after 
           (push query *av-updated-queries*)))))
 
 (defun av-execute-action (stream continuation resynchronizep)
-  (with-av-focus-manager (stream av-accept-query nil resynchronizep)
+  (with-av-focus-manager (stream av-accept-query t resynchronizep)
     (funcall continuation)))
 
 ;;; This command table contains all av-specific translators and commands.
