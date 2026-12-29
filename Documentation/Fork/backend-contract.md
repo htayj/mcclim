@@ -221,7 +221,7 @@ before its window exists (`Documentation/Fork/reports/measure-before-open.md`).
 | Function | Values | Need |
 |---|---|---|
 | `text-size (medium string &key text-style start end)` | width, height, final x, final y, baseline | must |
-| `text-bounding-rectangle* (medium string &key text-style start end)` | left, top, right, bottom of the ink, and the final x and y | must |
+| `text-bounding-rectangle* (medium string &key text-style start end)` | left, top, right, bottom of the space of the line (from 0 to the final x, from the ascent to the descent of the font) and of the ink together, and the final x and y | must |
 | `text-style-ascent`, `text-style-descent (text-style medium)` | | must |
 | `text-style-height`, `text-style-width (text-style medium)` | default: ascent + descent; the character width of `M` | may |
 | `text-style-character-width (text-style medium char)` | default: `text-size` of the character | may |

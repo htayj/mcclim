@@ -67,6 +67,22 @@ Closed by this: findings 5 and 18 of `prop-drawing.md`, and in
 
 Not run: the other property suites, the replays, parity.
 
+## The height of a line
+
+Stream output put the baseline of a line below the top of its tallest letter and not below the ascent of
+the font: in a font with an ascent of 32 the letters "ab", 28 high, stood 4 too high. The cause was
+`text-bounding-rectangle*`, which gave the ink alone in PDF and PostScript. The TrueType fonts give the space
+of the line and the ink together, and the core relies on that in three places:
+
+- the lines of a stream (`text-metrics`),
+- the record of `draw-text*`, which did not lie where aligned text is drawn,
+- a string of several lines that is aligned as a whole.
+
+PDF and PostScript now give the same as the TrueType fonts. Tests: `ledger.device-fonts.postscript-text`,
+`drawing.document-text.*`, and `backend.text.bounds-hold-the-line` for every backend.
+
+By reading, the core fonts of CLX and the freetype extension give the ink alone too. That is not mended.
+
 ## Known deviations
 
 - `:coordinate` lines are 0.4 percent too thick: the core scales by 0.71 instead of the root
