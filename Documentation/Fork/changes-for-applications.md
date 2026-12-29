@@ -316,8 +316,8 @@ and raster images are for output.
   `with-output-recording-options` with `:record nil`, ink, line style, text style, transformation and
   clipping region of an outer `with-drawing-options` were lost, so text also moved the cursor by
   another size. Do: remove options that you repeat inside for this reason; a repeated translation or
-  scaling now counts twice. What such a body sets on the medium is undone at its end, as with
-  `:record t`.
+  scaling now counts twice. If a body needs the plain options in spite of those around it, set them
+  inside. What such a body sets on the medium is undone at its end, as with `:record t`.
 - **A repaint does not take over the drawing options of the program.** A `handle-repaint` method of
   your own for a recording stream starts with the default ink and line style, the text style of the
   stream, no transformation, and the region of the repaint as its clipping region. Nothing it draws
