@@ -119,7 +119,7 @@
 (defun event-handler (&key display window kind event-key code state mode time
                            type width height x y root-x root-y
                            data override-redirect-p send-event-p
-                           target property requestor selection
+                           target property requestor selection atom
                            request first-keycode count drawable sequence
                       &allow-other-keys)
   (declare (ignore first-keycode count root-x root-y))
@@ -134,7 +134,12 @@
                  (getf (xlib:drawable-plist window) 'sheet))))
     (when time
       (setf (clx-port-timestamp port) time))
+    (when (eq event-key :property-notify)
+      (process-property-notify port window atom state)
+      (return-from event-handler (maybe-funcall *wait-function*)))
     (unless sheet
+      (when (and window (eq window (clx-port-wake-window port)))
+        (return-from event-handler :awake))
       (case event-key
         (:destroy-notify
          (when (and (not send-event-p) (eq (type-of window) 'xlib:window))
@@ -358,28 +363,42 @@
      (warn "Unprocessed client message: ~:_type = ~S;~:_ data = ~S;~_ sheet = ~S."
            type data sheet))))
 
+(defun seconds-to-wait (port end)
+  "Until END or until a transfer has to be given up, whichever is first. NIL is for ever."
+  (let ((deadline (next-selection-deadline port)))
+    (when (or end deadline)
+      (/ (max 0 (- (min (or end deadline) (or deadline end)) (get-internal-real-time)))
+         internal-time-units-per-second))))
+
 (defmethod process-next-event ((port clx-basic-port) &key wait-function (timeout nil))
   (let ((*clx-port* port)
         (*wait-function* wait-function))
     (when (maybe-funcall wait-function)
       (return-from process-next-event
         (values nil :wait-function)))
-    (let ((event (xlib:process-event (clx-port-display port)
-                                     :timeout timeout
-                                     :handler #'event-handler
-                                     :discard-p t
-                                     :force-output-p t)))
-      (cond
-        ((null event)
-         (if (maybe-funcall wait-function)
-             (values nil :wait-function)
-             (values nil :timeout)))
-        ((eql event t)
-         (values nil :wait-function))
-        ((eventp event)
-         (prog1 t (distribute-event port event)))
-        (t
-         (warn "??? ~s" event))))))
+    (loop with end = (and timeout
+                          (+ (get-internal-real-time)
+                             (* timeout internal-time-units-per-second)))
+          for event = (xlib:process-event (clx-port-display port)
+                                          :timeout (seconds-to-wait port end)
+                                          :handler #'event-handler
+                                          :discard-p t
+                                          :force-output-p t)
+          do (cond
+               ((null event)
+                (give-up-selections port)
+                (cond ((maybe-funcall wait-function)
+                       (return (values nil :wait-function)))
+                      ((and end (<= end (get-internal-real-time)))
+                       (return (values nil :timeout)))))
+               ((eql event :awake))
+               ((eql event t)
+                (return (values nil :wait-function)))
+               ((eventp event)
+                (distribute-event port event)
+                (return t))
+               (t
+                (return (warn "??? ~s" event)))))))
 
 ;;; pointer button bits in the state mask
 

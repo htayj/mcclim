@@ -244,8 +244,35 @@ application since the last such change that a map or unmap event confirmed.")
    (layout-asked-by-other
     :initform nil
     :accessor layout-asked-by-other
-    :documentation "Whether a process asked that does not run the layout."))
+    :documentation "Whether a process asked that does not run the layout.")
+   (reported-size
+    :initform nil
+    :accessor reported-size
+    :documentation "The width and the height that the window had by the last report.")
+   (wider-limits-p
+    :initform nil
+    :accessor wider-limits-p
+    :documentation "Whether the window manager was told limits that hold for REPORTED-SIZE too.")
+   (told-limits
+    :initform nil
+    :accessor told-limits
+    :documentation "The limits that the window manager was told last."))
   (:documentation "For the first pane in the layout."))
+
+(defmethod distribute-event :before ((port basic-port) (event window-configuration-event))
+  (let ((sheet (event-sheet event)))
+    (when (typep sheet 'top-level-sheet-pane)
+      (setf (reported-size sheet)
+            (multiple-value-list (bounding-rectangle-size (window-event-native-region event)))))))
+
+;;; A window manager may answer new limits with a report, so the same ones are not told again.
+(defmethod handle-event :after ((sheet top-level-sheet-pane) (event window-configuration-event))
+  (when (and (wider-limits-p sheet) (sheet-direct-mirror sheet))
+    (let ((old-limits (told-limits sheet)))
+      (multiple-value-bind (width height) (bounding-rectangle-size sheet)
+        (unless (equal old-limits
+                       (multiple-value-list (window-size-limits-to-tell sheet width height)))
+          (note-size-limits-changed (port sheet) sheet))))))
 
 (defun top-level-sheet-pane-p (pane)
   (typep pane 'top-level-sheet-pane))
@@ -1099,6 +1126,29 @@ application since the last such change that a map or unmap event confirmed.")
 (defmethod pane-frame-colors ((pane outlined-pane))
   (let ((foreground (call-next-method)))
     (values foreground foreground)))
+
+(defun surrounding-background (pane)
+  "The background of the first pane around PANE that is no border."
+  (loop for parent = (sheet-parent pane) then (sheet-parent parent)
+        while (typep parent 'outlined-pane)
+        finally (return (if (typep parent 'basic-pane)
+                            (pane-background parent)
+                            *3d-normal-color*))))
+
+;;; The pane inside need not fill the border. The rest belongs to what is around the border.
+(defmethod handle-repaint :after ((pane outlined-pane) region)
+  (declare (ignore region))
+  (with-slots (border-width) pane
+    (with-bounding-rectangle* (x1 y1 x2 y2) (sheet-region pane)
+      (when (< (* 2 border-width) (min (- x2 x1) (- y2 y1)))
+        (let ((child (sheet-child pane))
+              (rest (make-rectangle* (+ x1 border-width) (+ y1 border-width)
+                                     (- x2 border-width) (- y2 border-width))))
+          (when (and child (sheet-enabled-p child))
+            (setf rest (region-difference rest (transform-region (sheet-transformation child)
+                                                                 (sheet-region child)))))
+          (unless (region-equal rest +nowhere+)
+            (draw-design pane rest :ink (surrounding-background pane))))))))
 
 (defmacro outlining ((&rest options &key thickness &allow-other-keys) &body contents)
   (declare (ignore thickness))
