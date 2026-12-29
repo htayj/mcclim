@@ -321,8 +321,10 @@ are passed to READ-BITMAP-FILE. Returns a pattern representing this file."
   (let* ((source-pattern (transformed-design-design design))
          (transformation (transformed-design-transformation design))
          (inv-tr (invert-transformation transformation)))
-    ;; The centre of a pixel decides which cell covers it.
-    (multiple-value-bind (x y) (transform-position inv-tr (+ x 0.5) (+ y 0.5))
+    ;; The centre of a pixel decides which cell covers it. One between two cells belongs to the
+    ;; cell on its left or above it, like the edge of a filled shape. The offset is 511/1024.
+    (multiple-value-bind (x y)
+        (transform-position inv-tr (+ x 0.4990234375) (+ y 0.4990234375))
       (design-ink source-pattern (floor x) (floor y)))))
 
 (defmethod pattern-array ((self transformed-design))

@@ -7,10 +7,12 @@
 
 (defstruct (measure (:copier nil))
   name title unit
+  steady-p ; it is the same number in every run, with any backend
   (factor 1) ; the candidate may be so many times the base,
   (margin 0)) ; and so much more
 
 (defparameter *strict-p* (uiop:getenvp "MCCLIM_SPEED_STRICT"))
+(defparameter *counts-only-p* (uiop:getenvp "MCCLIM_SPEED_COUNTS_ONLY"))
 
 (defparameter *measures*
   (list (make-measure :name "processor" :title "Processor time" :unit "ms"
@@ -20,9 +22,11 @@
         (make-measure :name "requests" :title "X requests" :unit "" :factor 1.05 :margin 5)
         (make-measure :name "sent" :title "Sent to X" :unit "kB" :factor 1.05 :margin 1)
         (make-measure :name "records" :title "Records visited" :unit "" :factor 1.05
-                      :margin 20)
-        (make-measure :name "repaints" :title "Repaints" :unit "" :factor 1.05 :margin 1)
-        (make-measure :name "layouts" :title "Layouts" :unit "" :factor 1.05 :margin 1))
+                      :margin 20 :steady-p t)
+        (make-measure :name "repaints" :title "Repaints" :unit "" :factor 1.05 :margin 1
+                      :steady-p t)
+        (make-measure :name "layouts" :title "Layouts" :unit "" :factor 1.05 :margin 1
+                      :steady-p t))
   "The limits are justified in Documentation/Fork/reports/slow-check.md.")
 
 (defun result (side action measure)
@@ -36,6 +40,9 @@
 
 (defun compared-p (action)
   (and (measured-p "base" action) (not (broken-p action))))
+
+(defun judged-p (measure)
+  (or (measure-steady-p measure) (not *counts-only-p*)))
 
 (defun share-of-higher-pairs (numbers others)
   "How many of all pairs of one of NUMBERS and one of OTHERS have the higher one in NUMBERS."
@@ -133,7 +140,7 @@ if one median is beyond the limit for the other one, and nearly all pairs of rou
                   (>= (share-of-higher-pairs more less) *enough-pairs*))))
       (values (and base (median base))
               (and candidate (median candidate))
-              (cond ((not (and base candidate)) nil)
+              (cond ((not (and base candidate (judged-p measure))) nil)
                     ((strict-measure-p measure)
                      (case (strict-verdict action base candidate)
                        ((:more :uncounted) :more)
@@ -152,6 +159,7 @@ if one median is beyond the limit for the other one, and nearly all pairs of rou
           for base = (result "base" action measure)
           for candidate = (result "candidate" action measure)
           when (and (string= (measure-unit measure) "ms") base candidate
+                    (judged-p measure)
                     (not (strict-measure-p measure))
                     (not (eq (nth-value 2 (change action measure)) :more)))
             unless (< (share-of-higher-pairs candidate base) *many-pairs*)
@@ -217,13 +225,19 @@ if one median is beyond the limit for the other one, and nearly all pairs of rou
 
 (defun print-limits ()
   (let ((measure (first *measures*)))
-    (if *strict-p*
-        (format t "Strict limits: processor time ~D % and ~A ms, and three times its error.~%~%"
-                (round (* 100 (1- *strict-factor*))) *strict-margin*)
-        (format t "Usual limits: processor time ~A times and ~A ms, in ~D % of all pairs of ~
-                   rounds.~%~%"
-                (measure-factor measure) (measure-margin measure)
-                (round (* 100 *enough-pairs*))))))
+    (cond (*counts-only-p*
+           (format t "Only~{ ~A~^,~} are compared. The other columns show the base.~%~%"
+                   (mapcar (lambda (measure) (string-downcase (measure-title measure)))
+                           (remove-if-not #'judged-p *measures*))))
+          (*strict-p*
+           (format t "Strict limits: processor time ~D % and ~A ms, and three times its ~
+                      error.~%~%"
+                   (round (* 100 (1- *strict-factor*))) *strict-margin*))
+          (t
+           (format t "Usual limits: processor time ~A times and ~A ms, in ~D % of all pairs of ~
+                      rounds.~%~%"
+                   (measure-factor measure) (measure-margin measure)
+                   (round (* 100 *enough-pairs*)))))))
 
 (defun change-text (action measure)
   (multiple-value-bind (base candidate change) (change action measure)
@@ -280,7 +294,7 @@ if one median is beyond the limit for the other one, and nearly all pairs of rou
         (broken (remove-if-not #'broken-p *actions*))
         (compared (count-if #'compared-p *actions*)))
     (assert *actions* () "There are no results")
-    (format t "## Speed~%~%")
+    (format t "## Speed~@[ with ~A~]~%~%" (uiop:getenvp "MCCLIM_SPEED_BACKEND"))
     (print-limits)
     (when (< compared (length *actions*))
       (format t "Only ~D of ~D actions could be compared.~%~%" compared (length *actions*)))

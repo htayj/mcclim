@@ -215,6 +215,13 @@ when it paints, the second one lets it end."
           (sb-int:unencapsulate 'climi::stream-replay 'plain-repaint)))
       (is (equal '(t t) seen)))))
 
+(defun wait-until-painting-or-locked-out (painting process history)
+  "Wait until PROCESS has signalled PAINTING or is waiting for the lock of HISTORY."
+  (loop repeat 10000
+          thereis (or (sb-thread:wait-on-semaphore painting :timeout 1/1000)
+                      (eq (sb-thread::thread-waiting-for process)
+                          (climi::output-history-lock history)))))
+
 (test locks.clearing-leaves-no-transformation
   "A repaint that starts while an area is cleared does not keep the transformation."
   (with-flush-frame (frame near far)
@@ -223,6 +230,7 @@ when it paints, the second one lets it end."
            (started (sb-thread:make-semaphore))
            (painting (sb-thread:make-semaphore))
            (go-on (sb-thread:make-semaphore))
+           (arrived nil)
            (worker nil))
       (flet ((clear (function sheet &rest arguments)
                (when (and (eq sheet medium) (eq sb-thread:*current-thread* clearer)
@@ -232,7 +240,8 @@ when it paints, the second one lets it end."
                                  (sb-thread:signal-semaphore started)
                                  (repaint-sheet near (make-rectangle* 10 10 30 30)))))
                  (sb-thread:wait-on-semaphore started :timeout 5)
-                 (sb-thread:wait-on-semaphore painting :timeout 3/10))
+                 (setf arrived (wait-until-painting-or-locked-out
+                                painting worker (stream-output-history near))))
                (apply function sheet arguments))
              (replay-record (function record stream &rest arguments)
                (when (and worker (eq sb-thread:*current-thread* worker))
@@ -245,6 +254,7 @@ when it paints, the second one lets it end."
                (with-translation (near 7 3)
                  (medium-clear-area near 0 0 20 20))
                (is (not (null worker)))
+               (is (not (null arrived)))
                (sb-thread:signal-semaphore go-on)
                (when worker (join-own-process worker :timeout 5)))
           (sb-thread:signal-semaphore go-on)

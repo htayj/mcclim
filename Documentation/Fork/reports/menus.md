@@ -151,6 +151,10 @@ menus of a menu bar:
 - The arrow keys go to the next item in the same row or column and pass inactive items. After the last one comes
   the first. Home and End go to the first and the last item, a letter to the next item that starts with it.
 - Return and Space choose the highlighted item, also one of a menu that was open before. Escape closes all.
+- In `hierarchical-menu-choose` Right opens the menu of the highlighted item, and Left closes the innermost menu
+  and goes back to its item. With several columns they do so only if there is no item in that direction. A key that
+  opens a menu highlights its first item. Up to here the menu bar does the same; in the first menu Left has nothing
+  to close and goes round.
 - A menu scrolls to the item that a key reaches.
 - The keys do not move the pointer. The highlight follows the pointer again when that moves over a menu or out
   of it. Scrolling, or a menu that opens under the pointer, changes nothing.
@@ -158,8 +162,8 @@ menus of a menu bar:
 Before, the highlight was set from the place of the pointer each time the menu waited for input, also before each
 key. For a key too the returned event is a pointer event, at the middle of the item.
 
-Properties: `menu-keys-go-by-place` (four pins), and keys and presses without a motion in `menus-follow-the-model`
-(two pins), with three planted defects. Both fail on the old code. Replay: `menu-keys`.
+Properties: `menu-keys-go-by-place` (four pins), `side-keys-go-between-columns-first` (two pins), and keys and
+presses without a motion in `menus-follow-the-model` (four pins), with five planted defects. Replay: `menu-keys`.
 
 ## Not done, not tested
 
