@@ -442,3 +442,59 @@ part does not go past the end."
           (climi::fresh-queries pane)
           (redisplay (climi::av-record pane) pane)
           (holds (equal records (layout-check-fields pane))))))))
+
+;;; The buttons of a radio box and of a check box in a dialog
+
+(defvar *layout-choices*)
+
+(defun layout-draw-choice (name stream)
+  (draw-rectangle* stream 0 0 (* 10 (length name)) 30 :ink +red+))
+
+(defun layout-display-choices (frame pane)
+  (declare (ignore frame))
+  (destructuring-bind (type view) *layout-choices*
+    (accept type :stream pane :prompt "Choice" :view view)))
+
+(defproperty layout.dialog.buttons-of-choices
+    ((box (gen-member '(completion climi::radio-box-view)
+                      '(subset-completion climi::check-box-view)))
+     (names (gen-member '("a") '("a" "bcd") '("abc" "de" "f")))
+     (printer-p (gen-boolean))
+     (background (gen-member nil +red+)) (foreground (gen-member nil +blue+))
+     (style (gen-member nil '(:fix :bold 20))))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (destructuring-bind (type view) box
+    (let* ((style (and style (parse-text-style style)))
+           (*layout-choices*
+             (list (if printer-p `((,type ,names) :printer layout-draw-choice) `(,type ,names))
+                   (append (list view)
+                           (and background (list :background background))
+                           (and foreground (list :foreground foreground))
+                           (and style (list :text-style style)))))
+           (buttons '()))
+      (layout-with-wrapped
+          (frame 'climi::accept-values-pane
+                 :display-time :command-loop
+                 :display-function '(climi::accept-values-pane-displayer
+                                     :displayer layout-display-choices))
+        (layout-frame frame 400 300)
+        (let ((pane (layout-wrapped-pane frame 'climi::accept-values-pane)))
+          (redisplay-frame-pane frame pane :force-p t)
+          (map-over-sheets (lambda (sheet)
+                             (when (typep sheet 'toggle-button)
+                               (push sheet buttons)))
+                           pane)
+          (holds (alexandria:set-equal names (mapcar #'gadget-id buttons) :test #'equal))
+          (dolist (button buttons)
+            (let ((name (gadget-id button)) (label (gadget-label button)))
+              (if printer-p
+                  (multiple-value-bind (width height) (climi::label-picture-size label)
+                    (holds (and width (= width (* 10 (length name))) (= height 30))
+                           "The label of ~S is ~S" name label))
+                  (holds (equal name label))))
+            (when background
+              (holds (eq background (pane-background button))))
+            (when foreground
+              (holds (eq foreground (pane-foreground button))))
+            (when style
+              (holds (climi::text-style-equalp style (pane-text-style button))))))))))

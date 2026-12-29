@@ -553,6 +553,10 @@ and raster images are for output.
   If only the baseline of its line changes, a body that writes nothing but text moves and does not
   run. A body runs again if it draws, sets the cursor or the baseline, holds a presentation, a
   table or another body, or if its lines would not all move by the same distance.
+- An `updating-output` body runs again, also with the same `:cache-value`, if a body inside of it has
+  been redisplayed by itself and ends somewhere else since. Before, its next redisplay kept the text
+  behind the inner body where it was, or moved a new second line sideways. A body around a table does
+  not run again for a body inside a cell.
 - A line break in `updating-output` or in a presentation passes all that is on the line, also a border,
   graphics or larger text. It passed one line of text, and the next line was drawn over the rest.
 - After `indenting-output`, text goes on where it was, also if it ended exactly at the indentation. It
@@ -668,6 +672,9 @@ and raster images are for output.
 - A slider shows a new minimum or maximum at once. (own)
 - A slider without `:value` starts at 0, or at the end of its range that is nearer to 0. The value was
   `nil`, and drawing the slider was an error. (own; Genera and Franz start at 0 also outside the range)
+- An output record can be the label of a gadget, like a pattern or a pixmap. A toggle button is at
+  least as high as its indicator, also with a low picture as its label. (own)
+- A picture as the label of an inactive gadget is faded. It was drawn twice in its full colours. (F)
 - A label of `nil` is no label, and a tab page with the title `nil` has none. (F) Both showed `NIL`.
 - The default button of a dialog has a heavy border. (S)
 - If a frame has a `:background`, the edges and scroll bars of its panes are shades of it.
@@ -983,6 +990,10 @@ All are in `CLIM` unless a package is named.
   dialog a text gadget keeps its cursor and its selection when another field changes. With
   `:align-prompts` it was taken away after the first change, and typing into it failed. A gadget is
   still made again if it has a border and the text before it on its line gets another height.
+- **Radio boxes and check boxes in a dialog show what the `:printer` of their type draws,** as in Franz,
+  also a drawing. They showed the names. The printer draws in the foreground of the button. Their
+  buttons also have the `:background`, `:foreground` and `:text-style` that you give the view; only
+  the space around them had these. Option panes and list panes still show the names. (F)
 - **A dialog can end with a default that is not of the type of its field,** as long as the user leaves it
   alone, like `accept` outside of a dialog. That includes `:default nil`, as in Franz. The label turned
   red and the dialog could only be cancelled. A program that needs a value checks for `nil`, or leaves
