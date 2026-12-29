@@ -1246,7 +1246,7 @@ TREE-RECOMPUTE-EXTENT of that record computes no others.")
       (orf copy-ws (- ws from-x))
       (orf copy-hs (- hs from-y))
       (when (or (> (+ from-x copy-ws) ws)
-                (> (+ from-x copy-hs) hs))
+                (> (+ from-y copy-hs) hs))
         (error "Invalid pixmap area ~a ~a ~a ~a~%"
                from-x from-y
                (+ from-x copy-ws) (+ from-y copy-hs)))
