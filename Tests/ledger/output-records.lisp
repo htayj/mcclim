@@ -252,7 +252,8 @@ another one, as the input editor does."
 
 (define-application-frame beeping-frame () ()
   (:menu-bar nil)
-  (:pane :application :name 'main :scroll-bars nil :display-function nil))
+  (:panes (main :application :scroll-bars nil :display-function nil))
+  (:layouts (default main)))
 
 (defvar *port-beeps* 0)
 
