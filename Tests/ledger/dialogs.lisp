@@ -661,3 +661,100 @@ cursor and its selection. It was never taken off its pane, which would take the 
         (press-in-gadget gadget :x #\x)
         (is (not (sheet-grafted-p gadget)))
         (is (equal "abx" (gadget-value gadget)))))))
+
+;;; Choices that the program draws
+
+(defun draw-choice (name stream)
+  (draw-rectangle* stream 0 0 (if (equal name "Lisp") 60 40) 30 :ink +red+))
+
+(defun call-with-choices (function type view)
+  "Call FUNCTION with the buttons of a radio box or a check box of TYPE in a dialog."
+  (with-ledger-frame (frame 'ledger-dialog-table-frame)
+    (let ((fiveam:*test-dribble* (make-broadcast-stream)))
+      (call-in-dialog
+       (lambda (dialog)
+         (climi::accept-values-resynchronize dialog)
+         (funcall function (climi::box-buttons
+                            (climi::query-gadget (climi::find-av-query "Kept" dialog)))))
+       (find-pane-named frame 'pane)
+       (lambda (stream) (accept type :stream stream :prompt "Kept" :view view))))))
+
+(defparameter *boxes-of-choices*
+  '((completion climi::radio-box-view) (subset-completion climi::check-box-view)))
+
+(defun gadget-heights (buttons)
+  (loop for button in buttons collect (space-requirement-height (compose-space button))))
+
+(test ledger.accepting-values.choices-of-a-printer
+  "The buttons of a radio box and of a check box show what the :PRINTER of the type draws."
+  (loop for (type view) in *boxes-of-choices*
+        for drawn = (call-with-choices
+                     (lambda (buttons)
+                       (loop for button in buttons
+                             for (width height) = (multiple-value-list
+                                                   (climi::label-picture-size
+                                                    (gadget-label button)))
+                             collect (list (gadget-id button) width height)))
+                     `((,type ("Ada" "Lisp")) :printer draw-choice) (list view))
+        do (is (equal '(("Ada" 40 30) ("Lisp" 60 30))
+                      (loop for (id width height) in drawn
+                            collect (list id (and width (round width))
+                                          (and height (round height)))))
+               "~S: ~S" type drawn)))
+
+(test ledger.accepting-values.choices-without-a-printer
+  "Without a :PRINTER the names stay the labels of the buttons."
+  (loop for (type view) in *boxes-of-choices*
+        do (is (equal '("Ada" "Lisp")
+                      (call-with-choices (lambda (buttons) (mapcar #'gadget-label buttons))
+                                         `(,type ("Ada" "Lisp")) (list view))))))
+
+(test ledger.accepting-values.choices-with-the-options-of-their-view
+  "The buttons have the :BACKGROUND, :FOREGROUND and :TEXT-STYLE of the view of their box."
+  (loop with style = (make-text-style :sans-serif :italic :huge)
+        for (type view) in *boxes-of-choices*
+        for options = (call-with-choices
+                       (lambda (buttons)
+                         (loop for button in buttons
+                               collect (list (pane-background button) (pane-foreground button)
+                                             (pane-text-style button))))
+                       `(,type ("Ada" "Lisp"))
+                       `(,view :background ,+red+ :foreground ,+blue+ :text-style ,style))
+        do (is (= 2 (length options)))
+           (loop for (background foreground text-style) in options
+                 do (is (eq +red+ background) "~S: ~S" type background)
+                    (is (eq +blue+ foreground) "~S: ~S" type foreground)
+                    (is (equal '(:italic :huge)
+                               (rest (multiple-value-list (text-style-components text-style))))
+                        "~S: ~S" type text-style))))
+
+(test ledger.toggle-button.room-for-its-indicator
+  "A button is as high as its indicator, also when its label is a lower picture."
+  (loop for heights in (loop for (type view) in *boxes-of-choices*
+                             collect (call-with-choices #'gadget-heights
+                                                        `((,type ("Ada" "Lisp"))
+                                                          :printer draw-low-choice)
+                                                        (list view)))
+        for named = (call-with-choices #'gadget-heights '(completion ("Ada" "Lisp"))
+                                       '(climi::radio-box-view))
+        do (is (every #'>= heights named) "~S, with names ~S" heights named)))
+
+(defun draw-low-choice (name stream)
+  (declare (ignore name))
+  (draw-rectangle* stream 0 0 40 2 :ink +red+))
+
+(test ledger.label-of-an-output-record
+  "A record as a label is drawn with its upper left corner at the given place."
+  (let ((image (with-output-to-drawing-stream (stream :raster :pattern :width 100 :height 100)
+                 (draw-rectangle* stream 0 0 100 100 :ink +white+)
+                 (climi::draw-label-picture stream
+                                            (with-output-to-output-record (stream)
+                                              (draw-rectangle* stream 7 9 27 19 :ink +red+))
+                                            50 60))))
+    (loop for (x y red-p) in '((52 62 t) (68 68 t) (45 62 nil) (52 55 nil) (72 62 nil) (52 72 nil))
+          do (is (eq red-p (and (equalp (multiple-value-list (color-rgb +red+))
+                                        (mapcar (lambda (part) (rational part))
+                                                (multiple-value-list
+                                                 (color-rgb (climi::design-ink image x y)))))
+                                t))
+                 "~D ~D" x y))))
