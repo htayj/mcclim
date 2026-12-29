@@ -2,7 +2,7 @@
 (load (merge-pathnames "library-guard.lisp" *load-truename*))
 (in-package "FORK-SCRIPTS")
 
-;;; SBCL then warns of a keyword that no method has, and a new warning fails the run.
+;;; SBCL then warns of a keyword that no method has, and scripts/test fails for such a warning.
 (pushnew :mcclim-strict-keywords *features*)
 
 (defvar *this-file* *load-truename*)
