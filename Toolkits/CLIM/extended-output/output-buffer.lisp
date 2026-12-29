@@ -395,6 +395,9 @@
       (values sum-w sum-h ln-after ln-below cur-x cur-y))))
 
 
+(defvar *line-break-step* 128
+  "How many characters are measured at first to find the end of a line.")
+
 ;;; FIXME plug UAX-14 here.
 ;;; FIXME trailing spaces should not count to the size.
 (defun stream-text-break (sheet cursor record start fresh-line-p)
@@ -403,15 +406,13 @@
         (length (text-output-record-length record))
         (direction (stream-line-direction sheet))
         (strategy (line-break-strategy sheet)))
-    (labels ((fits-p (index)
+    (labels ((advance (index)
                (multiple-value-bind (ws hs after below dx dy)
                    (text-metrics sheet record :start start :end index)
                  (declare (ignore ws hs after below))
                  (ecase direction
-                   ((:left-to-right :right-to-left)
-                    (<= (+ offset dx) margin))
-                   ((:top-to-bottom :bottom-to-top)
-                    (<= (+ offset dy) margin)))))
+                   ((:left-to-right :right-to-left) dx)
+                   ((:top-to-bottom :bottom-to-top) dy))))
              (break-after-p (elt)
                (if (listp strategy)
                    (member elt strategy)
@@ -432,7 +433,8 @@
                   (when (or (break-after-p elt) (not (characterp elt)))
                     (return-from next-word-break (1+ index))))
                 record :start start)))
-      (let ((char-end (bisect start length #'fits-p)))
+      (let ((char-end (search-line-end start length *line-break-step*
+                                       #'advance (- margin offset))))
         (cond
           ((and (eql (stream-end-of-line-action sheet) :wrap*)
                 (last-word-break char-end)))
@@ -544,12 +546,23 @@
     (setf metrics (nreverse metrics))
     (map-over-text-chunks #'process record :start start :end end)))
 
+;;; A long text is not measured to its end for each of its lines.
+(defun text-exceeds-line-p (stream cursor record start)
+  (flet ((exceeds-p (end)
+           (nth-value 8 (stream-cursor-motion stream cursor record :start start :end end))))
+    (loop with length = (text-output-record-length record)
+          for distance = *line-break-step* then (* 2 distance)
+          for end = (+ start distance)
+          while (< end length)
+            thereis (exceeds-p end)
+          finally (return (exceeds-p nil)))))
+
 (defun stream-rewrap-text-record (stream cursor record &key (place-p t))
   (let ((break-line-p (member (stream-end-of-line-action stream) '(:wrap :wrap*)))
         (fresh-line-p (zerop (stream-text-offset stream cursor)))
         (start 0)
-        (split nil))
-    (declare (ignorable fresh-line-p))
+        (split nil)
+        (step *line-break-step*))
     (unless break-line-p
       (return-from stream-rewrap-text-record
         (stream-display-text-items stream cursor record 0 nil place-p)))
@@ -560,26 +573,16 @@
        (when place-p
          (setf (text-output-record-last-line record)
                (length (output-record-children record))))
+       ;; The next line is likely to be about as long.
+       (when (< *line-break-step* (text-output-record-length record))
+         (setf step (+ 2 (floor (* 9 (- split start)) 8))))
        (setf start split split nil)
        (setf fresh-line-p t)
        (go :start-line)
      :start-line
-       ;; FIXME use TEXT-METRICS here.
-       (multiple-value-bind (dx dy fx fy bx by ex ey eol-p eop-p)
-           (stream-cursor-motion stream cursor record :start start :end nil)
-         (declare (ignore dx dy fx fy bx by ex ey eop-p))
-         (cond
-           (eol-p
-            (setf split (stream-text-break stream cursor record start fresh-line-p))
-            (unless split
-              (stream-display-text-items stream cursor record start split place-p)
-              (return-from stream-rewrap-text-record))
-            #+ (or)
-            (when (and (= split start) fresh-line-p)
-              (setf (cursor-position cursor) (values fx fy)
-                    (cursor-offset cursor) (values bx by)
-                    (cursor-extent cursor) (values ex ey)))
-            (stream-display-text-items stream cursor record start split place-p)
-            (go :break-line))
-           (t
-            (stream-display-text-items stream cursor record start nil place-p)))))))
+       (let ((*line-break-step* step))
+         (when (text-exceeds-line-p stream cursor record start)
+           (setf split (stream-text-break stream cursor record start fresh-line-p))))
+       (stream-display-text-items stream cursor record start split place-p)
+       (when split
+         (go :break-line)))))

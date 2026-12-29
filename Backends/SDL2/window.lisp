@@ -449,6 +449,8 @@ window belongs until then."
 
 (defmethod handle-sdl2-window-event ((key (eql :hidden)) sheet stamp d1 d2)
   (log:info "Window hidden")
+  (alx:when-let ((mirror (sheet-direct-mirror sheet)))
+    (forget-held-buttons mirror))
   (make-instance 'window-unmap-event :sheet sheet))
 
 (defmethod handle-sdl2-window-event ((key (eql :moved)) sheet stamp d1 d2)
@@ -506,7 +508,7 @@ window belongs until then."
 (defmethod handle-sdl2-window-event ((key (eql :enter)) sheet stamp d1 d2)
   (let* ((port *sdl2-port*)
          (pointer (port-pointer port))
-         (button-state (sdl2-button-bitmask-to-clim-button (held-buttons pointer)))
+         (button-state (sdl2-button-bitmask-to-clim-state (held-buttons pointer)))
          (modifier-state (last-modifier-state port)))
     (multiple-value-bind (x y) (climi::sheet-pointer-position sheet pointer)
       (make-instance 'pointer-enter-event
@@ -517,7 +519,7 @@ window belongs until then."
 (defmethod handle-sdl2-window-event ((key (eql :leave)) sheet stamp d1 d2)
   (let* ((port *sdl2-port*)
          (pointer (port-pointer port))
-         (button-state (sdl2-button-bitmask-to-clim-button (held-buttons pointer)))
+         (button-state (sdl2-button-bitmask-to-clim-state (held-buttons pointer)))
          (modifier-state (last-modifier-state port)))
     (multiple-value-bind (x y) (climi::sheet-pointer-position sheet pointer)
       (make-instance 'pointer-exit-event

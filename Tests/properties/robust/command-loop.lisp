@@ -178,7 +178,8 @@ between the two, and shows its progress before the rows whose indices are in LOO
      (progress (list (gen-integer-in 0 12) :max-length 3)))
     (:suite :mcclim.properties.repaint :cost :heavy)
   "Neither clearing nor a new size nor scrolling in the display function is seen by itself.
-Each FINISH-OUTPUT of the display function of a normal pane paints once more. The display
+Each FINISH-OUTPUT of the display function of a normal pane paints once more, if a row that came
+since the last one is in the viewport. The display
 function of an incremental pane runs in an UPDATING-OUTPUT, so nothing is shown before its end."
   (robust-call-with-port
    '(:robust-raster)
@@ -196,11 +197,19 @@ function of an incremental pane runs in an UPDATING-OUTPUT, so nothing is shown 
                     (loop-jump frame) jump
                     (loop-progress frame) progress
                     *loop-paints* '())
-              (redisplay-frame-panes frame)
-              (let ((calls (if incremental
+              (let* ((bottom (bounding-rectangle-max-y
+                              (pane-viewport-region (find-pane-named frame 'single))))
+                     (calls (if incremental
                                0
-                               (count-if (lambda (index) (< index (length rows)))
-                                         (remove-duplicates progress)))))
+                               (loop for (index next)
+                                       on (cons nil (sort (remove-if-not
+                                                           (lambda (index) (< index (length rows)))
+                                                           (remove-duplicates progress))
+                                                          #'<))
+                                     count (and next
+                                                (or (null index)
+                                                    (< (- (* index 17.5) 4) bottom)))))))
+                (redisplay-frame-panes frame)
                 (classify (if (plusp calls) :progress :no-progress))
                 (holds (= (1+ calls) (length *loop-paints*))
                        "~D calls, painted ~S" calls *loop-paints*)))
@@ -359,6 +368,12 @@ function of an incremental pane runs in an UPDATING-OUTPUT, so nothing is shown 
 
 (define-regression repaint.a-command-paints-a-pane-once.progress
   repaint.a-command-paints-a-pane-once nil (1 2 3 4 5 6 1 2 3 4 5 6) nil (0 5 9))
+
+(define-regression repaint.a-command-paints-a-pane-once.rows-below-the-viewport
+  repaint.a-command-paints-a-pane-once nil (0 0 0 0 0 0 0 0 0) nil (7 8))
+
+(define-regression repaint.a-command-paints-a-pane-once.scrolled-to-the-row-below
+  repaint.a-command-paints-a-pane-once nil (0 0 0 0 0 0 0 0 0) 0 (7 8))
 
 (define-regression repaint.command-loop-shows-what-a-repaint-shows.background
   repaint.command-loop-shows-what-a-repaint-shows ((:background :incremental 1)))

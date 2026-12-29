@@ -77,3 +77,18 @@
 (define-planted-defect commands.strings-end-only-at-their-end
     (:suite :mcclim.properties.commands :function climi::string-ended-without-input-p)
   (constantly nil))
+
+(define-planted-defect commands.quotation-marks-are-ordinary-characters
+    (:suite :mcclim.properties.commands :function climi::next-quotation)
+  (lambda (state character token)
+    (declare (ignore state character token))
+    (values nil t)))
+
+(define-planted-defect commands.inner-quotation-marks-are-written-once
+    (:suite :mcclim.properties.commands :function climi::quoted-token)
+  (lambda (token &key open)
+    (format nil "\"~A~:[\"~;~]" token open)))
+
+(define-planted-defect commands.choice-ends-at-a-blank
+    (:suite :mcclim.properties.commands :function climi::choice-may-continue-p)
+  (constantly nil))

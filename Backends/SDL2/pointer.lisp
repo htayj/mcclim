@@ -29,6 +29,13 @@
         ((= button sdl2-ffi:+sdl-button-x2+) +pointer-wheel-up+)
         (t climi::+pointer-no-button+)))
 
+(defun sdl2-button-bitmask-to-clim-state (bitmask)
+  (loop with state = climi::+pointer-no-button+
+        for button from sdl2-ffi:+sdl-button-left+ to sdl2-ffi:+sdl-button-x2+
+        when (logbitp (1- button) bitmask)
+          do (setf state (logior state (sdl2-button-to-clim-button button)))
+        finally (return state)))
+
 ;;; https://wiki.libsdl.org/SDL2/SDL_GetGlobalMouseState
 ;;;
 ;;; SDL2 does not distinguish between different pointers and treats them all
@@ -40,14 +47,14 @@
     (let ((buttons (sdl2-ffi.functions:sdl-get-global-mouse-state
                     (x plus-c:&)
                     (y plus-c:&))))
-      (list x y (sdl2-button-bitmask-to-clim-button buttons)))))
+      (list x y (sdl2-button-bitmask-to-clim-state buttons)))))
 
 (define-sdl2-request sdl2-get-mouse-state ()
   (plus-c:c-with ((x :int) (y :int))
     (let ((buttons (sdl2-ffi.functions:sdl-get-mouse-state
                     (x plus-c:&)
                     (y plus-c:&))))
-      (list x y (sdl2-button-bitmask-to-clim-button buttons)))))
+      (list x y (sdl2-button-bitmask-to-clim-state buttons)))))
 
 (defun port-pointer-state (port pointer)
   (declare (ignore port pointer))
@@ -196,6 +203,12 @@
       (cffi:foreign-funcall "SDL_PumpEvents" :void)
       (setf (held-buttons pointer) 0))))
 
+(defun forget-held-buttons (mirror)
+  "Another program has hidden the window of MIRROR, and the releases may never come."
+  (let ((pointer (mirror-pointer mirror)))
+    (when (eq mirror (first (last-position pointer)))
+      (setf (held-buttons pointer) 0))))
+
 (defun forget-last-position (mirror)
   "Let the frame of MIRROR go. The pointer may never move over another window."
   (let ((pointer (mirror-pointer mirror)))
@@ -264,7 +277,7 @@
         (make-instance 'pointer-motion-event
                        :sheet (sdl2-resource-clim-object mirror)
                        :modifier-state (last-modifier-state port)
-                       :button-state (sdl2-button-bitmask-to-clim-button state)
+                       :button-state (sdl2-button-bitmask-to-clim-state state)
                        :pointer pointer
                        :x x :y y)))))
 
@@ -288,7 +301,7 @@
                        :sheet sheet :modifier-state (last-modifier-state port)
                        :pointer pointer :x x :y y
                        :button (sdl2-button-bitmask-to-clim-button (held-buttons pointer))
-                       :button-state (sdl2-button-bitmask-to-clim-button (held-buttons pointer))
+                       :button-state (sdl2-button-bitmask-to-clim-state (held-buttons pointer))
                        :delta-x precise-x :delta-y (- precise-y))))))
 
 ;;; FIXME McCLIM does not provide abstraction for multiple clicks.
@@ -309,7 +322,7 @@
                        :pointer pointer
                        :x x :y y
                        :button (sdl2-button-to-clim-button button)
-                       :button-state (sdl2-button-bitmask-to-clim-button (held-buttons pointer))
+                       :button-state (sdl2-button-bitmask-to-clim-state (held-buttons pointer))
                        :modifier-state (last-modifier-state port))))))
 
 (define-sdl2-handler (ev :mousebuttondown)
