@@ -342,7 +342,11 @@ the associated sheet can be determined."
 (defmethod* (setf output-record-position)
     :around (nx ny (record basic-output-record))
   (with-bounding-rectangle* (min-x min-y max-x max-y) record
-    (call-next-method)
+    (if (get-property record :highlight)
+        (multiple-value-bind (x y) (output-record-position record)
+          (call-next-method)
+          (carry-highlight record (- nx x) (- ny y)))
+        (call-next-method))
     (when-let ((parent (output-record-parent record)))
       (unless (and (typep parent 'compound-output-record)
                    (slot-value parent 'in-moving-p)) ; XXX
@@ -606,7 +610,11 @@ sheet it is one rectangle of the mirror: uniting many slanted ones takes too lon
 
 (defmethod clear-output-record :before ((record compound-output-record))
   (when-let ((sheet (find-output-record-sheet record)))
-    (map-over-output-records #'note-output-record-lost-sheet record 0 0 sheet)))
+    ;; A presentation that goes takes the record of its highlighting out of RECORD.
+    (let ((children '()))
+      (map-over-output-records (lambda (child) (push child children)) record)
+      (dolist (child (nreverse children))
+        (note-output-record-lost-sheet child sheet)))))
 
 (defmethod clear-output-record :around ((record compound-output-record))
   (multiple-value-bind (x1 y1 x2 y2) (bounding-rectangle* record)
@@ -731,10 +739,22 @@ sheet it is one rectangle of the mirror: uniting many slanted ones takes too lon
                                                   ox1 oy1 ox2 oy2)))))))
   record)
 
+(defvar *tree-with-moves* nil
+  "NIL or a record and a hash table of those records in it whose extents can be wrong. The next
+TREE-RECOMPUTE-EXTENT of that record computes no others.")
+
+(defvar *records-to-recompute* nil
+  "NIL or the hash table for the TREE-RECOMPUTE-EXTENT that runs.")
+
+(defun extent-to-recompute-p (record)
+  (and (typep record 'compound-output-record)
+       (or (null *records-to-recompute*)
+           (gethash record *records-to-recompute*))))
+
 (defmethod tree-recompute-extent-aux ((record compound-output-record))
   (unless (zerop (output-record-count record))
     (flet ((recompute-child (child)
-             (when (typep child 'compound-output-record)
+             (when (extent-to-recompute-p child)
                (tree-recompute-extent-aux child))
              (note-child-edges-set record child)))
       (declare (dynamic-extent #'recompute-child))
@@ -744,7 +764,9 @@ sheet it is one rectangle of the mirror: uniting many slanted ones takes too lon
       (setf (rectangle-edges* record) (values x1 y1 x2 y2)))))
 
 (defmethod tree-recompute-extent ((record compound-output-record))
-  (tree-recompute-extent-aux record)
+  (let ((*records-to-recompute* (when (eq record (car *tree-with-moves*))
+                                  (cdr (shiftf *tree-with-moves* nil)))))
+    (tree-recompute-extent-aux record))
   record)
 
 (defmethod tree-recompute-extent :around ((record compound-output-record))
@@ -1982,6 +2004,34 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
                        :line-direction ldir
                        :page-direction pdir)))))
 
+;;; A tab in a line of text. Its width depends on where on the line it is, so it is known
+;;; when the line is laid out.
+(defclass tab-output-record (draw-text-output-record)
+  ((advance :initarg :advance :initform 0 :reader tab-advance)))
+
+(defun tab-output-record-p (object)
+  (typep object 'tab-output-record))
+
+(defun make-tab-output-record (stream text-style ink)
+  (change-class (make-draw-text-output-record stream (string #\Tab) 0 0 text-style ink)
+                'tab-output-record))
+
+(defun (setf tab-advance) (advance record)
+  (with-bounding-rectangle* (x1 y1 x2 y2) record
+    (setf (rectangle-edges* record)
+          (ecase (graphics-state-line-direction record)
+            (:left-to-right (values x1 y1 (+ x1 advance) y2))
+            (:right-to-left (values (- x2 advance) y1 x2 y2))
+            (:top-to-bottom (values x1 y1 x2 (+ y1 advance)))
+            (:bottom-to-top (values x1 (- y2 advance) x2 y2)))))
+  (setf (slot-value record 'advance) advance))
+
+(defun tab-advance-at (stream record distance)
+  "The width that RECORD has at DISTANCE from the edge at which its line starts."
+  (- (tab-stop-after distance
+                     (tab-column-width stream (graphics-state-text-style record)))
+     distance))
+
 (defrecord-predicate draw-text-output-record
     (string start end
      x y align-x align-y toward-x toward-y transform-glyphs
@@ -2020,6 +2070,10 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
          (eq (graphics-state-line-direction record) line-direction))
        (if-supplied (page-direction)
          (eq (graphics-state-page-direction record) page-direction))))
+
+(defrecord-predicate tab-output-record (advance)
+  (if-supplied (advance coordinate)
+    (coordinate= (tab-advance record) advance)))
 
 (def-grecording draw-pattern ()
     (pattern x y)
@@ -2135,12 +2189,7 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
                                     0 1 text-style
                                     char-width line-height new-baseline))
 
-(defmethod add-string-output-to-text-record
-    ((self standard-text-displayed-output-record)
-     string start end text-style width height baseline)
-  (declare (ignore width height baseline))
-  (orf end (length string))
-  (incf (text-output-record-length self) (- end start))
+(defun add-text-to-text-record (self string start end text-style)
   (let* ((chunks (text-output-record-chunks self))
          (stream (text-output-record-stream self))
          (last-object (unless (emptyp chunks)
@@ -2149,6 +2198,7 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
          (line-direction (medium-line-direction stream))
          (page-direction (medium-page-direction stream)))
     (if (and (typep last-object 'draw-text-output-record)
+             (not (tab-output-record-p last-object))
              (match-output-records last-object
                                    :text-style text-style :ink ink
                                    :line-direction line-direction
@@ -2161,6 +2211,24 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
                (record (make-draw-text-output-record
                         stream new-string 0 0 text-style ink)))
           (vector-push-extend record chunks)))))
+
+(defmethod add-string-output-to-text-record
+    ((self standard-text-displayed-output-record)
+     string start end text-style width height baseline)
+  (declare (ignore width height baseline))
+  (orf end (length string))
+  (incf (text-output-record-length self) (- end start))
+  (loop with stream = (text-output-record-stream self)
+        for first-p = t then nil
+        for tab = (position #\Tab string :start start :end end)
+        while tab
+        do (when (< start tab)
+             (add-text-to-text-record self string start tab text-style))
+           (vector-push-extend (make-tab-output-record stream text-style (medium-ink stream))
+                               (text-output-record-chunks self))
+           (setf start (1+ tab))
+        finally (when (or first-p (< start end))
+                  (add-text-to-text-record self string start end text-style))))
 
 (defmethod text-displayed-output-record-string
     ((self standard-text-displayed-output-record))
@@ -2240,7 +2308,11 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
                    (multiple-value-bind (x y)
                        (transform-position (graphics-state-transformation segment)
                                            origin-x origin-y)
-                     (push (list y x string (graphics-state-text-style segment))
+                     (push (list y x string (if (tab-output-record-p segment)
+                                                (tab-advance segment)
+                                                (stream-string-width
+                                                 window string
+                                                 :text-style (graphics-state-text-style segment))))
                            segments)))))
              (visit (record)
                (map-over-output-records (if (text-displayed-output-record-p record)
@@ -2256,7 +2328,7 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
     (loop with left = (stream-cursor-initial-position window)
           with column = left
           for line = (first (first segments)) then y
-          for (y x string text-style) in segments
+          for (y x string width) in segments
           do (unless (= y line)
                (loop repeat (max 1 (round (- y line) line-height))
                      do (terpri stream))
@@ -2265,8 +2337,7 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
                (loop repeat (round (- x column) char-width)
                      do (write-char #\Space stream)))
              (write-string string stream)
-             (setf column (+ x (stream-string-width window string
-                                                    :text-style text-style))))))
+             (setf column (+ x width)))))
 
 ;;; FIXME implement FROM-END?
 ;;;
@@ -2484,28 +2555,46 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
     ((record clipping-output-record) x y)
   (region-contains-position-p (graphics-state-clip record) x y))
 
-(defun shows-pixels-of-p (clip shape native)
+(defun strokes-p (record)
+  "Is there a line in RECORD?"
+  (typecase record
+    (compound-output-record
+     (map-over-output-records (lambda (child)
+                                (when (strokes-p child)
+                                  (return-from strokes-p t)))
+                              record)
+     nil)
+    (gs-line-style-mixin
+     (not (and (slot-exists-p record 'filled) (slot-value record 'filled))))))
+
+;;; The place of a line is rounded, a half goes up. With an odd thickness its bounds end on a whole
+;;; pixel then, and its ink is in the next one.
+(defun shows-pixels-of-p (clip shape native &optional strokes-p)
   "Whether a pixel that SHAPE covers in part may have its center in CLIP. Both are rectangles,
-less than a pixel apart, and NATIVE takes them to the window."
+less than a pixel apart, and NATIVE takes them to the window. STROKES-P says that SHAPE has lines."
   (or (not (rectilinear-transformation-p native))
       (with-bounding-rectangle* (cx1 cy1 cx2 cy2) (transform-region native clip)
         (with-bounding-rectangle* (sx1 sy1 sx2 sy2) (transform-region native shape)
           (flet ((common-p (clip-start clip-end shape-start shape-end)
-                   (< (max (ceiling (- clip-start 1/2)) (floor (+ shape-start 1/256)))
-                      (min (ceiling (- clip-end 1/2)) (ceiling (- shape-end 1/256))))))
+                   (< (max (round-coordinate clip-start) (floor (+ shape-start 1/256)))
+                      (min (round-coordinate clip-end)
+                           (ceiling (+ shape-end (if strokes-p 1/256 -1/256)))))))
             (and (common-p cx1 cx2 sx1 sx2) (common-p cy1 cy2 sy1 sy2)))))))
 
-(defun shade-in-clip (clip shape native)
-  "The part of CLIP where pixels of SHAPE may show, which lies outside of CLIP. A pixel shows a
+(defun shade-in-clip (clip record native)
+  "The part of CLIP where pixels of RECORD may show, which lies outside of CLIP. A pixel shows a
 shape that covers it in part if the center of the pixel is in the clipping region."
   (multiple-value-bind (mxx mxy myx myy) (get-transformation (invert-transformation native))
     (let* ((dx (/ (+ (abs mxx) (abs mxy)) 2))
            (dy (/ (+ (abs myx) (abs myy)) 2))
+           (shape (bounding-rectangle record))
            (shade (with-bounding-rectangle* (x1 y1 x2 y2) shape
                     (region-intersection clip (make-bounding-rectangle
                                                (- x1 dx) (- y1 dy) (+ x2 dx) (+ y2 dy))))))
       (if (and (not (region-equal shade +nowhere+))
-               (shows-pixels-of-p clip (bounding-rectangle shape) native))
+               (or (shows-pixels-of-p clip shape native)
+                   (and (shows-pixels-of-p clip shape native t)
+                        (strokes-p record))))
           shade
           +nowhere+))))
 
@@ -2541,9 +2630,6 @@ shape that covers it in part if the center of the pixel is in the clipping regio
 (defun output-record-baseline (record)
   (multiple-value-bind (bx by) (output-record-offset record)
     (values by bx)))
-
-(defun output-record-offset-x (record)
-  (nth-value 0 (output-record-offset record)))
 
 (defun output-record-offset-y (record)
   (nth-value 1 (output-record-offset record)))

@@ -117,7 +117,7 @@
 (define-planted-defect render.whole-edges-become-ratios
     (:suite :mcclim.properties.render :function mcclim-render::first-pixel)
   (lambda (edge)
-    (values (ceiling (- edge 1/2)))))
+    (values (floor (+ edge 1/2)))))
 
 (define-planted-defect render.opaque-pixels-are-blended-roughly
     (:suite :mcclim.properties.render :function mcclim-render::fill-image-mask)
@@ -144,3 +144,27 @@
      :method (climb:medium-draw-text* :around (climi::multiline-medium-mixin t t t t t t t t t t)))
   (lambda (medium string &rest arguments)
     (apply #'call-original medium (substitute #\Space #\Tab (string string)) arguments)))
+
+(define-planted-defect render.all-text-takes-the-detour
+    (:suite :mcclim.properties.render :function climi::one-piece-of-text-p)
+  (lambda (string start end)
+    (and end (call-original string start end))))
+
+(define-planted-defect render.upright-strokes-are-smooth
+    (:suite :mcclim.properties.render :function mcclim-render::upright-path-p)
+  (constantly nil))
+
+(define-planted-defect render.ends-of-cut-lines-stay
+    (:suite :mcclim.properties.render :function mcclim-render::draw-back-ends)
+  (lambda (path distance)
+    (declare (ignore distance))
+    path))
+
+(define-planted-defect render.each-line-finds-its-own-direction
+    (:suite :mcclim.properties.render :function climi::draw-multiline-text)
+  (lambda (draw &rest arguments)
+    (apply #'call-original
+           (lambda (string x y start end align-x align-y toward-x toward-y)
+             (funcall draw string x y start end align-x align-y
+                      (+ x (/ (- toward-x x) 1000)) (+ y (/ (- toward-y y) 1000))))
+           arguments)))

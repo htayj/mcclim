@@ -452,3 +452,8 @@ clipping region of the target contains changes, also while a stream records."
   (lambda (function stream options)
     (let ((climi::*streams-with-window-options* '()))
       (call-original function stream options))))
+
+(define-planted-defect robust.a-copy-takes-the-options-for-plain
+    (:suite :mcclim.properties.robust :function climi::copy-in-plain-window-p)
+  (lambda (stream window-medium)
+    (and window-medium (stream-recording-p stream))))

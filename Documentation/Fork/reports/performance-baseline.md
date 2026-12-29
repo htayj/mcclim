@@ -219,3 +219,5 @@ in the same place, scrolling takes 2.9 ms, the heap grows by 49 kB, and the exit
 - A real screen, a graphics card or a window manager.
 - Programs whose event loop has a thread of its own.
 - Why an action is slow.
+- That a line on CLX is shown about 0.3 ms later since it is sent once, and the program done earlier.
+  It is intended, see "One sending for each line of output" in [repaint.md](repaint.md).

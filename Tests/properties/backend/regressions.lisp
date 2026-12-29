@@ -98,6 +98,12 @@
   ((:draw 3 4 4 60 45 :mixed (3 -2) (5 5 12 6)) (:clear 3 0 0 90 60 :blue (0 0) (8 2 4 20))))
 (define-backend-regression backend.pixels.halves-are-rounded-up.pin-1
   backend.pixels.halves-are-rounded-up ((:draw 2 1 1 20 20 :red (0 0) nil)))
+(define-backend-regression backend.pixels.pattern-cells-are-exact.pin-1
+  backend.pixels.pattern-cells-are-exact
+  2 1 5 9 (:red :green :blue :black :mixed))
+(define-backend-regression backend.pixels.pattern-cells-are-exact.half-the-size
+  backend.pixels.pattern-cells-are-exact
+  1 1/2 5 9 (:red :green :blue :black :mixed))
 (define-backend-regression backend.pixmap.output-can-be-finished.pin-1
   backend.pixmap.output-can-be-finished :finish)
 (define-backend-regression backend.pixmap.output-can-be-finished.pin-2
@@ -106,6 +112,8 @@
   backend.pixmap.output-can-be-finished :buffer)
 (define-backend-regression backend.window.starts-as-its-sheet.pin-1
   backend.window.starts-as-its-sheet t)
+(define-backend-regression backend.window.starts-at-its-place.pin-1
+  backend.window.starts-at-its-place 100 60)
 (define-backend-regression backend.window.pixels-reach-the-screen.pin-1
   backend.window.pixels-reach-the-screen
   ((:draw 3 1 1 30 30 :red (0 0) nil) (:clear 3 10 10 45 31 :green (0 0) nil)))

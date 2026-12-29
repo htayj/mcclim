@@ -197,8 +197,9 @@ caller has given a place or that frame is on another display."
                  (handler-bind ((abort-gesture (lambda (condition)
                                                  (unless (typep condition 'leave-query)
                                                    (abort condition)))))
-                   (loop (when-let ((command (read-frame-command frame)))
-                           (execute-frame-command frame command))))
+                   (let ((*unused-key-sheet* (encapsulating-stream-stream* av-stream)))
+                     (loop (when-let ((command (read-frame-command frame)))
+                             (execute-frame-command frame command)))))
               (setf openp nil)))
         (cancel ()
           (abort))
@@ -277,7 +278,11 @@ caller has given a place or that frame is on another display."
              (setf (stream-open-p stream) t)
              (when event
                (stream-process-gesture stream event t))
-             (handler-case (restart-input-editing stream)
+             (handler-case (let ((*editor-key-function*
+                                   (dialog-key-function
+                                    (query-stream query)
+                                    (frame-command-table *application-frame*))))
+                             (restart-input-editing stream))
                (:no-error (&rest values)
                  (declare (ignore values))
                  (av-apply-stream stream query))
@@ -324,13 +329,13 @@ caller has given a place or that frame is on another display."
       (cond ((and (emptyp string) (presentation-subtypep type 'string))
              (values "" type))
             ((query-current-ptype query)
-             (accept-from-string type string :default (query-current-value query)
-                                             :default-type type))
+             (accept-all-of-string type string :default (query-current-value query)
+                                               :default-type type))
             ((query-default-ptype query)
-             (accept-from-string type string :default (query-default-value query)
-                                             :default-type type))
+             (accept-all-of-string type string :default (query-default-value query)
+                                               :default-type type))
             (t
-             (accept-from-string type string :default-type type))))))
+             (accept-all-of-string type string :default-type type))))))
 
 (defun av-apply-stream (stream query)
   (handler-case
@@ -368,18 +373,37 @@ caller has given a place or that frame is on another display."
   (when (find-restart 'cancel)
     (invoke-restart 'cancel)))
 
-(macrolet ((define-accelerator (keystroke &body body)
-             `(add-keystroke-to-command-table 'accept-values ',keystroke
-                                              :action (lambda (&rest args)
-                                                        (declare (ignore args))
-                                                        ,@body)
-                                              :errorp nil)))
-  (define-accelerator (#\[ :control)
-      (when-let ((av (focused-av-stream)))
-        (av-execute-action av #'av-macro-submit t)))
-  (define-accelerator (#\] :control)
-      (when-let ((av (focused-av-stream)))
-        (av-execute-action av #'av-macro-cancel t))))
+(defun kbd-macro-submit (&rest args)
+  (declare (ignore args))
+  (when-let ((av (focused-av-stream)))
+    (av-execute-action av #'av-macro-submit t)))
+
+(defun kbd-macro-cancel (&rest args)
+  (declare (ignore args))
+  (when-let ((av (focused-av-stream)))
+    (av-execute-action av #'av-macro-cancel t)))
+
+(add-keystroke-to-command-table 'accept-values '(#\[ :control)
+                                :action 'kbd-macro-submit :errorp nil)
+(add-keystroke-to-command-table 'accept-values '(#\] :control)
+                                :action 'kbd-macro-cancel :errorp nil)
+
+(defun leave-dialog (av action)
+  "Queue ACTION behind the query of AV that is edited, and end that query without its new text."
+  (with-av-focus-manager (av av-cancel-query t t)
+    (funcall action)))
+
+(defun dialog-key-function (av command-table)
+  "A function that does what the keys for the end of the dialog AV say, also while a query is edited.
+A command of the program on the same key is not touched."
+  (lambda (gesture)
+    (when-let ((item (lookup-keystroke-item gesture command-table)))
+      (let ((*accepting-values-stream* av))
+        (case (command-menu-item-value item)
+          (kbd-submit (av-execute-action av (lambda () (av-verify av)) t) t)
+          (kbd-cancel (leave-dialog av (lambda () (av-cancel av))) t)
+          (kbd-macro-submit (av-execute-action av #'av-macro-submit t) t)
+          (kbd-macro-cancel (leave-dialog av #'av-macro-cancel) t))))))
 
 (defmethod display-exit-boxes ((frame accept-values) stream view)
   (declare (ignore stream))
@@ -419,8 +443,20 @@ output record. SHEETS are the children that STREAM had before."
     (sheet-disown-child stream sheet))
   (dispatch-repaint stream (sheet-region stream)))
 
-(defun erase-inline-dialog (dialog stream position sheets)
-  "Leave STREAM as it was before DIALOG, with its cursor at POSITION and SHEETS as its children."
+(defun give-keyboard-back (pane sheets focus)
+  "Give the keyboard to FOCUS, or else to PANE, if it is at a gadget of a dialog that ends. SHEETS are
+the children that PANE had before the dialog."
+  (when-let* ((port (port pane))
+              (holder (port-keyboard-input-focus port)))
+    (flet ((inside-p (sheet) (sheet-ancestor-p holder sheet)))
+      (when (or (not (sheet-grafted-p holder))
+                (and (not (eq holder pane)) (inside-p pane) (notany #'inside-p sheets)))
+        (stream-set-input-focus (if (and focus (sheet-grafted-p focus)) focus pane))))))
+
+(defun erase-inline-dialog (dialog stream position sheets focus)
+  "Leave STREAM as it was before DIALOG, with its cursor at POSITION and SHEETS as its children, and
+the keyboard at FOCUS if a gadget of DIALOG has it."
+  (give-keyboard-back (encapsulating-stream-stream* stream) sheets focus)
   (stream-close-text-output-record stream)
   (if-let ((record (av-record dialog)))
     (progn
@@ -477,6 +513,8 @@ before it runs would only be disabled."
         (let* ((pane-frame (pane-frame stream))
                (position (multiple-value-list (stream-cursor-position stream)))
                (sheets (copy-list (sheet-children (encapsulating-stream-stream* stream))))
+               (focus (when-let ((port (port pane-frame)))
+                        (port-keyboard-input-focus port)))
                (old-pretty (frame-pretty-name pane-frame))
                (new-pretty (format nil "~a - Accepting Values" old-pretty)))
           (letf (((frame-pretty-name pane-frame) new-pretty))
@@ -489,21 +527,40 @@ before it runs would only be disabled."
                   (lambda ()
                     (call-beside-av-actions (lambda () (accept-values-top-level frame))))
                   pane-frame (frame-command-table frame))
-              (erase-inline-dialog frame stream position sheets)))))))
+              (erase-inline-dialog frame stream position sheets focus)))))))
 
 
 ;;; Support for ALIGN-PROMPTS.
 
-(defmethod stream-accept :around ((stream accept-values) ptype &rest args)
-  (declare (ignore ptype args))
+(defvar *in-row-of-program* nil
+  "Whether the output of the dialog goes to a row that is not one of its aligned prompts.")
+
+(defmethod invoke-with-output-to-output-record :around
+    ((stream accept-values) continuation record-type &rest initargs)
+  (declare (ignore continuation initargs))
+  (let ((*in-row-of-program*
+          (cond ((null record-type) *in-row-of-program*)
+                ((subtypep record-type '(or row-output-record column-output-record)) t)
+                ((subtypep record-type 'table-output-record) nil)
+                (t *in-row-of-program*))))
+    (call-next-method)))
+
+;;; A table lays out the rows below it, but not those inside of a cell. The table around the
+;;; aligned prompts does not reach a field in a row of the program, so that gets its own table.
+(defmethod stream-accept :around
+    ((stream accept-values) ptype &key (prompt t) &allow-other-keys)
+  (declare (ignore ptype))
   (let (result)
-    (flet ((maybe-table ()
-             (if (align-prompts stream)
-                 (formatting-row (stream)
-                   (setf result (multiple-value-list (call-next-method))))
-                 (setf result (multiple-value-list (call-next-method))))))
-      (maybe-table)
-      (apply #'values result))))
+    (flet ((run ()
+             (setf result (multiple-value-list (call-next-method)))))
+      (cond ((not (align-prompts stream))
+             (run))
+            (*in-row-of-program*
+             (formatting-table (stream :x-spacing (if prompt #\Space 0))
+               (formatting-row (stream) (run))))
+            (t
+             (formatting-row (stream) (run)))))
+    (values-list result)))
 
 (defmethod prompt-for-accept :around ((stream accept-values) ptype view &rest args)
   (declare (ignore ptype view args))

@@ -7,7 +7,8 @@ counts as entered if any expression of its body ran in at least one of these:
 - conformance on clx, clx-fb, sdl2, svg, raster, ps, pdf, null and scripted (seed 3111)
 - all replays on CLX and SDL2, and nine that concern windows once more with openbox on both
 
-The full list is `coverage-never-entered.tsv`, sorted by how likely a program calls the
+What of it nothing reaches at all is in [unreached.md](unreached.md). The full list is
+`coverage-never-entered.tsv`, sorted by how likely a program calls the
 function. Tier 1 is exported from CLIM or CLIM-SYS, 2 from CLIM-EXTENSIONS, 3 from
 CLIM-BACKEND, 4 is internal and mentioned by an exported function, 5 is the rest. Within
 a tier come first the names of which no method is entered at all.
@@ -71,7 +72,8 @@ examples of SVG, `medium-gl`, `medium-hw` and `plain-sheet` of SDL2, `bidi` and
 `standard-keysym-rules` of CLX, `generate-metrics` of PostScript,
 `Silex/geometry/region-bounding-rectangles`, `Silex/windowing/pixmap`,
 `Toolkits/CLIM/utilities`, and `Silex/system/singleprocessing`, which is for a Lisp without
-processes. The first three are tests that exist and that no script ran.
+processes. The first three are tests that exist and that no script ran. `region-bounding-rectangles`, `pixmap`
+and `Toolkits/CLIM/utilities` have been removed since.
 
 ## The fifteen gaps after this measurement
 

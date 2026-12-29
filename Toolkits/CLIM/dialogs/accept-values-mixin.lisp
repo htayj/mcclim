@@ -168,7 +168,7 @@
          (string (cond ((av-query-refused-text-p query) value)
                        (value (present-to-string value current-ptype)))))
     (handler-case
-        (let ((value (accept-from-string ptype string)))
+        (let ((value (accept-all-of-string ptype string)))
           (setf (query-current-value query) value
                 (query-current-ptype query) ptype
                 (query-invalid-p query) (null ptype)
@@ -372,6 +372,15 @@ dialog says what is wrong with the first of them, and that field gets the keyboa
                                                'gadget-output-record)))
     (gadget record)))
 
+(defun query-text-gadget (query)
+  "The gadget in the record of QUERY that reads keys, or NIL."
+  (when-let ((gadget (query-gadget query)))
+    (map-over-sheets (lambda (sheet)
+                       (when (typep sheet 'text-editing-gadget)
+                         (return-from query-text-gadget sheet)))
+                     gadget)
+    nil))
+
 (defun scroll-to-query (query)
   (scroll-extent* (encapsulating-stream-stream* (query-stream query)) (query-record query)))
 
@@ -382,7 +391,7 @@ dialog says what is wrong with the first of them, and that field gets the keyboa
          (av-invoke-query query))
         (t
          (av-select-query query)
-         (when-let ((gadget (query-gadget query)))
+         (when-let ((gadget (query-text-gadget query)))
            (stream-set-input-focus gadget)))))
 
 ;;; The dialog is displayed again after this, so the field is only entered then.
@@ -523,6 +532,7 @@ now, nor does its layout. What is asked of the dialog of that one is done after 
                    (*av-active-query* nil)
                    (*av-queued-actions* '())
                    (*av-query-event* nil)
+                   (*editor-key-function* nil)
                    (*changing-space-requirements* nil))
                (funcall function))
           (appendf *av-queued-actions* (rest waiting))))))
@@ -679,11 +689,18 @@ now, nor does its layout. What is asked of the dialog of that one is done after 
     (object)
   (av-delete-query object))
 
-(define-av-accelerator (kbd-submit :keystroke av-submit) (av)
-  (av-submit av))
+(defun kbd-submit (&rest args)
+  (declare (ignore args))
+  (when-let ((av (focused-av-stream)))
+    (av-submit av)))
 
-(define-av-accelerator (kbd-cancel :keystroke av-cancel) (av)
-  (av-cancel av))
+(defun kbd-cancel (&rest args)
+  (declare (ignore args))
+  (when-let ((av (focused-av-stream)))
+    (av-cancel av)))
+
+(add-keystroke-to-command-table 'accept-values-pane 'av-submit :action 'kbd-submit :errorp nil)
+(add-keystroke-to-command-table 'accept-values-pane 'av-cancel :action 'kbd-cancel :errorp nil)
 
 (define-av-accelerator (kbd-invoke-selected-query :keystroke av-invoke) (av)
   (when-let ((query (selected-query av)))

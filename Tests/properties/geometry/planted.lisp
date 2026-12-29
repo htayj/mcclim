@@ -114,3 +114,9 @@
     (let ((text (with-output-to-string (arguments) (call-original arguments object))))
       (write-string text stream :start (or (position #\: text :start (1+ (position #\: text)))
                                            (length text))))))
+
+(define-planted-defect geometry.thin-ellipses-are-flat
+    (:suite :mcclim.properties.geometry :function climi::ellipse-normal-radii*)
+  (lambda (a b c f)
+    (when (< (expt (+ a c) 2) (* 1d6 (- f)))
+      (call-original a b c f))))

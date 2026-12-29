@@ -258,6 +258,13 @@
   (lambda (medium x1 y1 x2 y2 filled)
     (call-original medium x1 y1 (1+ x2) y2 filled)))
 
+(define-planted-defect backend.one-side-rounds-down
+    (:suite :mcclim.properties.backend.raster :function mcclim-render::rectangle-pixels)
+  (lambda (x1 y1 x2 y2)
+    (multiple-value-bind (left top right bottom) (call-original x1 y1 x2 y2)
+      (declare (ignore right))
+      (values left top (ceiling (- x2 1/2)) bottom))))
+
 (define-planted-defect backend.clearing-ignores-the-clip
     (:suite :mcclim.properties.backend.raster
      :method (medium-clear-area (mcclim-render:render-medium-mixin t t t t)))
@@ -271,3 +278,8 @@
   (lambda (medium)
     (check-type (medium-drawable medium) (not mcclim-render::image-pixmap-mixin))
     (call-original medium)))
+
+(define-planted-defect backend.svg-outputs-share-a-port
+    (:suite :mcclim.properties.backend :function mcclim-svg::output-server-path)
+  (lambda (type args)
+    (list* type args)))

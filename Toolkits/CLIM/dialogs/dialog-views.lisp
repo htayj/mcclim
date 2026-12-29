@@ -131,9 +131,9 @@
          (unless redisplayed-p
            (let* ((record-1 (find-child-output-record
                             record nil 'gadget-output-record))
-                  (gadget (gadget record-1)))
-             (setf (gadget-value gadget :invoke-callback nil)
-                   ;; KLUDGE
+                  (gadget (gadget record-1))
+                  ;; KLUDGE
+                  (value
                    ,(cond
                       ((and (eql type 'completion) (eql view 'radio-box-view))
                        `(let ((buttons (radio-box-selections gadget)))
@@ -143,7 +143,10 @@
                           (remove-if-not (lambda (x)
                                            (find (gadget-id x) default :test test))
                                          buttons)))
-                      (t 'default)))))))
+                      (t 'default))))
+             ;; A text gadget would lose its cursor and its selection.
+             (unless (equal value (gadget-value gadget))
+               (setf (gadget-value gadget :invoke-callback nil) value))))))
      (define-presentation-method accept
          ((type ,type) stream (view ,view) &key default query-identifier &allow-other-keys)
        (if (typep stream 'accept-values-mixin)

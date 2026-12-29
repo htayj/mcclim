@@ -359,11 +359,11 @@ a record that ends before that leaves pixels behind when it is erased."
           (is (equal (list index) written))))
       (is (equalp #(1 0 3 1) counts)))))
 
-(define-application-frame history-frame ()
-  ((history :initarg :history :reader history-frame-history))
+(define-application-frame given-history-frame ()
+  ((history :initarg :history :reader given-history))
   (:menu-bar nil)
   (:panes (pane :application :scroll-bars nil
-                             :output-record (history-frame-history *application-frame*)))
+                             :output-record (given-history *application-frame*)))
   (:layouts (default pane)))
 
 (test ledger.output-record-of-a-pane
@@ -372,7 +372,7 @@ a record that ends before that leaves pixels behind when it is erased."
                          (find-class 'standard-tree-output-history)
                          (make-instance 'standard-sequence-output-history)
                          (make-instance 'standard-tree-output-history)))
-    (with-ledger-frame (frame 'history-frame :history history)
+    (with-ledger-frame (frame 'given-history-frame :history history)
       (let* ((pane (find-pane-named frame 'pane))
              (record (stream-output-history pane)))
         (cond ((symbolp history) (is (typep record history)))

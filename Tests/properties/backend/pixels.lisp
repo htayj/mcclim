@@ -117,17 +117,20 @@
           (funcall function (sheet-medium window)))
         (funcall function (make-medium port (find-graft :port port))))))
 
-(defun backend-check-rectangles-on-pixmap (rectangles)
+(defun backend-check-on-pixmap (expected draw)
+  "Compare what DRAW draws on the medium of a pixmap with the picture EXPECTED."
   (call-with-backend-drawing-medium
    (lambda (medium)
      (let ((pixmap (with-output-to-pixmap (pixmap-medium medium
                                            :width *backend-picture-width*
                                            :height *backend-picture-height*)
-                     (backend-draw-rectangles pixmap-medium rectangles))))
-       (unwind-protect
-            (backend-check-picture (backend-rectangles-picture rectangles)
-                                   (backend-pixmap-picture pixmap))
+                     (funcall draw pixmap-medium))))
+       (unwind-protect (backend-check-picture expected (backend-pixmap-picture pixmap))
          (deallocate-pixmap pixmap))))))
+
+(defun backend-check-rectangles-on-pixmap (rectangles)
+  (backend-check-on-pixmap (backend-rectangles-picture rectangles)
+                           (lambda (medium) (backend-draw-rectangles medium rectangles))))
 
 (define-backend-property backend.pixels.rectangles-are-exact
     ((rectangles (list (gen-backend-rectangle) :min-length 1 :max-length 6)))
@@ -138,6 +141,34 @@
     ((rectangles (list (gen-backend-rectangle :unit 2) :min-length 1 :max-length 6)))
     (:needs (:pixels :read-pixels :pixmaps) :cost :heavy)
   (backend-check-rectangles-on-pixmap rectangles))
+
+(define-backend-property backend.pixels.pattern-cells-are-exact
+    ((unit (gen-integer-in 1 3)) (scale (gen-member 1 2 1/2))
+     (left (gen-integer-in -8 80)) (top (gen-integer-in -8 60))
+     (colors (list (gen-backend-color) :min-length 1 :max-length 12)))
+    (:needs (:pixels :read-pixels :pixmaps) :cost :heavy)
+  (classify scale)
+  (let ((cells (make-array '(3 4))))
+    (dotimes (index 12)
+      (setf (row-major-aref cells index) (mod index (length colors))))
+    (flet ((cell (pixel start count)
+             (flet ((edge (index)
+                      (floor (+ (/ start unit) (* scale index) 1/2))))
+               (loop for index below count
+                       thereis (and (<= (edge index) pixel) (< pixel (edge (1+ index)))
+                                    index)))))
+      (backend-check-on-pixmap
+       (backend-picture
+        (lambda (x y)
+          (let ((column (cell x left 4)) (row (cell y top 3)))
+            (backend-color-pixel (if (and column row)
+                                     (nth (aref cells row column) colors)
+                                     :white)))))
+       (lambda (medium)
+         (backend-draw-rectangles medium '())
+         (draw-design medium (make-pattern cells (mapcar #'backend-color-ink colors))
+                      :transformation (make-transformation scale 0 0 scale
+                                                           (/ left unit) (/ top unit))))))))
 
 (define-backend-property backend.pixmap.output-can-be-finished
     ((function (gen-member :finish :force :buffer)))
@@ -178,6 +209,39 @@
                do (sleep 1/50)
                finally (holds (eq wanted state) "the window is ~A instead of ~A"
                               state wanted)))))))
+
+(defun backend-place-of-first-shown-window (display)
+  "The place at which the X server shows a window for the first time, or NIL after 5 seconds."
+  (let ((places '()))
+    (loop with deadline = (+ (backend-now) 5)
+          for shown = (xlib:event-case (display :timeout 1/10 :discard-p t)
+                        ((:create-notify :configure-notify) (window x y)
+                         (push (list window x y) places)
+                         nil)
+                        (:map-notify (window) window)
+                        (t () nil))
+          until (or shown (> (backend-now) deadline))
+          finally (return (when shown
+                            (rest (assoc shown places :test #'xlib:window-equal)))))))
+
+(define-backend-property backend.window.starts-at-its-place
+    ((x (gen-integer-in 0 300)) (y (gen-integer-in 0 300)))
+    (:needs (:mirrors :x-windows) :cost :heavy)
+  (with-backend-port (port)
+    (let ((display (xlib:open-default-display)))
+      (unwind-protect
+           (progn
+             (setf (xlib:window-event-mask
+                    (xlib:screen-root (xlib:display-default-screen display)))
+                   (xlib:make-event-mask :substructure-notify))
+             (xlib:display-finish-output display)
+             (with-backend-window (window port :x x :y y)
+               (declare (ignore window))
+               (backend-check-port-lives port)
+               (let ((place (backend-place-of-first-shown-window display)))
+                 (holds place "the window is not shown")
+                 (holds (equal (list x y) place) "the window is shown at ~A first" place))))
+        (xlib:close-display display)))))
 
 (define-backend-property backend.window.pixels-reach-the-screen
     ((rectangles (list (gen-backend-rectangle) :min-length 1 :max-length 6)))

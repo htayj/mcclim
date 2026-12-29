@@ -118,3 +118,49 @@ display of Drei panes." :in drei-tests)
 
 (test keys-give-commands-their-arguments
   (is (equal '() (bindings-without-arguments))))
+
+;;; Tabs
+
+(defclass tabbed-view (drei::tabify-mixin view) ())
+
+(defun drei-width-with-tabs (string start &rest view-options)
+  "The width of STRING in a line of Drei from START, and the ones that the stream gives to it and
+to a digit."
+  (let ((widths '()))
+    (climb:with-output-to-drawing-stream (stream :raster :pattern :width 400 :height 20)
+      (setf (stream-default-view stream) (apply #'make-instance 'tabbed-view view-options)
+            (medium-text-style stream) (make-text-style :sans-serif :roman :normal)
+            widths (let ((drei::*line-start* start))
+                     (list (drei::calculate-stroke-width string (medium-merged-text-style stream)
+                                                         stream start)
+                           (text-size stream string)
+                           (text-size stream "0")))))
+    (values-list widths)))
+
+(test tabs-are-those-of-the-stream
+  (dolist (start '(0 5))
+    (dolist (string (list (format nil "ab~Cc" #\Tab) (format nil "~C" #\Tab)
+                          (format nil "~C~Cii~CW" #\Tab #\Tab #\Tab)))
+      (multiple-value-bind (width expected) (drei-width-with-tabs string start)
+        (is (< (abs (- width expected)) 1/100) "~S is ~A wide, not ~A" string width expected)))))
+
+(test a-view-can-have-other-tab-stops
+  (multiple-value-bind (width expected zero)
+      (drei-width-with-tabs (string #\Tab) 5 :tab-space-count 4)
+    (declare (ignore expected))
+    (is (< (abs (- width (* 4 zero))) 1/100)))
+  (is (= 30 (drei-width-with-tabs (string #\Tab) 5 :tab-stops '(30 70))))
+  (is (= 70 (drei-width-with-tabs (format nil "~C~C" #\Tab #\Tab) 5 :tab-stops '(30 70)))))
+
+(test tabs-count-from-the-start-of-the-line
+  (call-with-displayed-drei
+   (lambda (pane)
+     (flet ((width-from (start)
+              (setf (stream-cursor-position pane) (values start 0))
+              (drei::clear-redisplay-information (view pane))
+              (drei::display-drei-view-contents pane (view pane))
+              (- (drei:offset-to-screen-position pane (view pane) 5) start)))
+       (insert-sequence (point (view pane)) (format nil "a~Cbcd" #\Tab))
+       (let ((width (width-from 0)))
+         (is (< (abs (- width (width-from 5))) 1/100))
+         (is (< (abs (- width (width-from 23))) 1/100)))))))

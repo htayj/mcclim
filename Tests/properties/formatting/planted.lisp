@@ -102,14 +102,14 @@
 
 (define-planted-defect formatting.item-list-slices-too-long
     (:suite :mcclim.properties.formatting :function climi::adjust-item-list-1)
-  (lambda (record cells columns rows)
-    (call-original record cells (1+ columns) rows)))
+  (lambda (record cells columns rows moved)
+    (call-original record cells (1+ columns) rows moved)))
 
 (define-planted-defect formatting.equal-column-widths-ignored
     (:suite :mcclim.properties.formatting :function climi::adjust-item-list-1)
-  (lambda (record cells columns rows)
+  (lambda (record cells columns rows moved)
     (setf (slot-value record 'climi::equalize-column-widths) nil)
-    (call-original record cells columns rows)))
+    (call-original record cells columns rows moved)))
 
 (define-planted-defect formatting.border-padding-dropped
     (:suite :mcclim.properties.formatting
@@ -203,9 +203,16 @@
            (climi::*arc-to-node* (if (eq from to) climi::*arc-from-node* t)))
       (apply #'call-original stream from to arguments))))
 
+(define-planted-defect formatting.unrecorded-output-loses-the-options-around-it
+    (:suite :mcclim.properties.formatting :function climi::call-with-window-options)
+  (lambda (function stream options)
+    (declare (ignore stream options))
+    (funcall function)))
+
 (define-planted-defect formatting.cells-tell-the-table-when-they-move
     (:suite :mcclim.properties.formatting :function climi::move-cell)
-  (lambda (cell x y)
+  (lambda (cell x y moved)
+    (declare (ignore moved))
     (setf (output-record-position cell) (values x y))))
 
 (define-planted-defect formatting.table-keeps-its-first-extent
@@ -227,13 +234,17 @@
   (lambda (record) (declare (ignore record))))
 
 (define-planted-defect formatting.every-layout-draws-the-borders
-    (:suite :mcclim.properties.formatting :function climi::cell-at-p)
-  (constantly nil))
+    (:suite :mcclim.properties.formatting :function climi::move-cell)
+  (lambda (cell x y moved)
+    (climi::note-moved-inside (output-record-parent cell))
+    (call-original cell x y moved)))
 
 (define-planted-defect formatting.every-row-is-a-compound-record
     (:suite :mcclim.properties.formatting :function climi::move-cell)
-  (lambda (cell x y)
+  (lambda (cell x y moved)
     (let ((row (output-record-parent cell)))
+      (loop for around = row then (output-record-parent around)
+            while around do (setf (gethash around moved) t))
       (setf (slot-value row 'climi::in-moving-p) t)
       (unwind-protect (setf (output-record-position cell) (values x y))
         (setf (slot-value row 'climi::in-moving-p) nil)))))
@@ -333,3 +344,46 @@
   (lambda (record)
     (when (cell-output-record-p record)
       (call-original record))))
+
+(define-planted-defect formatting.a-tab-is-as-wide-everywhere
+    (:suite :mcclim.properties.formatting :function climi::tab-advance-at)
+  (lambda (stream record distance)
+    (declare (ignore distance))
+    (call-original stream record 0)))
+
+(define-planted-defect formatting.tabs-count-from-the-pane
+    (:suite :mcclim.properties.formatting :function climi::stream-text-offset)
+  (lambda (stream cursor)
+    (declare (ignore stream))
+    (values (cursor-position cursor))))
+
+(define-planted-defect formatting.a-tab-is-eight-spaces
+    (:suite :mcclim.properties.formatting :function climi::make-tab-output-record)
+  (lambda (stream text-style ink)
+    (climi::make-draw-text-output-record
+     stream (make-array 8 :element-type 'character :adjustable t :fill-pointer t
+                          :initial-element #\Space)
+     0 0 text-style ink)))
+
+(define-planted-defect formatting.lines-end-after-spaces-only
+    (:suite :mcclim.properties.formatting :function climi::stream-text-break)
+  (lambda (stream &rest arguments)
+    (climi::letf (((climi::line-break-strategy stream) '(#\Space)))
+      (apply #'call-original stream arguments))))
+
+(define-planted-defect formatting.a-tab-is-a-letter
+    (:suite :mcclim.properties.formatting
+     :method (stream-character-width (climi::standard-extended-output-stream t)))
+  (lambda (stream character &rest text-style)
+    (apply #'call-original stream (if (eql character #\Tab) #\M character) text-style)))
+
+(define-planted-defect formatting.filled-lines-end-after-tabs
+    (:suite :mcclim.properties.formatting :function climi::call-with-filled-output)
+  (lambda (stream continuation &rest options)
+    (apply #'call-original stream continuation
+           (append options '(:break-characters (#\Space #\Tab))))))
+
+(define-planted-defect formatting.a-bordered-part-comes-late
+    (:suite :mcclim.properties.formatting :function climi::add-table-part)
+  (lambda (stream record)
+    (stream-add-output-record stream record)))

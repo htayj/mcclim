@@ -147,45 +147,6 @@ less than or equal to 2pi. Note that 4pi would be normalized to 0, not
        (coordinate-between y1 y y2)
        (line-contains-point-p x1 y1 x2 y2 x y)))
 
-(declaim (inline segment-difference))
-(defun segment-difference (ax ay bx by
-                           cx cy dx dy)
-  ;; Return either:
-  ;; T   - no change
-  ;; NIL - nowhere
-  ;; list of coordinates
-  (unless (and (line-contains-point-p ax ay bx by cx cy)
-               (line-contains-point-p ax ay bx by dx dy))
-    ;; Segments are not colinear.
-    (return-from segment-difference t))
-  (macrolet ((sort-points (x1 y1 x2 y2)
-               `(when (or (> ,x1 ,x2)
-                          (and (= ,x1 ,x2)
-                               (> ,y1 ,y2)))
-                  (rotatef ,x1 ,x2)
-                  (rotatef ,y1 ,y2))))
-    (sort-points ax ay bx by)
-    (sort-points cx cy dx dy))
-  ;; We already know that lines are colienar, no need to use
-  ;; segment-contains-point-p (it is enough to compare a single
-  ;; coordinate).
-  (let ((a-in-cd (coordinate-between* cx ax dx))
-        (b-in-cd (coordinate-between* cx bx dx))
-        (c-in-ab (coordinate-between* ax cx bx))
-        (d-in-ab (coordinate-between* ax dx bx)))
-    (cond
-      ;; Segment AB is part of the segment CD.
-      ((and a-in-cd b-in-cd) nil)
-      ;; a-in-cd and (not b-in-cd) implies d-in-ab
-      (a-in-cd               (list (list dx dy bx by)))
-      ;; b-in-cd and (not a-in-cd) implies c-in-ab
-      (b-in-cd               (list (list ax ay cx cy)))
-      ;; Segment CD is part of the segment AB
-      ((and c-in-ab d-in-ab) (list (list ax ay cx cy)
-                                   (list dx dy bx by)))
-      ;; Segments do not overlap.
-      (t t))))
-
 (defun line-intersection* (x1 y1 x2 y2 u1 v1 u2 v2)
   (let ((dx (- x2 x1)) (dy (- y2 y1))
         (du (- u2 u1)) (dv (- v2 v1)))
@@ -307,11 +268,6 @@ less than or equal to 2pi. Note that 4pi would be normalized to 0, not
 ;;; This structure stores the monotonical chains for a monotone subpolygon.
 (defstruct pg-splitter ;; list of points from top to down.
   left right)
-
-(defun make-pg-edge (p1 p2 extra)
-  (multiple-value-bind (x1 y1) (point-position p1)
-    (multiple-value-bind (x2 y2) (point-position p2)
-      (make-pg-edge* x1 y1 x2 y2 extra))))
 
 (defun polygon-op-inner (edges logop &aux (sps '()))
   (labels ((add-interval (lx1 lx2 rx1 rx2)
@@ -938,10 +894,6 @@ unbounded line. Parameters 0 and 1 are the ends of the original segment."
          (y0 (sin base-angle)))
     (transform-position tr x0 y0)))
 
-(defun %ellipse-position->angle (cx cy x y)
-  ;; remember, that y-axis is reverted
-  (coordinate (atan* (- x cx) (- (- y cy)))))
-
 ;;; A transformation from the unit circle to get the elliptical object.
 (defun %polar->screen (cx cy rdx1 rdy1 rdx2 rdy2)
   (make-3-point-transformation* 0 0 1 0 0 1
@@ -1037,18 +989,24 @@ unbounded line. Parameters 0 and 1 are the ends of the original segment."
                 maximizing y into ymax
                 finally (return (values xmin ymin xmax ymax)))))))
 
+;;; The lengths are the roots of the eigenvalues of [A B/2; B/2 C]. Their product is -F, so
+;;; the smaller one comes from a division: a difference would vanish for a thin ellipse.
 (defun ellipse-normal-radii* (a b c f)
-  (let* ((beta (/ (- c a) b))
-         (slope- (- beta (sqrt (1+ (square beta)))))
-         (slope+ (+ beta (sqrt (1+ (square beta)))))
-         (denom- (+ a (* b slope-) (* c (square slope-))))
-         (denom+ (+ a (* b slope+) (* c (square slope+)))))
-    (when (and (> denom- 0) (> denom+ 0))
-      (let* ((x1 (sqrt (/ (- f) denom-)))
-             (y1 (* slope- x1))
-             (x2 (sqrt (/ (- f) denom+)))
-             (y2 (* slope+ x2)))
-        (values x1 y1 x2 y2)))))
+  "The axes of the ellipse. The first one leads to negative y. B is not zero."
+  (let* ((larger (/ (+ a c (sqrt (+ (square (- a c)) (square b)))) 2))
+         (long (sqrt larger))
+         (short (sqrt (/ (- f) larger)))
+         (beta (/ (- c a) b))
+         (steepness (+ (abs beta) (sqrt (1+ (square beta)))))
+         (slope+ (if (minusp beta) (/ steepness) steepness))
+         (slope- (- (/ slope+))))
+    (when (plusp short)
+      (flet ((axis (slope length)
+               (let ((x (/ length (sqrt (1+ (square slope))))))
+                 (values x (* slope x)))))
+        (multiple-value-bind (length- length+)
+            (if (plusp b) (values long short) (values short long))
+          (multiple-value-call #'values (axis slope- length-) (axis slope+ length+)))))))
 
 (defun ellipse-simplified-representation (el)
   (multiple-value-bind (center-x center-y) (ellipse-center-point* el)
@@ -1576,26 +1534,6 @@ approximation of the elliptical arc from angle lambda1 to lambda2."
     (let ((lambda1 (- lambda1 theta))
           (lambda2 (- lambda2 theta)))
       (ellipse-cubic-bezier-control-points lambda1 lambda2 a b theta))))
-
-(defun ellipse-cubic-bezier-points (lambda1 lambda2
-                                    center-x center-y
-                                    a b theta)
-  "Returns 8 values, the x and y points of ellipse point 1, control
-point 1, control point 2 and ellipse point 2 of a cubic bezier curve
-approximating the elliptical arc from angle lambda1 to lambda2 of the
-ellipse having center CENTER-X, CENTER-Y, and two radii of length A
-and B, with angle THETA between the radii from the center of the
-ellipse."
-  (multiple-value-bind (p1x p1y)
-      (ellipse-point lambda1 center-x center-y a b theta)
-    (multiple-value-bind (p2x p2y)
-        (ellipse-point lambda2 center-x center-y a b theta)
-      (multiple-value-bind (e1x e1y e2x e2y)
-          (ellipse-cubic-bezier-control-points lambda1 lambda2 a b theta)
-        (values p1x p1y
-                (+ p1x e1x) (+ p1y e1y)
-                (- p2x e2x) (- p2y e2y)
-                p2x p2y)))))
 
 (defun ellipse-cubic-bezier-points* (lambda1 lambda2
                                      center-x center-y

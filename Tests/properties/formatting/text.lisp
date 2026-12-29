@@ -432,6 +432,52 @@ look inside a match unless INSIDE-MATCHES."
     (holds (string= before (first (first lines))))
     (holds (<= 0 (second (first lines)) *formatting-bearing*))))
 
+;;; Text takes the same room recorded or drawn.
+
+(defun formatting-place-after (function)
+  "The cursor after FUNCTION has written on a new stream, then the edges of a letter that follows."
+  (let ((places '()))
+    (with-output-to-drawing-stream (stream :raster :pattern
+                                           :width *formatting-page-width* :height 100)
+      (with-output-recording-options (stream :record t :draw t)
+        (write-string "x" stream)
+        (funcall function stream)
+        (stream-close-text-output-record stream)
+        (setf places (multiple-value-list (stream-cursor-position stream)))
+        (write-string "z" stream)
+        (finish-output stream)
+        (stream-close-text-output-record stream)
+        (dolist (text (formatting-find-records #'formatting-text-record-p
+                                               (stream-output-history stream)))
+          (when (find #\z (formatting-text-string text))
+            (setf places (append places (list (formatting-right text)
+                                              (formatting-bottom text))))))))
+    places))
+
+(defun formatting-write-sized (stream string size order record draw)
+  (ecase order
+    (:inside (with-output-recording-options (stream :record record :draw draw)
+               (with-text-size (stream size) (write-string string stream))))
+    (:outside (with-text-size (stream size)
+                (with-output-recording-options (stream :record record :draw draw)
+                  (write-string string stream))))))
+
+(defproperty formatting.text.takes-its-room-unrecorded
+    ((word (gen-formatting-word)) (size (gen-integer-in 4 48))
+     (order (gen-member :inside :outside)))
+    (:suite :mcclim.properties.formatting)
+  (flet ((places (record draw)
+           (formatting-place-after
+            (lambda (stream)
+              (formatting-write-sized stream word size order record draw)))))
+    (let ((expected (places t t)))
+      (holds (= 4 (length expected)))
+      (loop for (record draw) in '((t nil) (nil t))
+            for found = (places record draw)
+            do (holds (= (length expected) (length found)))
+               (holds (every #'formatting-close-p expected found)
+                      "record ~S, draw ~S" record draw)))))
+
 ;;; Indentation moves output sideways and leaves the height of every line alone.
 
 (defun formatting-write-item (stream item)
@@ -870,6 +916,7 @@ CHARACTER-STYLE."
   (destructuring-bind (kind contents) piece
     (ecase kind
       (:text (write-string contents stream))
+      (:characters (map nil (lambda (character) (write-char character stream)) contents))
       (:large (with-text-size (stream 30) (write-string contents stream)))
       (:image (climi::stream-write-object
                stream (with-output-to-output-record (stream)
@@ -886,7 +933,10 @@ CHARACTER-STYLE."
                       (lambda (original stream cursor record start)
                         (declare (ignore original))
                         (nth-value 8 (climi::stream-cursor-motion stream cursor record
-                                                                  :start start :end nil))))
+                                                                  :start start :end nil
+                                                                  :line-offset
+                                                                  (climi::stream-text-offset
+                                                                   stream cursor)))))
   (unwind-protect (funcall function)
     (sb-int:unencapsulate 'climi::search-line-end 'formatting-old-search)
     (sb-int:unencapsulate 'climi::text-exceeds-line-p 'formatting-old-search)))
@@ -898,6 +948,7 @@ CHARACTER-STYLE."
         (formatting-capture (stream)
           (setf (stream-text-margin stream) width
                 (climi::stream-line-direction stream) direction
+                (climb:medium-line-direction stream) direction
                 (stream-end-of-line-action stream) action
                 (stream-cursor-position stream)
                 (climi::stream-cursor-initial-position stream))
@@ -922,7 +973,7 @@ CHARACTER-STYLE."
                    (if (eq direction :left-to-right) (<= left next-left) (>= left next-left)))))
 
 (defproperty formatting.text.a-line-ends-where-a-search-of-all-text-ends-it
-    ((pieces (list (frequency (4 (tuple :text (gen-formatting-word "abcd ")))
+    ((pieces (list (frequency (4 (tuple :text (gen-formatting-word #.(format nil "abcd ~C" #\Tab))))
                               (1 (tuple :large (gen-formatting-word "ab ")))
                               (1 (tuple :image (gen-integer-in 1 60))))
                    :min-length 1 :max-length 40))
@@ -995,3 +1046,158 @@ CHARACTER-STYLE."
     (let ((picture (with-output-to-output-record (stream)
                      (draw-rectangle* stream left 0 (+ left width) 10))))
       (holds (<= 0 (nth-value 4 (climi::text-metrics stream picture)))))))
+
+;;; Tabs
+
+(defun formatting-tabbed (words)
+  (formatting-join words (string #\Tab)))
+
+(define-generator gen-formatting-tabbed-words () (lambda (words) (every #'stringp words))
+  (list (gen-member "" "a" "WWW" "abcd" "abcdefgh" "i i") :min-length 2 :max-length 6))
+
+(defun formatting-tab-column ()
+  (formatting-capture (stream)
+    (return-from formatting-tab-column (* 8 (stream-string-width stream "0")))))
+
+(defun formatting-tab-p (string)
+  (and string (string= string (string #\Tab))))
+
+(defproperty formatting.text.tabs-lead-to-stops
+    ((words (gen-formatting-tabbed-words)) (width (gen-integer-in 120 700))
+     (direction (gen-member :left-to-right :right-to-left))
+     (action (gen-member :allow :wrap :wrap*)))
+    (:suite :mcclim.properties.formatting)
+  (let* ((text (formatting-tabbed words))
+         (column (formatting-tab-column))
+         (places (formatting-broken-places `((:text ,text)) width direction action 128))
+         (lines '()))
+    (holds (equal places (formatting-broken-places `((:characters ,text)) width direction
+                                                   action 128)))
+    (holds (string= text (format nil "~{~@[~A~]~}" (mapcar #'first (third places)))))
+    (loop for (string (left top right)) in (third places)
+          for start = (if (eq direction :left-to-right) left (- width right))
+          for end = (if (eq direction :left-to-right) right (- width left))
+          do (pushnew top lines)
+             (when (formatting-tab-p string)
+               (holds (formatting-close-p end (* column (round end column)) 1/100)
+                      "~A is no multiple of ~A" end column)
+               (holds (< start end))
+               (holds (<= end (+ start column 1/100)))
+               (unless (or (eq action :allow) (<= start 1/100))
+                 (holds (<= end (+ width 1/100))))))
+    (classify (if (rest lines) :broken :one-line))))
+
+(defproperty formatting.text.tabs-count-from-the-margin
+    ((words (gen-formatting-tabbed-words)) (indentation (gen-integer-in 0 90)))
+    (:suite :mcclim.properties.formatting)
+  (flet ((edges (indentation)
+           (mapcar (lambda (record)
+                     (destructuring-bind (left top right bottom) (formatting-edges record)
+                       (list (formatting-round (- left indentation)) top
+                             (formatting-round (- right indentation)) bottom)))
+                   (formatting-find-records
+                    #'formatting-text-record-p
+                    (formatting-capture (stream)
+                      (indenting-output (stream indentation)
+                        (write-string (formatting-tabbed words) stream)))))))
+    (holds (equal (edges 0) (edges indentation)))))
+
+(defproperty formatting.text.tabs-count-from-the-cell
+    ((words (gen-formatting-tabbed-words)) (before (gen-member "a" "abcd" "abcdefghijkl")))
+    (:suite :mcclim.properties.formatting)
+  (let* ((text (formatting-tabbed words))
+         (record (formatting-capture (stream)
+                   (formatting-table (stream)
+                     (formatting-row (stream)
+                       (formatting-cell (stream) (write-string text stream))
+                       (formatting-cell (stream) (write-string before stream))
+                       (formatting-cell (stream) (write-string text stream))))))
+         (cells (formatting-find-records #'cell-output-record-p record)))
+    (flet ((widths (cell)
+             (mapcar (lambda (record)
+                       (formatting-round (- (formatting-right record) (formatting-left record))))
+                     (formatting-find-records #'formatting-text-record-p cell))))
+      (holds (= 3 (length cells)))
+      (holds (equal (widths (first cells)) (widths (third cells)))))))
+
+(defun formatting-call-with-tabbed-line (words function)
+  "Call FUNCTION with a stream, the text record of a line with WORDS and its text."
+  (formatting-capture (stream)
+    (let* ((text (formatting-tabbed words))
+           (record (with-output-to-output-record (stream)
+                     (setf (stream-end-of-line-action stream) :allow)
+                     (write-string text stream)))
+           (line (first (formatting-find-records #'text-displayed-output-record-p record))))
+      (funcall function stream line text))))
+
+(defproperty formatting.text.a-tab-is-one-character
+    ((words (gen-formatting-tabbed-words)))
+    (:suite :mcclim.properties.formatting)
+  (formatting-call-with-tabbed-line
+   words
+   (lambda (stream line text)
+     (holds (= (length text) (climi::output-record-text-length line)))
+     (holds (string= text (climi::text-displayed-output-record-string line)))
+     (loop for index from 0 to (length text)
+           for x = (climi::position-from-text-index stream line index)
+           do (holds (formatting-close-p x (stream-string-width stream text :end index) 1/100)
+                     "~D: ~A" index x)
+              (when (< index (length text))
+                (multiple-value-bind (left top right bottom) (bounding-rectangle* line)
+                  (declare (ignore left right))
+                  (holds (= index (climi::text-index-from-position
+                                   stream line (+ x 1/10) (/ (+ top bottom) 2))))))))))
+
+(defproperty formatting.text.copied-text-keeps-its-tabs
+    ((words (gen-formatting-tabbed-words)))
+    (:suite :mcclim.properties.formatting)
+  (formatting-call-with-tabbed-line
+   words
+   (lambda (stream line text)
+     (multiple-value-bind (left top right bottom) (bounding-rectangle* line)
+       (let ((y (/ (+ top bottom) 2)))
+         (holds (string= text (climi::mark-text-collect-string
+                               stream line (make-point (1- left) y) (make-point (1+ right) y))))))
+     (unless (string= "" (first words))
+       (holds (string= text (with-output-to-string (output)
+                              (copy-textual-output-history stream output nil
+                                                           (output-record-parent line)))))))))
+
+(defproperty formatting.text.a-line-may-end-after-a-tab
+    ((first (gen-member "a" "abc" "iii")) (second (gen-member "WWWW" "abcdefgh")))
+    (:suite :mcclim.properties.formatting)
+  (let* ((text (formatting-tabbed (list first second)))
+         (width (+ (formatting-tab-column) 10)))
+    (flet ((lines (function)
+             (mapcar #'first
+                     (formatting-lines
+                      (formatting-capture (stream)
+                        (setf (stream-text-margin stream) width)
+                        (funcall function stream))))))
+      (let ((broken (list (format nil "~A~C" first #\Tab) second)))
+        (holds (equal broken (lines (lambda (stream)
+                                      (setf (stream-end-of-line-action stream) :wrap*)
+                                      (write-string text stream)))))
+        (holds (equal broken (lines (lambda (stream)
+                                      (filling-output (stream :fill-width width
+                                                              :break-characters '(#\Space #\Tab))
+                                        (write-string text stream))))))
+        (holds (equal (list text) (lines (lambda (stream)
+                                           (filling-output (stream :fill-width width)
+                                             (write-string text stream))))))))
+    (flet ((filled (&rest options)
+             (with-output-to-string (stream)
+               (apply #'climi::call-with-filled-output stream
+                      (lambda (stream) (write-string text stream)) :fill-width 5 options))))
+      (holds (string= text (filled)))
+      (holds (string= (format nil "~A~%~A" first second)
+                      (filled :break-characters '(#\Space #\Tab)))))))
+
+(defproperty formatting.character-width.a-tab-is-a-column
+    ((family (gen-member :fix :serif :sans-serif)) (size (gen-member :small :normal 20)))
+    (:suite :mcclim.properties.formatting)
+  (let ((style (make-text-style family :roman size)))
+    (formatting-capture (stream)
+      (holds (formatting-close-p (stream-character-width stream #\Tab style)
+                                 (stream-string-width stream (string #\Tab) :text-style style)
+                                 1/100)))))

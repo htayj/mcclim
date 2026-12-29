@@ -1116,9 +1116,11 @@ sense for the ESA."
                key-name) s)))
 
 (defmethod gesture-name ((ev keyboard-event))
-  (let ((key-name (keyboard-event-key-name ev))
-        (modifiers (event-modifier-state ev)))
-    (translate-name-and-modifiers key-name modifiers)))
+  (let ((character (keyboard-event-character ev)))
+    (translate-name-and-modifiers (if (and character (graphic-char-p character))
+                                      character
+                                      (keyboard-event-key-name ev))
+                                  (event-modifier-state ev))))
 
 (defmethod gesture-name ((gesture list))
   (cond ((eq (car gesture) :keyboard)

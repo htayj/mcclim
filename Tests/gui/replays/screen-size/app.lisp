@@ -52,7 +52,7 @@ puts a title and a border around it.")
 
 (defun fits-p (size width height)
   "Whether a window of SIZE fills the screen, but for the frame of a window manager."
-  (let ((frame (if (equal *shift* '(0 0)) 0 50)))
+  (let ((frame (if (string= (uiop:getenv "GUI_WM") "") 0 50)))
     (and (<= 0 (- width (first size)) frame)
          (<= 0 (- height (second size)) frame))))
 
@@ -125,7 +125,18 @@ puts a title and a border around it.")
                     (multiple-value-list (bounding-rectangle* (sheet-native-region window))))
       (gui-log:note "~A at ~S from its parent" kind
                     (multiple-value-list
-                     (transform-position (sheet-transformation window) 0 0))))
+                     (transform-position (sheet-transformation window) 0 0)))
+      (when (eq kind :menu)
+        (with-bounding-rectangle* (x1 y1 x2 y2) (sheet-native-region window)
+          (declare (ignore x1 y1))
+          (multiple-value-bind (left top)
+              (transform-position (sheet-transformation window) 0 0)
+            (let* ((graft (graft window))
+                   (width (graft-width graft))
+                   (height (graft-height graft)))
+              (check "MENU, on the smaller screen"
+                     (and (= 800 width) (= (+ left x2) width) (= (+ top y2) height))
+                     left top x2 y2))))))
     (check (format nil "~A, still open" kind) (eq result :open) result)
     (sb-thread:interrupt-thread process (lambda () (throw 'done :closed)))
     (sb-thread:join-thread process :timeout 10 :default nil)

@@ -288,6 +288,33 @@ On CLX one more process sends: the one that reads events flushes the connection 
 with whatever another process has written so far. So 1000 lines written in one go still reach the
 server in 5727 parts instead of 10642. This is not changed here.
 
+**The price on CLX.** A single line is on the screen a little later. Before, the X server got the
+first steps while the program still computed the next ones, and worked alongside. Now it starts when
+the line is complete. One line in a log that scrolls, medians of 600 lines of each kind in turn:
+
+| Rule | Program has written it, ms | Server is done, ms | Processor time, ms | Flushes | Waits |
+|---|---:|---:|---:|---:|---:|
+| Each step by itself | 0.78 | 0.96 | 0.81 | 4 | 1 |
+| Once for each line | 0.70 | 1.22 | 0.76 | 1 | 1 |
+
+There is no new wait: the one is that of `finish-output`. The program is done earlier. The 0.26 ms
+buy a picture without half steps. When many lines follow each other, the server works alongside
+again. To send only what is not visible in advance gains nothing, as the first step is visible.
+
+On a machine where the program and the X server share one processor, the server cannot work
+alongside, and there the line takes as long as before: 1.42 and 1.39 ms until the server is done,
+medians of 20 rounds. Processor time there, with its error, in one comparison on CLX:
+
+| Action | Before, ms | Now, ms | Change | Error |
+|---|---:|---:|---:|---:|
+| Add a line to a log and scroll | 0.88 | 0.84 | +0.6 % | 4.9 % |
+| Write 200 lines, one at a time | 78.6 | 79.1 | -1.1 % | 3.1 % |
+| Open and close a window | 24.8 | 23.7 | -0.7 % | 3.4 % |
+| Type a command with two arguments | 27.8 | 27.6 | +1.0 % | 3.6 % |
+
+The change is the mean over the rounds, the times are medians. So there is no gain in time either;
+the machine was only just quiet, and a change of less than about 15 % can hide in these errors.
+
 A display function on CLX is shown when it has ended, or at a `finish-output` in it, because its
 whole output is buffered. On SDL2 each of its lines is shown at once. This was so before.
 

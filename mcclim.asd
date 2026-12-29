@@ -297,6 +297,7 @@ interface management system."
                               :serial t
                               :components ((:file "documents")
                                            (:file "redisplay")
+                                           (:file "layouts")
                                            (:file "planted")
                                            (:file "regressions")))
                              (:module "formatting"
@@ -385,7 +386,8 @@ interface management system."
                                            (:file "redefinition")
                                            (:file "dialogs")
                                            (:file "menus")
-                                           (:file "processes")))
+                                           (:file "processes")
+                                           (:file "keyboard")))
                              (:module "backend"
                               :serial t
                               :components ((:file "subjects")

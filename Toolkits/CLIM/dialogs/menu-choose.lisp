@@ -164,6 +164,11 @@
 
 (defclass menu-pane (clim-stream-pane)
   ((menu-frame)
+   (chain :initform nil :accessor menu-chain
+          :documentation "True if the menus of the items open beside this one, :KEY if a key opened
+this menu.")
+   (key-event :initform nil :accessor menu-key-event
+              :documentation "The event of the item that a key chose last.")
    (greatest-size :initform '(nil nil) :accessor menu-greatest-size
                   :documentation "The width and the height that the window must not exceed. Each can
 be NIL.")
@@ -255,6 +260,12 @@ was nothing to scroll.")))
 (defvar *open-menus* '()
   "The top level sheets of the menus that stay open. The next menu belongs beside the first one.")
 
+(defun submenu-items (item)
+  (menu-item-option item :items 'menu-item-no-items))
+
+(defun submenu-p (item)
+  (not (eq (submenu-items item) 'menu-item-no-items)))
+
 (defun choose-from-menu
     (frame-manager items hierarchical
      &rest options
@@ -268,10 +279,9 @@ was nothing to scroll.")))
      x-position y-position foreground background
      &aux default-presentation)
   "With HIERARCHICAL a menu stays open while the menu of one of its items is, and the values are
-the item and the event. The item can be one of a menu that was open before."
-  (flet ((submenu-items (item)
-           (menu-item-option item :items 'menu-item-no-items))
-         (drawer (stream type)
+the item and the event. The item can be one of a menu that was open before. The event is :BACK if
+a key closed this menu only. HIERARCHICAL is :KEY if a key opened this menu."
+  (flet ((drawer (stream type)
            (setf (menu-greatest-size stream) (list max-width max-height)
                  default-presentation
                  (draw-standard-menu stream type items default-item
@@ -303,6 +313,7 @@ the item and the event. The item can be one of a menu that was open before."
             (setf (pane-foreground menu) foreground))
           (when background
             (setf (pane-background menu) background))
+          (setf (menu-chain menu) hierarchical)
           (multiple-value-bind (object event)
               (letf (((stream-default-view menu) +textual-menu-view+))
                 (menu-choose-from-drawer menu (or presentation-type 'menu-item)
@@ -319,24 +330,33 @@ the item and the event. The item can be one of a menu that was open before."
                                          :pointer-documentation pointer-documentation))
             (when hierarchical
               (with-keywords-removed (options (:label :default-item :x-position :y-position))
-                (loop with *open-menus* = (cons (get-top-level-sheet menu) *open-menus*)
-                      while (and event
+                (loop while (and (eventp event)
                                  (eq (event-sheet event) menu)
-                                 (not (eq (submenu-items object) 'menu-item-no-items)))
-                      do (setf (values object event)
-                               (apply #'choose-from-menu frame-manager (submenu-items object) t
-                                      options)))))
+                                 (submenu-p object))
+                      do (let ((presentation (highlighted-choice menu)))
+                           (setf (values object event)
+                                 (let ((*open-menus* (cons (get-top-level-sheet menu)
+                                                           *open-menus*)))
+                                   (apply #'choose-from-menu frame-manager (submenu-items object)
+                                          (if (eq event (menu-key-event menu)) :key t)
+                                          options)))
+                           (when (eq event :back)
+                             (set-highlighted-presentation menu presentation)
+                             (setf (values object event)
+                                   (read-from-menu menu (or presentation-type 'menu-item)
+                                                   (menu-pointer-place menu)
+                                                   pointer-documentation)))))))
             (values object event)))
       (cond ((null event)               ; Event is NIL if user aborted.
              nil)
             (hierarchical
              (values object event))
-            ((eq (submenu-items object) 'menu-item-no-items)
-             (values (menu-item-value object) object event))
-            (t
+            ((submenu-p object)
              (apply #'frame-manager-menu-choose
                     frame-manager (submenu-items object)
-                    options))))))
+                    options))
+            (t
+             (values (menu-item-value object) object event))))))
 
 (defmethod frame-manager-menu-choose
     (frame-manager items    ; XXX specialize on STANDARD-FRAME-MANAGER
@@ -557,8 +577,16 @@ as a program can draw into the same menu again."
       (visit (stream-output-history menu)))
     (nreverse choices)))
 
+(defun highlighted-choice (menu)
+  "The highlighted presentation of MENU, or NIL if none is or if it is in another menu."
+  (destructuring-bind (presentation . stream)
+      (or (frame-highlited-presentation (pane-frame menu)) '(nil))
+    (when (eq stream menu)
+      presentation)))
+
 (defun choice-beside (choice choices direction)
-  "The next one of CHOICES in the row or the column of CHOICE. After the last one comes the first."
+  "The next one of CHOICES in the row or the column of CHOICE. After the last one comes the first,
+and the second value is true."
   (let ((verticalp (member direction '(:up :down))))
     (flet ((along (record)
              (with-bounding-rectangle* (x1 y1) record
@@ -572,7 +600,9 @@ as a program can draw into the same menu again."
       (let ((line (sort (remove-if-not #'in-line-p choices)
                         (if (member direction '(:down :right)) #'< #'>)
                         :key #'along)))
-        (or (second (member choice line)) (first line))))))
+        (if-let ((next (second (member choice line))))
+          (values next nil)
+          (values (first line) t))))))
 
 (defun choice-starting-with (character choice choices)
   "The next one of CHOICES after CHOICE whose text starts with CHARACTER, or NIL."
@@ -601,14 +631,31 @@ as a program can draw into the same menu again."
             (bounding-rectangle-center* presentation))
         (throw-highlighted-presentation
          presentation *input-context*
-         (make-instance 'pointer-button-press-event
-                        :sheet stream :pointer (port-pointer (port stream))
-                        :button +pointer-left-button+ :x x :y y))))))
+         (setf (menu-key-event stream)
+               (make-instance 'pointer-button-press-event
+                              :sheet stream :pointer (port-pointer (port stream))
+                              :button +pointer-left-button+ :x x :y y)))))))
+
+(defun key-along-chain (menu gesture)
+  "Whether the key GESTURE leads to another menu of the chain: :OPEN, :CLOSE or NIL. It does if MENU
+has no item in that direction."
+  (when (menu-chain menu)
+    (let ((choice (highlighted-choice menu)))
+      (flet ((last-p (direction)
+               (or (null choice)
+                   (nth-value 1 (choice-beside choice (menu-choices menu) direction)))))
+        (gesture-case gesture
+          (:menu-right
+           (when (and choice (submenu-p (presentation-object choice)) (last-p :right))
+             :open))
+          (:menu-left
+           (when (and *open-menus* (last-p :left))
+             :close)))))))
 
 (defun highlight-menu-choice (menu gesture)
   "Highlight the item of MENU that the key GESTURE leads to, and show it."
   (let* ((choices (menu-choices menu))
-         (choice (find (car (frame-highlited-presentation (pane-frame menu))) choices)))
+         (choice (find (highlighted-choice menu) choices)))
     (flet ((beside (direction)
              (cond (choice (choice-beside choice choices direction))
                    ((member direction '(:down :right)) (first choices))
@@ -633,9 +680,15 @@ as a program can draw into the same menu again."
   (multiple-value-bind (x y) (do-get-pointer-position (graft (event-sheet event)) event)
     (list (round x) (round y))))
 
+(defun menu-pointer-place (menu)
+  "Where the pointer of the port of MENU is on the screen, or NIL."
+  (when-let ((event (synthesize-pointer-motion-event (port menu) (port-pointer (port menu)))))
+    (pointer-place event)))
+
 (defun read-menu-choice (menu place)
-  "Read gestures until one chooses an item. The highlighted item is that of the last key, or
-that under the pointer after the pointer has left PLACE, its last place."
+  "Read gestures until one chooses an item, or until a key closes MENU; then the values are NIL and
+:BACK. The highlighted item is that of the last key, or that under the pointer after the pointer has
+left PLACE, its last place."
   (flet ((follow (stream)
            (input-context-wait-handler stream (lambda (event)
                                                 (let ((new (pointer-place event)))
@@ -645,23 +698,41 @@ that under the pointer after the pointer has left PLACE, its last place."
            (when (typep event 'pointer-button-press-event)
              (frame-input-context-wait-handler (pane-frame menu) (event-sheet event) event))
            (input-context-button-press-handler stream event)))
+    (when (eq :key (shiftf (menu-chain menu) (and (menu-chain menu) t)))
+      (when-let ((first (first (menu-choices menu))))
+        (set-highlighted-presentation menu first)))
     (loop
       (let ((gesture (read-gesture :stream menu
                                    :input-wait-handler #'follow
                                    :pointer-button-press-handler #'handle-pointer)))
         (when (typep gesture '(or character key-press-event))
-          (if (event-matches-gesture-name-p gesture :menu-enter)
-              (choose-highlighted-item menu)
-              (highlight-menu-choice menu gesture)))))))
+          (ecase (if (event-matches-gesture-name-p gesture :menu-enter)
+                     :open
+                     (key-along-chain menu gesture))
+            (:open (choose-highlighted-item menu))
+            (:close (return (values nil :back)))
+            ((nil) (highlight-menu-choice menu gesture))))))))
+
+(defun read-from-menu (menu presentation-type place pointer-documentation)
+  "The values are the object and the event, or NIL if the user left the menu."
+  (let ((*pointer-documentation-output* pointer-documentation)
+        (*abort-gestures* (append *menu-choose-abort-gestures* *abort-gestures*)))
+    (block choice
+      (handler-case
+          (with-input-focus (menu)
+            (let ((*press-beside-menu* (lambda () (return-from choice nil))))
+              (with-input-context (presentation-type :override t)
+                  (object type event)
+                  (read-menu-choice menu place)
+                (t (values object event)))))
+        (abort-gesture () nil)))))
 
 ;;; Spec function.
 (defmethod menu-choose-from-drawer
     (menu presentation-type drawer
      &key x-position y-position cache unique-id id-test cache-value cache-test
      leave-menu-visible default-presentation pointer-documentation menu-type
-     &aux (place (when-let ((event (synthesize-pointer-motion-event
-                                    (port menu) (port-pointer (port menu)))))
-                   (pointer-place event))))
+     &aux (place (menu-pointer-place menu)))
   (declare (ignore cache unique-id
                    id-test cache-value cache-test menu-type))
   (with-identity-transformation (menu)
@@ -678,20 +749,10 @@ that under the pointer after the pointer has left PLACE, its last place."
     (setf place nil)
     (multiple-value-bind (x y) (bounding-rectangle-center* default-presentation)
       (stream-set-pointer-position menu x y)))
-  (let ((*pointer-documentation-output* pointer-documentation)
-        (*abort-gestures* (append *menu-choose-abort-gestures* *abort-gestures*)))
-    (unwind-protect
-         (block choice
-           (handler-case
-               (with-input-focus (menu)
-                 (let ((*press-beside-menu* (lambda () (return-from choice nil))))
-                   (with-input-context (presentation-type :override t)
-                       (object type event)
-                       (read-menu-choice menu place)
-                     (t (values object event)))))
-             (abort-gesture () nil)))
-      (unless leave-menu-visible
-        (disable-menu menu)))))
+  (unwind-protect
+       (read-from-menu menu presentation-type place pointer-documentation)
+    (unless leave-menu-visible
+      (disable-menu menu))))
 
 (defun menu-item-disabled-p (item frame)
   "True if FRAME has the command of ITEM and does not allow it now."

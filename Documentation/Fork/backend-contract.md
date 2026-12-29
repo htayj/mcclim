@@ -99,7 +99,7 @@ them: SDL2 has a `distribute-event :before` method for enter events and its own
 | `make-graft (port &key orientation units)` | a new `graft` (a sheet). The `:around` method on `basic-port` pushes it on `port-grafts` under the port lock. Only `find-graft` passes `:reuse`, to return a matching graft if another caller published it first. The `:around` method accepts this keyword; the backend method need not accept or inspect it. A direct call always makes a new graft. The default graft has the region 0 0 100 100 and no size [run, on Null] | must | the caller of `find-graft` |
 | `graft-width`, `graft-height (graft &key units)` | the size in `:device`, `:inches`, `:millimeters`; 1 for `:screen-sized` | must | any |
 | region of the graft | 0 0 width height in device units, given as `:region` | must | |
-| `note-graft-region (graft region)` | the port calls it when its screen has a new size (`screen-size` replay). `graft-width` and `graft-height` follow; the pixels per inch stay. It calls `note-sheet-region-changed` for the graft with `:port-did-it t`, in the process of the caller: the event process on CLX, the process of SDL on SDL2. A method of a program must return soon there and must not wait for a window. No event is sent and no open window is moved or laid out again: that is left to the window manager. A menu or a dialog that is open stays in its place too. Without a window manager it can be outside of the smaller screen then; it goes on working and can be closed from the program. CLX hears it from the root window. SDL2 gets no event, so it asks SDL with each window event and before it makes a window | must, if the screen can change | the event process |
+| `note-graft-region (graft region)` | the port calls it when its screen has a new size (`screen-size` replay). `graft-width` and `graft-height` follow; the pixels per inch stay. It calls `note-sheet-region-changed` for the graft with `:port-did-it t`, in the process of the caller: the event process on CLX, the process of SDL on SDL2. A method of a program must return soon there and must not wait for a window. No event is sent and no open window is moved or laid out again: that is left to the window manager. A menu or a dialog that is open stays in its place too. Without a window manager it can be outside of the smaller screen then; it goes on working and can be closed from the program. CLX hears it from the root window. SDL2 gets no event, so it asks SDL with each window event and before it makes a window | must, if the screen can change | the event process. An open menu comes back onto the screen, in the process that reads its events |
 | `graft-orientation`, `graft-units` | readers of the initargs. Only `:default` and `:device` are honoured by the window backends | may | any |
 | mirror of the graft | whatever `realize-mirror` of a child needs as the parent | may | |
 
@@ -116,10 +116,12 @@ The frame manager decides which panes are such classes (2.9).
 | `set-mirror-geometry (port sheet region)` | asks for a place and size in the coordinates of the parent mirror (of the screen for a top-level sheet). The region may have fractions. Returns four edges, which the core stores as `sheet-mirror-geometry`. Every backend returns the edges it was given, not those the window got, so that slot holds fractions [run: 134.643] | must for windows | F |
 | `put-mirror-geometry (port sheet region)` | called in place of the former when the change came from a configuration event. Returns the edges. `Extensions/render` hangs the resize of its image on both | may | the process that handles the event |
 | `move-mirror-pixels (port sheet x1 y1 x2 y2 dx dy)` | copies that rectangle of the mirror by dx dy and returns true, or returns false and changes nothing. Default false. The mirror is locked | may | F |
-| `raise-mirror`, `bury-mirror (port sheet)` | stacking. The keyboard stays with the window that has it. No default method: an error on a backend without one | must for windows | F |
+| `raise-mirror`, `bury-mirror (port sheet)` | stacking. The keyboard stays with the window that has it. A window manager may refuse: i3 leaves the order as it is, for floating windows too, and changes it only when a window gets the keyboard. No default method: an error on a backend without one | must for windows | F |
 | `set-mirror-name (port sheet name)`, `set-mirror-icon (port sheet icon)` | title and icon of a top-level sheet. No default method | must for windows | F |
 | `shrink-mirror (port sheet)` | iconify. No default method | must for windows | F |
 | `note-size-limits-changed (port sheet)` | called after a top-level sheet was laid out. Tells the window manager the smallest and the largest size that `climi::window-size-limits` gives for the present size. The default does nothing. CLX and SDL2 also tell the limits in `set-mirror-geometry`, before the new size | may | |
+| `note-window-shown (port sheet)` | called when the window of a top-level sheet has appeared. From then on `set-mirror-geometry` and the reports are about the inside of the window, also with a window manager. Before, the place is that of the whole window. The default does nothing. CLX and SDL2 tell the window manager the gravity and the place | may | |
+| `window-frame-margins (port sheet)` | the width at the left and the height at the top of the frame that a window manager has put around the window, 0 and 0 by default. `position-sheet-carefully` keeps them on the screen | may | |
 | `unshrink-mirror (port sheet)` | only SDL2 has a method, and nothing calls it: a shrunk frame is enabled again through `enable-mirror` | unused | |
 | `set-sheet-pointer-cursor (port sheet cursor)` | show this cursor over the mirror; `cursor` is one of the 31 names in `*pointer-cursor-names*`, `nil` for the usual one, and a pattern on SDL2. `known-pointer-cursor` has the rule for anything else: `:default`, the arrow, and one warning for each name (`cursor-names` replay). Default: `nil`, nothing is shown | may | E and F |
 
@@ -140,7 +142,7 @@ sheet with the mirror; the core finds the inner sheet. `:x :y` are in the mirror
 
 | Class | Initargs the core reads | When |
 |---|---|---|
-| `key-press-event`, `key-release-event` | `:key-name` (a name of `Silex/windowing/standard-keys.lisp`), `:key-character`, `:modifier-state`, `:x :y`, `:sheet` | a key |
+| `key-press-event`, `key-release-event` | `:key-name` (a name of `Silex/windowing/standard-keys.lisp`), `:key-character`, `:modifier-state`, `:x :y`, `:sheet`; `:repeat-p` true if the server repeats a press | a key. A held key gives one press, then presses with `:repeat-p`, and one release at the end. A modifier key is not repeated. `:sheet` is the window that the server names; the core finds the pane. A choice of the program counts only among the windows that share an event queue with that window. A release goes to the pane of its press. If a repeated press goes to another pane, the old one gets a release first. No release is promised once the keyboard has gone to another program, or for a closed window |
 | `pointer-button-press-event`, `pointer-button-release-event` | `:pointer`, `:button`, `:button-state` (after the event), `:modifier-state`, `:x :y`, `:sheet` | a button |
 | `pointer-scroll-event` | the same and `:delta-x :delta-y` | the wheel |
 | `pointer-motion-event` | `:pointer`, `:button-state`, `:modifier-state`, `:x :y`, `:sheet` | motion |
@@ -210,7 +212,13 @@ A position is rounded to a pixel with `climi::round-coordinate`, half up, an int
 backends use. A filled shape with an edge on the center of a pixel follows it on all four sides:
 from 0.5 to 8.5 are pixels 1 to 8. This is as on Genera (CLIM 72.0) and unlike
 `Documentation/Specification/graphics.tex`, lines 203 to 212, which would give pixels 0 to 7. CLX
-does it; the renderer fills and clips half down, which is a known failure of the suite in section 7.
+and the renderer do it, also for clipping regions, cleared areas and the origin of a text.
+
+A level or upright line, or the outline of an upright rectangle, has whole pixels: its place is
+rounded in the same way to c, its thickness to t, 1 at least, and it has t rows or columns from
+c - floor(t/2). Butt ends are the rounded ends. This is as on Genera for thickness 1 to 4. Its ink
+can lie a pixel outside of the bounds of its record; repaints allow for that. Slanted lines may be
+smooth. The renderer scales the thickness with a scaled sheet, CLX does not.
 
 An output-recording stream answers `sheet-medium` with a medium of the core
 (`basic-medium`, or `output-copying-context-medium` on the document backends) while
@@ -374,7 +382,7 @@ All [read].
 | `Silex/silex.asd`, `Libraries/Drei/drei-mcclim.asd` | their tests need `mcclim-null` |
 | `Extensions/fonts/freetype.lisp` | a second CLX port class, in an extension, built on internals of `clim-clx` and `xlib` |
 | `Toolkits/CLIM/frames/frames.lisp`, documentation of the frame types | `:override-redirect`, `:dialog`, `:dock` are described as what CLX supports; only CLX reads them |
-| `Toolkits/CLIM/extended-input/gestures.lisp`, `gesture-key-name-designator` | compares keys by a designator because CLX sends no character for Escape |
+| `Toolkits/CLIM/extended-input/gestures.lisp`, `gesture-key-name-designator` | compares keys by a designator, so that `:escape` and `#\Escape` are the same key |
 | `Silex/drawing/pattern.lisp` | the bitmap format `:x11` is the default of `make-pattern-from-bitmap-file` |
 | `Silex/windowing/selections.lisp`, `request-selection` | takes a `nil` `port-event-process` to mean that no process reads events, and then calls `process-next-event` itself. True for Null, false for SDL2 |
 | `Silex/windowing/sheets.lisp`, `+mirror-requests-limit+` | remembers 32 unanswered geometry requests, for "a server that reports no geometry of inner windows" |
@@ -428,7 +436,6 @@ geometry and design helpers (`pattern-array`, `%rgba-value`, `uniform-compositum
 | A menu | an override-redirect window | a borderless window, which a window manager may place | `fix-sdl2.md` |
 | A letter typed without Control or Meta | a key event | text of the input method while one is enabled | `fix-port.md` |
 | Name of a letter key | `:\|a\|` | `:a` | `fix-port.md` |
-| Escape | no character | `#\Escape` | `fix-port.md` |
 | Right Super | Super | Super and Hyper | `fix-port.md` |
 | Wheel | one event of delta 1 per notch, horizontal too | precise deltas of SDL | [read] |
 | Inner windows | optional, `:mirroring :full` | never | [read] |

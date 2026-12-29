@@ -325,6 +325,14 @@
     formatting.graph.objects-need-not-be-stored
   (:graph (:node 10 5 0 1) (:node 20 8 1)) :cyclic :vertical 3)
 
+(define-regression formatting.text.takes-its-room-unrecorded.size-inside
+    formatting.text.takes-its-room-unrecorded
+  "ag" 40 :inside)
+
+(define-regression formatting.text.takes-its-room-unrecorded.size-outside
+    formatting.text.takes-its-room-unrecorded
+  "ag" 40 :outside)
+
 (define-regression formatting.extents-are-read-a-few-times-for-each-cell.rows
   formatting.extents-are-read-a-few-times-for-each-cell
   :rows)
@@ -559,3 +567,60 @@
 (define-regression formatting.table.a-gutter-is-a-transparent-rectangle.in-two-encapsulating-streams
   formatting.table.a-gutter-is-a-transparent-rectangle
   (:box 5 5) (3 4) (10 20) :scaled 2 2)
+
+(define-regression formatting.text.tabs-lead-to-stops.one-line
+  formatting.text.tabs-lead-to-stops ("a" "" "WWW" "") 700 :left-to-right :allow)
+
+(define-regression formatting.text.tabs-lead-to-stops.broken
+  formatting.text.tabs-lead-to-stops ("a" "abcdefgh" "WWW" "i i") 150 :left-to-right :wrap*)
+
+(define-regression formatting.text.tabs-lead-to-stops.right-to-left
+  formatting.text.tabs-lead-to-stops ("a" "abcd" "WWW" "i i") 150 :right-to-left :wrap)
+
+(define-regression formatting.text.tabs-count-from-the-margin.pin
+  formatting.text.tabs-count-from-the-margin ("a" "abcd") 24)
+
+(define-regression formatting.text.tabs-count-from-the-cell.pin
+  formatting.text.tabs-count-from-the-cell ("a" "abcd") "abcdefghijkl")
+
+(define-regression formatting.text.a-tab-is-one-character.pin
+  formatting.text.a-tab-is-one-character ("abcd" "" "WWW"))
+
+(define-regression formatting.text.copied-text-keeps-its-tabs.pin
+  formatting.text.copied-text-keeps-its-tabs ("abcd" "" "WWW"))
+
+(define-regression formatting.text.a-line-may-end-after-a-tab.pin
+  formatting.text.a-line-may-end-after-a-tab "abc" "abcdefgh")
+
+(define-regression formatting.character-width.a-tab-is-a-column.pin
+  formatting.character-width.a-tab-is-a-column :sans-serif :normal)
+
+(define-regression formatting.table.parts-stay-in-order.rows
+  formatting.table.parts-stay-in-order :rows (:nothing :border :nothing :outline :nothing) 1)
+
+(define-regression formatting.table.parts-stay-in-order.columns
+  formatting.table.parts-stay-in-order :columns (:nothing :border :nothing :outline :nothing) 1)
+
+(define-regression formatting.table.parts-stay-in-order.cells
+  formatting.table.parts-stay-in-order :cells (:nothing :border :nothing :outline :nothing) 1)
+
+(define-regression formatting.table.parts-stay-in-order.column-cells
+  formatting.table.parts-stay-in-order :column-cells (:nothing :border :nothing :outline :nothing) 1)
+
+(define-regression formatting.table.parts-stay-in-order.items
+  formatting.table.parts-stay-in-order :items (:nothing :border :nothing :outline :nothing) 1)
+
+(define-regression formatting.table.parts-stay-in-order.rows-off-the-line
+  formatting.table.parts-stay-in-order :rows (:border :border-off-the-line :presentation :border) 1)
+
+(define-regression formatting.table.parts-stay-in-order.columns-off-the-line
+  formatting.table.parts-stay-in-order :columns (:border :border-off-the-line :presentation :border) 1)
+
+(define-regression formatting.table.parts-stay-in-order.cells-off-the-line
+  formatting.table.parts-stay-in-order :cells (:border :border-off-the-line :presentation :border) 1)
+
+(define-regression formatting.table.parts-stay-in-order.column-cells-off-the-line
+  formatting.table.parts-stay-in-order :column-cells (:border :border-off-the-line :presentation :border) 1)
+
+(define-regression formatting.table.parts-stay-in-order.items-off-the-line
+  formatting.table.parts-stay-in-order :items (:border :border-off-the-line :presentation :border) 1)

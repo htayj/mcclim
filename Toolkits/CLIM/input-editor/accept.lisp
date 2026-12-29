@@ -360,6 +360,13 @@
                     start
                     position))))))
 
+(defun accept-all-of-string (type string &rest args)
+  "As ACCEPT-FROM-STRING, but signal an error if TYPE leaves a part of STRING."
+  (multiple-value-bind (object object-type position)
+      (apply #'accept-from-string type string args)
+    (check-for-unread-text (subseq string position))
+    (values object object-type)))
+
 (defun check-for-empty-input (type stream)
   "Make ACCEPT return its default when STREAM reads a string and is at its end or at a
 delimiter."

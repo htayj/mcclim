@@ -21,7 +21,15 @@
    (last-move
     :initform nil
     :accessor last-move
-    :documentation "The number of the last request that moved pixels of the window."))
+    :documentation "The number of the last request that moved pixels of the window.")
+   (shown-p
+    :initform nil
+    :accessor shown-p
+    :documentation "Whether the window has appeared, so that its place is that of its inside.")
+   (margins
+    :initform '(0 0)
+    :accessor margins
+    :documentation "What WINDOW-FRAME-MARGINS gave before the window was hidden."))
   (:default-initargs :sheet (alexandria:required-argument :sheet)
                      :pixmap nil
                      :buffering-p nil))
@@ -146,7 +154,8 @@ numbers have 16 bits."
           (when (and resized
                      (typep sheet 'top-level-sheet-pane)
                      (xlib:wm-normal-hints window))
-            (tell-window-manager-about-space-requirements sheet w h ow oh))
+            (tell-window-manager-about-space-requirements
+             sheet :width w :height h :old-width ow :old-height oh))
           ;; One request for all of it, or the window would have a third geometry in between.
           (xlib:with-state (window)
             (when (or (/= x1 ox1) (/= y1 oy1))
@@ -178,10 +187,57 @@ numbers have 16 bits."
     (setf (xlib:window-priority (window mirror)) :below)
     (xlib:display-force-output (clx-port-display port))))
 
+;;; Openbox leaves a window that is shown again where it is. I3 puts the whole window at the place in
+;;; the hints.
+(defmethod enable-mirror :before ((port clx-basic-port) (sheet top-level-sheet-pane))
+  (let ((mirror (sheet-direct-mirror sheet)))
+    (when (and mirror (shown-p mirror))
+      (when-let ((hints (xlib:wm-normal-hints (window mirror))))
+        (with-bounding-rectangle* (x y) (sheet-mirror-geometry sheet)
+          (destructuring-bind (left top) (margins mirror)
+            (setf (xlib:wm-size-hints-user-specified-position-p hints) t
+                  (xlib:wm-size-hints-x hints) (- (round-coordinate x) left)
+                  (xlib:wm-size-hints-y hints) (- (round-coordinate y) top)
+                  (xlib:wm-normal-hints (window mirror)) hints)))))))
+
+(defmethod disable-mirror :before ((port clx-basic-port) (sheet top-level-sheet-pane))
+  (when-let ((mirror (sheet-direct-mirror sheet)))
+    (setf (margins mirror) (multiple-value-list (window-frame-margins port sheet)))))
+
 (defmethod enable-mirror ((port clx-basic-port) (sheet mirrored-sheet-mixin))
   (when-let ((mirror (sheet-direct-mirror sheet)))
     (xlib:map-window (window mirror))
     (xlib:display-force-output (clx-port-display port))))
+
+;;; Openbox keeps the place that it knows when the gravity changes, but reads it by the new one. A new
+;;; size would then move the window. This message has the gravity with the place.
+(defun tell-place-of-inside (window root)
+  (multiple-value-bind (x y) (xlib:translate-coordinates window 0 0 root)
+    (when x
+      (xlib:send-event root :client-message '(:substructure-redirect :substructure-notify)
+                       :window window :type :_NET_MOVERESIZE_WINDOW :format 32
+                       :data (list climb:+place-of-inside+
+                                   (ldb (byte 32 0) x) (ldb (byte 32 0) y) 0 0)))))
+
+;;; A window manager reads the hints when it gets to them. If they said this before the window has
+;;; appeared, a new frame could be placed by its inside.
+(defmethod note-window-shown ((port clx-basic-port) (sheet top-level-sheet-pane))
+  (let ((mirror (sheet-direct-mirror sheet)))
+    (unless (shown-p mirror)
+      (setf (shown-p mirror) t)
+      (when-let ((hints (xlib:wm-normal-hints (window mirror))))
+        (setf (xlib:wm-size-hints-win-gravity hints) :static
+              (xlib:wm-normal-hints (window mirror)) hints)
+        (tell-place-of-inside (window mirror) (clx-port-window port))
+        (xlib:display-force-output (clx-port-display port))))))
+
+(defmethod window-frame-margins ((port clx-basic-port) (sheet top-level-sheet-pane))
+  (let ((mirror (sheet-direct-mirror sheet)))
+    (destructuring-bind (&optional (left 0) right (top 0) bottom)
+        (when (shown-p mirror)
+          (xlib:get-property (window mirror) :_NET_FRAME_EXTENTS))
+      (declare (ignore right bottom))
+      (values left top))))
 
 (defmethod disable-mirror ((port clx-basic-port) (sheet mirrored-sheet-mixin))
   (when-let ((mirror (sheet-direct-mirror sheet)))

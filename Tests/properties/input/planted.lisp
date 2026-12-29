@@ -161,6 +161,14 @@
     (declare (ignore numeric-argument))
     (call-original sheet buffer event 1)))
 
+(define-planted-defect input.a-key-inserts-its-character
+    (:suite :mcclim.properties.input
+     :method (climi::ie-insert-object (climi::edward-mixin cluffer:buffer t t)))
+  (lambda (sheet buffer event numeric-argument)
+    (declare (ignore buffer numeric-argument))
+    (climi::smooth-insert-item (climi::edit-cursor sheet)
+                               (if (characterp event) event (keyboard-event-character event)))))
+
 (define-planted-defect input.replacing-deletes-one-more
     (:suite :mcclim.properties.input :function climi::smooth-replace-region)
   (lambda (cursor start end items)
@@ -350,3 +358,9 @@
   (lambda (stream line)
     (loop for item across (cluffer:items line)
           do (stream-write-char (climi::encapsulating-stream-stream stream) item))))
+
+(define-planted-defect input.only-the-cursor-is-scrolled-into-view
+    (:suite :mcclim.properties.input :function climi::scroll-to-input)
+  (lambda (stream)
+    (climi::scroll-extent* (climi::encapsulating-stream-stream* stream)
+                           (climi::editing-cursor stream))))

@@ -265,14 +265,9 @@ application since the last such change that a map or unmap event confirmed.")
       (setf (reported-size sheet)
             (multiple-value-list (bounding-rectangle-size (window-event-native-region event)))))))
 
-;;; A window manager may answer new limits with a report, so the same ones are not told again.
 (defmethod handle-event :after ((sheet top-level-sheet-pane) (event window-configuration-event))
   (when (and (wider-limits-p sheet) (sheet-direct-mirror sheet))
-    (let ((old-limits (told-limits sheet)))
-      (multiple-value-bind (width height) (bounding-rectangle-size sheet)
-        (unless (equal old-limits
-                       (multiple-value-list (window-size-limits-to-tell sheet width height)))
-          (note-size-limits-changed (port sheet) sheet))))))
+    (note-size-limits-changed (port sheet) sheet)))
 
 (defun top-level-sheet-pane-p (pane)
   (typep pane 'top-level-sheet-pane))
@@ -417,6 +412,8 @@ application since the last such change that a map or unmap event confirmed.")
             (decf unconfirmed confirmed))))))
 
 (defmethod handle-event ((sheet top-level-sheet-pane) (event window-map-event))
+  (when (and (sheet-direct-mirror sheet) (not (typep sheet 'unmanaged-sheet-mixin)))
+    (note-window-shown (port sheet) sheet))
   (note-mirror-visibility sheet t))
 
 (defmethod handle-event ((sheet top-level-sheet-pane) (event window-unmap-event))
@@ -1009,9 +1006,6 @@ application since the last such change that a map or unmap event confirmed.")
                      for child = (aref array i j)
                      if child do (layout-child child align-x align-y x y w h))))))
 
-(defun table-pane-p (pane)
-  (typep pane 'table-pane))
-
 (defmacro tabling ((&rest options &key (grid nil) &allow-other-keys) &body contents)
   (if grid
       `(make-pane 'grid-pane  ,@options :contents (list ,@contents))
@@ -1027,9 +1021,6 @@ application since the last such change that a map or unmap event confirmed.")
   width  = grid-width / number of children per line
   height = grid-height / number of children per column.
 =====> this is for all cells."))
-
-(defun grid-p (pane)
-  (typep pane 'grid-pane))
 
 (defmethod compose-space ((grid grid-pane) &key width height)
   (declare (ignore width height))
@@ -1167,14 +1158,6 @@ application since the last such change that a map or unmap event confirmed.")
 (defmacro bordering ((&rest options) &body contents)
   `(make-pane 'border-pane ,@options :contents (list ,@contents)))
 
-;;; This generic function appears to be nowhere used.
-(defgeneric pane-border (pane))
-
-(defmethod pane-border ((pane basic-pane))
-  (let ((parent (sheet-parent pane)))
-    (when (and parent (typep parent 'border-pane))
-      parent)))
-
 ;;; RAISED PANE
 
 (defclass raised-pane (border-pane)
@@ -1218,9 +1201,6 @@ application since the last such change that a map or unmap event confirmed.")
 ;;; RESTRAINING PANE
 
 (defclass restraining-pane (single-child-composite-pane) ())
-
-(defun restraining-pane-p (pane)
-  (typep pane 'restraining-pane))
 
 (defmacro restraining ((&rest options) &body contents)
   `(make-pane 'restraining-pane ,@options :contents (list ,@contents)))
@@ -1747,10 +1727,6 @@ and the scroll bar shows where it is then."
   (when-let ((viewport (pane-viewport pane)))
     (sheet-parent viewport)))
 
-(defun get-scroll-extent (pane)
-  (when-let ((region (pane-viewport-region pane)))
-    (bounding-rectangle-position region)))
-
 (defmethod scroll-extent ((pane sheet) x y)
   (when-let ((viewport (pane-viewport pane)))
     (multiple-value-bind (min-x max-x min-y max-y thb-x thb-y cur-x cur-y)
@@ -1952,14 +1928,6 @@ and the scroll bar shows where it is then."
 (defmethod scroll-quantum (pane)
   (declare (ignore pane))
   10)
-
-(defun find-viewport-for-scroll (pane)
-  "Find a viewport in the chain of parents which contains 'pane',
-   returning this viewport and the sheet immediately contained within."
-  (cond ((not (typep pane 'basic-pane))
-         (values nil nil))
-        ((pane-viewport pane) (values (pane-viewport pane) pane))
-        (t (find-viewport-for-scroll (sheet-parent pane)))))
 
 ;;; Distances are specified in the viewport coordinates. -- jd 2021-03-17
 (defun scroll-sheet (sheet horizontal vertical)

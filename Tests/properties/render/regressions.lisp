@@ -161,6 +161,14 @@
 (define-regression render.a-line-is-noted-near-itself.outside-of-the-image
   render.a-line-is-noted-near-itself (-9 -8 -5 -6) 1)
 
+(define-regression render.text-moves-with-a-rectangle.a-quarter-below-half
+    render.text-moves-with-a-rectangle
+  17/4 1)
+
+(define-regression render.pattern-shows-every-pixel-once.half
+    render.pattern-shows-every-pixel-once
+  3/2 1 1 1)
+
 (define-regression render.text-with-tabs-is-its-pieces-at-the-stops.turned
   render.text-with-tabs-is-its-pieces-at-the-stops
   ("W" "j," "") (:sans-serif :roman 10) :baseline :baseline :turned t)
@@ -190,3 +198,47 @@
 (define-regression render.text-with-tabs-is-its-pieces-at-the-stops.between-pixels
   render.text-with-tabs-is-its-pieces-at-the-stops
   ("W" "") (:fix :roman 6) :right :center :mirrored nil)
+
+(define-regression render.a-single-piece-of-text-takes-no-detour.pin
+  render.a-single-piece-of-text-takes-no-detour "abc 12" #\Tab)
+
+(define-regression render.upright-strokes-have-whole-pixels.level-at-a-half
+    render.upright-strokes-have-whole-pixels
+  :level 40 58 32 32 1 :butt :miter)
+
+(define-regression render.upright-strokes-have-whole-pixels.upright-at-a-whole-place
+    render.upright-strokes-have-whole-pixels
+  :upright 56 40 32 32 1 :butt :miter)
+
+(define-regression render.upright-strokes-have-whole-pixels.outline
+    render.upright-strokes-have-whole-pixels
+  :outline 42 42 32 32 3 :butt :miter)
+
+(define-regression render.upright-strokes-have-whole-pixels.half-a-thickness
+    render.upright-strokes-have-whole-pixels
+  :level 40 56 32 32 5/2 :square :miter)
+
+(define-regression render.upright-strokes-have-whole-pixels.thin-bevel
+    render.upright-strokes-have-whole-pixels
+  :outline 40 40 32 32 1 :butt :bevel)
+
+(define-regression render.open-corners-end-on-whole-pixels.odd-round
+    render.open-corners-end-on-whole-pixels
+  5 :round :butt)
+
+(define-regression render.open-corners-end-on-whole-pixels.odd-bevel
+    render.open-corners-end-on-whole-pixels
+  3 :bevel :butt)
+
+(define-regression render.lines-of-a-text-are-parallel.turned
+  render.lines-of-a-text-are-parallel
+  ("WWWWWWWW" "WWWWWWWW" "WWWWWWWW" "WWWWWWWW") (:sans-serif :roman 10) :baseline :baseline
+  :turned nil)
+
+(define-regression render.lines-of-a-text-are-parallel.aligned
+  render.lines-of-a-text-are-parallel
+  ("AV AV AV" "" "WWWWWWWW") (:serif :bold 12) :center :bottom :turned t)
+
+(define-regression render.lines-of-a-text-are-parallel.upright
+  render.lines-of-a-text-are-parallel
+  ("AV AV AV" "ijklmnop") (:fix :roman 9) :right :top :none t)

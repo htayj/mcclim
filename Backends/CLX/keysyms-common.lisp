@@ -211,28 +211,6 @@
             (if (plusp (logand m mode-switch-mask)) +mode-switch+ 0)
             (if (plusp (logand m num-lock-mask)) +num-lock+ 0))))
 
-;;; Recall that the function CLIM-XCOMMON:KEYSYM-TO-KEYSYM-NAME simply consults
-;;; a fixed hash table that maps X11 keysyms (which are numbers) to keysym names
-;;; (which are Common Lisp symbols in the KEYWORD package).
-;;;
-;;; This function returns a list of length 0, 1 or 2.  It returns the empty list
-;;; if the keysym with index 0 is 0.  I don't see how this can be the case,
-;;; though.  Otherwise, it returns a singleton list if the keysyms with index 0
-;;; and 1 are the same, and a list of the keysyms with index 0 and 1 if the two
-;;; are different.
-;;;
-;;; I am guessing that for all modifier keys, the two are the same, so that this
-;;; function always returns a singleton list.
-(defun modifier-keycode->keysyms (display keycode)
-  (let ((first-x-keysym (xlib:keycode->keysym display keycode 0)))
-    (when (zerop first-x-keysym)
-      (return-from modifier-keycode->keysyms nil))
-    (let ((second-x-keysym (xlib:keycode->keysym display keycode 1)))
-      (cons (clim-xcommon:keysym-to-keysym-name first-x-keysym)
-            (if (eql first-x-keysym second-x-keysym)
-                '()
-                (list (clim-xcommon:keysym-to-keysym-name second-x-keysym)))))))
-
 ;;; Modifier cache support
 
 ;;; Recall that XLIB:MODIFIER-MAPPING returns 8 values.  Each value is a list of
@@ -347,6 +325,13 @@ modifiers and flags for caps lock, mode switch, and Num Lock."
 (defun keypad-keysym-p (keysym)
   (<= #xff80 keysym #xffbd))
 
+(defun event-key-name (keysym-name)
+  "The key of a letter has one name. The character of the event says which case it is."
+  (let ((name (symbol-name keysym-name)))
+    (if (and (= (length name) 1) (lower-case-p (char name 0)))
+        (alexandria:make-keyword (string-upcase name))
+        (climi::standard-key-name keysym-name))))
+
 (defun x-event-to-key-name-and-modifiers (port event-key keycode state)
   (multiple-value-bind (clim-modifiers caps-lock? mode-switch? num-lock?)
       (x-event-state-modifiers port state)
@@ -374,16 +359,19 @@ modifiers and flags for caps lock, mode switch, and Num Lock."
                    (t unshifted-keysym))))
       (let* ((keysym-name (or (keysym-to-keysym-name keysym)
                               (alexandria:make-keyword (format nil "KEYSYM-~X" keysym))))
-             (char (if (keypad-keysym-p keysym)
-                       (climi::find-keysym-character keysym-name 0)
-                       (xlib:keysym->character display keysym
-                                               (+ (if shift?
-                                                      1 0)
-                                                  (if mode-switch?
-                                                      2 0)))))
+             (char (cond ((keypad-keysym-p keysym)
+                          (climi::find-keysym-character keysym-name 0))
+                         ((eq keysym-name :escape)
+                          #\Escape)
+                         (t
+                          (xlib:keysym->character display keysym
+                                                  (+ (if shift?
+                                                         1 0)
+                                                     (if mode-switch?
+                                                         2 0))))))
              ;; Cache might be updated at this step.
              (modifiers (x-keysym-to-clim-modifiers
                          port event-key char keysym-name state)))
         (values char
                 modifiers
-                (climi::standard-key-name keysym-name))))))
+                (event-key-name keysym-name))))))
