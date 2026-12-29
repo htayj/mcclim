@@ -628,7 +628,7 @@ distance of at most 2, so that smooth and sharp edges agree."
               (document-pictures type (list #'write-line-and-finish #'write-line-without-end
                                             #'write-line-without-end))
             (is (< 1000 (loop for index below (array-total-size finished)
-                              count (zerop (ldb (byte 24 8) (row-major-aref finished index)))))
+                              count (zerop (ldb (byte 24 0) (row-major-aref finished index)))))
                 "~A" type)
             (is (equalp finished first) "The first page of ~A" type)
             (is (equalp finished last) "The last page of ~A" type))
