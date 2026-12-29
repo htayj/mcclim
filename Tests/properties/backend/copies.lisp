@@ -79,6 +79,17 @@
                         (aref source (+ row (second from)) (+ column (first from))) old)
                  old))))))))
 
+(defun backend-clip-region (clip)
+  "The region of CLIP: NIL for all, X Y WIDTH HEIGHT, or a shape and what it is made of."
+  (flet ((rectangle (x y width height)
+           (make-rectangle* x y (+ x width) (+ y height))))
+    (case (first clip)
+      ((nil) +everywhere+)
+      (:ellipse (destructuring-bind (x y radius-x radius-y) (rest clip)
+                  (make-ellipse* x y radius-x 0 0 radius-y)))
+      (:both (region-union (apply #'rectangle (second clip)) (apply #'rectangle (third clip))))
+      (t (apply #'rectangle clip)))))
+
 (defun backend-make-copy (copy operation source source-medium target target-medium)
   (destructuring-bind (route (from-x from-y) (width height) (to-x to-y) (dx dy) clip) copy
     (declare (ignore route))
@@ -89,11 +100,7 @@
            (call-moved (medium clip function)
              (if medium
                  (with-drawing-options
-                     (medium :clipping-region
-                             (if clip
-                                 (destructuring-bind (x y width height) clip
-                                   (make-rectangle* x y (+ x width) (+ y height)))
-                                 +everywhere+))
+                     (medium :clipping-region (backend-clip-region clip))
                    (with-translation (medium dx dy)
                      (funcall function)))
                  (funcall function))))
@@ -197,6 +204,55 @@
      (target (list (gen-backend-rectangle) :min-length 1 :max-length 4)))
     (:needs (:pixels :read-pixels :pixmaps :copy-area :copy-functions) :cost :heavy)
   (backend-check-copy (backend-copy-moved-inside copy) operation source target))
+
+;;; The clip selects the pixels of a copy as it does those of a rectangle that covers all.
+
+(defun backend-clipped-picture (medium clip picture target)
+  "PICTURE inside of CLIP and TARGET outside."
+  (let ((mask (backend-picture-after-drawing
+               medium (lambda (medium)
+                        (backend-draw-rectangles medium '())
+                        (with-drawing-options (medium :clipping-region
+                                                      (backend-clip-region clip))
+                          (draw-rectangle* medium 0 0 *backend-picture-width*
+                                           *backend-picture-height* :ink +black+))))))
+    (backend-picture (lambda (x y)
+                       (aref (if (zerop (aref mask y x)) picture target) y x)))))
+
+(define-backend-property backend.copies.follow-the-shape-of-the-clip
+    ((operation (gen-member :1 :xor))
+     (copy (gen-backend-copy))
+     (clip (frequency
+            (1 (tuple (gen-member :ellipse) (gen-integer-in 0 40) (gen-integer-in 0 30)
+                      (gen-integer-in 1 25) (gen-integer-in 1 25)))
+            (1 (tuple (gen-member :both)
+                      (tuple (gen-integer-in -4 36) (gen-integer-in -4 26)
+                             (gen-integer-in 1 30) (gen-integer-in 1 30))
+                      (tuple (gen-integer-in -4 36) (gen-integer-in -4 26)
+                             (gen-integer-in 1 30) (gen-integer-in 1 30))))))
+     (source (list (gen-backend-rectangle) :min-length 1 :max-length 4))
+     (target (list (gen-backend-rectangle) :min-length 1 :max-length 4)))
+    (:needs (:pixels :read-pixels :pixmaps :copy-area :copy-functions) :cost :heavy)
+  (classify (first clip))
+  (destructuring-bind (route from size to move &rest rest) copy
+    (declare (ignore rest))
+    (let* ((route (case route
+                    (:pixmap-to-pixmap :pixmap-to-medium)
+                    (:medium-to-pixmap :medium-to-medium)
+                    (t route)))
+           (source (if (eq route :within) target source))
+           (from-picture (backend-rectangles-picture source))
+           (to-picture (backend-rectangles-picture target)))
+      (call-with-backend-drawing-medium
+       (lambda (medium)
+         (backend-check-picture
+          (backend-clipped-picture
+           medium clip
+           (backend-copied-picture (list route from size to move nil) operation
+                                   from-picture to-picture)
+           to-picture)
+          (backend-picture-after-copy medium (list route from size to move clip) operation
+                                      source target)))))))
 
 (define-backend-property backend.pixmap.has-its-size
     ((width (gen-integer-in 1 200)) (height (gen-integer-in 1 200)))

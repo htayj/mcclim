@@ -253,3 +253,63 @@
 (define-backend-regression backend.window.pixels-move.up
   backend.window.pixels-move
   ((:draw 3 0 0 60 45 :red (0 0) nil) (:draw 3 60 45 60 45 :mixed (0 0) nil)) (8 7) (25 20) (3 4))
+(define-backend-regression backend.copies.leave-out-what-is-outside.pixmap-to-pixmap-at-negative-places
+  backend.copies.leave-out-what-is-outside
+  (:pixmap-to-pixmap (3 4) (20 15) (-5 -4) (0 0) nil)
+  ((:draw 3 0 0 60 45 :red (0 0) nil) (:draw 3 60 45 60 45 :mixed (0 0) nil))
+  ((:draw 3 0 0 60 45 :red (0 0) nil) (:draw 3 60 45 60 45 :mixed (0 0) nil)))
+(define-backend-regression backend.copies.leave-out-what-is-outside.pixmap-to-medium-at-negative-places
+  backend.copies.leave-out-what-is-outside
+  (:pixmap-to-medium (3 4) (20 15) (-5 -4) (0 0) nil)
+  ((:draw 3 0 0 60 45 :red (0 0) nil) (:draw 3 60 45 60 45 :mixed (0 0) nil))
+  ((:draw 3 0 0 60 45 :red (0 0) nil) (:draw 3 60 45 60 45 :mixed (0 0) nil)))
+(define-backend-regression backend.copies.leave-out-what-is-outside.medium-to-pixmap-at-negative-places
+  backend.copies.leave-out-what-is-outside
+  (:medium-to-pixmap (3 4) (20 15) (-5 -4) (0 0) nil)
+  ((:draw 3 0 0 60 45 :red (0 0) nil) (:draw 3 60 45 60 45 :mixed (0 0) nil))
+  ((:draw 3 0 0 60 45 :red (0 0) nil) (:draw 3 60 45 60 45 :mixed (0 0) nil)))
+(define-backend-regression backend.copies.leave-out-what-is-outside.medium-to-medium-at-negative-places
+  backend.copies.leave-out-what-is-outside
+  (:medium-to-medium (3 4) (20 15) (-5 -4) (0 0) nil)
+  ((:draw 3 0 0 60 45 :red (0 0) nil) (:draw 3 60 45 60 45 :mixed (0 0) nil))
+  ((:draw 3 0 0 60 45 :red (0 0) nil) (:draw 3 60 45 60 45 :mixed (0 0) nil)))
+(define-backend-regression backend.copies.leave-out-what-is-outside.within-at-negative-places
+  backend.copies.leave-out-what-is-outside
+  (:within (3 4) (20 15) (-5 -4) (0 0) nil)
+  ((:draw 3 0 0 60 45 :red (0 0) nil) (:draw 3 60 45 60 45 :mixed (0 0) nil))
+  ((:draw 3 0 0 60 45 :red (0 0) nil) (:draw 3 60 45 60 45 :mixed (0 0) nil)))
+(define-backend-regression backend.copies.follow-the-shape-of-the-clip.pixmap-to-medium-round
+  backend.copies.follow-the-shape-of-the-clip
+  :1 (:pixmap-to-medium (3 4) (25 20) (8 7) (0 0) nil) (:ellipse 20 15 12 9)
+  ((:draw 3 0 0 60 45 :red (0 0) nil) (:draw 3 60 45 60 45 :mixed (0 0) nil))
+  ((:draw 3 30 0 90 90 :green (0 0) nil)))
+(define-backend-regression backend.copies.follow-the-shape-of-the-clip.pixmap-to-medium-two-rectangles
+  backend.copies.follow-the-shape-of-the-clip
+  :1 (:pixmap-to-medium (3 4) (25 20) (8 7) (0 0) nil) (:both (2 3 14 9) (20 14 12 10))
+  ((:draw 3 0 0 60 45 :red (0 0) nil) (:draw 3 60 45 60 45 :mixed (0 0) nil))
+  ((:draw 3 30 0 90 90 :green (0 0) nil)))
+(define-backend-regression backend.copies.follow-the-shape-of-the-clip.medium-to-medium-round
+  backend.copies.follow-the-shape-of-the-clip
+  :1 (:medium-to-medium (3 4) (25 20) (8 7) (0 0) nil) (:ellipse 20 15 12 9)
+  ((:draw 3 0 0 60 45 :red (0 0) nil) (:draw 3 60 45 60 45 :mixed (0 0) nil))
+  ((:draw 3 30 0 90 90 :green (0 0) nil)))
+(define-backend-regression backend.copies.follow-the-shape-of-the-clip.medium-to-medium-two-rectangles
+  backend.copies.follow-the-shape-of-the-clip
+  :1 (:medium-to-medium (3 4) (25 20) (8 7) (0 0) nil) (:both (2 3 14 9) (20 14 12 10))
+  ((:draw 3 0 0 60 45 :red (0 0) nil) (:draw 3 60 45 60 45 :mixed (0 0) nil))
+  ((:draw 3 30 0 90 90 :green (0 0) nil)))
+(define-backend-regression backend.copies.follow-the-shape-of-the-clip.within-round
+  backend.copies.follow-the-shape-of-the-clip
+  :1 (:within (3 4) (25 20) (8 7) (0 0) nil) (:ellipse 20 15 12 9)
+  ((:draw 3 0 0 60 45 :red (0 0) nil) (:draw 3 60 45 60 45 :mixed (0 0) nil))
+  ((:draw 3 0 0 60 45 :red (0 0) nil) (:draw 3 60 45 60 45 :mixed (0 0) nil)))
+(define-backend-regression backend.copies.follow-the-shape-of-the-clip.within-two-rectangles
+  backend.copies.follow-the-shape-of-the-clip
+  :1 (:within (3 4) (25 20) (8 7) (0 0) nil) (:both (2 3 14 9) (20 14 12 10))
+  ((:draw 3 0 0 60 45 :red (0 0) nil) (:draw 3 60 45 60 45 :mixed (0 0) nil))
+  ((:draw 3 0 0 60 45 :red (0 0) nil) (:draw 3 60 45 60 45 :mixed (0 0) nil)))
+(define-backend-regression backend.copies.follow-the-shape-of-the-clip.round-xor
+  backend.copies.follow-the-shape-of-the-clip
+  :xor (:pixmap-to-medium (3 4) (25 20) (8 7) (0 0) nil) (:ellipse 20 15 12 9)
+  ((:draw 3 0 0 60 45 :red (0 0) nil) (:draw 3 60 45 60 45 :mixed (0 0) nil))
+  ((:draw 3 30 0 90 90 :green (0 0) nil)))

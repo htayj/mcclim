@@ -419,6 +419,12 @@ and raster images are for output.
     the position of the source, but not that of the target. So did `medium-copy-area` within one medium.
   - Now: both positions are transformed. Width and height are not.
   - Do: do not add the transformation to the position of the target yourself.
+- **A copy keeps to the whole clip, and to the pixels that there are.** (S)
+  - Before: with SDL2, CLX-fb and in raster images a copy filled the box around a clipping region that
+    is no rectangle, and it was an error if the source had not all of the pixels, or if a pixmap was too
+    small for them. With CLX a copy to the medium of a pixmap used the clipping region of the last drawing.
+  - Now: only pixels inside of the clipping region change. What lies outside of the source or of the
+    target is left out, and the other pixels are copied to their places.
 - **Copies on a stream that records follow the drawing options.** (S)
   - Before: `copy-area`, `copy-from-pixmap`, `copy-to-pixmap` and `medium-copy-area` ignored the
     transformation and the clipping region while the stream recorded, which is the normal state of an

@@ -299,8 +299,21 @@
 
 (define-planted-defect backend.copies-begin-a-pixel-too-low
     (:suite :mcclim.properties.backend.raster :function mcclim-render::%combine-images)
-  (lambda (target source x y width height to-x to-y)
-    (call-original target source x (if (plusp y) (1- y) y) width height to-x to-y)))
+  (lambda (target source x y width height to-x to-y &optional clip)
+    (call-original target source x (if (plusp y) (1- y) y) width height to-x to-y clip)))
+
+(define-planted-defect backend.a-cut-at-the-left-moves-only-the-target
+    (:suite :mcclim.properties.backend.raster :function mcclim-render::%combine-images)
+  (lambda (target source x y width height to-x to-y &optional clip)
+    (if (minusp to-x)
+        (call-original target source x y (+ width to-x) height 0 to-y clip)
+        (call-original target source x y width height to-x to-y clip))))
+
+(define-planted-defect backend.copies-fill-the-box-around-the-clip
+    (:suite :mcclim.properties.backend.raster :function mcclim-render::%combine-images)
+  (lambda (target source x y width height to-x to-y &optional clip)
+    (call-original target source x y width height to-x to-y
+                   (and clip (bounding-rectangle clip)))))
 
 (define-planted-defect backend.copies-ignore-the-clip
     (:suite :mcclim.properties.backend.raster
