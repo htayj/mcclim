@@ -359,6 +359,9 @@ and raster images are for output.
 - **`destroy-port` can take up to two seconds.** (own) It waits that long for a command that does not
   return, and then takes the windows of its frame away. It does not wait in a command of a frame on
   this port, or in the event process.
+- **A sheet that is adopted in an open window is painted, and so is the place of one that is disowned.**
+  (own) It happens with the next event of the window. Sheets with a window of their own are left to the window
+  system as before. Do: leave out a `dispatch-repaint` that made up for it; it does no harm.
 - **The frame manager of an ended port takes no frames.** (own) `adopt-frame`, and
   `make-application-frame` with this `:frame-manager`, signal `climi::port-is-terminated`. Do: ask
   `find-frame-manager` again, and do not keep a frame manager longer than its port.
@@ -473,6 +476,8 @@ and raster images are for output.
   of rows, and the other two limit the whole window, which scrolls if need be. `:n-columns nil` is the same as no
   `:n-columns`: one column, unless `:n-rows` or `:max-height` is given. (S, G) Several columns are filled
   column by column; for rows give `:row-wise t`. (G; the specification has `t` as the default)
+- A menu has a scroll bar only if there is something to scroll, whatever `:scroll-bars` says. A short menu
+  is narrower by that. (own)
 - A menu is painted when the window system shows it, no longer already when it is enabled. A program that
   draws in a menu itself sees one repaint. A highlighted presentation is repainted once. (own)
 - A submenu of a menu bar opens on the other side of its item when the screen ends there. An item is

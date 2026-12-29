@@ -385,11 +385,5 @@ modifiers and flags for caps lock, mode switch, and Num Lock."
              (modifiers (x-keysym-to-clim-modifiers
                          port event-key char keysym-name state)))
         (values char
-                ;; We filter away the shift state if there is a difference
-                ;; between the shifted and unshifted keysym. This is so eg. #\A
-                ;; will not look like "#\A with a Shift modifier", as this makes
-                ;; gesture processing more difficult.
-                (if (or shift-tab? (= shifted-keysym unshifted-keysym))
-                    modifiers
-                    (logandc2 modifiers +shift-key+))
+                modifiers
                 (climi::standard-key-name keysym-name))))))
