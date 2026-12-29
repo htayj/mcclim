@@ -641,7 +641,8 @@ and raster images are for output.
   - Now: `text-size` and `draw-text*` count from the start of the string. Text on a stream counts from its
     left margin, so from the indentation in `indenting-output` and from the edge of the cell in a table.
     The tab is one character in the text record, and copied text has a tab in it.
-  - Now: `filling-output` may break a line after a tab. Do: give `:break-characters '(#\space)` if it shall not.
+  - `filling-output` breaks lines only after spaces. Do: give `:break-characters '(#\space #\tab)` if it
+    shall also break them after tabs. Text that wraps by itself with `:wrap*` breaks after both.
   - Do: remove what you did to line up columns after a tab, or to turn eight copied spaces into a tab.
 - `filling-output` fills to 80 characters by default and does not split long words. (G)
 - The `:fill-width` of `filling-output` is the width of the lines. (G, S, F)

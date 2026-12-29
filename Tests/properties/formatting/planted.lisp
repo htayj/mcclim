@@ -368,3 +368,9 @@
   (lambda (stream &rest arguments)
     (climi::letf (((climi::line-break-strategy stream) '(#\Space)))
       (apply #'call-original stream arguments))))
+
+(define-planted-defect formatting.filled-lines-end-after-tabs
+    (:suite :mcclim.properties.formatting :function climi::call-with-filled-output)
+  (lambda (stream continuation &rest options)
+    (apply #'call-original stream continuation
+           (append options '(:break-characters (#\Space #\Tab))))))

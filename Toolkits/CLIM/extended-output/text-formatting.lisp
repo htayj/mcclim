@@ -26,7 +26,7 @@
   (:method ((stream filling-output-mixin) continuation fresh-line-fn
             &key
               (fill-width '(80 :character))
-              (break-characters '(#\space #\tab)))
+              (break-characters '(#\space)))
     (stream-close-text-output-record stream)
     (with-temporary-margins
         (stream :right `(:absolute ,(+ (bounding-rectangle-min-x (stream-page-region stream))
@@ -121,8 +121,7 @@
     (clear-output target)))
 
 (defun call-with-filled-output (stream continuation
-                                &key (fill-width '(80 :character))
-                                  (break-characters '(#\Space #\Tab))
+                                &key (fill-width '(80 :character)) (break-characters '(#\Space))
                                   after-line-break (after-line-break-composed t)
                                   after-line-break-initially (after-line-break-subsequent t))
   (let ((target (encapsulating-stream-stream* stream))
