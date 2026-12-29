@@ -160,3 +160,33 @@
 
 (define-regression render.a-line-is-noted-near-itself.outside-of-the-image
   render.a-line-is-noted-near-itself (-9 -8 -5 -6) 1)
+
+(define-regression render.text-with-tabs-is-its-pieces-at-the-stops.turned
+  render.text-with-tabs-is-its-pieces-at-the-stops
+  ("W" "j," "") (:sans-serif :roman 10) :baseline :baseline :turned t)
+
+(define-regression render.text-with-tabs-is-its-pieces-at-the-stops.aligned
+  render.text-with-tabs-is-its-pieces-at-the-stops
+  ("AV" "W") (:fix :roman 8) :right :top :none nil)
+
+(define-regression render.documents-have-no-tabs.postscript
+  render.documents-have-no-tabs ("W" "" "j,") (:serif :roman 10) :ps)
+
+(define-regression render.documents-have-no-tabs.pdf
+  render.documents-have-no-tabs ("W" "" "j,") (:fix :bold 10) :pdf)
+
+(define-regression render.text-with-tabs-is-its-pieces-at-the-stops.letters-keep-their-size
+  render.text-with-tabs-is-its-pieces-at-the-stops
+  ("" "W") (:fix :roman 6) :baseline :baseline :scaled nil)
+
+(define-regression render.text-with-tabs-is-its-pieces-at-the-stops.letters-stay-upright
+  render.text-with-tabs-is-its-pieces-at-the-stops
+  ("" "W") (:fix :roman 6) :baseline :center :turned nil)
+
+(define-regression render.text-with-tabs-is-its-pieces-at-the-stops.mirrored
+  render.text-with-tabs-is-its-pieces-at-the-stops
+  ("W" "") (:fix :roman 6) :right :baseline :mirrored nil)
+
+(define-regression render.text-with-tabs-is-its-pieces-at-the-stops.between-pixels
+  render.text-with-tabs-is-its-pieces-at-the-stops
+  ("W" "") (:fix :roman 6) :right :center :mirrored nil)
