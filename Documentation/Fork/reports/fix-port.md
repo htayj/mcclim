@@ -1604,3 +1604,9 @@ the port asks. Then the press can still be lost. That was not tried.
 
 `beep` did nothing on SDL2. Under X11 the port now rings the bell of the X server, as on CLX. Elsewhere it
 still does nothing. Nobody has heard it: the replay `beep` counts the calls.
+
+## A full-screen window that keeps its size
+
+SDL2 gives a full-screen window no new size and says nothing of it. The panes then got the layout of the size
+that the program had asked for. The SDL2 port now reports the size that the window has, as it did for a
+maximized window. The replay `window-limits` checks it under i3 on both backends.
