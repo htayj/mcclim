@@ -83,19 +83,40 @@
   (setf (fill-pointer (queries stream)) 0)
   (setf (fill-pointer (buttons stream)) 0))
 
+(defun call-outside-of-accept (function)
+  "Call FUNCTION, which displays or answers the questions of a dialog. They are no part of an ACCEPT
+that waits meanwhile, such as the one that reads the next command of the frame."
+  (let ((*recursive-accept-p* nil)
+        (*recursive-accept-1-p* nil)
+        (*input-ends-with-object-p* nil)
+        (*accept-inside-editor-p* nil)
+        (*active-type-history* nil)
+        (*active-type-stream* nil)
+        (*active-type-buffer-start* nil)
+        (*accept-help* '())
+        (*default-for-empty-input* (constantly nil))
+        (*activation-gestures* '())
+        (*delimiter-gestures* '()))
+    (funcall function)))
+
+(defmacro outside-of-accept (() &body body)
+  `(call-outside-of-accept (lambda () ,@body)))
+
 (defmethod accept-values-resynchronize ((stream accept-values-mixin))
   (when-let ((query (selected-query stream)))
     (av-accept-query query))
   (when (and (av-record stream) (sheet-grafted-p stream))
     (fresh-queries stream)
-    (redisplay-output-record (av-record stream) stream)))
+    (outside-of-accept ()
+      (redisplay-output-record (av-record stream) stream))))
 
 (defun accept-values-redisplay-queries (stream &rest queries)
   (when-let ((av-record (and (sheet-grafted-p stream) (av-record stream))))
     (let ((av-old-br  (copy-bounding-rectangle av-record)))
-      (dolist (query (remove-duplicates queries))
-        (when query
-          (redisplay-output-record (query-record query) stream)))
+      (outside-of-accept ()
+        (dolist (query (remove-duplicates queries))
+          (when query
+            (redisplay-output-record (query-record query) stream))))
       (dispatch-repaint (encapsulating-stream-stream* stream)
                         (region-union av-old-br av-record)))))
 
@@ -110,10 +131,11 @@
   (let ((*accepting-values-stream* stream)
         (av stream))
     (setf (av-record stream)
-          (updating-output (stream)
-            (funcall displayer frame stream)
-            (display-refusal av)
-            (display-command-buttons av))))
+          (outside-of-accept ()
+            (updating-output (stream)
+              (funcall displayer frame stream)
+              (display-refusal av)
+              (display-command-buttons av)))))
   (with-output-recording-options (stream :record nil)
     (fresh-line stream)))
 
@@ -565,8 +587,9 @@ now, nor does its layout. What is asked of the dialog of that one is done after 
                 (*av-updated-queries* '())
                 (*av-resynchronize-p* modifyp)
                 (*av-forced-resync-p* resyncp))
-            (funcall continuation)
-            (do-queued-av-actions)
+            (outside-of-accept ()
+              (funcall continuation)
+              (do-queued-av-actions))
             (let ((stream (av-query-dialog query)))
               (if (or *av-forced-resync-p* *av-resynchronize-p*)
                   (progn

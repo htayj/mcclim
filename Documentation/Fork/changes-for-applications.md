@@ -653,6 +653,9 @@ and raster images are for output.
   of its frame, and the window grows if the dialog does. It was 480 by 360 unless you gave a size.
   Your `:width`, `:height`, `:x-position` and `:y-position` stay. The body runs before the window
   opens. (F)
+- **The questions of an `:accept-values` pane do not depend on the command that the frame reads.** Their
+  prompts changed from `Name:` to `(Name)` when the pane was displayed again meanwhile. What a user
+  types there now goes to the history of its type, as in `accepting-values`. (own)
 - **To close the window of `accepting-values` with `:own-window t` is to cancel the dialog.** The call
   returned `nil`, as if that was the answer. (F)
 - A command that fails while its output goes to a file leaves the file as it was. The file was gone
