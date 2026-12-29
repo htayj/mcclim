@@ -326,9 +326,9 @@ what FUNCTION returns."
           (multiple-value-bind (turned-places turned-image) (render-text-places #'turned-text)
             (multiple-value-bind (plain-places plain-image) (render-text-places #'plain-text)
               (let* ((several-p (find-if-not #'graphic-char-p text))
-                     (rounded-p (and several-p
-                                     (or (eq motion :turned)
-                                         (and target (not (eq motion :none))))))
+                     (slanted-p (and target
+                                     (> (abs (- (second (apply #'place target)) new-y)) 1/1000)))
+                     (rounded-p (and several-p slanted-p (not (eq motion :none))))
                      (count (image-diff-count turned-image plain-image
                                               :tolerance (if rounded-p 1 0))))
                 (classify (if rounded-p :one-gray :exact))
