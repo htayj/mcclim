@@ -178,7 +178,8 @@
         (current-value (query-current-value query)))
     (and current-ptype
          (presentation-subtypep current-ptype ptype)
-         (presentation-typep current-value ptype))))
+         (or (presentation-typep current-value ptype)
+             (eql current-value (query-default-value query))))))
 
 (defun av-query-selected-p (query)
   (eql query (selected-query (query-stream query))))

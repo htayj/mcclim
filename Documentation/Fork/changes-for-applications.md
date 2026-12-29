@@ -723,6 +723,16 @@ All are in `CLIM` unless a package is named.
   button,** as in the specification, so a drawing or a text in it follows the fields. Only the field
   itself was displayed again. With `:resynchronize-every-pass`, and after a button with
   `:resynchronize`, it runs twice. A body must be able to run at any time. (S)
+- **A dialog can end with a default that is not of the type of its field,** as long as the user leaves it
+  alone, like `accept` outside of a dialog. That includes `:default nil`. The label turned red and the
+  dialog could only be cancelled. A program that relied on `:default nil` for a field that must be
+  filled has to check the value itself. What the user types is checked as before.
+- **`:text-style` of `menu-choose`** can be a list, and its family is the one of the items. They were
+  always sans serif. (F)
+- **`:orientation` of a slider view** counts in a dialog. (F)
+- **`present` takes a view as `accept` does:** also the name of a class, or a list of one and its
+  options. (F)
+- **`stream-set-cursor-position`** works on the stream of `accepting-values`. (F)
 - **An option pane without `:items`** can be laid out. It was an error. (F)
 - **`:label` of an option pane** is taken and is its `gadget-label`. It is not shown. (G, F)
 - **A graft makes pixmaps and menus:** `with-output-to-pixmap`, `allocate-pixmap` and
