@@ -849,10 +849,40 @@
 ;;;  30.4.6 The concrete radio-box and check-box Gadgets
 ;;;
 
+(defclass button-box-layout-mixin (rack-layout-mixin)
+  ((rows :initarg :rows :initform nil :type (or null (integer 1)))
+   (columns :initarg :columns :initform nil :type (or null (integer 1))))
+  (:documentation "The buttons are in one row or column. With a number of rows or columns they fill a
+table row after row. If both are given, the number of columns counts."))
+
+(defun button-box-table (pane)
+  "An array of the buttons of PANE, or NIL if they are in one row or column."
+  (with-slots (rows columns) pane
+    (let ((buttons (mapcar #'box-client-pane (box-layout-mixin-clients pane))))
+      (when (and buttons (or rows columns))
+        (let* ((count (length buttons))
+               (columns (min count (or columns (ceiling count rows))))
+               (table (make-array (list (ceiling count columns) columns) :initial-element nil)))
+          (loop for button in buttons
+                for index from 0
+                do (setf (row-major-aref table index) button))
+          table)))))
+
+(defmethod compose-space ((pane button-box-layout-mixin) &key width height)
+  (declare (ignore width height))
+  (if-let ((table (button-box-table pane)))
+    (compose-table-space pane table)
+    (call-next-method)))
+
+(defmethod allocate-space ((pane button-box-layout-mixin) width height)
+  (if-let ((table (button-box-table pane)))
+    (allocate-table-space pane table width height :expand :expand)
+    (call-next-method)))
+
 ;;; radio-box
 
 (defclass radio-box-pane (sheet-multiple-child-mixin
-                          rack-layout-mixin
+                          button-box-layout-mixin
                           activate/deactivate-repaint-mixin
                           activate/deactivate-children-mixin
                           radio-box)
@@ -886,7 +916,7 @@
 ;; check-box
 
 (defclass check-box-pane (sheet-multiple-child-mixin
-                          rack-layout-mixin
+                          button-box-layout-mixin
                           activate/deactivate-repaint-mixin
                           activate/deactivate-children-mixin
                           check-box)

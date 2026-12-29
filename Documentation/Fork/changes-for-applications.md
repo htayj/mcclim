@@ -656,6 +656,11 @@ and raster images are for output.
 - **The questions of an `:accept-values` pane do not depend on the command that the frame reads.** Their
   prompts changed from `Name:` to `(Name)` when the pane was displayed again meanwhile. What a user
   types there now goes to the history of its type, as in `accepting-values`. (own)
+- **A gadget view takes every option for its gadget,** as in Franz, such as `(radio-box-view :columns 2)`.
+  An option that the abstract gadget class does not know was an error. A misspelled one is no longer
+  reported when the view is made. `:show-value-p` of a slider view counts, and the `:width` of a text
+  field view can be `(4 :character)`, or less than 20 characters. (F)
+- **Radio boxes and check boxes take `:rows` and `:columns`.** The buttons fill row after row. (F)
 - **To close the window of `accepting-values` with `:own-window t` is to cancel the dialog.** The call
   returned `nil`, as if that was the answer. (F)
 - A command that fails while its output goes to a file leaves the file as it was. The file was gone

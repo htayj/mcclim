@@ -558,3 +558,7 @@
   (lambda (pane labels &optional space)
     (declare (ignore labels space))
     (text-style-height (climi::pane-text-style pane) pane)))
+
+(define-planted-defect layout.boxes-stay-in-one-column
+    (:suite :mcclim.properties.layout :function climi::button-box-table)
+  (constantly nil))

@@ -949,31 +949,25 @@ application since the last such change that a map or unmap event confirmed.")
                              allot qs)))))
       allot)))
 
-(defgeneric table-pane-row-space-requirement (pane i))
+(defun table-row-space-requirement (array i)
+  (stack-space-requirements-horizontally
+   (loop for j from 0 below (array-dimension array 1)
+         for child = (aref array i j)
+         if child collect (compose-space child))))
 
-(defmethod table-pane-row-space-requirement ((pane table-pane) i)
-  (with-slots (array) pane
-    (stack-space-requirements-horizontally
-     (loop for j from 0 below (array-dimension array 1)
-           for child = (aref array i j)
-           if child collect (compose-space child)))))
+(defun table-column-space-requirement (array j)
+  (stack-space-requirements-vertically
+   (loop for i from 0 below (array-dimension array 0)
+         for child = (aref array i j)
+         if child collect (compose-space child))))
 
-(defgeneric table-pane-col-space-requirement (pane j))
-
-(defmethod table-pane-col-space-requirement ((pane table-pane) j)
-  (with-slots (array) pane
-    (stack-space-requirements-vertically
-     (loop for i from 0 below (array-dimension array 0)
-           for child = (aref array i j)
-           if child collect (compose-space child)))))
-
-(defmethod compose-space ((pane table-pane) &key width height)
-  (declare (ignore width height))
-  (with-slots (array x-spacing y-spacing) pane
+(defun compose-table-space (pane array)
+  "The space that PANE needs for its children if they are arranged as in ARRAY."
+  (with-slots (x-spacing y-spacing) pane
     (let ((rsrs (loop for i from 0 below (array-dimension array 0)
-                      collect (table-pane-row-space-requirement pane i)))
+                      collect (table-row-space-requirement array i)))
           (csrs (loop for j from 0 below (array-dimension array 1)
-                      collect (table-pane-col-space-requirement pane j)))
+                      collect (table-column-space-requirement array j)))
           (xs (* x-spacing (1- (array-dimension array 1))))
           (ys (* y-spacing (1- (array-dimension array 0)))))
       (let ((r (stack-space-requirements-vertically rsrs))
@@ -986,21 +980,24 @@ application since the last such change that a map or unmap event confirmed.")
          :min-height (+ (space-requirement-min-height r) ys)
          :max-height (+ (space-requirement-max-height r) ys))))))
 
-(defmethod allocate-space ((pane table-pane) width height)
-  (with-slots (array x-spacing y-spacing) pane
+(defmethod compose-space ((pane table-pane) &key width height)
+  (declare (ignore width height))
+  (compose-table-space pane (slot-value pane 'array)))
+
+(defun allocate-table-space (pane array width height align-x align-y)
+  "Lay out the children of PANE as they are arranged in ARRAY."
+  (with-slots (x-spacing y-spacing) pane
     ;; allot rows
     (let* ((row-count (array-dimension array 0))
            (col-count (array-dimension array 1))
            (rows (allot-space-vertically
                   (loop for i from 0 below row-count
-                        collect (table-pane-row-space-requirement pane i))
+                        collect (table-row-space-requirement array i))
                   (- height (* y-spacing (1- row-count)))))
            (cols (allot-space-horizontally
                   (loop for j from 0 below col-count
-                        collect (table-pane-col-space-requirement pane j))
-                  (- width (* x-spacing (1- col-count)))))
-           (align-x (pane-align-x pane))
-           (align-y (pane-align-y pane)))
+                        collect (table-column-space-requirement array j))
+                  (- width (* x-spacing (1- col-count))))))
       ;; now finally layout each child
       (loop for y = 0 then (+ y h y-spacing)
             for h in rows
@@ -1010,6 +1007,10 @@ application since the last such change that a map or unmap event confirmed.")
                      for j from 0
                      for child = (aref array i j)
                      if child do (layout-child child align-x align-y x y w h))))))
+
+(defmethod allocate-space ((pane table-pane) width height)
+  (allocate-table-space pane (slot-value pane 'array) width height
+                        (pane-align-x pane) (pane-align-y pane)))
 
 (defmacro tabling ((&rest options &key (grid nil) &allow-other-keys) &body contents)
   (if grid

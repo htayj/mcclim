@@ -535,3 +535,50 @@ part does not go past the end."
                           (holds (< height (space-requirement-height space))))
                          (t
                           (holds (equal label (princ-to-string name)))))))))))
+
+(defun layout-place (sheet)
+  "The upper left corner of SHEET in its parent."
+  (bounding-rectangle* (transform-region (sheet-transformation sheet) (sheet-region sheet))))
+
+(defproperty layout.dialog.choices-in-rows-and-columns
+    ((box (gen-member '(completion climi::radio-box-view)
+                      '(subset-completion climi::check-box-view)))
+     (count (gen-integer-in 1 9))
+     (rows (gen-member nil 1 2 3 9)) (columns (gen-member nil 1 2 3 9))
+     (spacing (gen-member 0 1 7)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (unless (or rows columns)
+    (discard))
+  (destructuring-bind (type view) box
+    (let ((*layout-choices*
+            (list `(,type ,(loop for index below count
+                                 collect (format nil "~V@{~D~:*~}" (1+ (mod index 4)) index)))
+                  `(,view :spacing ,spacing ,@(and rows (list :rows rows))
+                          ,@(and columns (list :columns columns)))))
+          (width (min count (or columns (ceiling count rows))))
+          (buttons '()))
+      (layout-with-wrapped
+          (frame 'climi::accept-values-pane
+                 :display-time :command-loop
+                 :display-function '(climi::accept-values-pane-displayer
+                                     :displayer layout-display-choices))
+        (layout-frame frame 400 300)
+        (let ((pane (layout-wrapped-pane frame 'climi::accept-values-pane)))
+          (redisplay-frame-pane frame pane :force-p t)
+          (map-over-sheets (lambda (sheet)
+                             (when (typep sheet '(or radio-box check-box))
+                               (setf buttons (climi::box-buttons sheet))))
+                           pane)
+          (holds (= count (length buttons)))
+          (loop for (button . rest) on buttons
+                for index from 0
+                for below = (nth (1- width) rest)
+                do (with-bounding-rectangle* (x1 nil x2 y2)
+                       (transform-region (sheet-transformation button) (sheet-region button))
+                     (when (and rest (plusp (mod (1+ index) width)))
+                       (holds (< (abs (- (+ x2 spacing) (layout-place (first rest)))) 1/100)
+                              "Button ~D ends at ~S" index x2))
+                     (when below
+                       (multiple-value-bind (x y) (layout-place below)
+                         (holds (and (< (abs (- x x1)) 1/100) (< (abs (- y y2 spacing)) 1/100))
+                                "Button ~D is above ~S, ~S" index x y))))))))))
