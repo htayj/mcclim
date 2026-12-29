@@ -180,6 +180,38 @@
         (is (null fail))))))
 
 
+
+(defun bind-second-slot (object value function)
+  (slot-dlet (((object 'second) value))
+    (funcall function)))
+
+(test metaclass.4.class-defined-again
+  "A binding form finds its slot also when the class gets other slots."
+  (flet ((check ()
+           (let ((object (make-instance 'c2 :second :outside)))
+             (is (eq :inside
+                     (bind-second-slot object :inside
+                                       (lambda () (slot-value object 'second)))))
+             (is (eq :outside (slot-value object 'second))))))
+    (loop for names in '((second) (first second) (second third fourth) (first third second))
+          do (eval `(define-class-with-dynamic-slots c2 ()
+                      ,(loop for name in names
+                             collect `(,name :initarg ,(intern (symbol-name name) "KEYWORD")
+                                             :initform nil :dynamic :tls))))
+             (check)
+             (check))))
+
+(test metaclass.5.left-by-a-throw
+  (let ((object (make-instance 'c1 :slot1 :a :slot2 :b :slot3 :c)))
+    (catch 'out
+      (slot-dlet (((object 'slot2) :k) ((object 'slot3) :l))
+        (setf (slot2 object) :m)
+        (is (eq :m (slot2 object)))
+        (throw 'out nil)))
+    (is (eq :b (slot2 object)))
+    (is (eq :c (slot3 object)))))
+
+
 (in-suite :stress)
 
 (defmacro with-all-dvar-types (() &body body)
