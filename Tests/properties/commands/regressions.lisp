@@ -228,3 +228,11 @@
 (define-regression commands.accept.blanks-at-the-end-are-fine.shorter-choice
     commands.accept.blanks-at-the-end-are-fine
   9 2 nil)
+
+(define-regression commands.parser.string-gives-what-the-line-gives.word-begins-another
+    commands.parser.string-gives-what-the-line-gives
+  ("a b" "ab a") "a a" t)
+
+(define-regression commands.parser.string-gives-what-the-line-gives.shorter-or-abbreviated
+    commands.parser.string-gives-what-the-line-gives
+  ("a" "ab b") "a b" t)

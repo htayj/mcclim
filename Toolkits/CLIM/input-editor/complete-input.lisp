@@ -158,6 +158,43 @@ stream, it returns a function that makes this ACCEPT return the default.")
         (apply #'complete-input stream function args))
       (complete-input-by-character stream function allow-any-input)))
 
+(defun complete-each-word (function text)
+  "Complete TEXT with each of its words as an abbreviation. \"Se\" stands for \"Set\" even if
+there is \"Set Colour\" too."
+  (multiple-value-bind (string successp object match-count)
+      (funcall function text :complete-maximal)
+    (unless successp
+      (setf (values string successp object)
+            (funcall function string :complete)))
+    (values string successp object match-count)))
+
+(defun words-completer (function)
+  "As FUNCTION, but a text that begins no choice is completed word by word."
+  (labels ((spaces (text)
+             (count #\Space text))
+           (first-words (string count)
+             (loop for start = 0 then (1+ end)
+                   for end = (position #\Space string :start start)
+                   repeat count
+                   finally (return (subseq string 0 end)))))
+    (lambda (text action)
+      (multiple-value-bind (string successp object match-count possibilities)
+          (funcall function text action)
+        (if (or successp
+                (not (eql match-count 0))
+                (not (find #\Space text))
+                (not (member action '(:complete :complete-limited))))
+            (values string successp object match-count possibilities)
+            (multiple-value-bind (string successp object match-count)
+                (complete-each-word function text)
+              (cond ((eql match-count 0)
+                     (values text nil nil 0 nil))
+                    ((and (eq action :complete-limited)
+                          (> (spaces string) (spaces text)))
+                     (values (first-words string (spaces text)) nil nil match-count nil))
+                    (t
+                     (values string successp object match-count nil)))))))))
+
 (defun read-longest-choice (stream completer)
   "Read the longest choice at the scan pointer of STREAM, which reads a string. A choice may
 contain blanks and each of its words may be abbreviated. Words may be missing only at
@@ -168,11 +205,7 @@ the end of the input. Return the same values as COMPLETE-INPUT."
         (position nil))
     (flet ((match-name (name finishedp)
              (multiple-value-bind (string successp object match-count)
-                 (funcall completer name :complete-maximal)
-               ;; "Se" stands for "Set" even if there is "Set Colour" too.
-               (unless successp
-                 (setf (values string successp object)
-                       (funcall completer string :complete)))
+                 (complete-each-word completer name)
                (when (and successp
                           (or finishedp
                               (= (count #\Space name) (count #\Space string))))
@@ -225,7 +258,8 @@ the end of the input. Return the same values as COMPLETE-INPUT."
 (defun complete-input-by-character (stream function &optional allow-any-input)
   (let ((so-far (read-token stream)))
     (unless allow-any-input
-      (setf so-far (without-blanks-at-the-end function so-far)))
+      (setf function (words-completer function)
+            so-far (without-blanks-at-the-end function so-far)))
     (multiple-value-bind (string successp object)
         (funcall function so-far :complete)
       (unless (or successp allow-any-input)
@@ -268,7 +302,8 @@ the end of the input. Return the same values as COMPLETE-INPUT."
   (declare (ignore partial-completers))
   (symbol-macrolet ((possibilities-displayed-p
                       (ref-property stream :show-possibilities)))
-    (let ((activated nil)
+    (let ((function (if allow-any-input function (words-completer function)))
+          (activated nil)
           (quotation nil)
           (shorter nil)
           (so-far (create-string "" 0 0)))
@@ -303,7 +338,7 @@ the end of the input. Return the same values as COMPLETE-INPUT."
                            (replace-input-string string action))
                        (values string successp object)))
                    (possible-p (string)
-                     (let ((count (nth-value 3 (funcall function string :possibilities))))
+                     (let ((count (nth-value 3 (funcall function string :complete-maximal))))
                        (and count (plusp count))))
                    (longer-choice-p (string)
                      (and (not allow-any-input)
