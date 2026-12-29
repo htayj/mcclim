@@ -446,8 +446,12 @@ distance of at most 2, so that smooth and sharp edges agree."
   (loop for (family face . other) in '((:fix :no-such-face :fix :roman)
                                        (:no-such-family :bold :fix :bold)
                                        ("No Such Family" "Book" :fix :roman))
-        do (signals warning (document-in-style :ps family face))
-           (signals warning (document-in-style :pdf family face))
+        do (dolist (type '(:pdf :ps))
+             (is (= 1 (length (document-warnings
+                               type
+                               (lambda (stream)
+                                 (draw-text* stream "ab" 50 50
+                                             :text-style (make-text-style family face 12))))))))
            (is (string= (apply #'document-in-style :ps other)
                         (handler-bind ((warning #'muffle-warning))
                           (document-in-style :ps family face)))))

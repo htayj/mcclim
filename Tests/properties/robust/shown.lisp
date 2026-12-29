@@ -172,10 +172,10 @@ In a :BARE trial nothing covers the pane, so that more of the scrolls copy."
 
 ;;; A pane that is smaller than the border around it
 
-(define-application-frame bordered-frame ()
-  ((border :initarg :border :reader bordered-frame-border))
+(define-application-frame ground-frame ()
+  ((border :initarg :border :reader ground-frame-border))
   (:menu-bar nil)
-  (:panes (box (funcall (bordered-frame-border *application-frame*)
+  (:panes (box (funcall (ground-frame-border *application-frame*)
                         (make-pane 'climi::label-pane :label "" :background +orange+
                                                       :width 60 :max-width 60
                                                       :height 40 :max-height 40))))
@@ -198,7 +198,7 @@ In a :BARE trial nothing covers the pane, so that more of the scrolls copy."
    '(:robust-raster)
    (lambda (port)
      (let* ((manager (find-frame-manager :port port))
-            (frame (make-application-frame 'bordered-frame
+            (frame (make-application-frame 'ground-frame
                                            :frame-manager manager
                                            :border (lambda (pane) (border-pane-in kind pane))))
             (*application-frame* frame))
