@@ -542,11 +542,126 @@ as a program can draw into the same menu again."
         (setf (frame-properties frame 'button-beside-menu) nil)
         (call-next-method))))
 
+;;; The keys of a menu
+
+(defun menu-choices (menu)
+  "The presentations of MENU that can be chosen, in the order in which they were drawn."
+  (let ((choices '()))
+    (labels ((visit (record)
+               (when (presentationp record)
+                 (multiple-value-bind (x y) (bounding-rectangle-center* record)
+                   (when (eq record (find-innermost-applicable-presentation
+                                     *input-context* menu x y :frame (pane-frame menu)))
+                     (push record choices))))
+               (map-over-output-records #'visit record)))
+      (visit (stream-output-history menu)))
+    (nreverse choices)))
+
+(defun choice-beside (choice choices direction)
+  "The next one of CHOICES in the row or the column of CHOICE. After the last one comes the first."
+  (let ((verticalp (member direction '(:up :down))))
+    (flet ((along (record)
+             (with-bounding-rectangle* (x1 y1) record
+               (if verticalp y1 x1)))
+           (in-line-p (record)
+             (with-bounding-rectangle* (x1 y1 x2 y2) record
+               (with-bounding-rectangle* (u1 v1 u2 v2) choice
+                 (if verticalp
+                     (and (< x1 u2) (< u1 x2))
+                     (and (< y1 v2) (< v1 y2)))))))
+      (let ((line (sort (remove-if-not #'in-line-p choices)
+                        (if (member direction '(:down :right)) #'< #'>)
+                        :key #'along)))
+        (or (second (member choice line)) (first line))))))
+
+(defun choice-starting-with (character choice choices)
+  "The next one of CHOICES after CHOICE whose text starts with CHARACTER, or NIL."
+  (labels ((text (record)
+             (if (typep record 'draw-text-output-record)
+                 (slot-value record 'string)
+                 (progn (map-over-output-records (lambda (child)
+                                                   (when-let ((text (text child)))
+                                                     (return-from text text)))
+                                                 record)
+                        nil))))
+    (let ((rest (rest (member choice choices))))
+      (find-if (lambda (record)
+                 (when-let ((text (text record)))
+                   (and (plusp (length text)) (char-equal character (char text 0)))))
+               (append rest (ldiff choices rest))))))
+
+(defun choose-highlighted-item (menu)
+  "Do what a click on the highlighted item does. It can be in a menu that was open before MENU."
+  (let* ((highlighted (frame-highlited-presentation (pane-frame menu)))
+         (presentation (car highlighted))
+         (stream (cdr highlighted)))
+    (when (typep stream 'menu-pane)
+      (multiple-value-bind (x y)
+          (multiple-value-call #'transform-position (sheet-native-transformation stream)
+            (bounding-rectangle-center* presentation))
+        (throw-highlighted-presentation
+         presentation *input-context*
+         (make-instance 'pointer-button-press-event
+                        :sheet stream :pointer (port-pointer (port stream))
+                        :button +pointer-left-button+ :x x :y y))))))
+
+(defun highlight-menu-choice (menu gesture)
+  "Highlight the item of MENU that the key GESTURE leads to, and show it."
+  (let* ((choices (menu-choices menu))
+         (choice (find (car (frame-highlited-presentation (pane-frame menu))) choices)))
+    (flet ((beside (direction)
+             (cond (choice (choice-beside choice choices direction))
+                   ((member direction '(:down :right)) (first choices))
+                   (t (first (last choices))))))
+      (when-let ((next (gesture-case gesture
+                         (:menu-down (beside :down))
+                         (:menu-up (beside :up))
+                         (:menu-right (beside :right))
+                         (:menu-left (beside :left))
+                         (:menu-first (first choices))
+                         (:menu-last (first (last choices)))
+                         (t (when-let ((character (if (characterp gesture)
+                                                      gesture
+                                                      (and (typep gesture 'key-press-event)
+                                                           (event-char gesture)))))
+                              (choice-starting-with character choice choices))))))
+        (scroll-extent* menu next)
+        (set-highlighted-presentation menu next)))))
+
+(defun pointer-place (event)
+  "Where the pointer is on the screen, in whole pixels."
+  (multiple-value-bind (x y) (do-get-pointer-position (graft (event-sheet event)) event)
+    (list (round x) (round y))))
+
+(defun read-menu-choice (menu place)
+  "Read gestures until one chooses an item. The highlighted item is that of the last key, or
+that under the pointer after the pointer has left PLACE, its last place."
+  (flet ((follow (stream)
+           (input-context-wait-handler stream (lambda (event)
+                                                (let ((new (pointer-place event)))
+                                                  (unless (equal new place)
+                                                    (setf place new))))))
+         (handle-pointer (stream event)
+           (when (typep event 'pointer-button-press-event)
+             (frame-input-context-wait-handler (pane-frame menu) (event-sheet event) event))
+           (input-context-button-press-handler stream event)))
+    (loop
+      (let ((gesture (read-gesture :stream menu
+                                   :input-wait-handler #'follow
+                                   :pointer-button-press-handler #'handle-pointer)))
+        (when (typep gesture '(or character key-press-event))
+          (if (event-matches-gesture-name-p gesture :menu-enter)
+              (choose-highlighted-item menu)
+              (highlight-menu-choice menu gesture)))))))
+
 ;;; Spec function.
 (defmethod menu-choose-from-drawer
     (menu presentation-type drawer
      &key x-position y-position cache unique-id id-test cache-value cache-test
-     leave-menu-visible default-presentation pointer-documentation menu-type)
+     leave-menu-visible default-presentation pointer-documentation menu-type
+     &aux (place (when-let ((event (synthesize-pointer-motion-event
+                                    (port menu) (port-pointer (port menu)))))
+                   (pointer-place event))))
   (declare (ignore cache unique-id
                    id-test cache-value cache-test menu-type))
   (with-identity-transformation (menu)
@@ -560,6 +675,7 @@ as a program can draw into the same menu again."
   (when (functionp default-presentation)
     (setf default-presentation (funcall default-presentation)))
   (when default-presentation
+    (setf place nil)
     (multiple-value-bind (x y) (bounding-rectangle-center* default-presentation)
       (stream-set-pointer-position menu x y)))
   (let ((*pointer-documentation-output* pointer-documentation)
@@ -571,7 +687,7 @@ as a program can draw into the same menu again."
                  (let ((*press-beside-menu* (lambda () (return-from choice nil))))
                    (with-input-context (presentation-type :override t)
                        (object type event)
-                       (prog1 nil (loop (read-gesture :stream menu)))
+                       (read-menu-choice menu place)
                      (t (values object event)))))
              (abort-gesture () nil)))
       (unless leave-menu-visible
