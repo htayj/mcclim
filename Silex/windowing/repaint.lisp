@@ -360,6 +360,37 @@ it looks for the next event of SHEET. Any other reader may be asleep already."
 (defvar *repaint-is-shown-later* nil
   "Whether this repaint is part of another one, which sends it when it has released the mirror.")
 
+(defvar *windows-shown-once* '()
+  "The windows whose repaints by this process are sent together, each with what is left to send:
+NIL, :REPAINT, or a function of the backend that sends its output.")
+
+(defun invoke-with-repaints-shown-once (sheet continuation)
+  "Call CONTINUATION and send its repaints of the window of SHEET together, however it ends."
+  (let ((window (sheet-mirrored-ancestor sheet)))
+    (if (or (null window) (assoc window *windows-shown-once*))
+        (funcall continuation)
+        (let ((entry (cons window nil)))
+          (unwind-protect
+               (let ((*windows-shown-once* (cons entry *windows-shown-once*)))
+                 (funcall continuation))
+            (case (cdr entry)
+              ((nil))
+              (:repaint (show-repaint window))
+              (t (funcall (cdr entry)))))))))
+
+(defun send-with-repaints-p (sheet function)
+  "Return true if this process sends its repaints of the window of SHEET together. FUNCTION is
+then called once after them and has to send the output."
+  (when-let ((entry (and *windows-shown-once* sheet
+                         (assoc (sheet-mirrored-ancestor sheet) *windows-shown-once*))))
+    (setf (cdr entry) function)))
+
+(defun note-repaint-to-show (window)
+  (if-let ((entry (assoc window *windows-shown-once*)))
+    (unless (cdr entry)
+      (setf (cdr entry) :repaint))
+    (show-repaint window)))
+
 (defun repaint-from-mirror-now (sheet region)
   ;; Only repaint when the sheet has a mirror. Repaint directly from the mirror
   ;; to ensure, that transparent parts are rendered correctly.
@@ -379,7 +410,7 @@ it looks for the next event of SHEET. Any other reader may be asleep already."
                 (let ((transf (ancestry-transformation sheets msheet)))
                   (dispatch-repaint msheet (transform-region transf region))))))
         (unless part
-          (show-repaint msheet))))))
+          (note-repaint-to-show msheet))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;
