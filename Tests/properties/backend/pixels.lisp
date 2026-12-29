@@ -164,6 +164,7 @@
     (:needs (:mirrors :x-windows) :cost :heavy)
   (with-backend-port (port)
     (with-backend-window (window port :enabled-p enabled)
+      (declare (ignore window))
       (backend-check-port-lives port)
       (backend-call-with-x-window
        "Backend"
