@@ -84,9 +84,9 @@ the timeout has elapsed. A timeout of nil is no limit. Returns the value of
 predicate, which is nil after the timeout."
   (if (null timeout)
       (process-wait reason predicate)
-      (loop with end = (+ (get-internal-real-time) (* timeout internal-time-units-per-second))
+      (loop with end = (clock-deadline timeout)
             for value = (funcall predicate)
-            until (or value (>= (get-internal-real-time) end))
+            until (or value (>= (clock-time) end))
             do (process-yield)
             finally (return value))))
 

@@ -717,6 +717,11 @@ SHEET loses its port and its mirror afterwards, so that the drawing of that proc
     (prog1 (gethash code (port-key-holders port))
       (remhash code (port-key-holders port)))))
 
+(defun key-held-p (port code)
+  "Whether a sheet got a press of the key CODE and no release yet."
+  (with-port-locked (port)
+    (nth-value 1 (gethash code (port-key-holders port)))))
+
 (defun release-key-elsewhere (holder target event)
   "HOLDER got the press that EVENT repeats, and TARGET gets the repeat."
   (when (and holder (not (eq holder target)) (keyboard-event-repeat-p event))
@@ -881,8 +886,7 @@ SHEET loses its port and its mirror afterwards, so that the drawing of that proc
 
 (defun wait-for-port-sheets (port)
   "Release the sheets of PORT and wait until no process runs any, but not for the current one."
-  (loop with deadline = (+ (get-internal-real-time)
-                           (* *port-release-seconds* internal-time-units-per-second))
+  (loop with deadline = (clock-deadline *port-release-seconds*)
         with sheets = '()
         with processes = '()
         do (setf (values sheets processes) (release-port-sheets port nil sheets))
@@ -890,7 +894,7 @@ SHEET loses its port and its mirror afterwards, so that the drawing of that proc
                    (port-alive-p port)
                    (not (member (current-process) processes))
                    (not (member (current-process) (port-processes port)))
-                   (< (get-internal-real-time) deadline))
+                   (< (clock-time) deadline))
         do (sleep 1/100)))
 
 ;;; The sheets are closed while the connection still works. A process that did not leave in time
@@ -1120,6 +1124,20 @@ another grab, that one stays."
   (remhash sheet (port-cursors port)))
 
 ;;; IME
+(defgeneric sheet-wants-key-events-p (sheet)
+  (:documentation "Whether SHEET gets a press and a release also for a key that comes as text. The
+text follows its press. A sheet that takes its text from both gets each letter twice.")
+  (:method (sheet)
+    (declare (ignore sheet))
+    nil))
+
+(defgeneric port-discard-composition (port)
+  (:documentation "Give up the text that an input method has begun and not finished. The sheet that
+showed it gets an empty WINDOW-IME-PREEDIT-EVENT.")
+  (:method (port)
+    (declare (ignore port))
+    nil))
+
 (defgeneric set-mirror-ime (port sheet enabled-p)
   (:method (port sheet enabled-p)
     (setf (ime-enabled-p port) enabled-p)

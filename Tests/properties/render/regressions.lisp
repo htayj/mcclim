@@ -242,3 +242,25 @@
 (define-regression render.lines-of-a-text-are-parallel.upright
   render.lines-of-a-text-are-parallel
   ("AV AV AV" "ijklmnop") (:fix :roman 9) :right :top :none t)
+
+(define-regression render.coordinates-turn-only-the-places-of-text.level
+  render.coordinates-turn-only-the-places-of-text "W" 1 1 nil :baseline :baseline :turned)
+
+(define-regression render.coordinates-turn-only-the-places-of-text.mirrored
+  render.coordinates-turn-only-the-places-of-text "ijk" 3 5 nil :center :top :mirrored)
+
+(define-regression render.coordinates-turn-only-the-places-of-text.lines-with-a-target
+  render.coordinates-turn-only-the-places-of-text #.(format nil "AV~%W") 1 1 (3 1)
+  :baseline :baseline :scaled)
+
+(define-regression render.coordinates-turn-only-the-places-of-text.turned-lines-with-a-target
+  render.coordinates-turn-only-the-places-of-text #.(format nil "AV~%W") 15 23 (0 1)
+  :baseline :bottom :turned)
+
+(define-regression render.coordinates-turn-only-the-places-of-text.turned-tab
+  render.coordinates-turn-only-the-places-of-text #.(format nil "A~CV" #\Tab) 4 9 nil
+  :center :top :turned)
+
+(define-regression render.coordinates-turn-only-the-places-of-text.scaled-lines-with-a-target
+  render.coordinates-turn-only-the-places-of-text #.(format nil "AV~%W") 17 18 (3 1)
+  :center :baseline :scaled)

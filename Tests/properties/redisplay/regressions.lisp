@@ -689,6 +689,62 @@
     redisplay.layout.equals-a-plain-layout
   ((:word :shade)) ((:drop-cell 0)) :rows :slanted :cells (:right :top))
 
+(define-regression redisplay.only-what-draws-is-painted.group.written
+    redisplay.only-what-draws-is-painted
+  :group nil)
+
+(define-regression redisplay.only-what-draws-is-painted.group.erased
+    redisplay.only-what-draws-is-painted
+  :group t)
+
+(define-regression redisplay.only-what-draws-is-painted.nested.written
+    redisplay.only-what-draws-is-painted
+  :nested nil)
+
+(define-regression redisplay.only-what-draws-is-painted.nested.erased
+    redisplay.only-what-draws-is-painted
+  :nested t)
+
+(define-regression redisplay.only-what-draws-is-painted.clipping.written
+    redisplay.only-what-draws-is-painted
+  :clipping nil)
+
+(define-regression redisplay.only-what-draws-is-painted.clipping.erased
+    redisplay.only-what-draws-is-painted
+  :clipping t)
+
+(define-regression redisplay.only-what-draws-is-painted.kept.written
+    redisplay.only-what-draws-is-painted
+  :kept nil)
+
+(define-regression redisplay.only-what-draws-is-painted.kept.erased
+    redisplay.only-what-draws-is-painted
+  :kept t)
+
+(define-regression redisplay.only-what-draws-is-painted.invisible-inside.written
+    redisplay.only-what-draws-is-painted
+  :invisible-inside nil)
+
+(define-regression redisplay.only-what-draws-is-painted.invisible-inside.erased
+    redisplay.only-what-draws-is-painted
+  :invisible-inside t)
+
+(define-regression redisplay.only-what-draws-is-painted.point.written
+    redisplay.only-what-draws-is-painted
+  :point nil)
+
+(define-regression redisplay.only-what-draws-is-painted.point.erased
+    redisplay.only-what-draws-is-painted
+  :point t)
+
+(define-regression redisplay.only-what-draws-is-painted.point-inside.written
+    redisplay.only-what-draws-is-painted
+  :point-inside nil)
+
+(define-regression redisplay.only-what-draws-is-painted.point-inside.erased
+    redisplay.only-what-draws-is-painted
+  :point-inside t)
+
 (define-regression redisplay.text.a-tab-follows-the-text-before-it.text
   redisplay.text.a-tab-follows-the-text-before-it ("a" "abcd" "abcd" "a") :text)
 
@@ -782,6 +838,22 @@
   ((0 0 1 1) (300 0 1 1) (0 300 1 1) (300 300 1 1) (150 0 1 1) (0 150 1 1) (150 150 1 1)
    (300 150 1 1) (150 300 1 1) (75 75 1 1)))
 
+(define-regression redisplay.layout.an-empty-border-keeps-its-place.new-display
+    redisplay.layout.an-empty-border-keeps-its-place
+  :rectangle 0 nil (""))
+
+(define-regression redisplay.layout.an-empty-border-keeps-its-place.behind-text
+    redisplay.layout.an-empty-border-keeps-its-place
+  :rectangle 3 nil ("x" "" "xwww" ""))
+
+(define-regression redisplay.layout.an-empty-border-keeps-its-place.in-a-cell
+    redisplay.layout.an-empty-border-keeps-its-place
+  :drop-shadow 0 t ("" "x" ""))
+
+(define-regression redisplay.layout.an-empty-border-keeps-its-place.rounded
+    redisplay.layout.an-empty-border-keeps-its-place
+  :rounded 2 nil ("" "x" ""))
+
 (define-regression redisplay.gadget-in-a-kept-body.border-on-an-empty-line
     redisplay.gadget-in-a-kept-body
   :border t ((-1 10) (-1 10)))
@@ -817,3 +889,35 @@
 (define-regression redisplay.a-gadget-is-no-line-break.border-on-an-empty-line
     redisplay.a-gadget-is-no-line-break
   :rounded 3 20 (-1 10) nil 10)
+
+(define-regression redisplay.layout.a-break-in-a-cell-counts-from-the-cell.eight-to-nine
+    redisplay.layout.a-break-in-a-cell-counts-from-the-cell
+  (8 9) 60 :break)
+
+(define-regression redisplay.layout.a-break-in-a-cell-counts-from-the-cell.three-to-four
+    redisplay.layout.a-break-in-a-cell-counts-from-the-cell
+  (3 4) 60 :break)
+
+(define-regression redisplay.layout.a-break-in-a-cell-counts-from-the-cell.tab
+    redisplay.layout.a-break-in-a-cell-counts-from-the-cell
+  (2 5) 10 :tab)
+
+(define-regression redisplay.highlight.moves-inside-a-record-of-the-program.pin
+    redisplay.highlight.moves-inside-a-record-of-the-program
+  7 11)
+
+(define-regression redisplay.line.text-follows-a-border-that-grows.all-runs
+    redisplay.line.text-follows-a-border-that-grows
+  ("x" "xwwwwwwww" "x") nil nil)
+
+(define-regression redisplay.line.text-follows-a-border-that-grows.body-kept
+    redisplay.line.text-follows-a-border-that-grows
+  ("x" "xwwwwwwww" "x") t nil)
+
+(define-regression redisplay.line.text-follows-a-border-that-grows.after-kept
+    redisplay.line.text-follows-a-border-that-grows
+  ("x" "xwwwwwwww" "x") nil t)
+
+(define-regression redisplay.line.text-follows-a-border-that-grows.both-kept
+    redisplay.line.text-follows-a-border-that-grows
+  ("x" "xwwwwwwww" "x") t t)
