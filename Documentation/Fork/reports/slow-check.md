@@ -103,6 +103,25 @@ an error of 0.9 %, and 3.4 % more instructions. That was a small real price.
 The count does not clear a large slowdown. More misses of the cache cost time without an instruction,
 so from 10 % on it stays **more** when the instructions are the same.
 
+**The proof.** A build with a planted slowdown of 12 % was compared with one without it, 20 rounds on
+CLX. `--strict` reported 8 of the 10 actions as **more**:
+
+| Action | Change | Error | Verdict |
+|---|---:|---:|---|
+| Type a key at the end of 1000 lines | +14.9 % | 2.2 % | more |
+| Redisplay 300 rows, one changed | +14.4 % | 3.8 % | more |
+| Open and close a window of gadgets | +14.3 % | 1.5 % | more |
+| Show a graph of 127 nodes | +12.7 % | 1.6 % | more |
+| Draw 400 shapes | +12.6 % | 1.6 % | more |
+| Show a table of 1000 rows | +12.4 % | 1.9 % | more |
+| Clear 200 small areas | +11.2 % | 1.4 % | more |
+| Open a menu of 40 items | +10.9 % | 2.0 % | more |
+| Add a line to a log and scroll | +11.7 % | 2.9 % | not reported: 0.09 ms, below the limit of 0.1 ms |
+| Scroll by a line, five times | +8.4 % | 3.3 % | open, more layouts |
+
+So two were not found, and the table shows why. The planted build compared with itself gave no
+alarm, and neither did ten other comparisons of a build with itself, eight of them with layouts.
+
 **An intended price** is shown too. The report says what it is; whether it is worth it is for the
 reader.
 
