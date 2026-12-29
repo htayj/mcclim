@@ -200,8 +200,9 @@
               (place (x y)
                 (multiple-value-list (transform-position transformation x y))))
          (let ((picture (backend-text-picture medium x y (target 1) transformation)))
-           (holds (find 0 (alexandria:flatten (loop for index below (array-total-size picture)
-                                                    collect (row-major-aref picture index)))))
+           (holds (loop for index below (array-total-size picture)
+                          thereis (/= #xffffff (row-major-aref picture index)))
+                  "nothing is drawn")
            (backend-check-picture
             (destructuring-bind (new-x new-y) (place x y)
               (backend-text-picture medium new-x new-y (and target (apply #'place (target 1)))
