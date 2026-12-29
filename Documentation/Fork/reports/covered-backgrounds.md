@@ -122,3 +122,23 @@ Two ways to save it were not taken:
   `repaint.parts-of-pixels-are-covered`, `repaint.parents-are-taken-to-paint-their-children`,
   `repaint.failed-parents-leave-out-their-background`, `repaint.failed-panes-are-never-left-out`, `repaint.the-background-is-drawn-through-the-medium`,
   `repaint.the-clip-of-a-repaint-goes-through-the-medium`, `repaint.the-clip-is-given-back-through-the-medium`.
+
+## Sheets that are adopted or disowned in an open window
+
+Only a change of the geometry painted a sheet without a window of its own. One that was adopted at its final
+place stayed invisible, and one that was disowned stayed on the screen, until something else repainted the
+place. The specification says that an enabled sheet with enabled ancestors will be visible and does not say who
+paints it. Franz's CLIM leaves it to the exposures of the window system, which such sheets do not get.
+
+- The mirrored sheet notes the adopted sheet, or the region that a disowned one left, and puts one event into
+  its queue. The event repaints what is still noted. So a layout that comes after the adoption is done first, and
+  waiting for an event costs nothing more.
+- A repaint that covers a noted place takes the note away. A sheet that gets its place after its adoption is
+  painted once.
+- Nothing is noted for sheets with a window of their own, for sheets below a disabled one, and in a window
+  without an event queue.
+
+Tests: `repaint.adopted-and-disowned-panes-equal-repaint`, `repaint.adopted-panes-are-painted-once` and the replay
+`adopted-sheets`, where also another process adopts and disowns while the window waits. Planted defects:
+`repaint.adopted-panes-wait-for-a-change`, `repaint.disowned-panes-stay-on-the-screen`,
+`repaint.painted-places-are-not-forgotten`.
