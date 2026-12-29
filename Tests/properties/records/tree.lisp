@@ -454,6 +454,30 @@
         (holds (and (<= left x1) (<= top y1) (>= right x2) (>= bottom y2))
                "~S is outside of the history" gadget)))))
 
+(defun records-last-line-height (record)
+  "The height of the largest letters on the last line of RECORD, found by looking at all of it."
+  (let ((height 0))
+    (labels ((visit (record)
+               (cond ((typep record 'climi::standard-text-displayed-output-record)
+                      (let ((start (climi::text-output-record-last-line record)))
+                        (when (plusp start)
+                          (setf height 0))
+                        (loop for child across (subseq (output-record-children record) start)
+                              do (setf height
+                                       (max height
+                                            (if (typep child 'climi::draw-text-output-record)
+                                                (bounding-rectangle-height child)
+                                                (records-last-line-height child))))))
+                      (when (climi::text-output-record-closed record)
+                        (setf height 0)))
+                     ((cell-output-record-p record)
+                      (setf height (max height (records-last-line-height record))))
+                     (t (map-over-output-records #'visit record)))))
+      (if (cell-output-record-p record)
+          (map-over-output-records #'visit record)
+          (visit record)))
+    height))
+
 (defun records-cells (record)
   (append (when (typep record 'climi::standard-cell-output-record) (list record))
           (mapcan #'records-cells (records-inserted-children record))))
@@ -463,7 +487,7 @@
   (dolist (cell (records-cells record))
     (let ((kept (climi::cell-last-line-height cell)))
       (when kept
-        (holds (= kept (climi::compute-last-line-height cell)) "the height of ~S" cell)))))
+        (holds (= kept (records-last-line-height cell)) "the height of ~S" cell)))))
 
 (defproperty records.every-way-tells-the-parent
     ((ways (gen-records-ways)))

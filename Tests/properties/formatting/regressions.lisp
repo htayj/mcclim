@@ -469,19 +469,19 @@
 
 (define-regression formatting.table.a-changed-cell-has-the-height-of-its-new-text.large-letters-added
   formatting.table.a-changed-cell-has-the-height-of-its-new-text
-  ((((:large) (:small)))) nil ((0 nil :large)))
+  ((((:large) (:small)))) nil t ((0 nil :large)))
 
 (define-regression formatting.table.a-changed-cell-has-the-height-of-its-new-text.large-letters-deleted
   formatting.table.a-changed-cell-has-the-height-of-its-new-text
-  ((((:large)))) nil ((0 nil :delete)))
+  ((((:large)))) nil t ((0 nil :delete)))
 
 (define-regression formatting.table.a-changed-cell-has-the-height-of-its-new-text.a-presentation-cleared
   formatting.table.a-changed-cell-has-the-height-of-its-new-text
-  ((((:large)))) nil ((0 t :clear)))
+  ((((:large)))) nil t ((0 t :clear)))
 
 (define-regression formatting.table.a-changed-cell-has-the-height-of-its-new-text.inside-a-nested-table
   formatting.table.a-changed-cell-has-the-height-of-its-new-text
-  ((((:small)))) t ((0 t :large)))
+  ((((:small)))) t t ((0 t :large)))
 
 (define-regression formatting.table.a-gutter-is-a-transparent-rectangle.smallest
   formatting.table.a-gutter-is-a-transparent-rectangle
@@ -498,3 +498,7 @@
 (define-regression formatting.table.a-gutter-is-a-transparent-rectangle.slanted
   formatting.table.a-gutter-is-a-transparent-rectangle
   (:box 5 5) (0 0) (20 10) :slanted 1)
+
+(define-regression formatting.table.a-changed-cell-has-the-height-of-its-new-text.two-changes-before-the-question
+  formatting.table.a-changed-cell-has-the-height-of-its-new-text
+  ((((:small) (:small)))) t nil ((0 t :small) (0 t :large)))

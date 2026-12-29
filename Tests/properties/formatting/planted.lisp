@@ -301,3 +301,9 @@
 (define-planted-defect formatting.gutters-ignore-the-least-size
     (:suite :mcclim.properties.formatting :function climi::cell-min-width)
   (constantly 0))
+
+(define-planted-defect formatting.only-cells-hear-of-a-change
+    (:suite :mcclim.properties.formatting :function climi::note-contents-changed)
+  (lambda (record)
+    (when (cell-output-record-p record)
+      (call-original record))))

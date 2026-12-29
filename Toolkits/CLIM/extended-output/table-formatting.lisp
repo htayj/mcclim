@@ -165,7 +165,11 @@
   "The height of the largest letters in RECORD since its last line break. A cell and an object on
 a line have lines of their own."
   (let ((height 0))
-    (labels ((visit (record)
+    (labels ((mark (record)
+               (when (typep record 'compound-output-record)
+                 (setf (output-record-height-kept-p record) t)))
+             (visit (record)
+               (mark record)
                (typecase record
                  (standard-text-displayed-output-record (visit-text record))
                  (cell-output-record (maxf height (last-line-height record)))
@@ -182,6 +186,7 @@ a line have lines of their own."
                                            (last-line-height child)))))
                (when (text-output-record-closed record)
                  (setf height 0))))
+      (mark record)
       (if (cell-output-record-p record)
           (map-over-output-records #'visit record)
           (visit record)))
@@ -255,12 +260,15 @@ which RECORD is a part of. The corner lies at whole pixels, so the height is tha
 
 (defun note-contents-changed (record)
   "Forget the heights that the cells around a change in RECORD keep."
+  ;; No cell above a record without the mark keeps a height that depends on it.
   (loop for around = record then (output-record-parent around)
         while around
-        when (typep around 'standard-cell-output-record)
-          do (if (cell-last-line-height around)
-                 (setf (cell-last-line-height around) nil)
-                 (return))))
+        do (when (typep around 'compound-output-record)
+             (unless (output-record-height-kept-p around)
+               (return))
+             (setf (output-record-height-kept-p around) nil))
+           (when (typep around 'standard-cell-output-record)
+             (setf (cell-last-line-height around) nil))))
 
 (defun add-gutter (stream cell)
   "Add a record to CELL that draws nothing and is as large as the cell has to be."

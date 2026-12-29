@@ -144,6 +144,11 @@ and raster images are for output.
   its children. Now it may miss it. Do: call `recompute-extent-for-changed-child` or
   `tree-recompute-extent` afterwards. `(setf output-record-position)` and adding or deleting a
   record need nothing.
+- **A record class with its own `add-output-record`.** (own) A table cell keeps the height of its last
+  line, and `compound-output-record` tells it when a record in it is added, deleted or cleared. If your
+  class keeps its children itself and is no `compound-output-record`, the cell around it does not hear of
+  that, and the text after the table can stand too high or too low. Do: inherit from
+  `standard-sequence-output-record`, or display the table again.
 - **`cache-output-record` signals a continuable error** if the cache has another record with that
   `:unique-id`. (G)
 

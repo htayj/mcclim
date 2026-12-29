@@ -454,7 +454,9 @@ no port for images."
 ;;; 16.2 Output Records: COMPOUND-OUTPUT-RECORD
 
 (defclass compound-output-record (basic-output-record)
-  ((in-moving-p :initform nil :documentation "Is set while changing the position."))
+  ((in-moving-p :initform nil :documentation "Is set while changing the position.")
+   (height-kept-p :initform nil :accessor output-record-height-kept-p
+                  :documentation "Whether a cell may keep a height that was found in this record."))
   (:documentation "Implementation class for output records with children."))
 
 (defmethod* (setf output-record-position)

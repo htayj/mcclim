@@ -643,30 +643,6 @@ cell or, if EQUALIZE, of the widest cell of the table."
       (holds (formatting-close-p (- (formatting-bottom table) (if large-p large small))
                                  (nth-value 1 (stream-cursor-position stream)))))))
 
-(defun formatting-last-line-height (record)
-  "The height of the largest letters on the last line of RECORD, found by looking at all of it."
-  (let ((height 0))
-    (labels ((visit (record)
-               (cond ((typep record 'climi::standard-text-displayed-output-record)
-                      (let ((start (climi::text-output-record-last-line record)))
-                        (when (plusp start)
-                          (setf height 0))
-                        (loop for child across (subseq (output-record-children record) start)
-                              do (setf height
-                                       (max height
-                                            (if (typep child 'climi::draw-text-output-record)
-                                                (bounding-rectangle-height child)
-                                                (formatting-last-line-height child))))))
-                      (when (climi::text-output-record-closed record)
-                        (setf height 0)))
-                     ((cell-output-record-p record)
-                      (setf height (max height (formatting-last-line-height record))))
-                     (t (map-over-output-records #'visit record)))))
-      (if (cell-output-record-p record)
-          (map-over-output-records #'visit record)
-          (visit record)))
-    height))
-
 (define-generator gen-formatting-cell-change () #'listp
   (tuple (gen-integer-in 0 5) (gen-boolean) (gen-member :small :large :newline :delete :clear)))
 
@@ -690,6 +666,7 @@ cell or, if EQUALIZE, of the widest cell of the table."
 
 (defproperty formatting.table.a-changed-cell-has-the-height-of-its-new-text
     ((rows (list (gen-formatting-sized-row) :min-length 1 :max-length 3)) (nested (gen-boolean))
+     (asked (gen-boolean))
      (changes (list (gen-formatting-cell-change) :min-length 1 :max-length 6)))
     (:suite :mcclim.properties.formatting)
   (formatting-capture (stream)
@@ -714,15 +691,16 @@ cell or, if EQUALIZE, of the widest cell of the table."
                                         then (output-record-parent around)
                                       until (cell-output-record-p around)
                                       finally (return around)))))
-      (holds (formatting-close-p (formatting-last-line-height table)
+      (holds (formatting-close-p (records-last-line-height table)
                                  (climi::last-line-height table)))
-      (loop for (index inner-p change) in changes
+      (loop for ((index inner-p change) . more) on changes
             do (classify change)
                (formatting-change-cell stream cells inner index inner-p change)
-               (holds (formatting-close-p (formatting-last-line-height table)
+            when (or asked (null more))
+            do (holds (formatting-close-p (records-last-line-height table)
                                           (climi::last-line-height table))
                       "~S leaves the height ~S, expected ~S" change
-                      (climi::last-line-height table) (formatting-last-line-height table))))))
+                      (climi::last-line-height table) (records-last-line-height table))))))
 
 ;;; The record that keeps a cell as large as it has to be
 
