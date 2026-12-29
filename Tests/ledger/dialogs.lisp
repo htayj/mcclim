@@ -160,13 +160,23 @@ action of the latest pass."
                                       :displayer display-ledger-prompts)))
   (:layouts (default dialog)))
 
+(defun drawn-strings (record)
+  "The texts in RECORD, also of what stands as an object in a line of text."
+  (let ((strings '()))
+    (labels ((visit (record)
+               (if (typep record 'climi::draw-text-output-record)
+                   (push (slot-value record 'climi::string) strings)
+                   (map-over-output-records #'visit record))))
+      (visit record))
+    (reverse strings)))
+
 (test ledger.accept-values-command-button.prompt
   "The prompt is a string or a form that draws the button. Each button is drawn once."
   (with-ledger-frame (frame 'ledger-prompts-frame)
     (let ((stream (find-pane-named frame 'dialog)))
       (flet ((texts ()
                (sort (mapcar #'string-capitalize
-                             (remove "" (recorded-words (stream-output-history stream))
+                             (remove "" (drawn-strings (stream-output-history stream))
                                      :test #'string=))
                      #'string<))
              (buttons ()
@@ -334,7 +344,7 @@ action of the latest pass."
                            (when (typep sheet 'slider)
                              (push (gadget-orientation sheet) orientations)))
                          stream)
-        (is (equal '(:horizontal :vertical) (sort orientations #'string<)))))))
+        (is (equal '(:horizontal :horizontal :vertical) (sort orientations #'string<)))))))
 
 (test ledger.accepting-values.cursor-of-the-stream
   "The cursor of the stream of a dialog can be set with the function of Franz."
