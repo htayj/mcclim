@@ -877,6 +877,76 @@ b a" 5 (nil t nil t t) t)
     (declare (ignore buffer time))
     (aref lines number)))
 
+(defproperty input.editor.finds-the-cursor-in-its-chunk
+    ((lengths (list (gen-member 0 0 1 5) :min-length 1 :max-length 150))
+     (operations (list (gen-input-editor-operation) :max-length 6))
+     (place (gen-natural)))
+    (:suite :mcclim.properties.input :cost :heavy)
+  (input-call-with-editor
+   (lambda (editor)
+     (let ((style (medium-text-style editor)))
+       (flet ((check ()
+                (let ((places (multiple-value-list (climi::edit-cursor-place editor style)))
+                      (chunks (shiftf (climi::shown-chunks editor) '())))
+                  (when chunks (classify :several-chunks))
+                  (holds (equalp places
+                                 (multiple-value-list (climi::edit-cursor-place editor style))))
+                  (setf (climi::shown-chunks editor) chunks))))
+         (replace-input editor (format nil "~{~A~^~%~}"
+                                       (loop for length in lengths
+                                             collect (make-string length :initial-element #\m))))
+         (input-redraw editor)
+         (dolist (operation operations)
+           (apply #'input-send editor (input-operation-events editor operation))
+           (input-redraw editor)
+           (check))
+         (setf (stream-insertion-pointer editor)
+               (mod place (1+ (climi::stream-fill-pointer editor))))
+         (input-redraw editor)
+         (check))))))
+
+(define-regression input.editor.finds-the-cursor-in-its-chunk.last-chunk
+    input.editor.finds-the-cursor-in-its-chunk
+  (5 0 5 5 0 0 1 5 5 5 5 5 0 0 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5
+      5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 0)
+  ((:type #\a) (:command :newline)) 400)
+
+(defproperty input.editor.keeps-no-old-answer-about-accelerators
+    ((character (gen-member #\a #\Newline #\e)))
+    (:suite :mcclim.properties.input :cost :stateful)
+  (input-call-with-editor
+   (lambda (editor)
+     (flet ((answers ()
+              (loop repeat 2 collect (climi::accelerator-character-p editor character))))
+       (climi::delete-gesture-name 'input-test-gesture)
+       (climi::with-accelerator-gestures ('(input-test-gesture) :override t)
+         (unwind-protect
+              (progn
+                (holds (equal '(nil nil) (answers)))
+                (climi::add-gesture-name 'input-test-gesture :keyboard (list character))
+                (holds (equal '(t t) (answers)))
+                (climi::with-accelerator-gestures (nil :override t)
+                  (holds (equal '(nil nil) (answers))))
+                (holds (equal '(t t) (answers))))
+           (climi::delete-gesture-name 'input-test-gesture)))
+       (holds (equal '(nil nil) (answers)))))))
+
+(define-regression input.editor.keeps-no-old-answer-about-accelerators.pin
+    input.editor.keeps-no-old-answer-about-accelerators
+  #\a)
+
+(define-planted-defect input.editor.counts-from-the-wrong-line
+    (:suite :mcclim.properties.input :function climi::record-around-cursor)
+  (lambda (stream)
+    (multiple-value-bind (record index) (call-original stream)
+      (values record (if (climi::shown-chunks stream) (max 0 (- index 2)) index)))))
+
+(define-planted-defect input.editor.never-asks-again-about-a-character
+    (:suite :mcclim.properties.input :function climi::accelerator-character-p)
+  (let ((answers (make-hash-table)))
+    (lambda (stream character)
+      (alexandria:ensure-gethash character answers (call-original stream character)))))
+
 (define-planted-defect input.editor.never-divides-a-chunk
     (:suite :mcclim.properties.input :function climi::line-chunks)
   (lambda (count begins-chunk-p)
