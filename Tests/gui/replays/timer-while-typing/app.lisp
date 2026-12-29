@@ -20,7 +20,8 @@
 (define-timer-while-typing-command (com-leave :name t) ()
   (frame-exit *application-frame*))
 
-(let ((frame (make-application-frame 'timer-while-typing)))
+(let ((frame (make-application-frame 'timer-while-typing
+                                     :frame-manager (find-frame-manager))))
   (clime:make-command-timer frame '(com-tick) :delay 1 :interval 1)
   (run-frame-top-level frame))
 (gui-log:note "ENDED")
