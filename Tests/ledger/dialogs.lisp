@@ -645,6 +645,40 @@ cursor and its selection. It was never taken off its pane, which would take the 
        (is (equal place (shown-gadget-place dialog))
            "~A moved from ~S to ~S" where place (shown-gadget-place dialog))))))
 
+(defun prompt-inks (query)
+  "The inks of the texts in the record of QUERY."
+  (let ((inks '()))
+    (labels ((visit (record)
+               (if (typep record 'climi::draw-text-output-record)
+                   (pushnew (climi::graphics-state-ink record) inks)
+                   (map-over-output-records #'visit record))))
+      (visit (climi::query-record query)))
+    inks))
+
+(test ledger.accepting-values.field-left-by-a-command
+  "A field that a command of the program leaves by a jump does not look open any more."
+  (with-ledger-frame (frame 'ledger-dialog-table-frame)
+    (let ((pane (find-pane-named frame 'pane)))
+      (destructuring-bind (&optional open closed)
+          (call-in-dialog
+           (lambda (dialog)
+             (let ((query (climi::find-av-query "Number" dialog))
+                   (open nil))
+               (catch 'command
+                 (queue-event pane (make-instance 'climi::lambda-event
+                                                  :sheet pane
+                                                  :thunk (lambda ()
+                                                           (setf open (prompt-inks query))
+                                                           (throw 'command nil))))
+                 (climi::av-invoke-query query))
+               (handle-queued-events pane)
+               (list open (prompt-inks query))))
+           pane
+           (lambda (stream)
+             (accept 'integer :stream stream :prompt "Number" :default 1)))
+        (is (member +dark-green+ open) "~S" open)
+        (is (not (member +dark-green+ closed)) "~S" closed)))))
+
 (test ledger.text-gadget.gone-after-a-key
   "A text gadget may be gone after its callback."
   (dolist (class '(text-field text-editor))
