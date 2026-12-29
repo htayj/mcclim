@@ -2108,6 +2108,7 @@
    #:dset #:dref #:dlet
    ;; classes with dynamic slots
    #:define-class-with-dynamic-slots
+   #:define-dynamic-slot-reader
    #:class-with-dynamic-slots
    #:object-with-dynamic-slots
    #:slot-dlet))

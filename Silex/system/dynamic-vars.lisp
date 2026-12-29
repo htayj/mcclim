@@ -197,12 +197,6 @@ long as the process lives, so a binding form looks it up once."))
         (setf (cdr entry) value)
         (add-tls-entry process table value))))
 
-(defun %dynamic-variable-value (dvar)
-  (let ((tls-binds (dynamic-variable-bindings dvar)))
-    (if (eq tls-binds +cell-unbound+)
-        (dynamic-variable-top-value dvar)
-        (car tls-binds))))
-
 (defmethod dynamic-variable-value ((dvar dynamic-variable))
   (let ((tls-value (%dynamic-variable-value dvar)))
     (when (eq tls-value +fake-unbound+)
@@ -251,6 +245,16 @@ long as the process lives, so a binding form looks it up once."))
             ((cdr entry))
             (t
              (setf (cdr entry) (make-new-tls-bindings)))))))
+
+(defun %dynamic-variable-value (dvar)
+  (let ((bindings (cdr (find-tls-entry (clim-sys:current-process)
+                                       (dynamic-variable-tls-table dvar)))))
+    (cond ((and bindings (not (eq bindings +cell-unbound+)))
+           (car bindings))
+          ((typep dvar 'thread-local-variable)
+           (car (dynamic-variable-bindings dvar)))
+          (t
+           (dynamic-variable-top-value dvar)))))
 
 (defmethod dynamic-variable-entry ((tvar thread-local-variable))
   (let ((entry (ensure-tls-entry (dynamic-variable-tls-table tvar) '())))
@@ -456,6 +460,11 @@ does not do that, but each usual access to a slot does."
                       :key #'mop:slot-definition-name)))
     (slot-dvar object slotd)))
 
+#+sbcl
+(defun remember-place (object slotd memory)
+  (setf (car memory)
+        (cons (sb-kernel:layout-of object) (mop:slot-definition-location slotd))))
+
 (defun slot-dvar-from-place (object slot-name memory)
   "Like SLOT-DVAR*. The car of MEMORY keeps the layout of the last object and the location of the
 slot in it, as one cons, because all processes share it."
@@ -464,16 +473,39 @@ slot in it, as one cons, because all processes share it."
   #+sbcl
   (progn
     (bring-up-to-date object slot-name)
-    (let ((place (car memory))
-          (layout (sb-kernel:layout-of object)))
-      (if (eq layout (car place))
+    (let ((place (car memory)))
+      (if (eq (sb-kernel:layout-of object) (car place))
           (instance-access object (cdr place))
           (prog1 (slot-dvar* object slot-name)
-            (setf (car memory)
-                  (cons layout
-                        (mop:slot-definition-location
-                         (find slot-name (mop:class-slots (class-of object))
-                               :key #'mop:slot-definition-name)))))))))
+            (remember-place object
+                            (find slot-name (mop:class-slots (class-of object))
+                                  :key #'mop:slot-definition-name)
+                            memory))))))
+
+(defun slot-value-from-place (object slot-name memory)
+  "Like SLOT-VALUE, with MEMORY as for SLOT-DVAR-FROM-PLACE. A subclass can have a usual slot of
+that name, which is not remembered."
+  #-sbcl (declare (ignore memory))
+  #-sbcl (slot-value object slot-name)
+  #+sbcl
+  (progn
+    (bring-up-to-date object slot-name)
+    (let ((place (car memory)))
+      (if (eq (sb-kernel:layout-of object) (car place))
+          (let ((value (%dynamic-variable-value (instance-access object (cdr place)))))
+            (if (eq value +fake-unbound+)
+                (slot-value object slot-name)
+                value))
+          (let ((slotd (find slot-name (mop:class-slots (class-of object))
+                             :key #'mop:slot-definition-name)))
+            (when (typep slotd 'dynamic-effective-slot)
+              (remember-place object slotd memory))
+            (slot-value object slot-name))))))
+
+(defmacro define-dynamic-slot-reader (name (class slot-name))
+  "Define the method NAME, which reads the slot of CLASS faster than a :READER of the slot does."
+  `(defmethod ,name ((object ,class))
+     (slot-value-from-place object ',slot-name (load-time-value (list nil)))))
 
 (defmacro slot-dlet (bindings &body body)
   "A form with the name of a slot as a constant remembers where it found the slot."

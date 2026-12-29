@@ -150,39 +150,47 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
     :accessor context-stream)
    (medium
     :dynamic :tls
-    :accessor context-medium)
+    :writer (setf context-medium))
    (save-p
     :dynamic :tls
     :initarg :record
     :initform t
-    :accessor context-save-p)
+    :writer (setf context-save-p))
    (draw-p
     :dynamic :tls
     :initarg :draw
     :initform t
-    :accessor context-draw-p)
+    :writer (setf context-draw-p))
    (draw-output-record
     :dynamic :tls
     :initform nil
-    :accessor context-draw-output-record)
+    :writer (setf context-draw-output-record))
    (text-output-record
     :dynamic :tls
     :initarg :text-record
     :initform nil
-    :accessor context-text-output-record)
+    :writer (setf context-text-output-record))
    (text-cursor
     :dynamic t                          ; global value is shared
     :initarg :text-cursor
-    :accessor context-text-cursor)
+    :writer (setf context-text-cursor))
    (page-layout
     :dynamic t                          ; global value is shared
     :initarg :page-layout
-    :accessor context-page-layout)
+    :writer (setf context-page-layout))
    #+ (or)                              ; unused
    (text-buffer
     :dynamic t                          ; global value is shared
     :initarg :text-buffer
     :accessor context-text-buffer)))
+
+(define-dynamic-slot-reader context-medium (tls-record-context medium))
+(define-dynamic-slot-reader context-save-p (tls-record-context save-p))
+(define-dynamic-slot-reader context-draw-p (tls-record-context draw-p))
+(define-dynamic-slot-reader context-draw-output-record (tls-record-context draw-output-record))
+(define-dynamic-slot-reader context-text-output-record (tls-record-context text-output-record))
+(define-dynamic-slot-reader context-text-cursor (tls-record-context text-cursor))
+(define-dynamic-slot-reader context-page-layout (tls-record-context page-layout))
 
 (defun follow-text-style (medium stream)
   (when (zerop (text-style-bindings medium))

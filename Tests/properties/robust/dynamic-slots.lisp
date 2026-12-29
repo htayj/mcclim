@@ -38,10 +38,23 @@ For one of a process also the value that it finds there first.")
     (own 'dynamic-slots-own)
     (empty 'dynamic-slots-empty)))
 
+(clim-sys:define-dynamic-slot-reader dynamic-slots-quick-plain (dynamic-slots-base plain))
+(clim-sys:define-dynamic-slot-reader dynamic-slots-quick-shared (dynamic-slots-base shared))
+(clim-sys:define-dynamic-slot-reader dynamic-slots-quick-own (dynamic-slots-base own))
+(clim-sys:define-dynamic-slot-reader dynamic-slots-quick-empty (dynamic-slots-base empty))
+
+(defun dynamic-slots-quick-read (object slot)
+  (ecase slot
+    (plain (dynamic-slots-quick-plain object))
+    (shared (dynamic-slots-quick-shared object))
+    (own (dynamic-slots-quick-own object))
+    (empty (dynamic-slots-quick-empty object))))
+
 (defun dynamic-slots-perform (object slot operation value)
   (handler-case
       (ecase operation
         (:read (funcall (dynamic-slots-reader slot) object))
+        (:quick-read (dynamic-slots-quick-read object slot))
         (:slot-value (slot-value object slot))
         (:with-slots (with-slots (plain shared own empty) object
                        (ecase slot (plain plain) (shared shared) (own own) (empty empty))))
@@ -120,7 +133,7 @@ For one of a process also the value that it finds there first.")
     (let ((place (dynamic-slots-place model process object slot kind
                                       (if (eq kind :own) first :given))))
       (ecase operation
-        ((:read :slot-value :with-slots) (first place))
+        ((:read :quick-read :slot-value :with-slots) (first place))
         (:boundp (not (eq (first place) :unbound)))
         ((:write :set-slot-value) (setf (first place) value))
         (:makunbound (setf (first place) :unbound) :done)
@@ -133,7 +146,7 @@ For one of a process also the value that it finds there first.")
 (define-generator gen-dynamic-slots-step () #'listp
   (frequency
    (12 (tuple (gen-integer-in 0 2) (gen-integer-in 0 3) (gen-member 'plain 'shared 'own 'empty)
-              (gen-member :read :slot-value :with-slots :boundp :write :set-slot-value
+              (gen-member :read :quick-read :quick-read :slot-value :with-slots :boundp :write :set-slot-value
                           :makunbound :bind :bind)
               (gen-integer-in 0 99)))
    (2 (tuple (gen-integer-in 0 2) (gen-member :unbind)))
@@ -220,6 +233,35 @@ For one of a process also the value that it finds there first.")
   threads.slots.each-process-has-its-bindings
   ((0 0 own :bind 0) (0 :unbind) (:define-again) (0 0 own :bind 2) (0 0 own :read 0) (0 :unbind)
    (0 3 own :bind 4) (0 3 own :read 0) (0 1 own :bind 6) (0 1 own :read 0)))
+
+(define-regression threads.slots.each-process-has-its-bindings.read-quickly-after-a-definition
+  threads.slots.each-process-has-its-bindings
+  ((0 0 own :quick-read 0) (0 0 own :bind 1) (0 0 own :quick-read 0) (1 0 own :quick-read 0)
+   (0 1 own :quick-read 0) (:define-again) (0 0 own :quick-read 0) (0 3 own :quick-read 0)
+   (0 1 own :quick-read 0) (0 :unbind) (0 0 own :quick-read 0)))
+
+(define-regression threads.slots.each-process-has-its-bindings.read-quickly-in-each-class
+  threads.slots.each-process-has-its-bindings
+  ((0 0 shared :quick-read 0) (0 2 shared :quick-read 0) (0 2 shared :write 1)
+   (1 2 shared :quick-read 0) (0 0 shared :quick-read 0) (0 0 plain :quick-read 0)
+   (0 2 plain :write 2) (1 2 plain :quick-read 0) (0 2 plain :quick-read 0)
+   (0 0 empty :quick-read 0) (0 0 empty :write 3) (0 0 empty :quick-read 0)
+   (1 0 empty :quick-read 0) (0 0 empty :makunbound 0) (0 0 empty :quick-read 0)))
+
+(define-planted-defect threads.reader-keeps-its-first-place
+    (:suite :mcclim.properties.threads :function clim-sys/dynamic-vars::slot-value-from-place)
+  (lambda (object slot-name memory)
+    (clim-sys/dynamic-vars::bring-up-to-date object slot-name)
+    (if (car memory)
+        (clim-sys/dynamic-vars::%dynamic-variable-value
+         (sb-mop:standard-instance-access object (cdr (car memory))))
+        (call-original object slot-name memory))))
+
+(define-planted-defect threads.reader-does-not-say-that-a-slot-is-unbound
+    (:suite :mcclim.properties.threads :function clim-sys/dynamic-vars::slot-value-from-place)
+  (lambda (object slot-name memory)
+    (handler-case (call-original object slot-name memory)
+      (unbound-slot () nil))))
 
 (define-planted-defect threads.binding-reads-an-old-layout
     (:suite :mcclim.properties.threads :function clim-sys/dynamic-vars::bring-up-to-date)
