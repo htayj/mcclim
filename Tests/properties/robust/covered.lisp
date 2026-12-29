@@ -552,15 +552,15 @@ leaves another transformation."
 
 (define-planted-defect repaint.adopted-panes-wait-for-a-change
     (:suite :mcclim.properties.repaint :function climi::note-sheet-unpainted)
-  (lambda (parent child unpainted)
-    (unless (eq child unpainted)
-      (call-original parent child unpainted))))
+  (lambda (parent child adopted-p)
+    (unless adopted-p
+      (call-original parent child adopted-p))))
 
 (define-planted-defect repaint.disowned-panes-stay-on-the-screen
     (:suite :mcclim.properties.repaint :function climi::note-sheet-unpainted)
-  (lambda (parent child unpainted)
-    (when (eq child unpainted)
-      (call-original parent child unpainted))))
+  (lambda (parent child adopted-p)
+    (when adopted-p
+      (call-original parent child adopted-p))))
 
 (define-planted-defect repaint.painted-places-are-not-forgotten
     (:suite :mcclim.properties.repaint :function climi::forget-unpainted)

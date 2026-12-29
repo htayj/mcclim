@@ -141,40 +141,44 @@ What is left between them is not worth a repaint of the neighbour."
           (when *repaint-attempt*
             (funcall *repaint-attempt* sheet)))))))
 
-(defun place-in-mirror (parent child)
-  "The whole pixels of the mirror that CHILD covers, or covered before PARENT disowned it."
+(defun place-in-mirror (mirrored parent child)
+  "The whole pixels of MIRRORED that CHILD covers, or covered before PARENT disowned it."
   (let ((place (region-intersection
                 (sheet-native-visible-region parent)
                 (transform-region (compose-transformations (sheet-native-transformation parent)
                                                            (sheet-transformation child))
                                   (sheet-region child)))))
-    (if (region-equal place +nowhere+)
-        +nowhere+
+    (if (and (bounded-region-p place) (not (region-equal place +nowhere+)))
         (region-intersection (rounded-bounding-rectangle place)
-                             (sheet-visible-region (sheet-mirrored-ancestor parent))))))
+                             (sheet-visible-region mirrored))
+        place)))
 
 (defun unpainted-place (mirrored unpainted)
-  (cond ((not (typep unpainted 'sheet))
-         unpainted)
-        ((and (sheet-viewable-p unpainted)
-              (eq (sheet-mirrored-ancestor unpainted) mirrored))
-         (place-in-mirror (sheet-parent unpainted) unpainted))
-        (t
-         +nowhere+)))
+  "The place of UNPAINTED in MIRRORED. Another process may just disown the sheet."
+  (if (typep unpainted 'sheet)
+      (let ((parent (sheet-parent unpainted)))
+        (if (and parent
+                 (sheet-viewable-p unpainted)
+                 (eq (sheet-mirrored-ancestor unpainted) mirrored))
+            (place-in-mirror mirrored parent unpainted)
+            +nowhere+))
+      unpainted))
 
-(defun note-sheet-unpainted (parent child unpainted)
-  "Repaint UNPAINTED, which is CHILD or the region that it left, when the window comes to its
-next event. A layout may give CHILD another place until then."
+(defun note-sheet-unpainted (parent child adopted-p)
+  "Repaint CHILD, or the place that it left if not ADOPTED-P, when the window comes to its next
+event. A layout may give CHILD another place until then."
   (let ((mirrored (sheet-mirrored-ancestor parent)))
     (when (and (typep mirrored 'standard-sheet-input-mixin)
                (not (typep child 'mirrored-sheet-mixin))
                (sheet-viewable-p parent)
-               (null (rest (sb-ext:atomic-update (slot-value mirrored 'unpainted)
-                                                 (lambda (others) (cons unpainted others))))))
-      (queue-event mirrored
-                   (make-instance 'lambda-event
-                                  :sheet mirrored
-                                  :thunk (lambda () (repaint-unpainted mirrored)))))))
+               (or adopted-p (sheet-enabled-p child)))
+      (let ((unpainted (if adopted-p child (place-in-mirror mirrored parent child))))
+        (when (null (rest (sb-ext:atomic-update (slot-value mirrored 'unpainted)
+                                                (lambda (others) (cons unpainted others)))))
+          (queue-event mirrored (make-instance 'window-unpainted-event :sheet mirrored)))))))
+
+(defmethod handle-event ((sheet mirrored-sheet-mixin) (event window-unpainted-event))
+  (repaint-unpainted sheet))
 
 (defun repaint-unpainted (mirrored)
   (let ((region +nowhere+) (taken '()))
@@ -182,9 +186,8 @@ next event. A layout may give CHILD another place until then."
                           (lambda (all)
                             (setf taken all)
                             '()))
-    (when (sheet-grafted-p mirrored)
-      (dolist (unpainted taken)
-        (region-union-f region (unpainted-place mirrored unpainted))))
+    (dolist (unpainted taken)
+      (region-union-f region (unpainted-place mirrored unpainted)))
     (unless (region-equal region +nowhere+)
       (dispatch-repaint mirrored region))))
 

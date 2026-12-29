@@ -137,7 +137,7 @@ its place among the others may have covered any part of them."
     (%graft-sheet-tree (port sheet) child)
     (map-over-sheets #'note-sheet-grafted child)
     (note-children-not-shown sheet)
-    (note-sheet-unpainted sheet child child)))
+    (note-sheet-unpainted sheet child t)))
 
 (defmethod sheet-disown-child :around
     ((sheet basic-sheet) (child sheet) &key (errorp t))
@@ -155,8 +155,7 @@ its place among the others may have covered any part of them."
     (map-over-sheets (curry #'note-sheet-degrafted-internal (port sheet)) child)
     (map-over-sheets #'note-sheet-degrafted child)
     (note-children-not-shown sheet)
-    (when (sheet-enabled-p child)
-      (note-sheet-unpainted sheet child (place-in-mirror sheet child)))))
+    (note-sheet-unpainted sheet child nil)))
 
 (defmethod sheet-siblings ((sheet basic-sheet))
   (if-let ((parent (sheet-parent sheet)))
