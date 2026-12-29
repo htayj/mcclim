@@ -648,3 +648,12 @@
 (define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.centered
     redisplay.layout.hears-of-a-body-redisplayed-by-itself
   :centered (1 9 9 2))
+
+(define-regression redisplay.layout.few-rectangles-cover-what-moved.column
+    redisplay.layout.few-rectangles-cover-what-moved
+  ((90 0 50 13) (90 15 20 13) (90 30 50 13) (90 280 50 13)))
+
+(define-regression redisplay.layout.few-rectangles-cover-what-moved.scattered
+    redisplay.layout.few-rectangles-cover-what-moved
+  ((0 0 1 1) (300 0 1 1) (0 300 1 1) (300 300 1 1) (150 0 1 1) (0 150 1 1) (150 150 1 1)
+   (300 150 1 1) (150 300 1 1) (75 75 1 1)))

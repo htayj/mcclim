@@ -1075,16 +1075,46 @@ somewhere else gets a new outline there."
           when (typep parent 'bordered-output-record)
             do (note-extent-before parent))))
 
+(defconstant +most-painted-rectangles+ 8)
+
+(defun few-rectangles (places)
+  "At most +MOST-PAINTED-RECTANGLES+ rectangles that cover PLACES, lists of edges. Those that lie
+close together share one, as a region of hundreds of parts costs more than what it saves."
+  (let ((rectangles '()))
+    (flet ((area (place)
+             (destructuring-bind (x1 y1 x2 y2) place
+               (* (- x2 x1) (- y2 y1))))
+           (around (a b)
+             (mapcar #'funcall '(min min max max) a b)))
+      (declare (inline area around))
+      (dolist (place places rectangles)
+        (let ((best nil) (least nil) (own (area place)))
+          (loop for rest on rectangles
+                for loss = (- (area (around (first rest) place)) (area (first rest)) own)
+                when (or (null least) (< loss least))
+                  do (setf best rest least loss))
+          (if (and best
+                   (or (<= least own)
+                       (= (length rectangles) +most-painted-rectangles+)))
+              (setf (first best) (around (first best) place))
+              (push place rectangles)))))))
+
 (defun paint-what-moved-around (record stream)
   "Paint the cells and borders outside of RECORD that its redisplay has moved."
   (when *extents-before-redisplay*
-    (maphash (lambda (moved extent)
-               (when (and (typep moved '(or cell-output-record bordered-output-record))
-                          (not (region-equal moved extent))
-                          (not (record-inside-p moved record)))
-                 (stream-add-dirty-region stream extent)
-                 (stream-add-dirty-region stream (copy-bounding-rectangle moved))))
-             *extents-before-redisplay*)))
+    (let ((places '()))
+      (flet ((note-place (rectangle)
+               (unless (null-bounding-rectangle-p rectangle)
+                 (push (multiple-value-list (bounding-rectangle* rectangle)) places))))
+        (maphash (lambda (moved extent)
+                   (when (and (typep moved '(or cell-output-record bordered-output-record))
+                              (not (region-equal moved extent))
+                              (not (record-inside-p moved record)))
+                     (note-place extent)
+                     (note-place moved)))
+                 *extents-before-redisplay*))
+      (loop for (x1 y1 x2 y2) in (few-rectangles places)
+            do (stream-add-dirty-region stream (make-bounding-rectangle x1 y1 x2 y2))))))
 
 (defun record-inside-p (record around)
   (loop for parent = record then (output-record-parent parent)

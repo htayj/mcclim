@@ -476,3 +476,25 @@ no place."
                      (image-diff-count (redisplay-image stream) (redisplay-image plain)) next)
               (destroy-redisplay-stream plain)))
           (destroy-redisplay-stream stream))))))
+
+;;; The places that a layout has moved are painted in few rectangles.
+
+(define-generator gen-alone-place () #'listp
+  (tuple (gen-integer-in 0 300) (gen-integer-in 0 300) (gen-integer-in 1 60) (gen-integer-in 1 60)))
+
+(defproperty redisplay.layout.few-rectangles-cover-what-moved
+    ((places (list (gen-alone-place) :max-length 40)))
+    (:suite :mcclim.properties.redisplay)
+  (let* ((places (loop for (x y width height) in places
+                       collect (list x y (+ x width) (+ y height))))
+         (rectangles (climi::few-rectangles places)))
+    (holds (<= (length rectangles) 8))
+    (holds (eq (null places) (null rectangles)))
+    (dolist (place places)
+      (holds (some (lambda (rectangle)
+                     (and (every #'<= (subseq rectangle 0 2) (subseq place 0 2))
+                          (every #'>= (subseq rectangle 2) (subseq place 2))))
+                   rectangles)
+             "~S is not in one of ~S" place rectangles))
+    (when (= 1 (length places))
+      (holds (equal places rectangles)))))

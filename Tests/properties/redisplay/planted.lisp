@@ -391,3 +391,8 @@
 (define-planted-defect redisplay.moved-cells-are-not-noted
     (:suite :mcclim.properties.redisplay :function climi::note-cell-moves)
   (constantly nil))
+
+(define-planted-defect redisplay.only-eight-moved-places-are-painted
+    (:suite :mcclim.properties.redisplay :function climi::few-rectangles)
+  (lambda (places)
+    (subseq places 0 (min 8 (length places)))))
