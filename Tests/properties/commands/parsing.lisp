@@ -387,7 +387,9 @@ deletes the rest of the line deletes it. Press Return again."
             (holds (equal (commands-type-and-correct type line rest) command)
                    "the corrected line")))))))
 
-(define-presentation-type commands-first-character ())
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (define-presentation-type commands-first-character ()))
+
 (define-presentation-method accept
     ((type commands-first-character) stream (view textual-view) &key)
   (read-gesture :stream stream))
