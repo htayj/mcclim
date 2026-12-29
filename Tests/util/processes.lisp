@@ -24,3 +24,13 @@ seconds. Signal the condition that ended it, if one did."
 
 (defun call-in-own-process (function)
   (join-own-process (start-own-process function)))
+
+(defun count-after-collection (pointers)
+  "The number of the weak POINTERS whose objects are still there after 20 collections, or fewer
+if none is. A process can still be ending when it was joined, and what its stack has is kept."
+  (loop repeat 20
+        for count = (progn (sb-ext:gc :full t)
+                           (count-if #'sb-ext:weak-pointer-value pointers))
+        until (zerop count)
+        do (sleep 1/50)
+        finally (return count)))
