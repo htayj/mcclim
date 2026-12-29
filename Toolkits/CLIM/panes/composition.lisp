@@ -265,14 +265,9 @@ application since the last such change that a map or unmap event confirmed.")
       (setf (reported-size sheet)
             (multiple-value-list (bounding-rectangle-size (window-event-native-region event)))))))
 
-;;; A window manager may answer new limits with a report, so the same ones are not told again.
 (defmethod handle-event :after ((sheet top-level-sheet-pane) (event window-configuration-event))
   (when (and (wider-limits-p sheet) (sheet-direct-mirror sheet))
-    (let ((old-limits (told-limits sheet)))
-      (multiple-value-bind (width height) (bounding-rectangle-size sheet)
-        (unless (equal old-limits
-                       (multiple-value-list (window-size-limits-to-tell sheet width height)))
-          (note-size-limits-changed (port sheet) sheet))))))
+    (note-size-limits-changed (port sheet) sheet)))
 
 (defun top-level-sheet-pane-p (pane)
   (typep pane 'top-level-sheet-pane))

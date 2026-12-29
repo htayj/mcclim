@@ -140,7 +140,7 @@ sheet with the mirror; the core finds the inner sheet. `:x :y` are in the mirror
 
 | Class | Initargs the core reads | When |
 |---|---|---|
-| `key-press-event`, `key-release-event` | `:key-name` (a name of `Silex/windowing/standard-keys.lisp`), `:key-character`, `:modifier-state`, `:x :y`, `:sheet` | a key |
+| `key-press-event`, `key-release-event` | `:key-name` (a name of `Silex/windowing/standard-keys.lisp`), `:key-character`, `:modifier-state`, `:x :y`, `:sheet`; `:repeat-p` true if the server repeats a press | a key. A held key gives one press, then presses with `:repeat-p`, and one release at the end. A modifier key is not repeated. No release is promised once the keyboard has gone to another window |
 | `pointer-button-press-event`, `pointer-button-release-event` | `:pointer`, `:button`, `:button-state` (after the event), `:modifier-state`, `:x :y`, `:sheet` | a button |
 | `pointer-scroll-event` | the same and `:delta-x :delta-y` | the wheel |
 | `pointer-motion-event` | `:pointer`, `:button-state`, `:modifier-state`, `:x :y`, `:sheet` | motion |
