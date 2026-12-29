@@ -124,11 +124,23 @@ one third in the redisplay.
 The second column was measured before newlines, which are accelerator gestures here, took the short
 way too. The time still grows with the text, because CLIM reads the input again after each key.
 
+Two more steps came later. Whether a character is an accelerator gesture is looked up once for all equal
+ones, as long as the gestures stay the same. The place of the cursor is looked for in the chunk that it
+is in, not in all of the text.
+
+| Instructions for one time, in millions | Before | After |
+|---|---:|---:|
+| Key at the end of 1000 lines | 142.5 | 111.3 |
+| Key in the middle of 1000 lines | 94.1 | 77.1 |
+| Command with two arguments | 105.9 | 105.9 |
+
 | Property | Planted defect |
 |---|---|
 | `input.editor.reads-again-what-is-before-the-cursor` | `input.editor.reads-again-past-the-cursor` |
 | `input.editor.reading-again-looks-up-no-lines` | `input.editor.reads-again-the-long-way` |
 | `input.editor.a-subclass-reads-each-character` | `input.editor.reads-past-the-methods-of-a-subclass` |
 | `input.editor.a-handler-may-edit-the-input` | `input.editor.goes-on-with-the-item-before-the-signal` |
+| `input.editor.keeps-no-old-answer-about-accelerators` | `input.editor.never-asks-again-about-a-character` |
+| `input.editor.finds-the-cursor-in-its-chunk` | `input.editor.counts-from-the-wrong-line` |
 | `input.editor.chunks-hold-all-lines` | `input.editor.never-divides-a-chunk` |
 | `input.editor.shows-what-it-would-show-anew` | `input.editor.shows-old-lines` |

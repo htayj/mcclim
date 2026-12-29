@@ -244,3 +244,79 @@
 (define-regression drawing.shape.arrow.shorter-than-its-head
     drawing.shape.arrow
   (0 0) (-1 0) nil t (:head-length 8 :head-width 2 :head-filled nil :line-thickness 1))
+
+(define-regression drawing.design.composed-region-keeps-the-clip-of-the-caller.outside
+  drawing.design.composed-region-keeps-the-clip-of-the-caller
+  (:outside (:polygon (20 20) (40 20) (40 40) (20 40))) (:rect 10 10 20 20) (:rgb 1 0 0))
+
+(define-regression drawing.design.composed-region-keeps-the-clip-of-the-caller.intersection
+  drawing.design.composed-region-keeps-the-clip-of-the-caller
+  (:intersection (:ellipse 32 32 20 0 0 20 nil nil) (:polygon (5 5) (60 10) (30 60)))
+  (:rect 10 10 20 20) (:rgb 1 0 0))
+
+(define-regression drawing.design.composed-region-keeps-the-clip-of-the-caller.difference
+  drawing.design.composed-region-keeps-the-clip-of-the-caller
+  (:difference (:ellipse 32 32 20 0 0 20 nil nil) (:polygon (30 30) (64 30) (64 64) (30 64)))
+  (:rect 10 10 20 20) (:rgb 1 0 0))
+
+(define-regression drawing.design.lines-stay-near-the-curve.arch
+  drawing.design.lines-stay-near-the-curve ((0 30) (0 0) (60 0) (60 30)))
+
+(define-regression drawing.design.lines-stay-near-the-curve.there-and-back
+  drawing.design.lines-stay-near-the-curve ((20 30) (60 30) (60 30) (20 30)))
+
+(define-regression drawing.design.elliptical-arc.part-of-a-circle
+    drawing.design.elliptical-arc
+  (:ellipse 32 32 20 0 0 20 0 1.5707963267948966d0) (:rgb 0 0 0) 4 (:tr 0 -1 1 0 0 64))
+
+(define-regression drawing.design.polyline.open
+    drawing.design.polyline
+  (:polyline nil (10 10) (50 10) (50 50)) (:rgb 0 0 0) 4 (:tr -1 0 0 1 64 0))
+
+(define-regression drawing.design.polyline.closed
+    drawing.design.polyline
+  (:polyline t (10 10) (50 10) (50 50)) (:rgb 1 0 0) 4 (:tr 1/2 0 0 1 3 5))
+
+(define-regression drawing.design.bezier-curve.area
+    drawing.design.bezier-curve
+  ((60 10 60 50 30 50) (0 50 0 10 0 0)) :area (:rgb 0 0 1) 1 (:tr 1 0 0 1 4 4))
+
+(define-regression drawing.design.bezier-curve.path
+    drawing.design.bezier-curve
+  ((60 10 60 50 30 50)) :path (:rgb 0 0 0) 4 (:tr 1 0 0 1 4 4))
+
+(define-regression drawing.design.bezier-curve.out-and-back
+    drawing.design.bezier-curve
+  ((0 0 1 7 0 0)) :path (:rgb 0 0 0) 3 (:tr 1 0 0 1 0 0))
+
+(define-regression drawing.design.bezier-curve.beyond-its-end
+    drawing.design.bezier-curve
+  ((60 0 60 0 10 0)) :path (:rgb 0 0 0) 4 (:tr 1 0 0 1 0 8))
+
+(define-regression drawing.design.ink-out-of-region-paints-the-rest.polygon
+    drawing.design.ink-out-of-region-paints-the-rest
+  (:polygon (10 10) (50 10) (10 50)) (:rgb 0 0 1) (:tr 1 0 0 1 8 0))
+
+(define-regression drawing.design.of-an-output-record.from-outside-of-the-window
+    drawing.design.of-an-output-record
+  (:scene ((:draw-rectangle (:rect 8 8 20 20) t (:rgb 0 0 0) (:line-style 1 :butt :miter nil)))
+   nil nil)
+  200 (:tr 1 0 0 1 0 0) :record)
+
+(define-regression drawing.design.of-an-output-record.keeps-its-place
+    drawing.design.of-an-output-record
+  (:scene ((:draw-rectangle (:rect 8 8 20 20) t (:rgb 0 0 0) (:line-style 1 :butt :miter nil)))
+   nil nil)
+  5 (:tr 2 0 0 1 3 0) :design)
+
+(define-regression drawing.design.of-an-output-record-is-an-ink.two-rectangles
+    drawing.design.of-an-output-record-is-an-ink
+  (:rect 10 12 20 20) (:rect 20 20 30 10) (:rgb 0 0 0) (:rgb 1 0 0) 5 -3 1/2)
+
+(define-regression drawing.pictures.broken-file-is-named-with-the-cause.text
+    drawing.pictures.broken-file-is-named-with-the-cause
+  :text :png)
+
+(define-regression drawing.pictures.broken-file-is-named-with-the-cause.cut
+    drawing.pictures.broken-file-is-named-with-the-cause
+  :cut :png)

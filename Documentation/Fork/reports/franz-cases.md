@@ -131,6 +131,11 @@ contract does not require one.
 
 ## Follow-up checks
 
+[franz-suite.md](franz-suite.md) reports runs of the gallery, the benchmarks, the frames and the
+PostScript tests on the fork. Picking and updating a cell, the four kinds of single box and dragging,
+above marked as parts, are now in `pick-and-drag` and
+`ledger.picked-cell-is-updated`.
+
 `Tests/ledger/franz-cases.lisp` adds one case each for replacing items before
 making a choice in both pane kinds, editing independent unlabelled table cells,
 growing and shrinking a bordered label, adding and removing a graph branch,

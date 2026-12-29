@@ -32,6 +32,15 @@
 
 (defclass standard-sheet-input-mixin (sheet-event-queue-mixin) ())
 
+(defun chosen-after-report-p (window reported)
+  "Whether a choice in WINDOW is later than the report that REPORTED has the keyboard, which nobody
+has handled yet. A dialog shares the event queue with the frame that opened it, so the program that
+opens it is the one that has not come to the report. Another frame may only be slower."
+  (or (eq window reported)
+      (and (typep window 'sheet-event-queue-mixin)
+           (typep reported 'sheet-event-queue-mixin)
+           (eq (sheet-event-queue window) (sheet-event-queue reported)))))
+
 (defmethod note-sheet-grafted-internal :after
     (port (sheet sheet-event-queue-mixin))
   (when (%sheet-event-queue-owner-p sheet)

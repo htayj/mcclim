@@ -862,6 +862,54 @@ stays open. A box may be only a name."
   (lambda (manager frame exit-boxes)
     (call-original manager frame (substitute '(helping "Help") :help exit-boxes))))
 
+(defproperty robust.raster.notice-gets-the-keyboard
+    ((reported (gen-member nil :frame :other-frame)) (key (gen-member :return :escape)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  "Keys go to a notice also if its frame has not handled yet the report that it got the keyboard,
+but not if the user has gone to a frame that has nothing to do with the notice."
+  (classify reported)
+  (call-with-notice-frame
+   (lambda (frame)
+     (let* ((manager (frame-manager frame))
+            (other (make-application-frame 'inline-dialog-frame :frame-manager manager))
+            (stayed nil))
+       (unwind-protect
+            (let ((window (frame-top-level-sheet (if (eq reported :other-frame) other frame))))
+              (enable-frame other)
+              (when reported
+                (distribute-event (port window)
+                                  (make-instance 'climb:window-manager-focus-event
+                                                 :sheet window)))
+              (setf (dialog-answer manager)
+                    (lambda (notice)
+                      (press-key-in-window window key 0)
+                      (queue-in-pane (frame-top-level-sheet notice)
+                                     (lambda ()
+                                       (setf stayed t)
+                                       (frame-exit notice)))))
+              (let ((outcome (ending-dialog
+                               (notify-user frame "message" :exit-boxes '(:exit :abort)))))
+                (holds (eq stayed (eq reported :other-frame)))
+                (holds (equal (list (if (and (eq key :return) (not stayed)) :exit :abort))
+                              outcome)
+                       "the answer is ~S" outcome)))
+         (layout-disown other))))))
+
+(define-regression robust.raster.notice-gets-the-keyboard.late-report
+  robust.raster.notice-gets-the-keyboard :frame :return)
+
+(define-regression robust.raster.notice-gets-the-keyboard.other-frame
+  robust.raster.notice-gets-the-keyboard :other-frame :return)
+
+(define-planted-defect robust.late-reports-take-the-keyboard
+    (:suite :mcclim.properties.robust :function climi::chosen-after-report-p)
+  (lambda (window reported)
+    (eq window reported)))
+
+(define-planted-defect robust.notices-take-the-keyboard-from-other-frames
+    (:suite :mcclim.properties.robust :function climi::chosen-after-report-p)
+  (constantly t))
+
 (defproperty robust.raster.notice-lies-over-its-window
     ((left (gen-member 0 60 300 5000)) (top (gen-member 0 40 200 5000))
      (over (gen-member :frame :pane :other-frame :screen :other-port :nothing)))

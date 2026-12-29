@@ -502,8 +502,9 @@ gsave x y translate n 1 scale n 1 8 [ n 0 0 1 0 0 ] { s } false 3 colorimage gre
   (let* ((font-name (medium-font medium))
          (font (%font-name-postscript-name font-name))
          (size (clim-postscript-font:font-name-size font-name)))
-    (pushnew font (slot-value (medium-sheet medium) 'document-fonts)
-             :test #'string=)
+    (unless (typep font-name 'clim-postscript-font:postscript-device-font-name)
+      (pushnew font (slot-value (medium-sheet medium) 'document-fonts)
+               :test #'string=))
     (format stream "/~A findfont ~D scalefont setfont~%"
             font
             size))) ;### evil hack.
