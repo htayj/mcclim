@@ -726,7 +726,8 @@ cursor and its selection. It was never taken off its pane, which would take the 
                         "~S: ~S" type text-style))))
 
 (test ledger.toggle-button.room-for-its-indicator
-  "A button is as high as its indicator, also when its label is a lower picture."
+  "A button is as high as its indicator, also when its label is a lower picture. Here a line of text
+is 2 high."
   (with-ledger-frame (frame 'ledger-dialog-table-frame)
     (with-look-and-feel-realization ((frame-manager frame) frame)
       (flet ((height (label)
@@ -734,7 +735,7 @@ cursor and its selection. It was never taken off its pane, which would take the 
                  (sheet-adopt-child (find-pane-named frame 'pane) button)
                  (space-requirement-height (compose-space button)))))
         (is (= (height "Ada")
-               (height (make-pattern (make-array '(2 40) :initial-element 0) (list +red+)))))))))
+               (height (make-pattern (make-array '(1 40) :initial-element 0) (list +red+)))))))))
 
 (test ledger.label-of-an-output-record
   "A record as a label is drawn with its upper left corner at the given place."
