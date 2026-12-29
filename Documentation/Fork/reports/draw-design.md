@@ -47,6 +47,30 @@ PostScript and PDF write the curves themselves, as SVG does, so there the number
 At the tip of a curve that runs out and back on one line, `rsvg-convert` paints half the line's width too much, for
 a file written by hand too. So `ledger.documents.curve-on-a-line` looks at PostScript and PDF only.
 
+## Slanted ellipses
+
+CLX draws an upright ellipse with an arc of the X server, but a slanted one with lines, as a filled shape, as
+an outline and as a clipping region. The lines were halved until they were at most ten pixels long, whatever
+the size of the ellipse. Of 7 by 3 pixels at three angles, and of most of 12 by 5, only an upright rhombus
+was left, and larger ones had corners. SDL2 draws ellipses itself and was right. Now the lines are nowhere further than 1/8 pixel
+from the ellipse, and the number of lines follows from its larger radius. `polygonalize-ellipse` and
+`polygonalize-ellipse*` are one function.
+
+A replay of 400 slanted ellipses, the smaller radius half of the larger, on CLX with TrueType, counted,
+before and now. The number of requests is always 401.
+
+| Larger radius | Lines | Million instructions, outlines | filled | Bytes sent, outlines | filled |
+| --- | --- | --- | --- | --- | --- |
+| 7 | 2800, 6800 | 38.6, 26.3 | 38.9, 26.8 | 17,604, 33,604 | 20,804, 36,804 |
+| 12 | 4400, 8800 | 60.4, 28.8 | 60.7, 29.1 | 24,004, 41,604 | 27,204, 44,804 |
+| 30 | 10,180, 14,000 | 138.9, 34.9 | 139.2, 35.2 | 47,124, 62,404 | 50,324, 65,604 |
+
+What that means in time was not measured.
+
+The replay `slanted-ellipses` compares 27 shapes with polygons of 400 lines. In pictures of the old code on CLX 553
+pixels of ink were more than one pixel away from the other shape. Upright circles on CLX are round and stay as
+the X server draws them.
+
 ## The clip of the caller
 
 `draw-design` of an intersection or a complement gave its own region as `:clipping-region` in front of the
@@ -65,6 +89,8 @@ laws are in `paths.lisp`.
 `drawing.design.lines-stay-near-the-curve` and
 `drawing.design.composed-region-keeps-the-clip-of-the-caller`, with the planted defects
 `drawing.curves-are-as-flat-as-an-area` and `drawing.composed-regions-forget-the-clip`.
+
+`drawing.design.lines-stay-near-the-ellipse` with the planted defect `drawing.ellipses-have-long-sides`.
 
 `drawing.design.curves-in-plain-numbers` compares the coordinates and their types with a simple halving of lists,
 for integers, ratios, both kinds of floats and mixtures, with the planted defect `drawing.curves-in-double-floats`.
