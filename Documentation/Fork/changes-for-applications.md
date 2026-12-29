@@ -513,8 +513,9 @@ and raster images are for output.
   under the pointer highlights an item only when the pointer moves. (own)
 - In a frame without an interactor the abort gesture, Control-c, leaves a command that waits for a click on
   an argument. There was no key for it. (F)
-- The abort gesture leaves a dialog, as Cancel does. While a field is edited, the first press leaves the
-  field. It had no effect outside of a field. (S, F)
+- The abort gesture leaves only the field while one is edited, and a second press leaves the dialog, as Cancel
+  does. It had no effect outside of a field. The keys of the buttons OK and Cancel act on the whole dialog at
+  once, also while a field is edited. (S, F)
 - `menu-choose-command-from-command-table` shows the menu in the order of the table, with its dividers and
   its `:function` items. All submenus came last, below headings that could be chosen. A disabled command is
   inactive. The answer is always a command, `(com-plain)` and no longer `com-plain`, and arguments that are
