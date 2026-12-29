@@ -26,8 +26,9 @@
 (defparameter *dynamic-slots-classes*
   '((dynamic-slots-base (plain :plain) (shared :shared) (own :own :first) (empty :own))
     (dynamic-slots-longer (plain :plain) (shared :shared) (own :own :second) (empty :own))
-    (dynamic-slots-other (plain :own :given) (shared :plain) (own :own :first) (empty :own)))
-  "The classes, and for each slot whether all processes share it, each has its own, or it is plain.
+    (dynamic-slots-other (plain :own :given) (shared :plain) (own :own :first) (empty :own))
+    (dynamic-slots-base (plain :plain) (shared :shared) (own :own :first) (empty :own)))
+  "The classes of the objects, and for each slot whether all processes share it, each has its own, or it is plain.
 For one of a process also the value that it finds there first.")
 
 (defun dynamic-slots-reader (slot)
@@ -60,6 +61,18 @@ For one of a process also the value that it finds there first.")
   (setf (dynamic-slots-worker-reply worker) value)
   (sb-thread:signal-semaphore (dynamic-slots-worker-answered worker)))
 
+(defun dynamic-slots-call-bound (function object slot value)
+  "A form with a constant name remembers the place of the slot, one with a variable does not."
+  (macrolet ((bind (&rest slots)
+               `(ecase slot
+                  ,@(loop for name in slots
+                          collect `(,name (if (evenp value)
+                                              (clim-sys:slot-dlet (((object ',name) value))
+                                                (funcall function))
+                                              (clim-sys:slot-dlet (((object slot) value))
+                                                (funcall function))))))))
+    (bind plain shared own empty)))
+
 (defun dynamic-slots-serve (worker)
   "Perform requests until :UNBIND. A request to bind is served inside of the binding."
   (flet ((answer (value) (dynamic-slots-answer worker value)))
@@ -70,9 +83,10 @@ For one of a process also the value that it finds there first.")
         (case operation
           (:stop (throw 'dynamic-slots-end t))
           (:unbind (return))
-          (:bind (clim-sys:slot-dlet (((object slot) value))
-                   (answer :done)
-                   (dynamic-slots-serve worker))
+          (:bind (dynamic-slots-call-bound (lambda ()
+                                             (answer :done)
+                                             (dynamic-slots-serve worker))
+                                           object slot value)
            (answer :done))
           (otherwise (answer (dynamic-slots-perform object slot operation value))))))))
 
@@ -118,7 +132,7 @@ For one of a process also the value that it finds there first.")
 
 (define-generator gen-dynamic-slots-step () #'listp
   (frequency
-   (12 (tuple (gen-integer-in 0 2) (gen-integer-in 0 2) (gen-member 'plain 'shared 'own 'empty)
+   (12 (tuple (gen-integer-in 0 2) (gen-integer-in 0 3) (gen-member 'plain 'shared 'own 'empty)
               (gen-member :read :slot-value :with-slots :boundp :write :set-slot-value
                           :makunbound :bind :bind)
               (gen-integer-in 0 99)))
@@ -197,12 +211,40 @@ For one of a process also the value that it finds there first.")
   threads.slots.each-process-has-its-bindings
   ((:define-again) (0 2 plain :bind 0)))
 
+(define-regression threads.slots.each-process-has-its-bindings.second-object-of-before-a-definition
+  threads.slots.each-process-has-its-bindings
+  ((:define-again) (0 0 own :read 0) (0 0 own :bind 0) (0 :unbind) (0 3 own :bind 2)
+   (0 3 own :read 0)))
+
+(define-regression threads.slots.each-process-has-its-bindings.place-from-before-a-definition
+  threads.slots.each-process-has-its-bindings
+  ((0 0 own :bind 0) (0 :unbind) (:define-again) (0 0 own :bind 2) (0 0 own :read 0) (0 :unbind)
+   (0 3 own :bind 4) (0 3 own :read 0) (0 1 own :bind 6) (0 1 own :read 0)))
+
 (define-planted-defect threads.binding-reads-an-old-layout
-    (:suite :mcclim.properties.threads :function clim-sys/dynamic-vars::slot-dvar*)
-  (lambda (object slot-name)
-    (clim-sys/dynamic-vars::slot-dvar
-     object (find slot-name (sb-mop:class-slots (class-of object))
-                  :key #'sb-mop:slot-definition-name))))
+    (:suite :mcclim.properties.threads :function clim-sys/dynamic-vars::bring-up-to-date)
+  (constantly nil))
+
+(define-planted-defect threads.binding-remembers-the-class-and-not-the-layout
+    (:suite :mcclim.properties.threads :function clim-sys/dynamic-vars::slot-dvar-from-place)
+  (lambda (object slot-name memory)
+    (let ((slots (sb-mop:class-slots (class-of object))))
+      (if (eq slots (first (car memory)))
+          (sb-mop:standard-instance-access object (rest (car memory)))
+          (prog1 (clim-sys/dynamic-vars::slot-dvar* object slot-name)
+            (setf (car memory)
+                  (cons slots (sb-mop:slot-definition-location
+                               (find slot-name slots :key #'sb-mop:slot-definition-name)))))))))
+
+(define-planted-defect threads.binding-keeps-its-first-place
+    (:suite :mcclim.properties.threads :function clim-sys/dynamic-vars::slot-dvar-from-place)
+  (lambda (object slot-name memory)
+    (clim-sys/dynamic-vars::bring-up-to-date object slot-name)
+    (unless (car memory)
+      (setf (car memory) (sb-mop:slot-definition-location
+                          (find slot-name (sb-mop:class-slots (class-of object))
+                                :key #'sb-mop:slot-definition-name))))
+    (sb-mop:standard-instance-access object (car memory))))
 
 (define-planted-defect threads.processes-share-a-binding
     (:suite :mcclim.properties.threads :function clim-sys/dynamic-vars::find-tls-entry)
