@@ -327,6 +327,15 @@
             (let ((x (* 30 column)) (y (* 30 row)))
               (medium-clear-area pane x y (+ x 20) (+ y 20)))))))))
 
+(define-action "Copy 200 small areas" (:repetitions 12)
+  (with-frame (frame 'speed-pane :display 'display-shapes)
+    (let ((pane (find-pane-named frame 'output)))
+      (repeat ()
+        (dotimes (index 200)
+          (multiple-value-bind (row column) (floor index 20)
+            (let ((x (* 30 column)) (y (* 30 row)))
+              (copy-area pane x y 20 20 (+ x 5) (+ y 5)))))))))
+
 ;;; Pointer
 
 (defun move-pointer (pane x y)

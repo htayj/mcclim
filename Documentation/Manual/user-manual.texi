@@ -865,6 +865,41 @@ returns is the object, also if that is @code{nil}.  Use the @code{:tester}
 to say when a translator does not apply.  An error in the body of a
 translator is signaled as in any other code.
 
+@cindex pointer events, while a button is held
+@cindex dragging, events of
+A pane of your own gets the events of the pointer in @code{handle-event}.
+While a button is held, a movement reaches two panes: the one in which the
+button was pressed, and the one under the pointer.  The same holds for the
+release.  So the pane of the press can follow the pointer to places outside of
+it, but another pane gets movements and a release for a press that it has never
+seen.  There are two ways to deal with that.
+
+A pane can remember that the press was its own, and ignore the rest:
+
+@lisp
+(defclass drag-pane (basic-pane)
+  ((pressed-p :initform nil :accessor pressed-p)))
+
+(defgeneric drag-to (pane x y)
+  (:method ((pane drag-pane) x y)
+    (draw-point* pane x y :line-thickness 3)))
+
+(defmethod handle-event ((pane drag-pane) (event pointer-button-press-event))
+  (setf (pressed-p pane) t))
+
+(defmethod handle-event ((pane drag-pane) (event pointer-motion-event))
+  (when (pressed-p pane)
+    (drag-to pane (pointer-event-x event) (pointer-event-y event))))
+
+(defmethod handle-event ((pane drag-pane) (event pointer-button-release-event))
+  (setf (pressed-p pane) nil))
+@end lisp
+
+Or one pane takes all events of the pointer for a while.  In a command,
+@code{tracking-pointer} does this until you leave its body.  In a pane of your
+own, @code{climb:with-pointer-grabbed} does it for the time of its body.  Then
+no other pane gets a movement or the release.
+
 @node Exercises
 @subsection Exercises
 
