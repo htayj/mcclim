@@ -121,11 +121,11 @@
 (defun items-text (items)
   "The text of the ITEMS of an input buffer, with a clicked object as it is printed."
   (with-output-to-string (stream)
-    (dolist (item items)
-      (cond ((characterp item)
-             (write-char item stream))
-            ((accept-result-p item)
-             (princ (accept-result-object item) stream))))))
+    (loop for item across items
+          do (cond ((characterp item)
+                    (write-char item stream))
+                   ((accept-result-p item)
+                    (princ (accept-result-object item) stream))))))
 
 (defun check-for-unread-text (text)
   (let ((rest (string-trim '(#\Space #\Tab #\Newline #\Return) text)))

@@ -987,9 +987,10 @@ that of a string has to deal with it. A blank that ends the input of TYPE stays.
 (defmethod stream-accept ((stream standard-input-editing-stream) type
                           &rest args
                           &key (view (stream-default-view stream))
-                          &allow-other-keys)
+                          &allow-other-keys
+                          &aux (own-delimiter-gestures *delimiter-gestures*))
   (apply #'prompt-for-accept stream type view args)
-  (flet ((yoooooo (condition)
+  (flet ((yoooooo (condition &aux (*delimiter-gestures* own-delimiter-gestures))
            (let ((next-gesture (scan-peek-item stream))
                  (gesture (accelerator-gesture-event condition)))
              (when (and (accept-result-p gesture)
