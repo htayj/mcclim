@@ -164,3 +164,11 @@
 (define-regression commands.strings.longest-choice.begins-a-longer-one
     commands.strings.longest-choice
   0)
+
+(define-regression commands.parser.tab-completes-in-an-open-mark.mark-inside
+    commands.parser.tab-completes-in-an-open-mark
+  (#\a #\Space #\" #\a #\") 2)
+
+(define-regression commands.parser.tab-completes-in-an-open-mark.behind-a-mark
+    commands.parser.tab-completes-in-an-open-mark
+  (#\a #\" #\Space #\a) 2)
