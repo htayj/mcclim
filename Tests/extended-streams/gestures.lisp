@@ -99,8 +99,11 @@
           ;; Keyboard
           (:keyboard    #\a     0             ((:keyboard  #\a   0))    t)
           (:keyboard    #\b     0             ((:keyboard  #\a   0))    nil)
-          (:keyboard    #\a     ,+shift-key+  ((:keyboard  #\a   0))    nil)
+          (:keyboard    #\a     ,+shift-key+  ((:keyboard  #\a   0))    t) ; with Caps Lock
+          (:keyboard    #\A     ,+shift-key+  ((:keyboard  #\A   0))    t)
+          (:keyboard    #\A     ,+shift-key+  ((:keyboard  #\a   0))    nil)
           (:keyboard    :down   0             ((:keyboard  :down 0))    t)
+          (:keyboard    :down   ,+shift-key+  ((:keyboard  :down 0))    nil)
           ;; Pointer
           (:pointer-button-press :left  0            ((:pointer-button-press :left 0)) t)
           (:pointer-button-press :right 0            ((:pointer-button-press :left 0)) nil)

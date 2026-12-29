@@ -416,7 +416,7 @@
                                      &key acceptably for-context-type)
   (declare (ignore for-context-type))
   (if acceptably
-      (prin1 object stream)
+      (write-string (quoted-token object) stream)
       (princ object stream)))
 
 (define-presentation-method accept ((type string) stream (view textual-view)
@@ -444,8 +444,8 @@
   (pathnamep object))
 
 (define-presentation-method present ((object pathname) (type pathname)
-                                     stream (view textual-view) &key)
-  (princ object stream))
+                                     stream (view textual-view) &key acceptably)
+  (write-token (namestring object) stream :acceptably acceptably))
 
 (define-presentation-method present ((object string) (type pathname)
                                      stream (view textual-view)

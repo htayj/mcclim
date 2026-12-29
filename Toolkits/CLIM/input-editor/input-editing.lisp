@@ -373,6 +373,21 @@ next one. A presentation that was clicked on ends only its own ACCEPT."
 
 ;;; Defaults for replace-input and presentation-replace-input.
 
+(defun next-quotation (state character token)
+  "The state of the quotation marks after CHARACTER was read behind TOKEN, and whether the
+character belongs to the token. The STATE is NIL before a mark, :OPEN, :MARK directly after
+a mark in a quoted part, which ends it unless another mark follows, or :CLOSED."
+  (cond ((not (eql character #\"))
+         (values (if (eq state :mark) :closed state) t))
+        ((and (null state) (emptyp token))
+         (values :open nil))
+        ((eq state :open)
+         (values :mark nil))
+        ((eq state :mark)
+         (values :open t))
+        (t
+         (values state t))))
+
 (defun read-token (stream &key
                             (input-wait-handler *input-wait-handler*)
                             (pointer-button-press-handler
@@ -386,7 +401,7 @@ delimiter or activation gesture, leaving the delimiter unread.
 If the first character of typed input is a quotation mark (#\"), then
 READ-TOKEN will ignore delimiter gestures until another quotation mark
 is seen. When the closing quotation mark is seen, READ-TOKEN will
-proceed as above.
+proceed as above. Two quotation marks in a row between these stand for one.
 
 INPUT-WAIT-HANDLER and POINTER-BUTTON-PRESS-HANDLER are as for
 STREAM-READ-GESTURE. TIMEOUT counts only when CLICK-ONLY is true. When no
@@ -395,12 +410,8 @@ gesture is read in that many seconds, READ-TOKEN returns :TIMEOUT."
                             :adjustable t
                             :fill-pointer 0
                             :element-type 'character))
-        (in-quotes nil))
-    ;; The spec says that read-token ignores delimiter gestures if the
-    ;; first character is #\", until it sees another.  OK... what about
-    ;; other occurences of #\"?  Guess we'll just accumulate them.
-    (loop for first-char = t then nil
-          for (gesture reason) = (multiple-value-list
+        (quotation nil))
+    (loop for (gesture reason) = (multiple-value-list
                                   (read-gesture
                                    :stream stream
                                    :timeout (and click-only timeout)
@@ -412,20 +423,15 @@ gesture is read in that many seconds, READ-TOKEN returns :TIMEOUT."
                    ((or (null gesture)
                         (activation-gesture-p gesture)
                         (typep gesture 'pointer-button-event)
-                        (and (not in-quotes)
+                        (and (not (eq quotation :open))
                              (delimiter-gesture-p gesture)))
                     (loop-finish))
                    ((and (not click-only) (characterp gesture))
-                    (if (eql gesture #\")
-                        (cond (first-char
-                               (setf gesture nil)
-                               (setq in-quotes t))
-                              (in-quotes
-                               (setf gesture nil)
-                               (setq in-quotes nil))
-                              (t
-                               (vector-push-extend gesture result)))
-                        (vector-push-extend gesture result)))
+                    (multiple-value-bind (state part-of-token-p)
+                        (next-quotation quotation gesture result)
+                      (setf quotation state)
+                      (when part-of-token-p
+                        (vector-push-extend gesture result))))
                    (t nil))
           finally (progn
                     (when gesture

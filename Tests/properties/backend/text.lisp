@@ -96,6 +96,20 @@
         (holds (zerop y))
         (holds (backend-near x (nth-value 2 (text-size medium line :text-style style))))))))
 
+(define-backend-property backend.text.bounds-hold-the-line
+    ((line (gen-backend-line)) (style (gen-backend-text-style)))
+    (:needs (:text-metrics))
+  (with-backend-text-medium (medium)
+    (let ((style (realize style)))
+      (multiple-value-bind (left top right bottom)
+          (climb:text-bounding-rectangle* medium (concatenate 'string "a" line)
+                                          :text-style style)
+        (holds (<= left 1/100))
+        (holds (<= top (+ (- (text-style-ascent style medium)) 1/100)))
+        (holds (>= right (- (text-size medium (concatenate 'string "a" line) :text-style style)
+                            1/100)))
+        (holds (>= bottom (- (text-style-descent style medium) 1/100)))))))
+
 (defun backend-lines-with-ink (lines)
   "LINES with a start that has ink above and below the baseline."
   (mapcar (lambda (line) (concatenate 'string "Mg" line)) lines))

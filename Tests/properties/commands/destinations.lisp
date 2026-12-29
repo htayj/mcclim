@@ -81,8 +81,7 @@
 
 (defproperty commands.destination.typed-name
     ((name (gen-member "PDF File" "Postscript File" "Raster Image File")))
-    (:suite :mcclim.properties.commands
-     :known-failure "PDF File b.png is read as a destination with the file name File b.png")
+    (:suite :mcclim.properties.commands)
   (let ((destination (accept-from-string 'climb:output-destination
                                          (format nil "~A b.png" name))))
     (holds (equal "b.png" (file-namestring (climb:destination-file destination))))))

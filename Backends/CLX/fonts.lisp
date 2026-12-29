@@ -112,8 +112,9 @@
                           ascent descent linegap
                           cursor-dx cursor-dy)
         (clx-font-text-extents font text :start start :end end)
-      (declare (ignore left top width height ascent descent linegap))
-      (values xmin ymin xmax ymax cursor-dx cursor-dy))))
+      (declare (ignore left top height linegap))
+      (values (min 0 xmin) (min (- ascent) ymin) (max width xmax) (max descent ymax)
+              cursor-dx cursor-dy))))
 
 (defmethod text-size ((medium clx-medium) string &key text-style (start 0) end)
   (setf string (string string)

@@ -269,7 +269,8 @@ symbols may have neither."
              (values width 0))
             ((:top-to-bottom :bottom-to-top)
              (values 0 (+ font-ascent font-descent))))
-        (values (* scale xmin) (* scale ymin) (* scale xmax) (* scale ymax)
+        (values (* scale (min 0 xmin)) (* scale (min (- font-ascent) ymin))
+                (* scale (max width xmax)) (* scale (max font-descent ymax))
                 (* scale cursor-dx) (* scale cursor-dy))))))
 
 (defun psfont-text-extents (metrics-key string &key (start 0) (end (length string)) medium)

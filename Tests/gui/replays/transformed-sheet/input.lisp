@@ -2,10 +2,10 @@
 
 ;;; The X server rounds the corners of a clipping mask to whole pixels, once for each region of
 ;;; a slanted sheet and once for their common outline under a slanted medium. The last shape and
-;;; the picture of all shapes have such clips.
+;;; the picture of all shapes have such clips. The pixels that differ lie along the edges.
 (defun allowed-difference (index drawn)
   (max 3 (ceiling drawn (if (and (string= (uiop:getenv "GUI_BACKEND") "clx") (<= 16 index))
-                            20
+                            15
                             100))))
 
 (defun exercise ()

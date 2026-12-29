@@ -165,8 +165,11 @@
 (defclass menu-pane (clim-stream-pane)
   ((menu-frame)
    (greatest-size :initform '(nil nil) :accessor menu-greatest-size
-                  :documentation "The width and the height that the visible part must not exceed.
-Each can be NIL.")))
+                  :documentation "The width and the height that the window must not exceed. Each can
+be NIL.")
+   (idle-scroll-bars :initform '() :accessor menu-idle-scroll-bars
+                     :documentation "The setters and the scroll bars that were taken away, as there
+was nothing to scroll.")))
 
 (defmethod pane-default-colors ((pane menu-pane))
   (values +black+ *3d-normal-color*))
@@ -263,7 +266,7 @@ the item and the event. The item can be one of a menu that was open before."
   (flet ((submenu-items (item)
            (menu-item-option item :items 'menu-item-no-items))
          (drawer (stream type)
-           (setf (menu-greatest-size stream) (size-inside-menu stream max-width max-height)
+           (setf (menu-greatest-size stream) (list max-width max-height)
                  default-presentation
                  (draw-standard-menu stream type items default-item
                                      :item-printer
@@ -369,20 +372,21 @@ room or that menu is itself left of the one before, which the new menu would cov
           (values (if (and (<= right max-left) (not leftwards)) right (- left width))
                   top))))))
 
-(defun size-inside-menu (menu max-width max-height)
-  "What the window of MENU leaves for its contents if it is at most MAX-WIDTH wide and MAX-HEIGHT
-high with its label, scroll bars and border. Both can be NIL."
+(defun size-inside-menu (menu)
+  "What the greatest size of the window of MENU leaves for its contents, beside the label, the scroll
+bars and the border. The width and the height can be NIL."
   (multiple-value-bind (outer-width outer-height)
       (bounding-rectangle-size (get-top-level-sheet menu))
     (multiple-value-bind (width height)
         (bounding-rectangle-size (or (pane-viewport menu) menu))
       (flet ((inside (greatest outer inner)
                (and greatest (max 1 (- (floor greatest) (ceiling (- outer inner)))))))
-        (list (inside max-width outer-width width)
-              (inside max-height outer-height height))))))
+        (destructuring-bind (greatest-width greatest-height) (menu-greatest-size menu)
+          (list (inside greatest-width outer-width width)
+                (inside greatest-height outer-height height)))))))
 
 (defun room-after-cursor (menu axis)
-  (when-let ((greatest (nth axis (menu-greatest-size menu))))
+  (when-let ((greatest (nth axis (size-inside-menu menu))))
     (max 1 (- greatest (nth axis (multiple-value-list (stream-cursor-position menu)))))))
 
 (defun max-x-y (frame)
@@ -403,16 +407,39 @@ maximum size according to `frame')."
       (values (min x2 max-width)
               (min y2 max-height)))))
 
+(defun visible-menu-size (menu)
+  "The width and the height of the part of the contents of MENU that can show."
+  (multiple-value-bind (width height)
+      (menu-size (stream-output-history menu) *application-frame*)
+    (destructuring-bind (greatest-width greatest-height) (size-inside-menu menu)
+      (values (min width (or greatest-width width))
+              (min height (or greatest-height height))))))
+
+(defun fit-scroll-bars (menu)
+  "Leave MENU the scroll bars that have something to scroll. The others come back when it is needed,
+as a program can draw into the same menu again."
+  (when-let ((scroller (pane-scroller menu)))
+    (loop for (setter bar) in (shiftf (menu-idle-scroll-bars menu) '())
+          do (funcall setter bar scroller))
+    (with-bounding-rectangle* (:x2 x2 :y2 y2) (stream-output-history menu)
+      (flet ((take-away (bar setter)
+               (when bar
+                 (push (list setter bar) (menu-idle-scroll-bars menu))
+                 (funcall setter nil scroller))))
+        ;; Without the horizontal scroll bar there is more room for the height.
+        (loop repeat 2
+              do (when (<= y2 (nth-value 1 (visible-menu-size menu)))
+                   (take-away (scroller-pane-vertical-scroll-bar scroller)
+                              #'(setf scroller-pane-vertical-scroll-bar)))
+                 (when (<= x2 (visible-menu-size menu))
+                   (take-away (scroller-pane-horizontal-scroll-bar scroller)
+                              #'(setf scroller-pane-horizontal-scroll-bar))))))))
+
 (defmethod adjust-menu-size-and-position ((menu menu-pane)
                                           &key x-position y-position)
+  (fit-scroll-bars menu)
   ;; Make sure the menu isn't higher or wider than the screen.
-  (multiple-value-bind (menu-width menu-height)
-      (menu-size (stream-output-history menu) *application-frame*)
-    (destructuring-bind (greatest-width greatest-height) (menu-greatest-size menu)
-      (when greatest-width
-        (minf menu-width greatest-width))
-      (when greatest-height
-        (minf menu-height greatest-height)))
+  (multiple-value-bind (menu-width menu-height) (visible-menu-size menu)
     (change-space-requirements menu
                                :width menu-width
                                :height menu-height
