@@ -48,7 +48,7 @@
                         (input-editing-stream-p ,stream)
                         (typep ,stream 'string-stream)
                         (not (accept-reads-input-p ,stream)))
-              (when-let ((,gesture (read-gesture :stream stream :peek-p t :timeout 0)))
+              (when-let ((,gesture (waiting-gesture ,stream)))
                 (when (or (activation-gesture-p ,gesture)
                           (delimiter-gesture-p ,gesture))
                   (stream-discard-gesture ,stream ,gesture))))))))))

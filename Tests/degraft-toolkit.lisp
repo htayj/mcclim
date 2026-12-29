@@ -324,6 +324,19 @@
           (is (= 2 offered))
           (is (not (read-press nil))))))))
 
+(test degraft-toolkit.peek.click-behind-an-accept
+  "A click that comes behind the end of an ACCEPT does not take the place of its value."
+  (with-degraft-frame (frame near)
+    (present-box 42 'integer near)
+    (map nil (lambda (character) (climi::stream-append-gesture near character)) "7")
+    (climi::stream-append-gesture near #\Return)
+    (queue-pointer near 'pointer-button-press-event 5 5 :button +pointer-left-button+)
+    (is (eql 7 (with-input-context ('integer) (object)
+                   (within-seconds (10) (accept 'integer :stream near :prompt nil))
+                 (integer (list :presentation object)))))
+    (is (typep (stream-read-gesture near :timeout 0 :pointer-button-press-handler nil)
+               'pointer-button-press-event))))
+
 (defun elapsed-seconds (function)
   (let ((start (get-internal-real-time)))
     (funcall function)
