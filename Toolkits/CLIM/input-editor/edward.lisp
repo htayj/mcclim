@@ -222,11 +222,11 @@ height. Another list makes the widths of the lines out of date.")
 
 (defun text-measures (editor)
   "An object that stays the same as long as each text has the same width in EDITOR."
-  (let* ((medium (sheet-medium editor))
-         (text-style (medium-merged-text-style medium))
+  (let* ((text-style (medium-merged-text-style editor))
          (width (text-style-width text-style editor))
          (height (text-style-height text-style editor))
-         (font (text-style-mapping (port medium) text-style)))
+         (font (with-sheet-medium (medium editor)
+                 (text-style-mapping (port medium) text-style))))
     (destructuring-bind (&optional old-style old-width old-height old-font) (measured-style editor)
       (if (and old-style
                (text-style-equalp old-style text-style)
