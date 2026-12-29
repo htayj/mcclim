@@ -14,7 +14,7 @@ again after each interval."))
   "Protects the slots of all timers that change, *TIMER-FIRINGS* and *TIMER-PROCESS*.")
 (defvar *timers-changed* (make-condition-variable))
 (defvar *timer-firings* '()
-  "Pairs of a time and a timer, the earliest first.")
+  "Pairs of a time of the clock and a timer, the earliest first.")
 (defvar *timer-process* nil)
 
 (defgeneric schedule-timer (timer seconds)
@@ -55,7 +55,7 @@ seconds after each call has returned. Without INTERVAL it is called once."
 ;;; Timers that call a function
 
 (defmethod schedule-timer ((timer timer) seconds)
-  (let ((firing (cons (+ (now) seconds) timer)))
+  (let ((firing (cons (clock-deadline seconds) timer)))
     (setf *timer-firings* (merge 'list *timer-firings* (list firing) #'< :key #'car))
     (unless (process-running-p *timer-process*)
       (setf *timer-process* (make-process #'run-timers :name "Timers")))
@@ -75,10 +75,10 @@ seconds after each call has returned. Without INTERVAL it is called once."
         (cond ((null firing)
                (setf *timer-process* nil)
                (return nil))
-              ((<= (car firing) (now))
+              ((<= (car firing) (clock-time))
                (return (pop *timer-firings*)))
               (t
-               (condition-wait *timers-changed* *timer-lock* (- (car firing) (now)))))))))
+               (condition-wait *timers-changed* *timer-lock* (clock-seconds-until (car firing)))))))))
 
 (defun run-timers ()
   (loop for firing = (next-timer-firing)
