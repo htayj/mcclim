@@ -150,11 +150,6 @@ neither this slot nor the transformation has an initarg: that is the place of th
     ((new-gs complete-medium-state) (gs complete-medium-state))
   (setf (slot-value gs 'default-text-style) (slot-value new-gs 'default-text-style)))
 
-(defmethod graphics-state-line-style-border
-    ((record gs-line-style-mixin) (medium medium))
-  (let ((style (graphics-state-line-style record)))
-    (/ (line-style-effective-thickness style medium)) 2))
-
 
 ;;; MEDIUM class
 
