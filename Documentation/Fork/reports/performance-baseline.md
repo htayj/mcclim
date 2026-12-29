@@ -145,6 +145,28 @@ The action waits for that now, so later figures cannot be compared with these.
 - The first menu and the first highlighting in a program take longer than the later ones, see
   "First time". They do not count for the verdict.
 
+### The first window in a fresh Lisp after two mends
+
+Two changes came after the tables above: sheets with nothing to show are not redisplayed, and the
+dispatch code that SBCL compiled for the first window is kept from the build. The second was measured
+against the revision with the first (`bd6cdcc2a` against `87c75caee`), on the machine of the tables, 20
+rounds of the old and 40 of the new, each with the code at other places in memory. Elapsed
+milliseconds:
+
+| Backend | Limit | Before | Now | Middle half | Highest | Rounds above the limit | Holds |
+|---|---:|---:|---:|---:|---:|---:|---|
+| clx-ttf | 400 | 444 | 305 | 283 to 339 | 408 | 2 of 40 | yes |
+| sdl2 | 400 | 568 | 404 | 388 to 431 | 508 | 21 of 40 | **no** |
+
+**On SDL2 the limit does not hold, and it stays where it is.** About half of what is left is the
+garbage collection of the next section. Fewer optimised constructors would save about 18 ms, by the
+time SBCL takes to compile them. They would have to be written in a second way for a gain that nobody
+feels, so that is left alone.
+
+Opening another window, a dialog or a menu, a key in a dialog and a redisplay need no more than
+before: no time is proven to be higher on either backend, and with CLX the instructions differ by at
+most 0.14 %.
+
 ### The garbage collection at the first window with SDL2
 
 Nearly every first window with SDL2 in a fresh Lisp has a garbage collection of about 200 ms. It is no
