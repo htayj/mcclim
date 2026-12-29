@@ -113,8 +113,8 @@ How Franz's Genera port does each thing is [read] in `$FRANZ/genera/genera-port.
 
 | | Today | Lacking |
 |---|---|---|
-| Which cursors | `set-sheet-pointer-cursor (port sheet cursor)`; the cursor is a keyword, or a pattern on SDL2 | the names are written down in one place only, a table of 31 names in `Backends/CLX/cursor.lisp` [read]. Franz's Genera port has 18. A new port cannot know which it must draw |
-| A port without cursors | the default method warns | by section 6.2 it returns `nil` |
+| Which cursors | `set-sheet-pointer-cursor (port sheet cursor)`; the cursor is a keyword, or a pattern on SDL2 | nothing: the 31 names are in `*pointer-cursor-names*`. Franz's Genera port has 18 |
+| A port without cursors | the default method returns `nil`, as section 6.2 asks | nothing |
 | A pattern as cursor | SDL2 only | no place for the hot spot |
 | Who draws it | the server | the port draws the image over its windows. Nothing in the contract says that the pixels of a window must not contain it. A port that reads its pixels back (6.3) can get this wrong, and the suite would compare a picture with a pointer in it |
 | During a grab | the core sets the cursor of the grabbing sheet | nothing; a test is missing |
@@ -234,13 +234,13 @@ By reading, unless a run is named. "Waits" is for a decision.
 | # | State |
 |---|---|
 | 1, 2, 6, 8, 12 | open, for later |
-| 3 | open, next. CLX knows 31 names, SDL2 16. An unknown name keeps the old cursor on CLX; on SDL2 it gives the arrow and a warning. Decided: one public list, and for an unknown name the arrow and one warning on both |
+| 3 | done but for the tests on a port of its own (needs 1). `*pointer-cursor-names*` and `known-pointer-cursor` are exported from `CLIM-BACKEND`: 31 names on both backends; any other gives the arrow and one warning. A port without cursors does nothing and does not warn. `cursor-names` replay |
 | 4 | in part. Decided: CLX names a letter with Control `:a`, as SDL2 does, and gives Escape the character `#\Escape`. Not confirmed on Genera itself |
 | 5 | open, with the work on the ports |
 | 7 | waits |
 | 9 | done, without the event that the table proposes: a port calls `note-graft-region`. `screen-size` replay on both backends; the property `graft.follows-its-screen` is not written |
 | 10 | no fault found: 1,200 pastes on each backend, none lost or read by the asking process [run: a probe; `many-pastes` is its small form, with two processes that ask at once]. `request-selection` still tests `port-event-process` |
-| 11 | open, after 3. The search order still holds CLX and Null only |
+| 11 | open, next. The search order still holds CLX and Null only |
 | 13 | in part, for later |
 | 14 | open. A face in use goes on without its file, also in a new size; one not used before signals `file-does-not-exist` on both backends [run]. Decided: another font in its place and one warning |
 | 15 | in part, for later. A change of the cursor is noted when it becomes active, changes its state or gets the keyboard, not when it moves |
