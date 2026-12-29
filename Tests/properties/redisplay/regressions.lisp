@@ -514,3 +514,83 @@
 (define-regression redisplay.shows-what-a-repaint-shows.other-record-erased-with-a-change
     redisplay.shows-what-a-repaint-shows
   ((:piece 1 :solid 1 5 5)) ((:piece-edit :stray-and-value 0 1 0)) 5 t)
+
+(define-regression redisplay.highlight.is-where-the-presentation-is.redisplay
+    redisplay.highlight.is-where-the-presentation-is
+  t integer ((:lines 2)))
+
+(define-regression redisplay.highlight.is-where-the-presentation-is.redisplay.own-drawing
+    redisplay.highlight.is-where-the-presentation-is
+  t marked-integer ((:lines 2)))
+
+(define-regression redisplay.highlight.is-where-the-presentation-is.redisplay-back
+    redisplay.highlight.is-where-the-presentation-is
+  t integer ((:lines 2) (:unhighlight) (:highlight) (:lines 0)))
+
+(define-regression redisplay.highlight.is-where-the-presentation-is.redisplay-back.own-drawing
+    redisplay.highlight.is-where-the-presentation-is
+  t marked-integer ((:lines 2) (:unhighlight) (:highlight) (:lines 0)))
+
+(define-regression redisplay.highlight.is-where-the-presentation-is.by-hand
+    redisplay.highlight.is-where-the-presentation-is
+  t integer ((:move 20 15)))
+
+(define-regression redisplay.highlight.is-where-the-presentation-is.by-hand.own-drawing
+    redisplay.highlight.is-where-the-presentation-is
+  t marked-integer ((:move 20 15)))
+
+(define-regression redisplay.highlight.is-where-the-presentation-is.group-by-hand
+    redisplay.highlight.is-where-the-presentation-is
+  t integer ((:move-group 20 15)))
+
+(define-regression redisplay.highlight.is-where-the-presentation-is.group-by-hand.own-drawing
+    redisplay.highlight.is-where-the-presentation-is
+  t marked-integer ((:move-group 20 15)))
+
+(define-regression redisplay.highlight.is-where-the-presentation-is.outline-by-hand
+    redisplay.highlight.is-where-the-presentation-is
+  nil integer ((:move 20 15)))
+
+(define-regression redisplay.highlight.is-where-the-presentation-is.outline-group-by-hand
+    redisplay.highlight.is-where-the-presentation-is
+  nil integer ((:move-group 20 15)))
+
+(define-regression redisplay.highlight.is-where-the-presentation-is.outline-redisplay
+    redisplay.highlight.is-where-the-presentation-is
+  nil integer ((:lines 2)))
+
+(define-regression redisplay.highlight.goes-with-the-presentation.delete
+    redisplay.highlight.goes-with-the-presentation
+  t integer () :delete)
+
+(define-regression redisplay.highlight.goes-with-the-presentation.delete.own-drawing
+    redisplay.highlight.goes-with-the-presentation
+  t marked-integer () :delete)
+
+(define-regression redisplay.highlight.goes-with-the-presentation.delete-group
+    redisplay.highlight.goes-with-the-presentation
+  t integer () :delete-group)
+
+(define-regression redisplay.highlight.goes-with-the-presentation.delete-group.own-drawing
+    redisplay.highlight.goes-with-the-presentation
+  t marked-integer () :delete-group)
+
+(define-regression redisplay.highlight.goes-with-the-presentation.clear
+    redisplay.highlight.goes-with-the-presentation
+  t integer () :clear)
+
+(define-regression redisplay.highlight.goes-with-the-presentation.clear.own-drawing
+    redisplay.highlight.goes-with-the-presentation
+  t marked-integer () :clear)
+
+(define-regression redisplay.highlight.goes-with-the-presentation.delete.outline
+    redisplay.highlight.goes-with-the-presentation
+  nil integer () :delete)
+
+(define-regression redisplay.highlight.goes-with-the-presentation.delete-group.outline
+    redisplay.highlight.goes-with-the-presentation
+  nil integer () :delete-group)
+
+(define-regression redisplay.highlight.goes-with-the-presentation.clear.outline
+    redisplay.highlight.goes-with-the-presentation
+  nil integer () :clear)
