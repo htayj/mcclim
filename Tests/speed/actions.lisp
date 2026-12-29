@@ -189,11 +189,19 @@
           (resize-sheet (frame-top-level-sheet frame) 1000 700)
           (resize-sheet (frame-top-level-sheet frame) 800 600)))))
 
+(defun open-menu (frame count)
+  (menu-choose (loop for index below count collect (format nil "item ~D" index))
+               :associated-window (find-pane-named frame 'output)))
+
+(define-action "Open a menu of 5 items" (:repetitions 8)
+  (with-frame (frame 'speed-command)
+    (repeat ()
+      (open-menu frame 5))))
+
 (define-action "Open a menu of 40 items" (:repetitions 8)
   (with-frame (frame 'speed-command)
     (repeat ()
-      (menu-choose (loop for index below 40 collect (format nil "item ~D" index))
-                   :associated-window (find-pane-named frame 'output)))))
+      (open-menu frame 40))))
 
 (defvar *when-menu-shown* nil)
 

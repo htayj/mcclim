@@ -76,44 +76,6 @@
         (write-string command-line-name stream)
         (prin1 object stream))))
 
-(defun read-command-name-from-string (stream completer)
-  "Read the longest command name at the scan pointer of STREAM. A name may contain
-delimiters and each of its words may be abbreviated. Words may be missing only at
-the end of the input. Return the same values as COMPLETE-INPUT."
-  (let ((so-far (make-array 0 :element-type 'character :adjustable t :fill-pointer t))
-        (command-name nil)
-        (line-name nil)
-        (position nil))
-    (flet ((match-name (name finishedp)
-             (multiple-value-bind (string successp object match-count)
-                 (funcall completer name :complete-maximal)
-               ;; "Se" stands for "Set" even if there is "Set Colour" too.
-               (unless successp
-                 (setf (values string successp object)
-                       (funcall completer string :complete)))
-               (when (and successp
-                          (or finishedp
-                              (= (count #\Space name) (count #\Space string))))
-                 (setf command-name object
-                       line-name string
-                       position (1- (stream-scan-pointer stream))))
-               (plusp match-count))))
-      (loop for gesture = (read-gesture :stream stream)
-            for finishedp = (or (null gesture) (activation-gesture-p gesture))
-            for name = (string-left-trim " " so-far)
-            do (when (and (plusp (length name))
-                          (or finishedp
-                              (and (delimiter-gesture-p gesture)
-                                   (char/= (last-elt so-far) #\Space)))
-                          (not (match-name name finishedp)))
-                 (return))
-               (when finishedp
-                 (return))
-               (vector-push-extend gesture so-far)))
-    (when position
-      (setf (stream-scan-pointer stream) position))
-    (values command-name (and position t) (or line-name so-far))))
-
 (define-presentation-method accept
     ((type command-name) stream (view textual-view) &key default default-type)
   (declare (ignore default default-type))
@@ -152,7 +114,7 @@ the end of the input. Return the same values as COMPLETE-INPUT."
                  (complete-from-generator so-far #'generator '(#\space)
                                           :action mode)))
           (if (typep stream 'string-input-stream)
-              (read-command-name-from-string stream #'completer)
+              (read-longest-choice stream #'completer)
               (complete-input stream #'completer
                               :partial-completers '(#\space))))
       (unless success

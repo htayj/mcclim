@@ -70,16 +70,45 @@
                       (and geometry-bottom (- geometry-bottom geometry-height)))))
         (values width height left top)))))
 
+(defun layout-size-limits (pane width height)
+  "The smallest width and height and the largest ones that the layout of the top-level sheet PANE
+allows."
+  (let ((space (compose-space pane :width width :height height)))
+    (values (space-requirement-min-width space) (space-requirement-min-height space)
+            (space-requirement-max-width space) (space-requirement-max-height space))))
+
 (defun window-size-limits (pane width height)
   "The smallest width and height and the largest ones that the user can give to the window of
 the top-level sheet PANE. They include WIDTH and HEIGHT, the size that the program asks for,
 because a window manager may refuse any other size."
-  (let ((largest 65535)
-        (space (compose-space pane :width width :height height)))
-    (values (min width (space-requirement-min-width space))
-            (min height (space-requirement-min-height space))
-            (min largest (max width (space-requirement-max-width space)))
-            (min largest (max height (space-requirement-max-height space))))))
+  (let ((largest 65535))
+    (multiple-value-bind (min-width min-height max-width max-height)
+        (layout-size-limits pane width height)
+      (values (min width min-width)
+              (min height min-height)
+              (min largest (max width max-width))
+              (min largest (max height max-height))))))
+
+(defun window-size-limits-to-tell (sheet width height)
+  "The limits for the window manager when SHEET gets WIDTH and HEIGHT. A window manager can read
+them before it hears of the new size and force the window into them. So they include the size that
+the window still has, until the new one is reported. The window manager may report other sizes before
+or instead of it, and those count only as long as the window has them."
+  (flet ((same-p (x y) (< (abs (- x y)) 1)))
+    (destructuring-bind (&optional (old-width width) (old-height height)) (reported-size sheet)
+      (multiple-value-bind (min-width min-height max-width max-height)
+          (layout-size-limits sheet width height)
+        (cond ((not (and (same-p width old-width) (same-p height old-height)))
+               (setf (wider-limits-p sheet) t))
+              ((and (< (1- min-width) width (1+ max-width))
+                    (< (1- min-height) height (1+ max-height)))
+               (setf (wider-limits-p sheet) nil))))
+      (multiple-value-bind (min-width min-height max-width max-height)
+          (window-size-limits sheet width height)
+        (setf (told-limits sheet)
+              (list (min min-width old-width) (min min-height old-height)
+                    (max max-width old-width) (max max-height old-height)))
+        (values-list (told-limits sheet))))))
 
 (defclass standard-application-frame (application-frame
                                       properties-mixin
@@ -573,10 +602,30 @@ loop displays each time keeps the output that it has until then."
     (error "There is no pane named ~S in frame ~S" pane-name frame)))
 
 
+(defun shows-nothing-p (frame sheet)
+  "Whether SHEET, such as a rack or a scroll bar, has no output of its own, and no method of the
+program displays it."
+  (and (typep sheet 'pane)
+       (not (typep sheet 'clim-stream-pane))
+       (methods-of-classes-p #'redisplay-frame-pane (list frame sheet)
+                             '(application-frame pane))))
+
+;;; SBCL compiles the check of the keywords of REDISPLAY-FRAME-PANE for each class of sheet, and
+;;; each call asks the window system for the pointer. Most sheets of a frame show nothing.
 (defmethod redisplay-frame-panes ((frame application-frame) &key force-p)
-  (map-over-sheets (lambda (sheet)
-                     (redisplay-frame-pane frame sheet :force-p force-p))
-                   (frame-top-level-sheet frame)))
+  (let ((passed-over nil))
+    (map-over-sheets (lambda (sheet)
+                       (setf passed-over nil)
+                       (cond ((not (shows-nothing-p frame sheet))
+                              (redisplay-frame-pane frame sheet :force-p force-p))
+                             ((or force-p (pane-needs-redisplay sheet))
+                              (redisplay-pane-of-frame frame sheet force-p (constantly nil)))
+                             (t
+                              (setf (pane-displayed-ahead-p sheet) nil
+                                    passed-over sheet))))
+                     (frame-top-level-sheet frame))
+    (when passed-over
+      (highlight-applicable-presentation frame passed-over *input-context*))))
 
 (defmethod frame-replay (frame stream &optional region)
   (declare (ignore frame))
@@ -743,8 +792,8 @@ and leave FRAME and the frames that called it."))
               (funcall cont))))
         (seos-paint-now pane)))))
 
-(defmethod redisplay-frame-pane :around
-    ((frame application-frame) pane &key force-p)
+(defun redisplay-pane-of-frame (frame pane force-p display)
+  "Call DISPLAY if PANE needs it, and take care of what is highlighted and of the restarts."
   (let ((pane-object (if (typep pane 'pane)
                          pane
                          (find-pane-named frame pane))))
@@ -762,7 +811,7 @@ and leave FRAME and the frames that called it."))
             (when (and (typep pane-object 'clim-stream-pane)
                        (or force-p (not (painted-by-stream-methods-p pane-object))))
               (stream-add-dirty-region pane-object +everywhere+))
-            (do-redisplay-pane pane-object #'call-next-method clearp)
+            (do-redisplay-pane pane-object display clearp)
             (unless (or (eq redisplayp :command-loop) (eq redisplayp :no-clear))
               (setf (pane-needs-redisplay pane-object) nil))))
       (clear-pane-try-again ()
@@ -774,6 +823,9 @@ and leave FRAME and the frames that called it."))
         (window-clear pane))
       (skip-redisplay ()
         :report "Skip this redisplay."))))
+
+(defmethod redisplay-frame-pane :around ((frame application-frame) pane &key force-p)
+  (redisplay-pane-of-frame frame pane force-p #'call-next-method))
 
 (defmethod run-frame-top-level ((frame application-frame)
                                 &key &allow-other-keys)

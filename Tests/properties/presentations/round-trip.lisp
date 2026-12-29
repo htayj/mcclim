@@ -54,8 +54,7 @@
 (define-presentations-round-trip presentations.round-trip.string
   (gen-presentations-string))
 (define-presentations-round-trip presentations.round-trip.string-with-quotes
-  (gen-presentations-string :characters '(#\a #\Space #\" #\\))
-  :known-failure "PRESENT escapes quotes and backslashes, ACCEPT keeps the escapes, as on Genera")
+  (gen-presentations-string :characters '(#\a #\Space #\" #\\)))
 (define-presentations-round-trip presentations.round-trip.pathname
   (gen-presentations-exact-pathname))
 (define-presentations-round-trip presentations.round-trip.member
