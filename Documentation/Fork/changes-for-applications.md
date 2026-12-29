@@ -838,8 +838,9 @@ All are in `CLIM` unless a package is named.
   (sb-ext:save-lisp-and-die "my-program.core")
   ```
 
-  The second line opens a window of `my-frame` and closes it, so it needs a display. Without the
-  arguments it needs none, but helps less. Milliseconds from opening the port until the first window
+  The second line opens two windows of its own and then one of `my-frame`, moves the pointer into
+  each and back, and closes them, so it needs a display. Without the arguments it needs none, but
+  helps less. Milliseconds from opening the port until the first window
   is shown:
 
   | Program | CLX | SDL2 |

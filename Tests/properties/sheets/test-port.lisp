@@ -445,7 +445,7 @@ one with the button down if the pointer is outside every window."
     (5am:is (eq :window (sheet-direct-mirror graft)))
     (handler-bind ((simple-warning (lambda (warning) (setf warned t) (muffle-warning warning))))
       (climb:set-sheet-pointer-cursor port graft :busy))
-    (5am:is (not (null warned)))
+    (5am:is (null warned))
     (5am:is (eq :busy (climi::port-lookup-current-pointer-cursor port graft)))
     (climb:port-grab-pointer port nil graft)
     (5am:is (eq graft (climi::port-grabbed-sheet port)))
