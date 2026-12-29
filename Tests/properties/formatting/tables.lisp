@@ -643,6 +643,135 @@ cell or, if EQUALIZE, of the widest cell of the table."
       (holds (formatting-close-p (- (formatting-bottom table) (if large-p large small))
                                  (nth-value 1 (stream-cursor-position stream)))))))
 
+(define-generator gen-formatting-cell-change () #'listp
+  (tuple (gen-integer-in 0 5) (gen-boolean) (gen-member :small :large :newline :delete :clear :to-the-next)))
+
+(defun formatting-change-cell (stream cells inner index inner-p change)
+  "Change one of CELLS by hand, or the presentation that INNER lists for it."
+  (let* ((index (mod index (length cells)))
+         (record (elt (if inner-p inner cells) index)))
+    (ecase change
+      ((:small :large :newline)
+       (let ((added (with-output-to-output-record (stream)
+                      (formatting-write-lines stream (if (eq change :newline)
+                                                         '((:small) ())
+                                                         `((,change)))))))
+         (setf (output-record-position added) (bounding-rectangle-position record))
+         (add-output-record added record)))
+      (:delete
+       (let ((count (output-record-count record)))
+         (when (plusp count)
+           (delete-output-record (elt (output-record-children record) (1- count)) record))))
+      (:clear (clear-output-record record))
+      (:to-the-next
+       (let ((group (elt inner index)))
+         (when (output-record-parent group)
+           (delete-output-record group (output-record-parent group)))
+         (add-output-record group (elt cells (mod (1+ index) (length cells)))))))))
+
+(defproperty formatting.table.a-changed-cell-has-the-height-of-its-new-text
+    ((rows (list (gen-formatting-sized-row) :min-length 1 :max-length 3)) (nested (gen-boolean))
+     (asked (gen-boolean))
+     (changes (list (gen-formatting-cell-change) :min-length 1 :max-length 6)))
+    (:suite :mcclim.properties.formatting)
+  (formatting-capture (stream)
+    (let* ((inner '())
+           (table (flet ((write-table ()
+                           (formatting-table (stream)
+                             (dolist (row rows)
+                               (formatting-row (stream)
+                                 (dolist (lines row)
+                                   (formatting-cell (stream)
+                                     (draw-rectangle* stream 0 0 300 200)
+                                     (push (with-output-as-presentation (stream lines t)
+                                             (formatting-write-lines stream lines))
+                                           inner))))))))
+                    (if nested
+                        (formatting-table (stream)
+                          (formatting-row (stream)
+                            (formatting-cell (stream) (write-table))))
+                        (write-table))))
+           (cells (loop for record in inner
+                        collect (loop for around = (output-record-parent record)
+                                        then (output-record-parent around)
+                                      until (cell-output-record-p around)
+                                      finally (return around)))))
+      (holds (formatting-close-p (records-last-line-height table)
+                                 (climi::last-line-height table)))
+      (loop for ((index inner-p change) . more) on changes
+            do (classify change)
+               (formatting-change-cell stream cells inner index inner-p change)
+            when (or asked (null more))
+            do (holds (formatting-close-p (records-last-line-height table)
+                                          (climi::last-line-height table))
+                      "~S leaves the height ~S, expected ~S" change
+                      (climi::last-line-height table) (records-last-line-height table))))))
+
+;;; The record that keeps a cell as large as it has to be
+
+(defun formatting-record-parts (record)
+  "The class and the edges of RECORD and what is in it."
+  (list* (class-name (class-of record))
+         (mapcar #'formatting-round (multiple-value-list (bounding-rectangle* record)))
+         (mapcar #'formatting-round (multiple-value-list (output-record-position record)))
+         (when (typep record 'climi::gs-ink-mixin)
+           (list (climi::graphics-state-ink record)
+                 (slot-value record 'stream)))
+         (append
+          (when (typep record 'climi::gs-line-style-mixin)
+            (list (climi::graphics-state-line-style record)))
+          (when (typep record 'climi::draw-rectangle-output-record)
+            (list (slot-value record 'climi::filled)
+                  (loop for slot in '(climi::left climi::top climi::right climi::bottom)
+                        collect (formatting-round (slot-value record slot)))))
+          (let ((parts '()))
+            (map-over-output-records (lambda (child) (push (formatting-record-parts child) parts))
+                                     record)
+            parts))))
+
+(defun formatting-call-with-turned-stream (stream turn function)
+  (ecase turn
+    ((nil) (funcall function))
+    (:moved (with-translation (stream 7 -3) (funcall function)))
+    (:scaled (with-scaling (stream 2 3) (funcall function)))
+    (:mirrored (with-scaling (stream -1 1) (funcall function)))
+    (:quarter (with-rotation (stream (/ pi 2)) (funcall function)))
+    (:slanted (with-rotation (stream 3/10) (funcall function)))))
+
+(defproperty formatting.table.a-gutter-is-a-transparent-rectangle
+    ((content (or (tuple :word (gen-formatting-word)) (gen-formatting-box) (gen-member nil)))
+     (place (tuple (gen-integer-in -20 20) (gen-integer-in -20 20)))
+     (size (tuple (gen-integer-in 0 60) (gen-integer-in 0 60)))
+     (turn (gen-member nil :moved :scaled :mirrored :quarter :slanted))
+     (thickness (gen-integer-in 1 5)) (wrapped (gen-integer-in 0 2)))
+    (:suite :mcclim.properties.formatting)
+  (classify turn)
+  (formatting-capture (stream)
+    (loop repeat wrapped
+          do (setf stream (make-instance 'standard-encapsulating-stream :stream stream)))
+    (with-drawing-options (stream :line-thickness thickness :ink +red+)
+      (formatting-call-with-turned-stream
+       stream turn
+       (lambda ()
+         (flet ((make-cell ()
+                  (with-output-to-output-record (stream 'climi::standard-cell-output-record nil
+                                                        :min-width (first size)
+                                                        :min-height (second size))
+                    (with-translation (stream (first place) (second place))
+                      (when content
+                        (if (eq (first content) :word)
+                            (write-string (second content) stream)
+                            (formatting-draw-content stream content)))))))
+           (let ((drawn (make-cell)) (made (make-cell)))
+             (multiple-value-bind (left top) (climi::cell-content-position drawn)
+               (with-output-to-output-record (stream nil nil :parent drawn)
+                 (climi::ensure-gutter stream left top (first size) (second size))))
+             (climi::add-gutter stream made)
+             (let ((expected (formatting-record-parts drawn))
+                   (found (formatting-record-parts made)))
+               (holds (equalp expected found) "the parts are ~S, expected ~S"
+                      found expected)))))))))
+
 (defproperty formatting.table.an-image-on-the-line-is-no-text
     ((height (gen-integer-in 20 200)) (word (gen-formatting-word)))
     (:suite :mcclim.properties.formatting)
