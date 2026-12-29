@@ -1577,3 +1577,22 @@ is true now also gets its press and its release, with the text between them. Oth
 SDL2 forgets its keys when the keyboard leaves. So a key that was held when the keyboard came looked like one
 that is pressed. Its first press now has the mark of a repeat, as on CLX. The plan
 [held-keys.md](../plans/held-keys.md) says where the port knows it from.
+
+## A press lost after the window was hidden
+
+If another program hid the window while a button was held in it, SDL2 sometimes lost the next press. SDL took
+the button for held and ignored it. There were two ways to this.
+
+- A window manager takes a hidden window out of its frame. If that has happened before SDL reads that the
+  window is hidden, SDL says nothing of it. It happened each time when the program was stopped meanwhile.
+- I3 hides only the frame when the workspace changes. The window itself gets no word of that. It happened each
+  time.
+
+The port now looks at the X events itself. When the window is hidden, or when the pointer leaves it with a
+button held and X says that nobody can see it, the port sends SDL the release. A drag out of a visible window
+goes on as before. A pane does not always get this release, as on CLX.
+
+Held keys had no such gap: SDL sends the releases when the keyboard leaves.
+
+If the program reads nothing while the workspace goes away and comes back, the window is visible again when
+the port asks. Then the press can still be lost. That was not tried.
