@@ -609,6 +609,8 @@ and raster images are for output.
   or a notice closes. No window had it before, and letters were lost.
 - `frame-state` is `:shrunk` when the user minimises the window, and `:enabled` when it is back, as on
   CLX. `enable-frame` brings a minimised window back; it had no effect before.
+- A window opens about 50 ms sooner on X11. SDL waited for each change of the window before it was
+  shown.
 - A window appears straight in the place its frame gives. It appeared at 0 0 before and then moved.
   Under a window manager the place is that of the whole window with its title bar, as on CLX, no
   longer that of its contents.
