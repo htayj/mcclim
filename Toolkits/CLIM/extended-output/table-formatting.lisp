@@ -161,16 +161,49 @@
 (defun line-of-text-height (stream)
   (- (stream-line-height stream) (stream-vertical-spacing stream)))
 
+(defun last-line-height (record)
+  "The height of the largest letters in RECORD since its last line break. A cell and an object on
+a line have lines of their own."
+  (let ((height 0))
+    (labels ((visit (record)
+               (typecase record
+                 (standard-text-displayed-output-record (visit-text record))
+                 (cell-output-record (maxf height (last-line-height record)))
+                 (t (map-over-output-records #'visit record))))
+             (visit-text (record)
+               (let ((start (text-output-record-last-line record)))
+                 (when (plusp start)
+                   (setf height 0))
+                 (loop with children = (output-record-children record)
+                       for index from start below (length children)
+                       for child = (aref children index)
+                       do (maxf height (if (typep child 'draw-text-output-record)
+                                           (bounding-rectangle-height child)
+                                           (last-line-height child)))))
+               (when (text-output-record-closed record)
+                 (setf height 0))))
+      (if (cell-output-record-p record)
+          (map-over-output-records #'visit record)
+          (visit record)))
+    height))
+
 (defun move-cursor-to-last-line (record stream)
-  (let ((used-p (line-used-p stream)))
+  "Move the cursor from the lower right corner of RECORD up by the height of the current line,
+which RECORD is a part of. The corner lies at whole pixels, so the height is that of recorded text."
+  (let* ((cursor (stream-text-cursor stream))
+         (used-p (line-used-p stream))
+         (height (reduce #'max (rest (cursor-line-texts cursor))
+                         :key #'last-line-height
+                         :initial-value (max (nth-value 1 (text-metrics stream " "))
+                                             (cursor-line-size cursor)
+                                             (last-line-height record)))))
     (setf (stream-cursor-position stream)
-          (values (bounding-rectangle-max-x record)
-                  (- (bounding-rectangle-max-y record) (line-of-text-height stream)))
+          (values (bounding-rectangle-max-x record) (- (bounding-rectangle-max-y record) height))
           (needs-scroll-p stream) t)
     (when used-p
-      (note-line-used stream)))
-  ;; The text that follows may have a smaller text style.
-  (keep-line-size stream (line-of-text-height stream)))
+      (note-line-used stream))
+    ;; The text that follows may have a smaller text style.
+    (keep-line-size stream height)))
 
 (defun format-insert-record (record stream move-cursor)
   (if (null move-cursor)

@@ -45,9 +45,48 @@ The replays `hierarchical-menu`, `press-beside-menu` and `menu-crossing` ended w
 `45a18245c`, which has the same library code. `menu-bar-edges` ended with 0 on both on `e8a805cce`; it was
 not run on the code before the change.
 
+## A menu is painted once
+
+A menu was painted two to three times before it stood, and the item under the pointer twice more.
+
+| What was wrong | Cause | Now |
+|---|---|---|
+| A menu was painted when its window was enabled and again when the window system showed it | Both asked for a repaint | Only the window system asks. This holds for windows of menus only |
+| On SDL2 a menu could be painted again for each report of its geometry | The window gets several geometries before it is shown. The report of an early one came after the last request, and moved the menu away and back | A window that no window manager touches passes over a report that answers an older request, as inner windows did |
+| A highlight was painted twice | Redisplay painted the change, and then the same place was painted again | Redisplay paints it. This holds for every presentation that is highlighted as a single box |
+
+A menu also has a size and a place in whole pixels now.
+
+One menu of 40 items with `scripts/compare-speed --actions 'Open a menu of 40 items'`, `a62eb869a` against
+`1508a46f3`, two rounds:
+
+| | X requests | Sent to X, kB | Repaints | Layouts |
+|---|---|---|---|---|
+| CLX | 835 to 266 | 23.7 to 6.8 | 44 to 20 | 43 to 33 |
+| SDL2 | | | 36 to 30 | 33, the same |
+
+The action used to close the menu as soon as it was enabled, which could be before it was painted. It
+waits now until the window system has shown the menu, for both revisions. Counts from before that change
+can not be compared with these.
+
+| Property | Trials on `a62eb869a`, seeds from 7201 | Failures |
+|---|---|---|
+| `robust.null.menus-are-painted-once` | 400 | 0 |
+| `robust.null.menus-pass-over-older-reports` | 900 | 0 |
+
+Both fail on the code before the change. A trace of the paintings on CLX and SDL2 shows one for a short menu,
+a menu that scrolls, a submenu and a submenu of a menu bar, and one more for a highlighted item.
+The replays `hierarchical-menu`, `menu-bar-edges`, `menu-crossing`, `press-beside-menu` and
+`tooltip-highlight` ended with 0 on both.
+
 ## Not done, not tested
 
-- No whole suite and no other replay was run. Genera was not asked.
+- The window of a menu still gets four or five geometries before it is shown, and its panes are laid out for
+  several of them. No painting comes from that any more.
+
+- No whole suite and no other replay was run.
+- Not asked on Genera, as it needs the mouse there: does a press on an inactive item or a divider leave
+  a menu open?
 - A menu of a menu bar that is higher than the screen does not scroll.
 - `menu-choose` has no arrow keys.
 - From reading the code, not measured: `:n-rows`, `:max-width` and `:max-height` of `menu-choose` still

@@ -346,7 +346,7 @@ separation and the nodes of a generation by at least theirs."
           (holds (formatting-close-p cursor-x (if move (formatting-right record) x)))
           (holds (formatting-close-p
                   (if move
-                      (+ cursor-y (text-style-height (medium-merged-text-style stream) stream))
+                      (+ cursor-y (formatting-recorded-height stream))
                       cursor-y)
                   (if move (formatting-bottom record) y))))))))
 
