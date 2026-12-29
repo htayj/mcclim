@@ -36,9 +36,44 @@
 ;;; events" are also used by SDL2 for IME input processing. We handle this in
 ;;; McCLIM by ignoring the :keyup and :keydown events when the :textediting or
 ;;; :textinput events are more appropriate, as determined by the
-;;; DEFER-TO-TEXT-INPUT-P heuristic below.
+;;; DEFER-TO-TEXT-INPUT-P heuristic below. A release follows the decision for its press,
+;;; although the modifiers can have changed between them.
 
-(defun process-keyboard-event (window-id keysym class)
+(defparameter *command-modifiers* (logior +control-key+ +meta-key+ +super-key+ +hyper-key+))
+
+(defun defer-to-text-input-p (port character modifier-state)
+  "Whether a press comes as text. If IME is active, we still want to have direction and
+modified key presses handled by SDL."
+  (and (ime-enabled-p port)
+       character
+       (graphic-char-p character)
+       (not (logtest modifier-state *command-modifiers*))))
+
+(defun key-deferred-p (port class scancode key-code character modifier-state repeatp)
+  (let ((deferred (defer-to-text-input-p port character modifier-state))
+        (decisions (key-decisions port)))
+    (setf (command-characters port) '())
+    (ecase class
+      (key-press-event
+       ;; SDL sends the text of some of these keys too, right after the press.
+       (when (logtest modifier-state *command-modifiers*)
+         (setf (command-characters port)
+               (list* character (when (< key-code char-code-limit)
+                                  (list (code-char key-code))))))
+       (unless (and repeatp (eq (gethash scancode decisions) :event))
+         (setf (gethash scancode decisions) (if deferred :text :event)))
+       deferred)
+      (key-release-event
+       (let ((decision (gethash scancode decisions)))
+         (remhash scancode decisions)
+         (if decision (eq decision :text) deferred))))))
+
+(defun forget-keys (port)
+  "Another window may get the releases of the keys that are held now."
+  (clrhash (key-decisions port))
+  (setf (command-characters port) '()))
+
+(defun process-keyboard-event (window-id keysym class &optional repeatp)
   (with-sdl2-window (mirror port) window-id
     (let ((sheet (sdl2-resource-clim-object mirror))
           (pointer (port-pointer port))
@@ -48,15 +83,8 @@
       (multiple-value-bind (mod-state key-name character)
           (sdl2-key-to-clim-key scancode key-code modifier)
         (setf (last-modifier-state port) mod-state)
-        (let ((defer-to-text-input-p
-                ;; If IME is active, we still want to have direction and
-                ;; modified key presses handled by SDL.
-                (and (ime-enabled-p port)
-                     (and character (graphic-char-p character))
-                     (not (logtest mod-state
-                                   (logior +control-key+ +meta-key+))))))
-          (when defer-to-text-input-p
-            (return-from process-keyboard-event nil)))
+        (when (key-deferred-p port class scancode key-code character mod-state repeatp)
+          (return-from process-keyboard-event nil))
         (multiple-value-bind (x y)
             (climi::sheet-pointer-position sheet pointer)
           (make-instance class
@@ -69,7 +97,7 @@
                          :key-character character))))))
 
 (define-sdl2-handler (ev :keydown) (window-id keysym repeat)
-  (process-keyboard-event window-id keysym 'key-press-event))
+  (process-keyboard-event window-id keysym 'key-press-event (plusp repeat)))
 
 (define-sdl2-handler (ev :keyup) (window-id keysym)
   (process-keyboard-event window-id keysym 'key-release-event))
@@ -82,22 +110,30 @@
 ;;; ASCII editing.
 
 ;;;
-;;; FIXME we either receive duplicated events (i.e M-b will produce [:b :meta]
-;;; key press and "b" text input) or there is no text input event when control
-;;; is pressed (that's not deterministic it seems). For SDL2 description see:
+;;; We either receive duplicated events (i.e M-b will produce [:b :meta] key
+;;; press and "b" text input, which is ignored here) or there is no text input
+;;; event when control is pressed (that's not deterministic it seems). For SDL2
+;;; description see:
 ;;;
 ;;;     https://github.com/libsdl-org/SDL/issues/5977
 ;;;
+(defun text-of-command-p (string characters)
+  (and (= (length string) 1)
+       (some (lambda (character)
+               (and character (char-equal character (char string 0))))
+             characters)))
+
 (define-sdl2-handler (ev :textinput) (window-id text)
   (with-sdl2-window (mirror port) window-id
     (when (ime-enabled-p port)
       (alx:when-let* ((focused-sheet (climi::keyboard-input-target port))
                       (string (cffi:foreign-string-to-lisp
                                (plus-c:c-ref ev sdl2-ffi:sdl-event :text :text plus-c:&))))
-        (distribute-event port
-                          (make-instance 'window-ime-commit-event
-                                         :sheet focused-sheet
-                                         :text string))))))
+        (unless (text-of-command-p string (shiftf (command-characters port) '()))
+          (distribute-event port
+                            (make-instance 'window-ime-commit-event
+                                           :sheet focused-sheet
+                                           :text string)))))))
 
 ;;; NB: For desktop systems, text input is enabled by default in SDL2 but we
 ;;; also explicitly enable it in the IME flow.
