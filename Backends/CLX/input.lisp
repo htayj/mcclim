@@ -401,8 +401,7 @@
   "Until END or until a transfer has to be given up, whichever is first. NIL is for ever."
   (let ((deadline (next-selection-deadline port)))
     (when (or end deadline)
-      (/ (max 0 (- (min (or end deadline) (or deadline end)) (get-internal-real-time)))
-         internal-time-units-per-second))))
+      (climi::clock-seconds-until (min (or end deadline) (or deadline end))))))
 
 (defmethod process-next-event ((port clx-basic-port) &key wait-function (timeout nil))
   (let ((*clx-port* port)
@@ -410,16 +409,14 @@
     (when (maybe-funcall wait-function)
       (return-from process-next-event
         (values nil :wait-function)))
-    (loop with end = (and timeout
-                          (+ (get-internal-real-time)
-                             (* timeout internal-time-units-per-second)))
+    (loop with end = (climi::clock-deadline timeout)
           for event = (next-clx-event (clx-port-display port) (seconds-to-wait port end))
           do (cond
                ((null event)
                 (give-up-selections port)
                 (cond ((maybe-funcall wait-function)
                        (return (values nil :wait-function)))
-                      ((and end (<= end (get-internal-real-time)))
+                      ((and end (<= end (climi::clock-time)))
                        (return (values nil :timeout)))))
                ((eql event :awake))
                ((eql event t)

@@ -279,6 +279,19 @@
     (check-type (medium-drawable medium) (not mcclim-render::image-pixmap-mixin))
     (call-original medium)))
 
+(define-planted-defect backend.text-heads-for-a-whole-pixel
+    (:suite :mcclim.properties.backend.raster :function climi::text-direction)
+  (lambda (&rest places)
+    (apply #'call-original (mapcar #'climi::round-coordinate places))))
+
+(define-planted-defect backend.raster-draws-only-for-a-sheet
+    (:suite :mcclim.properties.backend.raster
+     :method (make-medium (mcclim-raster-image::raster-image-port t)))
+  (lambda (port sheet)
+    (if sheet
+        (call-original port sheet)
+        (make-instance 'basic-medium :port port :sheet sheet))))
+
 (define-planted-defect backend.svg-outputs-share-a-port
     (:suite :mcclim.properties.backend :function mcclim-svg::output-server-path)
   (lambda (type args)

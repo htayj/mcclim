@@ -22,10 +22,14 @@
   (enter "Open")
   (wait-for-log "OPENED")
   (xd "mousemove" 150 100)
-  (loop for (command host-p) in '(("Guest" t) ("Host" nil) ("Guest" t))
-        do (xd "windowfocus" *win*)
-           (enter command)
-           (expect-on-top host-p))
+  ;; I3 leaves the order of the windows as it is, for floating windows too. Only a window that gets
+  ;; the keyboard comes to the front.
+  (if (equal "i3" (window-manager))
+      (format t "~&NOT RUN: i3 ignores a request to lower a window.~%")
+      (loop for (command host-p) in '(("Guest" t) ("Host" nil) ("Guest" t))
+            do (xd "windowfocus" *win*)
+               (enter command)
+               (expect-on-top host-p)))
   (xd "windowfocus" *win*)
   (enter "Leave")
   (wait-for-log "STOPPED"))

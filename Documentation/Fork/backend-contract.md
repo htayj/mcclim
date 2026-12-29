@@ -76,13 +76,14 @@ method of its own is in appendix A and not repeated here.
 | class of the port | a subclass of `basic-port`. Its `initialize-instance :after` opens the connection, makes the graft and the pointer and starts the event process: nothing in the core calls `restart-port` for a new port | must | the caller of `find-port`, inside `*all-ports-lock*` |
 | `restart-port (port)` | default: kills and starts a process that loops over `process-next-event`. SDL2 replaces it and frees its resources | may | any |
 | `destroy-port (port)` | an `:around` method of the core forgets the port, ends its frames while the connection still works, marks the port dead and waits for the end of the event process. Then it calls the methods of the backend, which close the connection. In the event process itself they are called after its loop. A backend whose events arrive in a process of its own adds it to `port-processes`. Frames are disowned, as in Franz | may | any |
-| `process-next-event (port &key wait-function timeout)` | `t` after one event was distributed; `nil :timeout`; `nil :wait-function` when the function returned true. `timeout` is in seconds. For each event it calls `distribute-event`. An `:around` method of `basic-port` turns a lost connection into `port-terminated` | must for input | E; the reading process when `*multiprocessing-p*` is false |
+| `process-next-event (port &key wait-function timeout)` | `t` after one event was distributed; `nil :timeout`; `nil :wait-function` when the function returned true. `timeout` is in seconds, and `nil :timeout` never comes before they are over: measure with `climi::clock-deadline` and `climi::clock-time`, not with `get-internal-real-time`, which moves in steps of 1 to 4 ms. For each event it calls `distribute-event`. An `:around` method of `basic-port` turns a lost connection into `port-terminated` | must for input | E; the reading process when `*multiprocessing-p*` is false |
 | `port-connection-lost-p (port condition)` | whether the condition means the connection is gone. Default `nil`. An internal name | may | E and any |
 | `port-force-output (port)` | flush. Default nothing. Called before every read of an event queue, and after a repaint in a process that does not read the queue of the window | may | any |
 | `port-modifier-state (port)` | the modifier bits now | must for input | any |
 | `port-pointer`, initarg `:pointer` | the one pointer of the port | must for input | any |
 | `port-all-font-families (port &key invalidate-cache)` and the `font-family-*`, `font-face-*` readers | default: three families of fixed sizes | may | F |
-| `set-mirror-ime (port sheet enabled-p)`, `set-mirror-ime-region (port sheet region)` | tell an input method that text is wanted, and where. Default: remember it | may | F |
+| `set-mirror-ime (port sheet enabled-p)`, `set-mirror-ime-region (port sheet region)` | tell an input method that text is wanted, and where. Default: remember it. Turning it off gives up an open text, as `port-discard-composition` | may | F |
+| `port-discard-composition (port)` | give up the text that an input method has begun. The sheet that was told of it gets a `window-ime-preedit-event` without text. Default: nothing. SDL2 starts its text input anew, as `SDL_ClearComposition` does nothing on X11 | may | |
 | `invoke-with-port-locked (port continuation)` | default: the recursive lock of the port | may | any |
 
 The core owns, with no backend method wanted: `find-port`, `port-server-path`,
@@ -142,7 +143,7 @@ sheet with the mirror; the core finds the inner sheet. `:x :y` are in the mirror
 
 | Class | Initargs the core reads | When |
 |---|---|---|
-| `key-press-event`, `key-release-event` | `:key-name` (a name of `Silex/windowing/standard-keys.lisp`), `:key-character`, `:modifier-state`, `:x :y`, `:sheet`; `:repeat-p` true if the server repeats a press | a key. A held key gives one press, then presses with `:repeat-p`, and one release at the end. A modifier key is not repeated. `:sheet` is the window that the server names; the core finds the pane. A choice of the program counts only among the windows that share an event queue with that window. A release goes to the pane of its press. If a repeated press goes to another pane, the old one gets a release first. No release is promised once the keyboard has gone to another program, or for a closed window |
+| `key-press-event`, `key-release-event` | `:key-name` (a name of `Silex/windowing/standard-keys.lisp`), `:key-character`, `:modifier-state`, `:x :y`, `:sheet`; `:repeat-p` true if the server repeats a press | a key. A held key gives one press, then presses with `:repeat-p`, and one release at the end. A modifier key is not repeated. `:sheet` is the window that the server names; the core finds the pane. A choice of the program counts only among the windows that share an event queue with that window. A release goes to the pane of its press. If a repeated press goes to another pane, the old one gets a release first. No release is promised once the keyboard has gone to another program, or for a closed window. The first press of a key that was down when the keyboard came has `:repeat-p` too. SDL2 knows such keys only on X11, not on Wayland. While text input is on, a key that gives text comes as text only, unless `sheet-wants-key-events-p` is true for the pane: then the press comes, its text, and the release |
 | `pointer-button-press-event`, `pointer-button-release-event` | `:pointer`, `:button`, `:button-state` (after the event), `:modifier-state`, `:x :y`, `:sheet` | a button |
 | `pointer-scroll-event` | the same and `:delta-x :delta-y` | the wheel |
 | `pointer-motion-event` | `:pointer`, `:button-state`, `:modifier-state`, `:x :y`, `:sheet` | motion |
@@ -156,7 +157,7 @@ sheet with the mirror; the core finds the inner sheet. `:x :y` are in the mirror
 | `window-manager-unfocus-event` | `:sheet` | no window of the port has the keyboard any more; not for a grab |
 | `window-manager-iconify-event`, `window-manager-deiconify-event` | `:sheet` | the user minimised or restored the window |
 | `window-destroy-event` | `:sheet` | CLX only |
-| `window-ime-commit-event` | `:text`, `:sheet` (the focused sheet) | text from an input method (SDL2 only) |
+| `window-ime-commit-event` | `:text`, `:sheet` (the focused sheet) | text from the keyboard or an input method (SDL2 only). It follows its press before any other press or release. SDL does not tell which press a text belongs to. An input method can take a press for itself or give the text later; then a text comes without a press |
 | selection events | see 2.10 | CLX and SDL2 |
 
 `text-input-event` and `text-input-event-string` are exported from `CLIM-BACKEND`
