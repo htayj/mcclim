@@ -275,9 +275,10 @@ which RECORD is a part of. The corner lies at whole pixels, so the height is tha
   (multiple-value-bind (left top) (cell-content-position cell)
     (let ((width (cell-min-width cell)) (height (cell-min-height cell)))
       (if (rectilinear-transformation-p (medium-transformation stream))
-          (let ((gutter (make-instance 'standard-sequence-output-record)))
+          (let ((gutter (make-instance 'standard-sequence-output-record))
+                (inner-stream (encapsulating-stream-stream* stream)))
             (add-output-record (make-instance 'draw-rectangle-output-record
-                                              :stream stream :ink +transparent-ink+
+                                              :stream inner-stream :ink +transparent-ink+
                                               :left left :top top
                                               :right (+ left (max width 1))
                                               :bottom (+ top (max height 1))

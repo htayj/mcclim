@@ -743,10 +743,12 @@ cell or, if EQUALIZE, of the widest cell of the table."
      (place (tuple (gen-integer-in -20 20) (gen-integer-in -20 20)))
      (size (tuple (gen-integer-in 0 60) (gen-integer-in 0 60)))
      (turn (gen-member nil :moved :scaled :mirrored :quarter :slanted))
-     (thickness (gen-integer-in 1 5)))
+     (thickness (gen-integer-in 1 5)) (wrapped (gen-integer-in 0 2)))
     (:suite :mcclim.properties.formatting)
   (classify turn)
   (formatting-capture (stream)
+    (loop repeat wrapped
+          do (setf stream (make-instance 'standard-encapsulating-stream :stream stream)))
     (with-drawing-options (stream :line-thickness thickness :ink +red+)
       (formatting-call-with-turned-stream
        stream turn

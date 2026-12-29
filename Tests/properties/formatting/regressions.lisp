@@ -522,19 +522,19 @@
 
 (define-regression formatting.table.a-gutter-is-a-transparent-rectangle.smallest
   formatting.table.a-gutter-is-a-transparent-rectangle
-  nil (0 0) (0 0) nil 1)
+  nil (0 0) (0 0) nil 1 0)
 
 (define-regression formatting.table.a-gutter-is-a-transparent-rectangle.larger-than-a-word
   formatting.table.a-gutter-is-a-transparent-rectangle
-  (:word "ab") (5 -5) (60 40) :moved 3)
+  (:word "ab") (5 -5) (60 40) :moved 3 0)
 
 (define-regression formatting.table.a-gutter-is-a-transparent-rectangle.scaled
   formatting.table.a-gutter-is-a-transparent-rectangle
-  nil (3 4) (10 20) :scaled 2)
+  nil (3 4) (10 20) :scaled 2 0)
 
 (define-regression formatting.table.a-gutter-is-a-transparent-rectangle.slanted
   formatting.table.a-gutter-is-a-transparent-rectangle
-  (:box 5 5) (0 0) (20 10) :slanted 1)
+  (:box 5 5) (0 0) (20 10) :slanted 1 0)
 
 (define-regression formatting.table.a-changed-cell-has-the-height-of-its-new-text.two-changes-before-the-question
   formatting.table.a-changed-cell-has-the-height-of-its-new-text
@@ -551,3 +551,11 @@
 (define-regression formatting.table.a-changed-cell-has-the-height-of-its-new-text.a-group-in-another-cell
   formatting.table.a-changed-cell-has-the-height-of-its-new-text
   ((((:large)) ((:small)))) nil nil ((0 nil :to-the-next) (0 t :clear) (0 t :large)))
+
+(define-regression formatting.table.a-gutter-is-a-transparent-rectangle.in-an-encapsulating-stream
+  formatting.table.a-gutter-is-a-transparent-rectangle
+  (:word "ab") (0 0) (20 10) nil 1 1)
+
+(define-regression formatting.table.a-gutter-is-a-transparent-rectangle.in-two-encapsulating-streams
+  formatting.table.a-gutter-is-a-transparent-rectangle
+  (:box 5 5) (3 4) (10 20) :scaled 2 2)
