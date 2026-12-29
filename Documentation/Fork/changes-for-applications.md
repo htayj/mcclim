@@ -328,6 +328,11 @@ and raster images are for output.
   stream, no transformation, and the region of the repaint as its clipping region. Nothing it draws
   is recorded, also if you call `handle-repaint` yourself. Do: set the options that it needs in the
   method.
+- **The highlighting of a presentation moves and goes with it.** It stayed where it was when the
+  presentation moved or was deleted, by a redisplay or by the program. What your own
+  `highlight-presentation` method draws for a presentation with `:single-box` now moves as a whole,
+  also a part that points somewhere else, and is taken out with the presentation. Do: remove code
+  that ends the highlighting before a move, or that erases it afterwards.
 - **What the body of `with-drawing-options` sets on the medium is undone at its end.** Do: set it
   outside if it shall last.
 - **`draw-design` applies `:transformation` after the design's own transformation.** (S)
