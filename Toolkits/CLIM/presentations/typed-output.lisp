@@ -250,7 +250,7 @@ Typically, `present' methods will use `write-token' instead of
 `write-string'."
   (write-string (if (and acceptably
                          (or (some #'delimiter-gesture-p token)
-                             (starts-with #\" token)))
+                             (alexandria:starts-with #\" token)))
                     (quoted-token token)
                     token)
                 stream))
