@@ -31,8 +31,9 @@
                    (push (text-displayed-output-record-string record) words)
                    (map-over-output-records #'visit record))))
       (visit (stream-output-history (find-pane-named frame 'questions))))
-    (gui-log:note "PROMPT ~:[changed to ~{~A~^ ~}~;as before~]"
-                  (find-if (lambda (word) (search "Title:" word)) words) (reverse words))))
+    (when words
+      (gui-log:note "PROMPT ~:[changed to ~{~A~^ ~}~;as before~]"
+                    (find-if (lambda (word) (search "Title:" word)) words) (reverse words)))))
 
 (define-dialog-beside-command-command (com-mark :name t) ((text 'string) (count 'integer))
   (gui-log:note "MARKED ~A ~D" text count))

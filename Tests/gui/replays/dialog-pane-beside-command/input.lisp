@@ -12,8 +12,8 @@
 
 (defun exercise ()
   (settle)
-  (wait-for-log "PROMPT as before")
   (answer "Two words")
+  (wait-for-log "PROMPT")
   (click 250 350 .3)
   (enter "Mark first 1")
   (wait-for-log "MARKED first 1")
