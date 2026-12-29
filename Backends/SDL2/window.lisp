@@ -193,11 +193,38 @@ the window manager. Without one, X would give the keyboard to nobody."
   (with-existing-window (window mirror)
     (sdl2-ffi.functions:sdl-set-window-icon window (sdl2-image-surface object))))
 
+(defconstant +sdl-window-hidden+ #x8)
+(defconstant +sdl-window-minimized+ #x40)
+(defconstant +sdl-window-maximized+ #x80)
+
+(defun window-flags (window)
+  (cffi:foreign-funcall "SDL_GetWindowFlags" :pointer (autowrap:ptr window) :uint32))
+
+(defun call-without-waiting-if-hidden (function window)
+  "Call FUNCTION, which changes WINDOW. sdl2-compat waits after each change until the window
+system has confirmed it, in steps of 10 ms. Nobody sees a hidden window in between.
+SDL_ShowWindow returns when the window is there, and drops the confirmations on its way. It
+must not wait for them, or it takes 100 ms."
+  (let* ((hint "SDL_VIDEO_SYNC_WINDOW_OPERATIONS")
+         (value (and (logtest +sdl-window-hidden+ (window-flags window))
+                     (sdl2-ffi.functions:sdl-get-hint hint))))
+    (cond ((equal value "1")
+           (sdl2-ffi.functions:sdl-set-hint hint "0")
+           (unwind-protect (funcall function)
+             (sdl2-ffi.functions:sdl-set-hint hint value)))
+          (t
+           (funcall function)))))
+
+(defmacro without-waiting-if-hidden ((window) &body body)
+  `(call-without-waiting-if-hidden (lambda () ,@body) ,window))
+
 (defun set-window-position (window position)
-  (sdl2-ffi.functions:sdl-set-window-position window (first position) (second position)))
+  (without-waiting-if-hidden (window)
+    (sdl2-ffi.functions:sdl-set-window-position window (first position) (second position))))
 
 (defun set-window-size (window size)
-  (sdl2-ffi.functions:sdl-set-window-size window (first size) (second size)))
+  (without-waiting-if-hidden (window)
+    (sdl2-ffi.functions:sdl-set-window-size window (first size) (second size))))
 
 (defun forget-other-geometry (mirror &key position size)
   "Forget what was last asked for if the window reports another POSITION or SIZE."
@@ -218,13 +245,6 @@ window belongs until then."
        (not (eq (window-kind (sdl2-mirror-sheet mirror)) :menu))
        (find-x11-window (sdl2-mirror-window mirror))
        t))
-
-(defconstant +sdl-window-hidden+ #x8)
-(defconstant +sdl-window-minimized+ #x40)
-(defconstant +sdl-window-maximized+ #x80)
-
-(defun window-flags (window)
-  (cffi:foreign-funcall "SDL_GetWindowFlags" :pointer (autowrap:ptr window) :uint32))
 
 (defun window-maximized-p (window)
   (logtest +sdl-window-maximized+ (window-flags window)))
@@ -265,9 +285,12 @@ window belongs until then."
         (sdl2-mirror-limits mirror)
       (flet ((tell-smallest ()
                (unless (and (eql min-width old-min-width) (eql min-height old-min-height))
-                 (sdl2-ffi.functions:sdl-set-window-minimum-size window min-width min-height)))
+                 (without-waiting-if-hidden (window)
+                   (sdl2-ffi.functions:sdl-set-window-minimum-size
+                    window min-width min-height))))
              (tell-largest (width height)
-               (sdl2-ffi.functions:sdl-set-window-maximum-size window width height)))
+               (without-waiting-if-hidden (window)
+                 (sdl2-ffi.functions:sdl-set-window-maximum-size window width height))))
         (when (and old-max-width
                    (or (< old-max-width min-width) (< old-max-height min-height)))
           (setf old-max-width (max old-max-width max-width)
@@ -298,7 +321,8 @@ window belongs until then."
            (let ((unplaced-p (shiftf (sdl2-mirror-unplaced-p mirror) nil)))
              (unless (eq (window-kind (sdl2-mirror-sheet mirror)) :menu)
                (map-window window (unless unplaced-p (sdl2-mirror-position mirror)))))
-           (sdl2-ffi.functions:sdl-show-window window)))))
+           (without-waiting-if-hidden (window)
+             (sdl2-ffi.functions:sdl-show-window window))))))
 
 (define-sdl2-request minimize-window (mirror)
   (with-existing-window (window mirror)
