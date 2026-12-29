@@ -190,7 +190,6 @@ The records in them stay, as they know their places by themselves."
   (letf (((output-record-parent record) nil))
     (clear-output-record record)
     (%prepare-bordered-output-record record))
-  (note-contents-offset record)
   (with-bounding-rectangle* (x1 y1) record
     (set-output-record-origin record x1 y1)))
 
@@ -228,6 +227,7 @@ The records in them stay, as they know their places by themselves."
           (dolist (part (list under record over))
             (move part dx dy)
             (add-output-record part border)))))
+    (note-contents-offset border)
     border))
 
 (defmethod make-bordered-output-record
@@ -238,7 +238,6 @@ The records in them stay, as they know their places by themselves."
                                :inner-record inner-record
                                :drawing-options drawing-options)))
     (%prepare-bordered-output-record border)
-    (note-contents-offset border)
     border))
 
 
