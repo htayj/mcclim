@@ -434,6 +434,10 @@
   (lambda (places)
     (subseq places 0 (min 8 (length places)))))
 
+(define-planted-defect redisplay.an-empty-border-goes-to-the-origin
+    (:suite :mcclim.properties.redisplay :function climi::return-empty-contents)
+  (constantly nil))
+
 (define-planted-defect redisplay.a-gadget-is-like-a-line-break
     (:suite :mcclim.properties.redisplay :function climi::one-gadget-p)
   (constantly nil))

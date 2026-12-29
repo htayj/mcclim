@@ -838,6 +838,22 @@
   ((0 0 1 1) (300 0 1 1) (0 300 1 1) (300 300 1 1) (150 0 1 1) (0 150 1 1) (150 150 1 1)
    (300 150 1 1) (150 300 1 1) (75 75 1 1)))
 
+(define-regression redisplay.layout.an-empty-border-keeps-its-place.new-display
+    redisplay.layout.an-empty-border-keeps-its-place
+  :rectangle 0 nil (""))
+
+(define-regression redisplay.layout.an-empty-border-keeps-its-place.behind-text
+    redisplay.layout.an-empty-border-keeps-its-place
+  :rectangle 3 nil ("x" "" "xwww" ""))
+
+(define-regression redisplay.layout.an-empty-border-keeps-its-place.in-a-cell
+    redisplay.layout.an-empty-border-keeps-its-place
+  :drop-shadow 0 t ("" "x" ""))
+
+(define-regression redisplay.layout.an-empty-border-keeps-its-place.rounded
+    redisplay.layout.an-empty-border-keeps-its-place
+  :rounded 2 nil ("" "x" ""))
+
 (define-regression redisplay.gadget-in-a-kept-body.border-on-an-empty-line
     redisplay.gadget-in-a-kept-body
   :border t ((-1 10) (-1 10)))
