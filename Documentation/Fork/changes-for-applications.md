@@ -420,6 +420,11 @@ and raster images are for output.
 
 - A redisplay paints once, and only around what changed. A `replay-output-record` method of your own
   for all displayed records makes it paint the whole record.
+- A redisplay does not look inside of a body that neither runs nor moves, so groups of cached bodies in
+  an `updating-output` with a `:cache-value` of its own make it faster. What a program moves, adds or
+  deletes in such a body during the redisplay is still painted. A record in it with a
+  `replay-output-record` method of your own, added by hand between two redisplays, no longer makes the
+  next one paint the whole record. Do: repaint with `dispatch-repaint` when what it draws changes.
 - After a redisplay was left early, the bodies that did not finish run again.
 - `redisplay-frame-panes` calls `redisplay-frame-pane` for a sheet that is no CLIM stream, such as a
   rack or a scroll bar, only if one of your methods is for it. A trace shows fewer calls.
@@ -519,6 +524,8 @@ and raster images are for output.
   blue without the keyboard. Now a blue one means that another program has the keyboard. (own)
 - A slider and an option pane count the small steps of the wheel. With `:number-of-quanta` a step goes
   to the next quantum; without, it is 1, or a tenth of the range if that is less.
+- The head of an unfilled arrow has the size of `:head-length` and `:head-width`. (S, F) It grew with the
+  thickness of the line. Do: give larger values if you want the old size with thick lines.
 - Twenty columns of a text field are up to 20 pixels narrower with TrueType fonts.
 - `gadget-value` of a text field or text editor returns a new string. It was the string of the buffer,
   which changed with each key.
@@ -680,6 +687,9 @@ All are in `CLIM` unless a package is named.
   `(setf pane-text-style)`, `(setf stream-output-history)`, `(setf gadget-active-p)`,
   `(setf gadget-orientation)`, `(setf displayed-output-record-ink)`, `(setf clim-silica:gadget-editable-p)`,
   `(setf clim-silica:gadget-columns)`, `(setf clim-silica:gadget-lines)`. (own; Genera stores the value)
+- **The first window opens sooner on SBCL,** because McCLIM keeps the dispatch code that SBCL would
+  compile then. It uses internal functions of SBCL. Do, if you do not want that:
+  `(pushnew :mcclim-without-kept-dispatch-code *features*)` before you load McCLIM. (own)
 - **Other contents for a scroller:** `(setf (silica:pane-contents scroller) pane)` shows PANE from its
   upper left corner. It must not have a parent. The old contents can be put back later, with what was
   written to them meanwhile. If a named
