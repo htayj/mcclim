@@ -380,8 +380,8 @@ style change while it is :SHOWN or while it is :HIDDEN."
 
 (define-planted-defect repaint.text-editor-forgets-the-selection
     (:suite :mcclim.properties.repaint :function climi::row-look)
-  (lambda (gadget line start end)
-    (let ((look (call-original gadget line start end)))
+  (lambda (&rest arguments)
+    (let ((look (apply #'call-original arguments)))
       (list (first look) (second look) (fourth look)))))
 
 (define-planted-defect repaint.text-editor-leaves-the-lines-that-are-gone

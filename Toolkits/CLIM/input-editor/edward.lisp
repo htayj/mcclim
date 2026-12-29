@@ -321,26 +321,30 @@ ROW-WIDTH, or in a word that is wider than that."
 
 (defun map-over-rows (function editor &optional (first 0) end)
   "Call FUNCTION with the line, the number, the start and the end of each row of EDITOR from
-row FIRST to before row END."
-  (let ((measures (text-measures editor))
-        (number 0))
-    (flet ((map-line (line)
-             (loop with rows = (line-rows editor line measures)
-                   with count = (length rows)
-                   for index from (min count (max 0 (- first number))) below count
-                   do (when (and end (>= (+ number index) end))
-                        (return-from map-over-rows))
-                      (funcall function line (+ number index) (aref rows index)
-                               (if (< (1+ index) count)
-                                   (aref rows (1+ index))
-                                   (cluffer:item-count line)))
-                   finally (incf number count))))
-      (if (editor-row-width editor)
-          (map-over-lines #'map-line (editor-buffer editor))
-          (map-over-numbered-lines
-           (lambda (line number)
-             (funcall function line number 0 (cluffer:item-count line)))
-           (editor-buffer editor) first (or end (editor-row-count editor)))))))
+row FIRST to before row END, and with the number of the line."
+  (if (editor-row-width editor)
+      (let ((measures (text-measures editor))
+            (number 0)
+            (line-number -1))
+        (map-over-lines
+         (lambda (line)
+           (incf line-number)
+           (loop with rows = (line-rows editor line measures)
+                 with count = (length rows)
+                 for index from (min count (max 0 (- first number))) below count
+                 do (when (and end (>= (+ number index) end))
+                      (return-from map-over-rows))
+                    (funcall function line (+ number index) (aref rows index)
+                             (if (< (1+ index) count)
+                                 (aref rows (1+ index))
+                                 (cluffer:item-count line))
+                             line-number)
+                 finally (incf number count)))
+         (editor-buffer editor)))
+      (map-over-numbered-lines
+       (lambda (line number)
+         (funcall function line number 0 (cluffer:item-count line) number))
+       (editor-buffer editor) first (or end (editor-row-count editor)))))
 
 (defun editor-row-count (editor)
   "The number of rows in which the text of EDITOR is shown."
@@ -354,8 +358,8 @@ row FIRST to before row END."
 
 (defun find-row (editor number)
   "The line, the start and the end of row NUMBER."
-  (map-over-rows (lambda (line number start end)
-                   (declare (ignore number))
+  (map-over-rows (lambda (line number start end line-number)
+                   (declare (ignore number line-number))
                    (return-from find-row (values line start end)))
                  editor number (1+ number)))
 
@@ -367,23 +371,20 @@ row FIRST to before row END."
 
 (defun cursor-row (editor cursor)
   "The number and the start of the row in which CURSOR is shown."
-  (let* ((cursor-line (cluffer:line cursor))
-         (position (cluffer:cursor-position cursor))
-         (rows (line-rows editor cursor-line (text-measures editor)))
-         (index (position position rows :test #'>= :from-end t)))
-    (values (+ index
-               (if (editor-row-width editor)
-                   (let ((measures (text-measures editor))
-                         (count 0))
-                     (block lines-before
-                       (map-over-lines (lambda (line)
-                                         (when (eq line cursor-line)
-                                           (return-from lines-before))
-                                         (incf count (length (line-rows editor line measures))))
-                                       (editor-buffer editor)))
-                     count)
-                   (cluffer:line-number cursor)))
-            (aref rows index))))
+  (if (null (editor-row-width editor))
+      (values (cluffer:line-number cursor) 0)
+      (let* ((cursor-line (cluffer:line cursor))
+             (measures (text-measures editor))
+             (rows (line-rows editor cursor-line measures))
+             (index (position (cluffer:cursor-position cursor) rows :test #'>= :from-end t))
+             (count 0))
+        (block lines-before
+          (map-over-lines (lambda (line)
+                            (when (eq line cursor-line)
+                              (return-from lines-before))
+                            (incf count (length (line-rows editor line measures))))
+                          (editor-buffer editor)))
+        (values (+ count index) (aref rows index)))))
 
 (defun position-in-row (editor line start end x)
   "The place in the row of LINE from START to END that is shown at X."

@@ -231,15 +231,14 @@ height itself, and then only the part of GADGET that can be scrolled gets anothe
 (defun editor-line-height (gadget)
   (text-style-height (medium-text-style gadget) gadget))
 
-(defmacro row-part (row-start part)
-  "The start and the end that PART returns, counted from ROW-START, or NIL."
-  `(multiple-value-bind (start end) ,part
-     (when start
-       (list (- start ,row-start) (- end ,row-start)))))
+(defun row-part (row-start &optional start end)
+  "START and END counted from ROW-START, or NIL without them."
+  (when start
+    (list (- start row-start) (- end row-start))))
 
 (defun map-over-rows-in-region (function gadget region)
-  "Call FUNCTION with each row of GADGET that may draw in REGION: its line, its number, its start
-and its end. What a row draws can reach into the row above and the row below."
+  "Call FUNCTION with each row of GADGET that may draw in REGION: its line, its number, its start,
+its end and the number of the line. What a row draws can reach into the row above and the row below."
   (let ((region (region-intersection region (sheet-region gadget))))
     (unless (region-equal region +nowhere+)
       (with-bounding-rectangle* (nil y1 nil y2) region
@@ -249,48 +248,55 @@ and its end. What a row draws can reach into the row above and the row below."
                          (min (editor-row-count gadget)
                               (1+ (ceiling y2 line-height)))))))))
 
-(defun slide-part (slide line start end)
-  "The start and the end of the part of SLIDE between START and END of LINE, or NIL."
+(defun slide-extent (slide)
+  "The line number and the position of the start of SLIDE, and those of its end, or NIL."
   (when (mark-attached-p slide)
-    (let ((number (cluffer:line-number line))
-          (first (cluffer:line-number (lcursor slide)))
-          (last (cluffer:line-number (rcursor slide))))
-      (when (<= first number last)
-        (let ((start (if (= first number)
-                         (max start (cluffer:cursor-position (lcursor slide)))
-                         start))
-              (end (if (= last number)
-                       (min end (cluffer:cursor-position (rcursor slide)))
-                       end)))
+    (list (cluffer:line-number (lcursor slide)) (cluffer:cursor-position (lcursor slide))
+          (cluffer:line-number (rcursor slide)) (cluffer:cursor-position (rcursor slide)))))
+
+(defun extent-part (extent line-number start end)
+  "The start and the end of what EXTENT has between START and END of a line, or NIL."
+  (when extent
+    (destructuring-bind (first first-position last last-position) extent
+      (when (<= first line-number last)
+        (let ((start (if (= first line-number) (max start first-position) start))
+              (end (if (= last line-number) (min end last-position) end)))
           (when (< start end)
             (values start end)))))))
 
-(defun marked-pre-edit-part (slide line)
+(defun marked-pre-edit-part (gadget extent line line-number)
   "The part of the pre-edited text in LINE that the input method marks, or NIL for all of it."
-  (when-let ((mark-start (getf (mark-properties slide) :cursor-start))
-             (mark-end (getf (mark-properties slide) :cursor-end)))
-    (multiple-value-bind (start end) (slide-part slide line 0 (cluffer:item-count line))
-      (when start
-        (let ((mark-start (min end (+ start mark-start)))
-              (mark-end (min end (+ start mark-end))))
-          (unless (and (= mark-start start) (= mark-end end))
-            (values mark-start mark-end)))))))
+  (let ((properties (mark-properties (find-slide gadget :pre-edit))))
+    (when-let ((mark-start (getf properties :cursor-start))
+               (mark-end (getf properties :cursor-end)))
+      (multiple-value-bind (start end)
+          (extent-part extent line-number 0 (cluffer:item-count line))
+        (when start
+          (let ((mark-start (min end (+ start mark-start)))
+                (mark-end (min end (+ start mark-end))))
+            (unless (and (= mark-start start) (= mark-end end))
+              (values mark-start mark-end))))))))
 
-(defun row-look (gadget line start end)
-  "What the row of LINE from START to END shows, to be compared with EQUAL."
-  (let* ((cursor (edit-cursor gadget))
-         (pre-edit (find-slide gadget :pre-edit))
-         (pre-edit-part (multiple-value-list (slide-part pre-edit line start end))))
-    (list (subseq (shown-line-string line) start end)
+(defun row-look (gadget line line-number start end selection pre-edit)
+  "What the row of LINE from START to END shows, to be compared with EQUAL. SELECTION and
+PRE-EDIT are the extents of these slides."
+  (let ((cursor (edit-cursor gadget))
+        (string (shown-line-string line))
+        (pre-edit-part (multiple-value-call #'row-part start
+                         (extent-part pre-edit line-number start end))))
+    (list (if (and (zerop start) (= end (length string)))
+              string
+              (subseq string start end))
           (and (cursor-active cursor)
                (eq line (cluffer:line cursor))
                (position-in-row-p line (cluffer:cursor-position cursor) start end)
                (- (cluffer:cursor-position cursor) start))
-          (row-part start (slide-part (find-slide gadget :select) line start end))
-          (when (first pre-edit-part)
-            (list (row-part start (values-list pre-edit-part))
-                  (row-part start (marked-pre-edit-part pre-edit line))
-                  (getf (mark-properties pre-edit) :active))))))
+          (multiple-value-call #'row-part start (extent-part selection line-number start end))
+          (when pre-edit-part
+            (list pre-edit-part
+                  (multiple-value-call #'row-part start
+                    (marked-pre-edit-part gadget pre-edit line line-number))
+                  (getf (mark-properties (find-slide gadget :pre-edit)) :active))))))
 
 (defun repaint-changed-rows (gadget)
   "Repaint the visible rows of GADGET that look different than after the last event."
@@ -300,10 +306,13 @@ and its end. What a row draws can reach into the row above and the row below."
         (new-rows '())
         (row-count (editor-row-count gadget))
         (painted-count (painted-row-count gadget))
+        (selection (slide-extent (find-slide gadget :select)))
+        (pre-edit (slide-extent (find-slide gadget :pre-edit)))
         (ranges '()))
     (map-over-rows-in-region
-     (lambda (line number start end)
-       (push (cons number (row-look gadget line start end)) new-rows))
+     (lambda (line number start end line-number)
+       (push (cons number (row-look gadget line line-number start end selection pre-edit))
+             new-rows))
      gadget visible)
     (setf (shown-rows gadget) new-rows
           (painted-row-count gadget) row-count)
@@ -380,7 +389,8 @@ and its end. What a row draws can reach into the row above and the row below."
 ;;; The place for the input method is told after the command, and before the gadget is painted.
 (defmethod note-input-editor-command-executed :before ((sheet text-editing-gadget) type)
   (declare (ignore type))
-  (place-edit-cursor sheet))
+  (when (editor-row-width sheet)
+    (place-edit-cursor sheet)))
 
 (defmethod note-input-editor-command-executed ((sheet text-editing-gadget) type)
   (case type
@@ -443,8 +453,9 @@ and its end. What a row draws can reach into the row above and the row below."
   (place-edit-cursor sheet)
   (let* ((edit-cursor (edit-cursor sheet))
          (line-height (editor-line-height sheet))
-         (select-slide (find-slide sheet :select))
-         (pre-edit-slide (find-slide sheet :pre-edit)))
+         (selection (slide-extent (find-slide sheet :select)))
+         (pre-edit (slide-extent (find-slide sheet :pre-edit)))
+         (pre-edit-active-p (getf (mark-properties (find-slide sheet :pre-edit)) :active)))
     (labels ((draw-rect (string start i0 i1 y)
                (draw-rectangle* sheet
                                 (text-size sheet string :start start :end i0) y
@@ -456,34 +467,35 @@ and its end. What a row draws can reach into the row above and the row below."
                         (text-size sheet string :start start :end i0) underline-y
                         (text-size sheet string :start start :end i1) underline-y
                         options)))
-             (draw-pre-edit (line string start end y)
-               (multiple-value-bind (i0 i1) (slide-part pre-edit-slide line start end)
+             (draw-pre-edit (line line-number string start end y)
+               (multiple-value-bind (i0 i1) (extent-part pre-edit line-number start end)
                  (when i0
                    (draw-underline string start i0 i1 y :line-dashes #(5 3))
                    (multiple-value-bind (mark-start mark-end)
-                       (marked-pre-edit-part pre-edit-slide line)
+                       (marked-pre-edit-part sheet pre-edit line line-number)
                      (when mark-start
                        (let ((mark-start (max i0 mark-start))
                              (mark-end (min i1 mark-end)))
                          (when (<= mark-start mark-end)
                            (draw-underline string start mark-start mark-end y
                                            :line-thickness 2))))))))
-             (note-look (line number start end)
+             (note-look (line number start end line-number)
                ;; What this paints may be newer than what the last event left.
                (when-let ((shown (assoc number (shown-rows sheet))))
-                 (unless (equal (cdr shown) (row-look sheet line start end))
+                 (unless (equal (cdr shown) (row-look sheet line line-number start end
+                                                            selection pre-edit))
                    (setf (shown-rows sheet) (remove shown (shown-rows sheet))))))
-             (draw-row (line number start end)
-               (note-look line number start end)
+             (draw-row (line number start end line-number)
+               (note-look line number start end line-number)
                (maxf (painted-row-count sheet) (1+ number))
                (let ((string (shown-line-string line))
                      (y (* number line-height)))
-                 (multiple-value-bind (i0 i1) (slide-part select-slide line start end)
+                 (multiple-value-bind (i0 i1) (extent-part selection line-number start end)
                    (when i0
                      (draw-rect string start i0 i1 y)))
                  (draw-text* sheet string 0 y :start start :end end :align-x :left :align-y :top)
-                 (when (getf (mark-properties pre-edit-slide) :active)
-                   (draw-pre-edit line string start end y))
+                 (when pre-edit-active-p
+                   (draw-pre-edit line line-number string start end y))
                  (when (and (cursor-active edit-cursor)
                             (edited-gadget-p sheet)
                             (eq line (cluffer:line edit-cursor))

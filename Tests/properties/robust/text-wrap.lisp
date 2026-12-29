@@ -58,7 +58,8 @@
 (defun wrap-rows (pane)
   "A list of (line start end) for each row of PANE."
   (let ((rows '()))
-    (climi::map-over-rows (lambda (line number start end)
+    (climi::map-over-rows (lambda (line number start end line-number)
+                            (holds (= line-number (cluffer:line-number line)))
                             (holds (= number (length rows)))
                             (push (list line start end) rows))
                           pane)
@@ -285,9 +286,9 @@
 
 (define-planted-defect repaint.wrapped-text-is-not-painted-for-a-new-row
     (:suite :mcclim.properties.repaint :function climi::row-look)
-  (lambda (gadget line start end)
+  (lambda (gadget line line-number start end selection pre-edit)
     (declare (ignore start end))
-    (call-original gadget line 0 0)))
+    (call-original gadget line line-number 0 0 selection pre-edit)))
 
 (define-planted-defect input.gadget.a-place-behind-a-row-is-in-the-next-one
     (:suite :mcclim.properties.input :function climi::position-in-row)
@@ -351,25 +352,29 @@
 
 ;;; A program can take the gadget away when it is told the number of rows
 
+(defvar *wrap-way-to-go* :hide)
+
+(defun wrap-take-away (gadget count)
+  (push count *told-row-counts*)
+  (ecase *wrap-way-to-go*
+    (:hide (setf (frame-current-layout (pane-frame gadget)) 'hidden))
+    (:disown (sheet-disown-child (sheet-parent gadget) gadget))))
+
 (define-application-frame wrap-leaving-frame ()
   ()
   (:menu-bar nil)
   (:panes (editor (make-pane 'editor-counted-pane
                              :ncolumns 6 :nlines 4 :value ""
                              :end-of-line-action :wrap*
-                             :row-count-changed-callback
-                             (lambda (gadget count)
-                               (push count *told-row-counts*)
-                               (setf (frame-current-layout (pane-frame gadget)) 'hidden))))
+                             :row-count-changed-callback 'wrap-take-away))
           (other (make-pane 'label-pane :label "other")))
-  (:layouts (default (vertically (:width 110 :height 160)
-                       (scrolling (:scroll-bars :vertical) editor)))
+  (:layouts (default (vertically (:width 110 :height 160) editor))
             (hidden (vertically (:width 110 :height 160) other))))
 
 (defproperty input.gadget.the-number-of-rows-can-take-the-gadget-away
-    ((change (gen-member :key :compose :value)))
+    ((change (gen-member :key :compose :value)) (way (gen-member :hide :disown)))
     (:suite :mcclim.properties.input :cost :heavy)
-  (let ((*told-row-counts* '()))
+  (let ((*told-row-counts* '()) (*wrap-way-to-go* way))
     (editor-call-with-pane
      0
      (lambda (pane window)
@@ -379,19 +384,20 @@
          (:value (setf (gadget-value pane) (format nil "a~%b"))))
        (holds (= 1 (length *told-row-counts*)))
        (holds (not (sheet-grafted-p pane)))
-       (robust-check-differences window (robust-repaint-differences window))
-       (setf (frame-current-layout (pane-frame pane)) 'default)
-       (holds (= (clime:gadget-row-count pane) (first *told-row-counts*)))
-       (robust-check-differences window (robust-repaint-differences window)))
+       (when (eq way :hide)
+         (robust-check-differences window (robust-repaint-differences window))
+         (setf (frame-current-layout (pane-frame pane)) 'default)
+         (holds (= (clime:gadget-row-count pane) (first *told-row-counts*)))
+         (robust-check-differences window (robust-repaint-differences window))))
      'wrap-leaving-frame)))
 
 (define-regression input.gadget.the-number-of-rows-can-take-the-gadget-away.by-a-key
     input.gadget.the-number-of-rows-can-take-the-gadget-away
-  :key)
+  :key :disown)
 
 (define-regression input.gadget.the-number-of-rows-can-take-the-gadget-away.by-a-value
     input.gadget.the-number-of-rows-can-take-the-gadget-away
-  :value)
+  :value :hide)
 
 (define-planted-defect input.gadget.goes-on-without-a-window
     (:suite :mcclim.properties.input :function climi::update-gadget)
@@ -400,3 +406,12 @@
     (climi::place-edit-cursor gadget)
     (climi::repaint-changed-rows gadget)
     (climi::scroll-extent* gadget (climi::edit-cursor gadget))))
+
+(define-planted-defect input.gadget.tells-the-rows-twice
+    (:suite :mcclim.properties.input :function climi::tell-row-count)
+  (lambda (gadget)
+    (let ((told (climi::told-row-count gadget)))
+      (call-original gadget)
+      (unless (= told (climi::told-row-count gadget))
+        (clime:row-count-changed-callback gadget (gadget-client gadget) (gadget-id gadget)
+                                          (climi::told-row-count gadget))))))
