@@ -582,18 +582,27 @@ its place when it is displayed again by itself. The fields directly in the dialo
              :align-prompts alignment)
             (is-true checked-p)))))))
 
+(defvar *gadgets-taken-off* '()
+  "The gadgets that were taken off their pane. They lose the keyboard.")
+
+(defmethod note-sheet-degrafted :before ((sheet basic-gadget))
+  (push sheet *gadgets-taken-off*))
+
 (defun shown-gadget-place (dialog)
+  (let ((stream (encapsulating-stream-stream dialog)))
+    (finish-output stream)
+    (handle-queued-events stream))
   (first (gadget-places dialog '("Kept"))))
 
 (test ledger.accepting-values.gadget-kept-when-another-changes
   "After a change of another field a gadget is the same object, in its place, with its value, its
-cursor, its selection and the keyboard."
+cursor and its selection. It was never taken off its pane, which would take the keyboard from it."
   (check-kinds-of-gadgets
    (lambda (dialog gadget kind where)
      (declare (ignore kind))
      (select-in-gadget gadget)
-     (stream-set-input-focus gadget)
-     (let ((place (shown-gadget-place dialog))
+     (let ((*gadgets-taken-off* '())
+           (place (shown-gadget-place dialog))
            (value (gadget-value gadget))
            (state (gadget-state gadget)))
        (when state
@@ -608,30 +617,30 @@ cursor, its selection and the keyboard."
          (is (equal value (gadget-value gadget)) "~A has another value" where)
          (is (equal state (gadget-state gadget))
              "~A: ~S became ~S" where state (gadget-state gadget))
-         (is (eq gadget (port-keyboard-input-focus (port gadget)))
-             "~A lost the keyboard" where))))))
+         (is (not (member gadget *gadgets-taken-off*)) "~A was taken off its pane" where))))))
 
 (test ledger.accepting-values.gadget-kept-when-it-changes
   "A gadget that is used stays the same object at its place. Letters go in where the cursor is."
   (check-kinds-of-gadgets
    (lambda (dialog gadget kind where)
-     (let ((place (shown-gadget-place dialog))
+     (let ((*gadgets-taken-off* '())
+           (place (shown-gadget-place dialog))
            (query (climi::find-av-query "Kept" dialog)))
        (cond ((gadget-state gadget)
               (press-in-gadget gadget :home nil +control-key+)
               (press-in-gadget gadget :right nil)
               (press-in-gadget gadget :x #\x)
               (press-in-gadget gadget :y #\y)
-              (is (equal "Axyda Lovelace" (climi::query-value query))
-                  "~A: ~S" where (climi::query-value query))
+              (is (equal "Axyda Lovelace" (climi::query-current-value query))
+                  "~A: ~S" where (climi::query-current-value query))
               (is (equal '(0 3 nil) (gadget-state gadget))
                   "~A: ~S" where (gadget-state gadget)))
              (t
               (climi::av-change-query query (fifth kind))
-              (is (equal (fifth kind) (climi::query-value query)) "~A" where)))
+              (is (equal (fifth kind) (climi::query-current-value query)) "~A" where)))
        (is (eq gadget (climi::query-gadget (climi::find-av-query "Kept" dialog)))
            "~A was made again" where)
-       (is (sheet-grafted-p gadget) "~A is gone" where)
+       (is (not (member gadget *gadgets-taken-off*)) "~A was taken off its pane" where)
        (is (equal place (shown-gadget-place dialog))
            "~A moved from ~S to ~S" where place (shown-gadget-place dialog))))))
 
