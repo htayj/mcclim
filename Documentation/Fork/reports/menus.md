@@ -103,6 +103,16 @@ puts something else for the `nil` further in. `:row-wise t` fills by rows.
 `robust.null.menus-have-the-shape-asked-for` fails on the code before the change. It takes `:row-wise` at
 random.
 
+## The scroll bar and the sensitive part
+
+- A menu has a scroll bar only in a direction in which something can scroll, also if the program gives
+  `:scroll-bars`. A program can draw several menus into the window of one `with-menu`: the scroll bar comes
+  back when a later one needs it. `robust.null.menus-have-a-scroll-bar-when-it-scrolls` fails on the code
+  before the change.
+- On purpose, as on Genera: the sensitive part of an item is as wide as the item, not as its cell. In one
+  column of `draw-standard-menu` there, items of 20, 22 and 24 have sensitive parts of 20, 22 and 24. A press
+  in the rest of the cell does nothing.
+
 ## Not done, not tested
 
 - The window of a menu still gets four or five geometries before it is shown, and its panes are laid out for
@@ -113,9 +123,7 @@ random.
   a menu open?
 - A menu of a menu bar that is higher than the screen does not scroll.
 - `menu-choose` has no arrow keys.
-- A menu with a scroll bar can not be lower than the shortest scroll bar with the label and the border: 82
+- A menu that scrolls can not be lower than the shortest scroll bar with the label and the border: 82
   with a title on the test port. A smaller `:max-height` gives that height.
 - With `:max-width` an item that is wider is cut off at the right, as a menu has only a vertical scroll
   bar unless `:scroll-bars` asks for more. It can still be chosen.
-- From reading the code, not measured: only the text of an item is sensitive in a wide menu, and a
-  scroll bar shows where nothing can scroll. The first is so on Genera too.
