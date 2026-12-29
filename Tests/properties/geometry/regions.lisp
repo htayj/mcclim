@@ -1022,3 +1022,36 @@ may bound no area, in which case the region need not hold it."
       (holds (region-set-p set))
       (holds (equal (region-set-regions set)
                     (region-set-regions set :normalize normalize))))))
+
+;;; Printing
+
+(defun geometry-parts (object)
+  "The class of OBJECT and all numbers that make it up."
+  (list (class-of object)
+        (typecase object
+          (transformation (multiple-value-list (climi::get-transformation object)))
+          (polyline (list (polyline-closed object) (climi::expand-point-seq (polygon-points object))))
+          (polygon (climi::expand-point-seq (polygon-points object)))
+          (region-set (mapcar #'geometry-parts (region-set-regions object)))
+          (t (multiple-value-list (bounding-rectangle* object))))))
+
+(defproperty geometry.printing.readable-objects-are-read-back
+    ((object (frequency (1 (gen-point :coordinate #'gen-rational-coordinate)) (1 (gen-line))
+                        (1 (gen-rectangle :coordinate #'gen-float-coordinate))
+                        (1 (gen-simple-polygon)) (1 (gen-polyline))
+                        (2 (gen-geometry-near-rectangle-set))
+                        (1 (tuple :union (gen-line) (gen-ellipse :angles nil))) (1 (gen-ellipse))
+                        (1 (gen-scaling))))
+     (package (gen-member "CLIM-USER" "KEYWORD" "CL-USER")) (margin (gen-integer-in 20 100)))
+    (:suite :mcclim.properties.geometry)
+  "PRESENT with :ACCEPTABLY prints an expression like this, in whatever package is current."
+  (let ((object (realize object)))
+    (when (or (eq object +nowhere+) (eq object +identity-transformation+)
+              (and (transformationp object) (translation-transformation-p object))
+              (and (region-set-p object) (null (rest (region-set-regions object)))))
+      (discard))
+    (classify (class-name (class-of object)))
+    (let* ((*package* (find-package package))
+           (text (let ((*print-readably* t) (*print-pretty* t) (*print-right-margin* margin))
+                   (prin1-to-string object))))
+      (holds (equalp (geometry-parts object) (geometry-parts (read-from-string text)))))))

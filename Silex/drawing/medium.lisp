@@ -87,15 +87,14 @@ not the accessor of the medium."
                                  gs-layout-mixin)
   ((transformation
     :type transformation
-    :initarg :transformation
     :initform +identity-transformation+
     :accessor medium-transformation)
    (clipping-region
     :type region
-    :initarg :region
     :initform +everywhere+
     :accessor medium-region
-    :documentation "Clipping region in the SHEET coordinates.")
+    :documentation "Clipping region in the SHEET coordinates. A stream is a sheet too, so
+neither this slot nor the transformation has an initarg: that is the place of the sheet.")
    (ink
     :initarg :ink
     :initform +foreground-ink+
@@ -742,6 +741,7 @@ not return, nobody gets the pixmap, and it is deallocated."
                                       start end
                                       align-x align-y toward-x toward-y
                                       transform-glyphs)
+  (setf string (string string))
   (let (text-transf dx dy)
     (labels ((text-transf ()
                (or text-transf

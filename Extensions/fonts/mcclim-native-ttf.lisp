@@ -866,7 +866,7 @@ a font implementing the protocol defined below."))
                             (zpb-ttf:x p2) (zpb-ttf:y p2))
                          (apply #'collect-coords
                                 (climi::polygonalize-bezigon
-                                 (list x0 y0 x1 y1 x2 y2 x3 y3)))))
+                                 (list x0 y0 x1 y1 x2 y2 x3 y3) :tolerance 1))))
                      (process-contour (contour)
                        (zpb-ttf:do-contour-segments (p0 p1 p2) contour
                          (if (null p1)

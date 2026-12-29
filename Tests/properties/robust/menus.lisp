@@ -380,6 +380,252 @@ and the keyboard where it was."
        (layout-disown frame)
        (holds (null (sheets-port-live-windows port)))))))
 
+;;; The shape of a menu
+
+(defun menu-grid (pane count)
+  "The number of columns and of rows in which the menu in PANE shows its COUNT items."
+  (let ((places (loop for index below count
+                      for record = (menu-item-record pane (make-list count :initial-element :leaf)
+                                                     (list index))
+                      collect (multiple-value-list (bounding-rectangle* record)))))
+    (flet ((different (key)
+             (length (remove-duplicates (mapcar key places) :test #'=))))
+      (list (different #'first) (different #'second)))))
+
+(defun menu-grid-asked-for (count n-rows n-columns row-wise)
+  (let* ((columns (or n-columns (ceiling count n-rows)))
+         (rows (if n-columns (ceiling count n-columns) n-rows)))
+    (if row-wise
+        (list (min count columns) (ceiling count columns))
+        (list (ceiling count rows) (min count rows)))))
+
+(defproperty robust.null.menus-have-the-shape-asked-for
+    ((count (gen-integer-in 1 40))
+     (n-rows (gen-member nil nil 1 2 3 7)) (n-columns (gen-member nil nil 1 2 3 7))
+     (max-width (gen-member nil nil 120 200 400)) (max-height (gen-member nil nil 100 150 300))
+     (row-wise (gen-boolean)) (label (gen-member nil "Title")))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  "The numbers of rows and columns go before the greatest size, which holds for the whole window.
+A menu can not be lower than its scroll bar and its label need, which is less than 100."
+  (robust-call-with-port
+   '(:robust-null)
+   (lambda (port)
+     (let* ((grid nil) (size nil)
+            (frame (make-application-frame 'menu-model-frame
+                                           :frame-manager (find-frame-manager :port port)))
+            (*menu-model-body*
+              (lambda (pane)
+                (sheets-server-move-pointer port 990 990)
+                (setf (sheets-port-script port)
+                      (list (list :paced
+                                  (lambda ()
+                                    (setf (robust-port-calls port) 0)
+                                    (let ((window (first (open-menu-windows port))))
+                                      (setf grid (menu-grid (menu-window-pane window) count)
+                                            size (list (sheets-window-width window)
+                                                       (sheets-window-height window))))))
+                            (list :paced
+                                  (lambda ()
+                                    (robust-send-key
+                                     port (sheet-mirror (frame-top-level-sheet frame))
+                                     :escape)))))
+                (menu-choose (loop for index below count
+                                   collect (list (menu-label (list index)) :value index))
+                             :associated-window pane :label label :row-wise row-wise
+                             :n-rows n-rows :n-columns n-columns
+                             :max-width max-width :max-height max-height))))
+       (holds (not (eq :exhausted (catch 'sheets-script-exhausted
+                                    (run-frame-top-level frame)))))
+       (cond ((or n-rows n-columns)
+              (holds (equal (menu-grid-asked-for count n-rows n-columns row-wise) grid)))
+             ((not max-height)
+              (holds (equal (list 1 count) grid))))
+       (when max-width
+         (holds (<= (first size) max-width)))
+       (when max-height
+         (holds (<= (second size) max-height)))
+       (layout-disown frame)))))
+
+(define-regression robust.null.menus-have-the-shape-asked-for.no-columns-given
+  robust.null.menus-have-the-shape-asked-for 2 nil nil nil nil t nil)
+
+(define-regression robust.null.menus-have-the-shape-asked-for.rows
+  robust.null.menus-have-the-shape-asked-for 7 2 nil nil nil t nil)
+
+(define-regression robust.null.menus-have-the-shape-asked-for.greatest-width
+  robust.null.menus-have-the-shape-asked-for 7 nil nil 120 nil t "Title")
+
+(define-regression robust.null.menus-have-the-shape-asked-for.greatest-height
+  robust.null.menus-have-the-shape-asked-for 40 nil nil nil 100 t "Title")
+
+(define-regression robust.null.menus-have-the-shape-asked-for.columns-before-height
+  robust.null.menus-have-the-shape-asked-for 40 nil 1 nil 100 nil "Title")
+
+(define-planted-defect robust.menu-limits-without-its-border
+    (:suite :mcclim.properties.robust :function climi::size-inside-menu)
+  (lambda (menu max-width max-height)
+    (declare (ignore menu))
+    (list max-width max-height)))
+
+;;; A menu is painted once
+
+(defun point-at-menu-item (port index)
+  "Move the pointer to the item at INDEX of the last menu, which shows it."
+  (setf (robust-port-calls port) 0)
+  (let* ((pane (menu-window-pane (alexandria:lastcar (open-menu-windows port))))
+         (record (fault-find-presentation
+                  pane (lambda (record)
+                         (equal (menu-label (list index))
+                                (first (presentation-object record)))))))
+    (holds record)
+    (multiple-value-bind (x y) (fault-center record)
+      (apply #'sheets-server-move-pointer port (window-position-at port pane x y)))))
+
+(defvar *menu-paintings*)
+
+(defmethod handle-repaint :before ((pane climi::menu-pane) region)
+  (declare (ignore region))
+  (when (boundp '*menu-paintings*)
+    (incf (getf *menu-paintings* pane 0))))
+
+(defproperty robust.null.menus-are-painted-once
+    ((count (gen-integer-in 1 60)) (below (gen-boolean)) (spacing (gen-member 0 5/2 1/3))
+     (x (gen-integer-in 0 900)) (y (gen-integer-in 0 900)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  "A menu and the one below it are painted once each until they wait for input, whatever the size.
+The item under the pointer is painted once more, and so it is each time the pointer leaves it or comes back."
+  (robust-call-with-port
+   '(:robust-null)
+   (lambda (port)
+     (let* ((items (loop for index below count
+                         collect (list (menu-label (list index)) :value index)))
+            (*menu-paintings* '())
+            (seen '())
+            (frame (make-application-frame 'menu-model-frame
+                                           :frame-manager (find-frame-manager :port port)))
+            (*menu-model-body*
+              (lambda (pane)
+                (sheets-server-move-pointer port 990 990)
+                (flet ((look ()
+                         (setf (robust-port-calls port) 0)
+                         (let ((window (alexandria:lastcar (open-menu-windows port))))
+                           (push (getf *menu-paintings* (menu-window-pane window) 0) seen))))
+                  (setf (sheets-port-script port)
+                        (append (when below
+                                  (list (list :paced #'look)
+                                        (reach-menu-item port 1000 (constantly nil))))
+                                (list (list :paced #'look))
+                                (unless below
+                                  (list (list :paced (lambda () (point-at-menu-item port 0)))
+                                        (list :paced #'look)
+                                        (list :paced
+                                              (lambda ()
+                                                (setf (robust-port-calls port) 0)
+                                                (sheets-server-move-pointer port 990 990)))
+                                        (list :paced #'look)
+                                        (list :paced (lambda () (point-at-menu-item port 0)))
+                                        (list :paced #'look)))
+                                (list
+                                      (list :paced
+                                            (lambda ()
+                                              (robust-send-key
+                                               port (sheet-mirror (frame-top-level-sheet frame))
+                                               :escape)))))))
+                (hierarchical-menu-choose
+                 (if below `((,(menu-label '(1000)) :items ,items)) items)
+                 :associated-window pane :y-spacing spacing :x-position x :y-position y))))
+       (holds (not (eq :exhausted (catch 'sheets-script-exhausted
+                                    (run-frame-top-level frame)))))
+       (holds (equal (if below '(1 1) '(1 2 3 4)) (reverse seen)))
+       (layout-disown frame)))))
+
+(define-regression robust.null.menus-are-painted-once.short
+  robust.null.menus-are-painted-once 5 nil 0 100 100)
+
+(define-regression robust.null.menus-are-painted-once.fractional-size
+  robust.null.menus-are-painted-once 5 nil 1/3 100 100)
+
+(define-regression robust.null.menus-are-painted-once.below
+  robust.null.menus-are-painted-once 5 t 5/2 100 100)
+
+;;; A window is asked for several geometries, and the reports of the first ones can come after the
+;;; last request.
+
+(defproperty robust.null.menus-pass-over-older-reports
+    ((places (list (tuple (gen-integer-in 0 400) (gen-integer-in 0 400)
+                          (gen-integer-in 50 300) (gen-integer-in 50 300))
+                   :min-length 2 :max-length 5)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  "A report of an older request does not move a menu, a report of a foreign change does."
+  (robust-call-with-port
+   '(:robust-null)
+   (lambda (port)
+     (let ((seen '()))
+       (flet ((window () (alexandria:lastcar (open-menu-windows port)))
+              (paced (function)
+                (list :paced (lambda ()
+                               (setf (robust-port-calls port) 0)
+                               (funcall function)))))
+         (flet ((report (x y width height)
+                  (sheets-send-server-event port :configure (window)
+                                            :x x :y y :width width :height height))
+                (look ()
+                  (let ((sheet (sheets-window-sheet (window))))
+                    (multiple-value-bind (x y)
+                        (transform-position (sheet-transformation sheet) 0 0)
+                      (push (list* x y (multiple-value-list (bounding-rectangle-size sheet)))
+                            seen)))))
+           (let* ((frame (make-application-frame 'menu-model-frame
+                                                 :frame-manager (find-frame-manager :port port)))
+                  (*menu-model-body*
+                    (lambda (pane)
+                      (sheets-server-move-pointer port 990 990)
+                      (setf (sheets-port-script port)
+                            (list (paced
+                                   (lambda ()
+                                     (setf (sheets-port-echo-p port) nil)
+                                     (loop for place in places
+                                           do (apply #'move-and-resize-sheet
+                                                     (sheets-window-sheet (window)) place))
+                                     (apply #'report (first places))))
+                                  (paced #'look)
+                                  (paced (lambda ()
+                                           (apply #'report (alexandria:lastcar places))
+                                           (report 7 9 77 99)))
+                                  (paced #'look)
+                                  (paced
+                                   (lambda ()
+                                     (setf (sheets-port-echo-p port) t)
+                                     (robust-send-key
+                                      port (sheet-mirror (frame-top-level-sheet frame))
+                                      :escape)))))
+                      (menu-choose '("one" "two") :associated-window pane))))
+             (holds (not (eq :exhausted (catch 'sheets-script-exhausted
+                                          (run-frame-top-level frame)))))
+             (holds (every (lambda (place other) (every #'= place other))
+                           (list (alexandria:lastcar places) '(7 9 77 99))
+                           (reverse seen)))
+             (holds (= 2 (length seen)))
+             (layout-disown frame))))))))
+
+(define-regression robust.null.menus-pass-over-older-reports.moved
+  robust.null.menus-pass-over-older-reports ((100 100 80 80) (50 40 80 80)))
+
+(define-regression robust.null.menus-pass-over-older-reports.sized
+  robust.null.menus-pass-over-older-reports ((100 100 200 200) (100 100 80 80) (50 40 80 80)))
+
+(define-planted-defect robust.older-reports-move-a-menu
+    (:suite :mcclim.properties.robust :function climi::%report-of-older-request-p)
+  (lambda (sheet region)
+    (and (not (typep sheet 'climi::unmanaged-sheet-mixin))
+         (call-original sheet region))))
+
+(define-planted-defect robust.enabled-menu-paints-itself
+    (:suite :mcclim.properties.robust
+     :method (climi::repaint-after-visibility-change (climi::menu-unmanaged-top-level-sheet-pane)))
+  (lambda (sheet)
+    (dispatch-repaint sheet (sheet-region sheet))))
+
 ;;; Menu bars
 
 (defvar *bar-choices*)

@@ -31,6 +31,8 @@ notes for applications are in `../../reports/missing-names.md`.
   with `:label` or the title of a window, and does nothing for a pane that has neither.
 - **`(setf frame-state)` does it.** It calls `enable-frame`, `disable-frame`, `shrink-frame` or
   `disown-frame`. In the source of Franz it changes a slot, and the window stays as it was.
+- **`(setf sheet-pointer-cursor)` of a sheet in no window keeps the cursor.** Genera signals an
+  error: it has no method for a port that is `nil`.
 - **`(setf viewport-viewport-region)` scrolls** to the upper left corner of the region. The size of the
   viewport comes from the layout, so that of the region does not count.
 - **`invoke-with-text-style` has the order of the specification,** `(medium continuation style)`.
@@ -112,9 +114,17 @@ notes for applications are in `../../reports/missing-names.md`.
   the least, and the pane may grow. Measured with the same probe.
 - **A slider without `:value` starts within its range:** at 0, or at the end that is nearer to 0. On
   Genera it is 0 also with a range from 50 to 60. Measured on a frame that was made and not enabled.
+- **A graft makes pixmaps.** `with-output-to-pixmap` takes any sheet in the specification, and Franz
+  uses it with a graft. On Genera a graft has no medium, and this is an error.
 - **A `:min-width` or `:min-height` of a stream pane with scroll bars holds for the box around
   it.** On Genera only the scroller's own minimum counts there, and a minimum that the program
   gives has no effect. Measured with the same probe.
+- **An argument of a command read from a string takes its default,** as in a typed line, if only its
+  delimiter or nothing stands there. On Genera `accept-from-string` of a command signals a parse
+  error for every such argument, though it takes the default of a type that is read alone. Franz takes
+  it at a delimiter too. An argument without a default is an error everywhere.
+- **`accept-from-string` of a `string` with a default gives the default for no input.** On Genera it
+  is the empty string. Both measured with `Tests/properties/commands/genera/12-defaults.lisp`.
 
 ## As on Genera, unlike the specification and Franz
 

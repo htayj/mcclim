@@ -1,0 +1,58 @@
+(in-package "GUI-DRIVER")
+
+(defvar *wrong* 0)
+
+(defun lines-after (start)
+  (loop for line in (uiop:split-string (subseq (app-log) start) :separator '(#\Newline))
+        when (some (lambda (prefix) (uiop:string-prefix-p prefix line))
+                   '("PRESS" "RELEASE" "TEXT" "FIELD"))
+          collect line))
+
+(defun check (steps expected)
+  "Each of STEPS is like (:DOWN \"d\") or (:UP \"d\")."
+  (let ((start (length (app-log))))
+    (loop for (direction key) in steps
+          do (xd (ecase direction (:down "keydown") (:up "keyup")) key)
+             (settle))
+    (pause .3)
+    (let ((found (lines-after start)))
+      (format t "~&~:[WRONG~;ok   ~] ~S~%      ~S~%" (equal found expected) steps found)
+      (unless (equal found expected)
+        (format t "      instead of ~S~%" expected)
+        (incf *wrong*)))))
+
+(defun command-key (key name modifier)
+  "The modifier is released before the other key, and after it."
+  (check `((:down ,key) (:down "d") (:up "d") (:up ,key))
+         (list (format nil "PRESS ~A ~D." name modifier) (format nil "PRESS D ~D." modifier)
+               (format nil "RELEASE D ~D." modifier) (format nil "RELEASE ~A 0." name)))
+  (check `((:down ,key) (:down "d") (:up ,key) (:up "d"))
+         (list (format nil "PRESS ~A ~D." name modifier) (format nil "PRESS D ~D." modifier)
+               (format nil "RELEASE ~A 0." name) "RELEASE D 0.")))
+
+(defun exercise ()
+  (let ((sdl2 (string= (uiop:getenv "GUI_BACKEND") "sdl2")))
+    (settle)
+    (xd (if (window-manager) "windowactivate" "windowfocus") *win*)
+    (click 150 50)
+    (loop for (key name modifier) in '(("Control_L" "LCTRL" 512) ("Alt_L" "LALT" 1024)
+                                       ("Super_L" "LSUPER" 2048))
+          do (command-key key name modifier))
+    (check '((:down "Control_L") (:down "Alt_L") (:down "d") (:up "d") (:up "Alt_L")
+             (:up "Control_L"))
+           '("PRESS LCTRL 512." "PRESS LALT 1536." "PRESS D 1536." "RELEASE D 1536."
+             "RELEASE LALT 512." "RELEASE LCTRL 0."))
+    (check '((:down "d") (:up "d")) (if sdl2 '("TEXT d.") '("PRESS D 0." "RELEASE D 0.")))
+    (check '((:down "d") (:down "Control_L") (:up "d") (:up "Control_L"))
+           (if sdl2
+               '("TEXT d." "PRESS LCTRL 512." "RELEASE LCTRL 0.")
+               '("PRESS D 0." "PRESS LCTRL 512." "RELEASE D 512." "RELEASE LCTRL 0.")))
+    (check '((:down "d") (:up "d")) (if sdl2 '("TEXT d.") '("PRESS D 0." "RELEASE D 0.")))
+    (click 150 120)
+    (check '((:down "a") (:up "a")) '("FIELD \"a\""))
+    (check '((:down "Super_L") (:down "c") (:up "c") (:up "Super_L")) '())
+    (check '((:down "b") (:up "b")) '("FIELD \"ab\""))
+    (click 150 50)
+    (key "F10")
+    (unless (zerop *wrong*)
+      (error "~D sequences of keys gave other events" *wrong*))))
