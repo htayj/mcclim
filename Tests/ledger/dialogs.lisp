@@ -649,8 +649,8 @@ cursor and its selection. It was never taken off its pane, which would take the 
 
 (defun state-of-accept ()
   "What the questions of a dialog must not take over from an ACCEPT around it."
-  (list climi::*recursive-accept-p* climi::*recursive-accept-1-p* climi::*accept-help*
-        climi::*active-type-history* *activation-gestures* *delimiter-gestures*))
+  (list climi::*recursive-accept-1-p* climi::*accept-help* climi::*active-type-history*
+        (funcall climi::*default-for-empty-input* nil) *delimiter-gestures*))
 
 (defun display-states-of-accept (frame stream)
   (declare (ignore frame))
@@ -673,8 +673,8 @@ cursor and its selection. It was never taken off its pane, which would take the 
 (defun texts-of-record (record)
   (let ((texts '()))
     (labels ((visit (record)
-               (if (typep record 'climi::draw-text-output-record)
-                   (push (slot-value record 'climi::string) texts)
+               (if (typep record 'text-displayed-output-record)
+                   (push (text-displayed-output-record-string record) texts)
                    (map-over-output-records #'visit record))))
       (visit record))
     (nreverse texts)))
@@ -691,6 +691,7 @@ answered. It reads the next command of the frame."
         (is (find "Graph type" texts :test #'search) "~S" texts)
         (let ((climi::*recursive-accept-p* t) (climi::*recursive-accept-1-p* t)
               (climi::*accept-help* (list "help")) (climi::*active-type-history* t)
+              (climi::*default-for-empty-input* (constantly t))
               (*activation-gestures* '(:newline)) (*delimiter-gestures* '(#\Space)))
           (loop for (how . function) in
                 (list (cons :forced (lambda () (redisplay-frame-pane frame pane :force-p t)))
