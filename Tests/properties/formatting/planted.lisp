@@ -319,3 +319,17 @@
     (declare (ignore sheet options))
     (with-bounding-rectangle* (:x2 x2 :y2 y2 :width width :height height) record
       (values width height x2 y2 x2 y2))))
+
+(define-planted-defect formatting.cells-keep-an-old-height
+    (:suite :mcclim.properties.formatting :function climi::note-contents-changed)
+  (constantly nil))
+
+(define-planted-defect formatting.gutters-ignore-the-least-size
+    (:suite :mcclim.properties.formatting :function climi::cell-min-width)
+  (constantly 0))
+
+(define-planted-defect formatting.only-cells-hear-of-a-change
+    (:suite :mcclim.properties.formatting :function climi::note-contents-changed)
+  (lambda (record)
+    (when (cell-output-record-p record)
+      (call-original record))))

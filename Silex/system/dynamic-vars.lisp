@@ -61,6 +61,9 @@
 
 (defgeneric dynamic-variable-bindings (dvar))
 (defgeneric (setf dynamic-variable-bindings) (value dvar))
+(defgeneric dynamic-variable-entry (dvar)
+  (:documentation "The entry (process . bindings) of the current process. It stays the same one as
+long as the process lives, so a binding form looks it up once."))
 (defgeneric dynamic-variable-value (dvar))
 (defgeneric (setf dynamic-variable-value) (value dvar))
 (defgeneric dynamic-variable-bound-p (dvar))
@@ -121,11 +124,11 @@
    (loop for dvar in vars
          for dsym = (gensym)
          for dval = (if vals (pop vals) '+fake-unbound+)
-         collect `(,dsym ,dvar)
+         collect `(,dsym (dynamic-variable-entry ,dvar))
            into vsyms
-         collect `(push ,dval (dynamic-variable-bindings ,dsym))
+         collect `(push ,dval (cdr ,dsym))
            into binds
-         collect `(pop (dynamic-variable-bindings ,dsym))
+         collect `(pop (cdr ,dsym))
            into frees
          finally
             (return (values vsyms binds frees)))
@@ -157,6 +160,12 @@
                                 :key #'car))))
   bindings)
 
+(defun ensure-tls-entry (table bindings)
+  (let ((process (clim-sys:current-process)))
+    (or (find-tls-entry process table)
+        (progn (add-tls-entry process table bindings)
+               (find-tls-entry process table)))))
+
 
 
 (defvar +fake-unbound+ 'unbound)
@@ -176,6 +185,9 @@
     (if entry
         (cdr entry)
         +cell-unbound+)))
+
+(defmethod dynamic-variable-entry ((dvar dynamic-variable))
+  (ensure-tls-entry (dynamic-variable-tls-table dvar) +cell-unbound+))
 
 (defmethod (setf dynamic-variable-bindings) (value (dvar dynamic-variable))
   (let* ((process (clim-sys:current-process))
@@ -239,6 +251,12 @@
             ((cdr entry))
             (t
              (setf (cdr entry) (make-new-tls-bindings)))))))
+
+(defmethod dynamic-variable-entry ((tvar thread-local-variable))
+  (let ((entry (ensure-tls-entry (dynamic-variable-tls-table tvar) '())))
+    (unless (cdr entry)
+      (dynamic-variable-bindings tvar))
+    entry))
 
 
 ;;; Slot definitions
@@ -424,13 +442,45 @@
   (instance-access
    object (mop:slot-definition-location slotd)))
 
+(defun bring-up-to-date (object slot-name)
+  "Give OBJECT the present layout of its class, which can have been defined again. INSTANCE-ACCESS
+does not do that, but each usual access to a slot does."
+  #+sbcl (when (sb-kernel:layout-invalid (sb-kernel:layout-of object))
+           (slot-boundp object slot-name))
+  #-sbcl (slot-boundp object slot-name))
+
 (defun slot-dvar* (object slot-name)
+  (bring-up-to-date object slot-name)
   (let* ((class (class-of object))
          (slotd (find slot-name (mop:class-slots class)
                       :key #'mop:slot-definition-name)))
     (slot-dvar object slotd)))
 
+(defun slot-dvar-from-place (object slot-name memory)
+  "Like SLOT-DVAR*. The car of MEMORY keeps the layout of the last object and the location of the
+slot in it, as one cons, because all processes share it."
+  #-sbcl (declare (ignore memory))
+  #-sbcl (slot-dvar* object slot-name)
+  #+sbcl
+  (progn
+    (bring-up-to-date object slot-name)
+    (let ((place (car memory))
+          (layout (sb-kernel:layout-of object)))
+      (if (eq layout (car place))
+          (instance-access object (cdr place))
+          (prog1 (slot-dvar* object slot-name)
+            (setf (car memory)
+                  (cons layout
+                        (mop:slot-definition-location
+                         (find slot-name (mop:class-slots (class-of object))
+                               :key #'mop:slot-definition-name)))))))))
+
 (defmacro slot-dlet (bindings &body body)
+  "A form with the name of a slot as a constant remembers where it found the slot."
   `(dlet ,(loop for ((object slot-name) val) in bindings
-                collect `((slot-dvar* ,object ,slot-name) ,val))
+                collect (if (constantp slot-name)
+                            `((slot-dvar-from-place ,object ,slot-name
+                                                    (load-time-value (list nil)))
+                              ,val)
+                            `((slot-dvar* ,object ,slot-name) ,val)))
      ,@body))

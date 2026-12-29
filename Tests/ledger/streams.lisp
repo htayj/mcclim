@@ -158,6 +158,28 @@
       (is (eq t (clim:text-style-mapping-exists-p
                  port (make-text-style :fix :roman :normal) nil t))))))
 
+(test ledger.bold-italic
+  "As on Genera, all ways to write the face give the same text style."
+  (let ((style (make-text-style :fix '(:bold :italic) 12))
+        (port (find-port :server-path '(:raster))))
+    (dolist (face '((:bold :italic) (:italic :bold) :bold-italic (:bold-italic)))
+      (is (eq style (make-text-style :fix face 12)))
+      (is (eq style (clim:parse-text-style (list :fix face 12))))
+      (is (eq style (merge-text-styles (list nil face nil) '(:fix :roman 12))))
+      (is (equal '(:bold :italic) (nth-value 1 (text-style-components (make-text-style nil face nil)))))
+      (is (eq (make-text-style "Some Family" '(:bold :italic) 12)
+              (make-text-style "Some Family" face 12)))
+      (is (eq t (clim:text-style-mapping-exists-p port (list :fix face 12))))
+      (with-ledger-frame (frame 'stream-options-frame)
+        (let ((stream (find-pane-named frame 'plain)))
+          (with-drawing-options (stream :text-face face)
+            (is (equal '(:bold :italic)
+                       (nth-value 1 (text-style-components (medium-text-style stream)))))))))
+    (let ((mapped (make-text-style :fix :mapped-to-bold-italic 12)))
+      (setf (text-style-mapping port mapped) '(:style :fix :bold-italic 12))
+      (is (eq (text-style-mapping port style) (text-style-mapping port mapped))))
+    (is (eq style (merge-text-styles '(nil :bold nil) '(:fix :italic 12))))))
+
 (test ledger.graph-separation
   "The defaults are read when the graph is made, and an argument wins over them."
   (with-ledger-frame (frame 'stream-options-frame)
