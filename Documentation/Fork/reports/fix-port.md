@@ -1264,8 +1264,6 @@ these names, and the list has the keypad, Print and Pause too.
 ### Differences that stay
 
 - On SDL2 a character without Control or Meta arrives as text input, not as a key event.
-- Letters are named `:|a|` on CLX and `:a` on SDL2. Gestures compare them without case.
-- Escape has the character `#\Escape` on SDL2 and none on CLX. Gestures match both.
 - The right Super key is also Hyper on SDL2.
 
 ### What was run

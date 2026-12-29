@@ -307,6 +307,14 @@ and raster images are for output.
     To mark a wrong value in the field itself is right in both cases.
 - **Drawing on a sheet that is not grafted signals `climi::sheet-is-not-grafted`,** not a
   `simple-error`. (own) Do: handle `error`.
+- **Letters and Escape on CLX** are named as on SDL2. `keyboard-event-key-name` gives `:a` for a letter,
+  with or without Shift; it gave `:|a|` without. `keyboard-event-character` still has the case.
+  Escape has the character `#\Escape`; it had none. So `read-gesture` returns that character for a
+  plain Escape and not the event. Gestures on `:escape` or `#\Escape`, `#\a` or `:a` match as before. A
+  method that compares the key name with `:|a|` has to compare with `:a`.
+- **A key puts no control character into a text field or an input line,** apart from a newline. (own)
+  Shift+Tab inserted a tab, Shift+Return and Shift+Enter a carriage return, and on SDL2 Escape inserted its
+  character. They insert nothing now. Text that is pasted or set by the program may still have them.
 
 ## Drawing and text
 

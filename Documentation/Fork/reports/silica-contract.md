@@ -142,7 +142,7 @@ A layer with blinkers of its own has no place to hang them in the fork.
 
 | | Today | Lacking |
 |---|---|---|
-| Names of keys | `standard-keys.lisp`; each backend has a table to them | CLX and SDL2 disagree: a letter is `:\|a\|` or `:a`, Escape has a character or not, Right Super is Super or Super and Hyper (section 4 of the contract). A third port would add a third reading. Franz's Genera port names both cases of a letter `:a` and gives the character with the event [read] |
+| Names of keys | `standard-keys.lisp`; each backend has a table to them | CLX and SDL2 agree on letters and Escape; Right Super is Super or Super and Hyper (section 4 of the contract). A third port would add a third reading. Franz's Genera port names both cases of a letter `:a` and gives the character with the event [read] |
 | Shifted keys in gestures | the core compares the name and the modifiers of the event with the gesture [read: `extended-input/gestures.lisp`, not followed to the end] | Franz asks the port (`port-canonicalize-gesture-spec`) which key and shifts make a character on its keyboard. The fork has no such question, so every port has to deliver the same name and modifiers for the same key. No test holds that the standard gestures can be typed on each backend |
 | A held key | the server repeats it; the core knows nothing of it [scan: no "repeat" in the core; SDL2 reads a repeat flag] | what a port sends for a held key is not said: presses only, or a release before each press. A port that owns the keyboard must repeat by itself and needs the rule |
 | Modifier keys | events with the names of `standard-keys.lisp`; `port-modifier-state` | nothing. Genera's port makes them from the change of the shift state |
@@ -235,7 +235,7 @@ By reading, unless a run is named. "Waits" is for a decision.
 |---|---|
 | 1, 2, 6, 8, 12 | open, for later |
 | 3 | done but for the tests on a port of its own (needs 1). `*pointer-cursor-names*` and `known-pointer-cursor` are exported from `CLIM-BACKEND`: 31 names on both backends; any other gives the arrow and one warning. A port without cursors does nothing and does not warn. `cursor-names` replay |
-| 4 | in part. Decided: CLX names a letter with Control `:a`, as SDL2 does, and gives Escape the character `#\Escape`. Not confirmed on Genera itself |
+| 4 | done on CLX and SDL2: a letter is `:a` in both cases and the character has the case, and Escape has the character `#\Escape` (`key-names` replay). As both ports of Franz, not confirmed on Genera itself. Right Super stays Super and Hyper on SDL2. The property `keys.gestures-can-be-typed` is not written |
 | 5 | open, with the work on the ports |
 | 7 | waits |
 | 9 | done, without the event that the table proposes: a port calls `note-graft-region`. `screen-size` replay on both backends; the property `graft.follows-its-screen` is not written |
