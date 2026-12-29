@@ -701,8 +701,8 @@ and cell still has its own viewport starting at zero."
     (values rows (length rows) number-of-columns)))
 
 ;;; ROWS is a vector of vectors of cells, where NIL stands for a missing cell.
-;;; Returns the widths of the columns and the heights of the rows.
-(defun layout-cell-grid (rows ncols x-spacing y-spacing &key (x0 0) (y0 0) equalize)
+;;; Returns the widths of the columns and the heights of the rows. MOVED is for MOVE-CELL.
+(defun layout-cell-grid (rows ncols x-spacing y-spacing moved &key (x0 0) (y0 0) equalize)
   (let* ((nrows    (length rows))
          (widths   (make-array ncols :initial-element 0))
          (heights  (make-array nrows :initial-element 0))
@@ -732,7 +732,7 @@ and cell still has its own viewport starting at zero."
                   for x = x0 then (+ x w x-spacing)
                   for w across widths
                   when cell do
-                    (adjust-cell* cell x y w h ascent)))
+                    (adjust-cell* cell x y w h ascent moved)))
     (values widths heights)))
 
 (defmethod adjust-table-cells ((table-record standard-table-output-record)
@@ -744,14 +744,15 @@ and cell still has its own viewport starting at zero."
     (multiple-value-bind (table-rows nrows ncols)
         (make-table-array table-record)
       (declare (ignore nrows))
-      (when table-rows
-        (multiple-value-bind (x y) (table-anchor table-record stream)
-          (setf rows table-rows
-                (values widths heights)
-                (layout-cell-grid table-rows ncols x-spacing y-spacing
-                                  :x0 (- x grid-inset-x) :y0 (- y grid-inset-y)
-                                  :equalize equalize-column-widths))))))
-  (finish-moving-cells table-record))
+      (let ((moved (make-hash-table :test #'eq)))
+        (when table-rows
+          (multiple-value-bind (x y) (table-anchor table-record stream)
+            (setf rows table-rows
+                  (values widths heights)
+                  (layout-cell-grid table-rows ncols x-spacing y-spacing moved
+                                    :x0 (- x grid-inset-x) :y0 (- y grid-inset-y)
+                                    :equalize equalize-column-widths))))
+        (finish-moving-cells table-record moved)))))
 
 (defmethod adjust-multiple-columns ((table standard-table-output-record) stream
                                     &optional n-columns column-spacing)
@@ -774,7 +775,8 @@ and cell still has its own viewport starting at zero."
                                 (table-anchor table stream))
                              mcolumn-width)
                       multiple-columns)))
-           (column-size (ceiling (length rows) n-columns)) )
+           (column-size (ceiling (length rows) n-columns))
+           (moved (make-hash-table :test #'eq)))
       (loop with y = 0
             with dy = 0
             for row across rows
@@ -786,10 +788,10 @@ and cell still has its own viewport starting at zero."
                  (let ((dx (* ci mcolumn-width)))
                    (loop for cell across row do
                      (multiple-value-bind (x y) (output-record-position cell)
-                       (move-cell cell (+ x dx) (+ y dy)))))
+                       (move-cell cell (+ x dx) (+ y dy) moved))))
                  (incf y h)
-                 (incf y y-spacing)))))
-  (finish-moving-cells table))
+                 (incf y y-spacing)))
+      (finish-moving-cells table moved))))
 
 ;;; An item list is a grid with aligned rows and columns like a table, but its
 ;;; cells flow from left to right or from top to bottom.
@@ -868,7 +870,7 @@ across the slices or along them."
                           (t 1))))
               (values columns (rows columns))))))))
 
-(defun adjust-item-list-1 (record cells n-columns n-rows)
+(defun adjust-item-list-1 (record cells n-columns n-rows moved)
   (with-slots (x-spacing y-spacing row-wise equalize-column-widths) record
     (let ((rows (make-array n-rows)))
       (map-into rows (lambda () (make-array n-columns :initial-element nil)))
@@ -880,19 +882,20 @@ across the slices or along them."
                      (setf (aref (aref rows slice) position) cell)
                      (setf (aref (aref rows position) slice) cell))))
       (multiple-value-bind (x y) (item-list-anchor record)
-        (layout-cell-grid rows n-columns x-spacing y-spacing
+        (layout-cell-grid rows n-columns x-spacing y-spacing moved
                           :x0 (+ (- x (slot-value record 'grid-inset-x))
                                  (item-list-initial-spacing record))
                           :y0 (- y (slot-value record 'grid-inset-y))
                           :equalize equalize-column-widths)))))
 
 (defmethod adjust-item-list-cells ((record standard-item-list-output-record) stream)
-  (let ((cells (item-list-cells record)))
+  (let ((cells (item-list-cells record))
+        (moved (make-hash-table :test #'eq)))
     (unless (emptyp cells)
       (multiple-value-bind (n-columns n-rows)
           (item-list-dimensions record cells stream)
-        (adjust-item-list-1 record cells n-columns n-rows))))
-  (finish-moving-cells record))
+        (adjust-item-list-1 record cells n-columns n-rows moved)))
+    (finish-moving-cells record moved)))
 
 ;;; The distance from the top of CELL to the baseline it is aligned on or NIL if
 ;;; it is aligned otherwise. Cells without text are aligned at the bottom.
@@ -918,22 +921,28 @@ across the slices or along them."
       (map-over-output-records #'visit cell))
     nil))
 
-(defun move-cell (cell x y)
-  "Move CELL without a word to the records around it. Each move could take CELL off an edge
-of its row and that row off an edge of the table, which then reads the extents of all rows.
-Whoever moves cells calls FINISH-MOVING-CELLS at the end."
-  (let ((parent (output-record-parent cell)))
-    (unless (or (null-bounding-rectangle-p cell) (cell-at-p cell x y))
-      (note-moved-inside parent))
-    (if (typep parent 'compound-output-record)
-        (letf (((slot-value parent 'in-moving-p) t))
-          (setf (output-record-position cell) (values x y)))
-        (setf (output-record-position cell) (values x y)))))
+(defun move-cell (cell x y moved)
+  "Move CELL without a word to the records around it, but put them into MOVED, a hash table.
+Each move could take CELL off an edge of its row and that row off an edge of the table, which
+then reads the extents of all rows. Whoever moves cells calls FINISH-MOVING-CELLS at the end."
+  (multiple-value-bind (old-x old-y) (output-record-position cell)
+    (unless (and (= x old-x) (= y old-y))
+      (let ((parent (output-record-parent cell)))
+        (unless (or (null-bounding-rectangle-p cell) (cell-at-p cell x y))
+          (note-moved-inside parent))
+        (loop for around = parent then (output-record-parent around)
+              until (or (null around) (gethash around moved))
+              do (setf (gethash around moved) t))
+        (if (typep parent 'compound-output-record)
+            (letf (((slot-value parent 'in-moving-p) t))
+              (setf (output-record-position cell) (values x y)))
+            (setf (output-record-position cell) (values x y)))))))
 
-(defun finish-moving-cells (record)
-  "Compute the extents in RECORD, a table or an item list whose cells have moved, and draw
-the borders in it and around it again."
-  (tree-recompute-extent record)
+(defun finish-moving-cells (record moved)
+  "Compute the extents of RECORD, a table or an item list, and of those records in it that are
+in MOVED, and draw the borders in it and around it again."
+  (let ((*tree-with-moves* (cons record moved)))
+    (tree-recompute-extent record))
   (renew-borders-around record)
   record)
 
@@ -943,7 +952,7 @@ the borders in it and around it again."
     (and (< (abs (- x old-x)) 1/1000)
          (< (abs (- y old-y)) 1/1000))))
 
-(defun adjust-cell* (cell x y w h ascent)
+(defun adjust-cell* (cell x y w h ascent moved)
   (move-cell cell
              (case (cell-align-x cell)
                ((nil :left)   x)        ;###
@@ -956,4 +965,5 @@ the borders in it and around it again."
                (:baseline
                 (if-let ((baseline (cell-baseline cell)))
                   (+ y (- ascent baseline))
-                  (- (+ y h) (bounding-rectangle-height cell)))))))
+                  (- (+ y h) (bounding-rectangle-height cell)))))
+             moved))

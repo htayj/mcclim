@@ -308,3 +308,26 @@
   (lambda (stream cursor)
     (climi::raise-texts stream (rest (climi::cursor-line-texts cursor))
                         (climi::cursor-offset-y cursor))))
+
+;;; What a layout computes
+
+(define-planted-defect redisplay.layout-forgets-a-moved-cell
+    (:suite :mcclim.properties.redisplay :function climi::move-cell)
+  (lambda (cell x y moved)
+    (declare (ignore moved))
+    (call-original cell x y (make-hash-table :test #'eq))))
+
+(define-planted-defect redisplay.layout-computes-the-row-only
+    (:suite :mcclim.properties.redisplay :function climi::move-cell)
+  (lambda (cell x y moved)
+    (let ((around (make-hash-table :test #'eq)))
+      (call-original cell x y around)
+      (unless (zerop (hash-table-count around))
+        (setf (gethash (output-record-parent cell) moved) t)))))
+
+(define-planted-defect redisplay.layout-leaves-a-cell-that-is-near
+    (:suite :mcclim.properties.redisplay :function climi::move-cell)
+  (lambda (cell x y moved)
+    (multiple-value-bind (old-x old-y) (output-record-position cell)
+      (unless (and (< (abs (- x old-x)) 3) (< (abs (- y old-y)) 3))
+        (call-original cell x y moved)))))
