@@ -684,6 +684,9 @@
 (define-regression layout.scroller.wheel-goes-by-whole-pixels.beyond-the-first-place
   layout.scroller.wheel-goes-by-whole-pixels 1 0 4 ((:bar -1) (:bar 1) (:wheel 0 :rational)))
 
+(define-regression layout.scroller.wheel-goes-by-whole-pixels.before-the-contents
+  layout.scroller.wheel-goes-by-whole-pixels -1 0 4 ((:wheel 1 :rational)))
+
 (define-regression layout.scroller.wheel-goes-by-whole-pixels.program-scrolls
   layout.scroller.wheel-goes-by-whole-pixels 0 0 73/48
   ((:program 400) (:wheel 3 :rational) (:program 1200) (:wheel 3 :rational)
@@ -700,6 +703,21 @@
 (define-regression layout.scroller.small-steps-of-the-wheel-go-as-far-as-a-large-one.left
   layout.scroller.small-steps-of-the-wheel-go-as-far-as-a-large-one
   1/3 400 (1 1 1 1 1 1 1 1 1 1) t :single t)
+
+(define-regression layout.scroller.a-step-back-of-a-bar-undoes-a-step.contents-begin-at-a-part
+  layout.scroller.a-step-back-of-a-bar-undoes-a-step :both nil (0 -1) (0 1) 0 nil 1)
+
+(define-regression layout.scroller.a-step-back-of-a-bar-undoes-a-step.sideways
+  layout.scroller.a-step-back-of-a-bar-undoes-a-step :both t (-1 0) (1 0) 0 nil 1)
+
+(define-regression layout.scroller.a-step-back-of-a-bar-undoes-a-step.height-of-a-line
+  layout.scroller.a-step-back-of-a-bar-undoes-a-step :both nil (0 0) (0 20) 1/2 nil 1)
+
+(define-regression layout.scroller.a-step-back-of-a-bar-undoes-a-step.pages
+  layout.scroller.a-step-back-of-a-bar-undoes-a-step :both nil (0 -1) (0 1) 0 t 2)
+
+(define-regression layout.scroller.a-step-back-of-a-bar-undoes-a-step.no-other-bar
+  layout.scroller.a-step-back-of-a-bar-undoes-a-step :vertical nil (0 0) (400 400) 0 nil 1)
 
 (define-regression layout.dialog.buttons-of-choices.drawn layout.dialog.buttons-of-choices
   (completion climi::radio-box-view) ("a" "bcd") t nil nil nil)

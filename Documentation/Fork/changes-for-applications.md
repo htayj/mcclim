@@ -687,6 +687,9 @@ and raster images are for output.
 - The wheel scrolls a pane by whole pixels, as its scroll bars do, and what is left of a pixel goes to the
   next step. What stays in view is then copied and not drawn again. If a program has scrolled the pane to
   a part of a pixel, the first step ends that. `scroll-extent` still goes where you say. (own)
+- A scroll bar moves a pane by whole pixels, also if its contents begin at a part of a pixel, and one line
+  or page back undoes one line or page. The bar of one direction leaves the place in the other direction
+  alone; before, a pane with only one bar went to its beginning in the other direction.
 - The head of an unfilled arrow has the size of `:head-length` and `:head-width`. (S, F) It grew with the
   thickness of the line. Do: give larger values if you want the old size with thick lines.
 - Twenty columns of a text field are up to 20 pixels narrower with TrueType fonts.

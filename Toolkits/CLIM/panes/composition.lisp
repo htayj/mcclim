@@ -1534,73 +1534,61 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
 (defun align-subpixel (pos ref)
   (+ (truncate pos) (nth-value 1 (truncate ref))))
 
+(defun viewport-child-place (child)
+  "Where the upper left corner of what CHILD holds lies in its viewport."
+  (bounding-rectangle-position
+   (transform-region (sheet-transformation child) (sheet-region child))))
+
 (defun scroll-bar-place (bar value)
   "VALUE, or if BAR scrolls a pane the place near VALUE that the pane can take."
   (let* ((client (gadget-client bar))
          (scroller (and (sheetp client) (pane-scroller client))))
     (if (and scroller (eq (sheet-parent bar) scroller))
-        (multiple-value-bind (x y)
-            (transform-position (sheet-transformation (pane-contents scroller)) 0 0)
-          (- (align-subpixel (- value) (if (eq (gadget-orientation bar) :vertical) y x))))
+        (multiple-value-bind (left top) (viewport-child-place (pane-contents scroller))
+          (- (align-subpixel (- value) (if (eq (gadget-orientation bar) :vertical) top left))))
         value)))
 
 (defun scroller-pane/vertical-drag-callback (pane new-value)
   "Callback for the vertical scroll-bar of a scroller-pane. The pane moves by whole pixels,
 and the scroll bar shows where it is then."
-  (with-slots (viewport hscrollbar) pane
+  (with-slots (viewport) pane
     (let ((scrollee (sheet-child viewport)))
       (when (pane-viewport scrollee)
-        (let ((transform (sheet-transformation scrollee)))
-          (multiple-value-bind (t1 t2 t3 t4 old-x old-y)
-              (get-transformation transform)
-            (declare (ignore t1 t2 t3 t4))
-            ;; The call to ALIGN-SUBPIXEL ensures that the subpixel
-            ;; position remains the same before and after a scrollbar
-            ;; drag.
-            ;;
-            ;; When scrolling a viewport, if the decimal portion of
-            ;; any corrdinate changes, the rounding will change. This
-            ;; causes rounding effects on things that are drawn. Such
-            ;; effects are not a problem for static views, but when
-            ;; scrolling, the effect is that graphics sightly change
-            ;; appearance.
-            ;;
-            ;; In addition, when using optimised scrolling (the
-            ;; content of the pane is copied and only the newly
-            ;; exposed area is repainted), it is important that the
-            ;; rounding remains consistent in order to avoid artifacts
-            ;; between the area that was copied and the part that has
-            ;; been newly updated. Fir this reason, optimised
-            ;; scrolling only takes effect when the decimal portion of
-            ;; the translation remains constant.
-            ;;
-            ;; Because of this, this function ensures that the
-            ;; subpixel positioning (i.e. the decimal part) is
-            ;; preserved after the scrollbar is moved.
-            (move-viewport-child
-             scrollee
-             (if hscrollbar
-                 (align-subpixel (- (gadget-value hscrollbar)) old-x)
-                 0)
-             (align-subpixel (- new-value) old-y))
-            (scroller-pane/update-scroll-bars pane)))))))
+        (multiple-value-bind (left top) (viewport-child-place scrollee)
+          ;; The call to ALIGN-SUBPIXEL ensures that the subpixel
+          ;; position remains the same before and after a scrollbar
+          ;; drag.
+          ;;
+          ;; When scrolling a viewport, if the decimal portion of
+          ;; any corrdinate changes, the rounding will change. This
+          ;; causes rounding effects on things that are drawn. Such
+          ;; effects are not a problem for static views, but when
+          ;; scrolling, the effect is that graphics sightly change
+          ;; appearance.
+          ;;
+          ;; In addition, when using optimised scrolling (the
+          ;; content of the pane is copied and only the newly
+          ;; exposed area is repainted), it is important that the
+          ;; rounding remains consistent in order to avoid artifacts
+          ;; between the area that was copied and the part that has
+          ;; been newly updated. Fir this reason, optimised
+          ;; scrolling only takes effect when the decimal portion of
+          ;; the translation remains constant.
+          ;;
+          ;; Because of this, this function ensures that the
+          ;; subpixel positioning (i.e. the decimal part) is
+          ;; preserved after the scrollbar is moved.
+          (move-viewport-child scrollee left (align-subpixel (- new-value) top))
+          (scroller-pane/update-scroll-bars pane))))))
 
 (defun scroller-pane/horizontal-drag-callback (pane new-value)
   "Callback for the horizontal scroll-bar of a scroller-pane."
-  (with-slots (viewport vscrollbar) pane
+  (with-slots (viewport) pane
     (let ((scrollee (sheet-child viewport)))
       (when (pane-viewport scrollee)
-        (let ((transform (sheet-transformation scrollee)))
-          (multiple-value-bind (t1 t2 t3 t4 old-x old-y)
-              (get-transformation transform)
-            (declare (ignore t1 t2 t3 t4))
-            (move-viewport-child
-             scrollee
-             (align-subpixel (- new-value) old-x)
-             (if vscrollbar
-                 (align-subpixel (- (gadget-value vscrollbar)) old-y)
-                 0))
-            (scroller-pane/update-scroll-bars pane)))))))
+        (multiple-value-bind (left top) (viewport-child-place scrollee)
+          (move-viewport-child scrollee (align-subpixel (- new-value) left) top)
+          (scroller-pane/update-scroll-bars pane))))))
 
 (defun scroller-pane/scroll-boundaries (viewport)
   (let* ((scrollee (sheet-child viewport))
@@ -1694,27 +1682,22 @@ and the scroll bar shows where it is then."
 
 ;;; Scrolling itself
 
+(defun scroll-by-bar (scroll-bar direction distance)
+  "Scroll by DISTANCE in whole pixels, so that a step back undoes a step."
+  (setf (gadget-value scroll-bar :invoke-callback t)
+        (clamp (- (gadget-value scroll-bar) (* direction (max 1 (round distance))))
+               (gadget-min-value scroll-bar)
+               (gadget-max-value scroll-bar))))
+
 (defun scroll-page-callback (scroll-bar direction)
-  (let ((client (gadget-client scroll-bar)))
-    (setf (gadget-value scroll-bar :invoke-callback t)
-          (clamp
-           (- (gadget-value scroll-bar)
-              (* direction
+  (scroll-by-bar scroll-bar direction
                  (funcall (if (eq (gadget-orientation scroll-bar) :vertical)
                               #'bounding-rectangle-height
                               #'bounding-rectangle-width)
-                          (pane-viewport-region client))))
-           (gadget-min-value scroll-bar)
-           (gadget-max-value scroll-bar)))))
+                          (pane-viewport-region (gadget-client scroll-bar)))))
 
 (defun scroll-line-callback (scroll-bar direction)
-  (let ((client (gadget-client scroll-bar)))
-    (setf (gadget-value scroll-bar :invoke-callback t)
-          (clamp
-           (- (gadget-value scroll-bar)
-              (* direction (scroll-quantum client)))
-           (gadget-min-value scroll-bar)
-           (gadget-max-value scroll-bar)))))
+  (scroll-by-bar scroll-bar direction (scroll-quantum (gadget-client scroll-bar))))
 
 (defmethod pane-viewport ((pane sheet))
   (when-let ((parent (sheet-parent pane)))
