@@ -574,6 +574,12 @@ and raster images are for output.
 
 - Filled rectangles cover exactly the pixels whose center is inside. One that is thinner than a pixel
   can vanish: draw a line. (S)
+- An edge exactly on the center of a pixel goes to the next pixel to the right or below on SDL2 and in
+  raster images, as on CLX. This holds for filled shapes, cleared areas, clipping regions, patterns and the
+  origin of a text. So a rectangle from 0.5 to 8.5 has pixels 1 to 8. (G)
+- A pattern scaled to half its size shows the first of each two columns and rows, not the second. (own)
+- `medium-finish-output`, `medium-force-output` and `with-output-buffered` work on the medium of a pixmap.
+  They were errors.
 - Any pattern can be the icon of a frame, on SDL2 and CLX. An indexed pattern ended every SDL2 window
   and had wrong colors on CLX, where a stencil was an error.
 - A `region-union` of areas is painted as one shape and is one output record. Translucent overlaps are
