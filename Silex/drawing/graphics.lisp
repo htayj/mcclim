@@ -323,11 +323,13 @@ no component of MEDIUM.")
 
 (defmethod draw-design (medium (design standard-region-intersection)
                         &rest options &key &allow-other-keys)
-  (apply #'draw-design medium +everywhere+ :clipping-region design options))
+  (with-drawing-options* (medium options)
+    (draw-design medium +everywhere+ :clipping-region design)))
 
 (defmethod draw-design (medium (design standard-region-complement)
                         &rest options &key &allow-other-keys)
-  (apply #'draw-design medium +everywhere+ :clipping-region design options))
+  (with-drawing-options* (medium options)
+    (draw-design medium +everywhere+ :clipping-region design)))
 
 (defmethod draw-design (medium (design nowhere-region)
                         &rest options &key &allow-other-keys)

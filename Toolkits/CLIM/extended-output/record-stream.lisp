@@ -206,7 +206,7 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
 ;;; Some queries are an exceptions handled by the stream. -- jd 2024-11-13
 (defgeneric make-context-medium (stream)
   (:method (stream)
-    (make-instance-for-setup 'basic-medium :port (port stream) :stream stream)))
+    (make-instance 'basic-medium :port (port stream) :stream stream)))
 
 (defmethod slot-unbound ((class standard-class)
                          (self tls-record-context)
