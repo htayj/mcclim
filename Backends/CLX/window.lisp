@@ -146,7 +146,8 @@ numbers have 16 bits."
           (when (and resized
                      (typep sheet 'top-level-sheet-pane)
                      (xlib:wm-normal-hints window))
-            (tell-window-manager-about-space-requirements sheet w h ow oh))
+            (tell-window-manager-about-space-requirements
+             sheet :width w :height h :old-width ow :old-height oh))
           ;; One request for all of it, or the window would have a third geometry in between.
           (xlib:with-state (window)
             (when (or (/= x1 ox1) (/= y1 oy1))

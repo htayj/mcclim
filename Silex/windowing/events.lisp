@@ -157,7 +157,9 @@
    (key-name :initarg :key-name
              :reader keyboard-event-key-name)
    (key-character :initarg :key-character :reader keyboard-event-character
-                  :initform nil)))
+                  :initform nil)
+   (repeat-p :initarg :repeat-p :reader keyboard-event-repeat-p :initform nil
+             :documentation "Whether the window server repeats this press because the key is held.")))
 
 (defmethod initialize-instance :after
     ((event keyboard-event) &key (key-code nil key-code-p)

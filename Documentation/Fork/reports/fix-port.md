@@ -1524,3 +1524,19 @@ the contract says.
   change only the first is right.
 - The replays `closed-while-pressed`, `app-button-drift`, `pick-and-drag`, `press-beside-menu` and
   `menu-closed-by-key` on both.
+
+## A held key
+
+The X server sends a release and a press for each repeat of a held key, and SDL presses only. So a program
+on CLX could not tell a held key from one that is pressed again and again. Now both ports send one press,
+the repeated presses and one release at the end. `clim-extensions:keyboard-event-repeat-p` is true for a
+repeated press.
+
+The CLX port leaves a release out if the next event is a press of the same key with the same time stamp. In
+the measurement each repeat was such a pair. The extension of X that turns these releases off is not in the
+CLX library. After each release the port waits up to 0.05 s for the next event. A program that sends two presses of one key within a millisecond would look like a held key.
+
+A plain letter comes only as text on SDL2 while text input is on, without a press or a mark. That is step 4 of
+[held-keys.md](../plans/held-keys.md).
+
+The limits of a window are also computed only once for each time they are told.

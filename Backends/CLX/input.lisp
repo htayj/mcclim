@@ -92,6 +92,8 @@
 
 (defvar *clx-port*)
 (defvar *wait-function*)
+(defvar *repeated-key* nil
+  "The code of a held key whose next press is a repeat.")
 
 (defun x-event-state-buttons (state)
   (ldb (byte 5 8) state))
@@ -160,6 +162,7 @@
                         :key-character (and (characterp keyname) keyname)
                         :x x :y y
                         :sheet sheet
+                        :repeat-p (and (eq event-key :key-press) (eql code *repeated-key*))
                         :modifier-state modifier-state :timestamp time)))
       ((:button-press :button-release)
        (let ((modifier-state (clim-xcommon:x-event-state-modifiers port state))
@@ -364,6 +367,33 @@
      (warn "Unprocessed client message: ~:_type = ~S;~:_ data = ~S;~_ sheet = ~S."
            type data sheet))))
 
+;;; For each repeat of a held key the X server sends a release and a press with the same time.
+;;; No user is that fast. The extension that turns these releases off is not in CLX. Both events
+;;; come at once, but with a time limit of 0 CLX finds nothing while another process reads a reply.
+(defun release-of-held-key-p (display event)
+  (and (typep event 'key-release-event)
+       (xlib:process-event display
+                           :timeout .05 :peek-p t
+                           :handler (lambda (&key event-key code time &allow-other-keys)
+                                      (if (and (eq event-key :key-press)
+                                               (eql code (climi::keyboard-event-key-code event))
+                                               (eql time (event-timestamp event)))
+                                          :held
+                                          :other)))))
+
+(defun next-clx-event (display timeout)
+  (flet ((next-event ()
+           (xlib:process-event display
+                               :timeout timeout
+                               :handler #'event-handler
+                               :discard-p t
+                               :force-output-p t)))
+    (let ((event (next-event)))
+      (if (eq (release-of-held-key-p display event) :held)
+          (let ((*repeated-key* (climi::keyboard-event-key-code event)))
+            (next-event))
+          event))))
+
 (defun seconds-to-wait (port end)
   "Until END or until a transfer has to be given up, whichever is first. NIL is for ever."
   (let ((deadline (next-selection-deadline port)))
@@ -380,11 +410,7 @@
     (loop with end = (and timeout
                           (+ (get-internal-real-time)
                              (* timeout internal-time-units-per-second)))
-          for event = (xlib:process-event (clx-port-display port)
-                                          :timeout (seconds-to-wait port end)
-                                          :handler #'event-handler
-                                          :discard-p t
-                                          :force-output-p t)
+          for event = (next-clx-event (clx-port-display port) (seconds-to-wait port end))
           do (cond
                ((null event)
                 (give-up-selections port)
