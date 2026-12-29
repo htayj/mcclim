@@ -40,7 +40,8 @@
 
 (defclass postscript-font-name ()
   ((name :initarg :name :reader font-name-name)
-   (size :initarg :size :reader font-name-size)))
+   (size :initarg :size :reader font-name-size)
+   (substitute-p :initarg :substitute-p :initform nil :reader font-name-substitute-p)))
 
 ;;; FIXME postscript-device-font-name is not tested anywhere! Add regression
 ;;; tests in Examples module. -- jd 2018-11-07
@@ -170,17 +171,32 @@ symbols may have neither."
                  (:italic . "Helvetica-Oblique")
                  ((:bold :italic) . "Helvetica-BoldOblique"))))
 
+(defun find-postscript-font (family face)
+  (cdr (assoc face (getf +postscript-fonts+ family) :test #'equal)))
+
 (defmethod text-style-mapping ((port postscript-font-port)
                                (text-style text-style)
                                &optional character-set window)
   (declare (ignore character-set window))
   (multiple-value-bind (family face size) (text-style-components text-style)
-    (let* ((family-fonts (or (getf +postscript-fonts+ family)
-                             (getf +postscript-fonts+ :fix)))
-           (font-name (cdr (or (assoc face family-fonts :test #'equal)
-                               (assoc :roman family-fonts))))
-           (size-number (climb:normalize-font-size size)))
-      (make-instance 'postscript-font-name :name font-name :size size-number))))
+    (let* ((family (or family :fix))
+           (face (or face :roman))
+           (found (find-postscript-font family face))
+           (name (or found
+                     (find-postscript-font family :roman)
+                     (find-postscript-font :fix face)
+                     (find-postscript-font :fix :roman))))
+      (unless found
+        (warn "There is no PostScript font for ~S. ~A is used." text-style name))
+      (make-instance 'postscript-font-name :name name :size (climb:normalize-font-size size)
+                                           :substitute-p (not found)))))
+
+(defmethod text-style-mapping-exists-p :around
+    ((port postscript-font-port) text-style &optional character-set exact-size-required)
+  (declare (ignore character-set exact-size-required))
+  (handler-case (and (call-next-method)
+                     (not (font-name-substitute-p (text-style-mapping port text-style))))
+    (warning () nil)))
 
 (defmethod (setf text-style-mapping)
     (mapping (port postscript-font-port) (text-style text-style)

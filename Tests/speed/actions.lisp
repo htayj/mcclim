@@ -63,6 +63,17 @@
   (dotimes (index 20)
     (format pane "name ~D~%" index)))
 
+(make-command-table 'speed-menu :errorp nil
+                    :menu (loop for index below 10
+                                collect (list (format nil "Item ~D" index) :command '(com-show 1))))
+
+(make-command-table 'speed-menu-bar :errorp nil :menu '(("Items" :menu speed-menu)))
+
+(define-application-frame speed-menus () ()
+  (:menu-bar speed-menu-bar)
+  (:pane (make-pane 'application-pane))
+  (:geometry :width 800 :height 600))
+
 (define-application-frame speed-gadgets () ()
   (:menu-bar nil)
   (:pane
@@ -203,6 +214,15 @@
     (repeat ()
       (open-menu frame 40))))
 
+(define-action "Open and close a menu of the menu bar" (:repetitions 8)
+  (with-frame (frame 'speed-menus)
+    (let ((button (first (sheet-children (climi::frame-menu-bar-pane frame)))))
+      (repeat ()
+        (climi::arm-gadget button)
+        (settle)
+        (climi::disarm-gadget button)
+        (settle)))))
+
 (defvar *when-menu-shown* nil)
 
 (defmethod handle-event :after ((sheet climi::menu-unmanaged-top-level-sheet-pane)
@@ -326,6 +346,15 @@
           (multiple-value-bind (row column) (floor index 20)
             (let ((x (* 30 column)) (y (* 30 row)))
               (medium-clear-area pane x y (+ x 20) (+ y 20)))))))))
+
+(define-action "Copy 200 small areas" (:repetitions 12)
+  (with-frame (frame 'speed-pane :display 'display-shapes)
+    (let ((pane (find-pane-named frame 'output)))
+      (repeat ()
+        (dotimes (index 200)
+          (multiple-value-bind (row column) (floor index 20)
+            (let ((x (* 30 column)) (y (* 30 row)))
+              (copy-area pane x y 20 20 (+ x 5) (+ y 5)))))))))
 
 ;;; Pointer
 
