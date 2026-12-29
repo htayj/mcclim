@@ -155,11 +155,11 @@
 
 (define-regression commands.parser.string-gives-what-the-line-gives.blank
     commands.parser.string-gives-what-the-line-gives
-  ("a b" "b") "a b")
+  ("a b" "b") "a b" t)
 
 (define-regression commands.parser.string-gives-what-the-line-gives.first-word-only
     commands.parser.string-gives-what-the-line-gives
-  ("a b" "b") "a")
+  ("a b" "b") "a" t)
 
 (define-regression commands.strings.longest-choice.begins-a-longer-one
     commands.strings.longest-choice
@@ -172,3 +172,19 @@
 (define-regression commands.parser.tab-completes-in-an-open-mark.behind-a-mark
     commands.parser.tab-completes-in-an-open-mark
   (#\a #\" #\Space #\a) 2)
+
+(define-regression commands.parser.string-gives-what-the-line-gives.begins-a-longer-one
+    commands.parser.string-gives-what-the-line-gives
+  ("a" "a b") "a b" nil)
+
+(define-regression commands.parser.string-gives-what-the-line-gives.falls-back
+    commands.parser.string-gives-what-the-line-gives
+  ("a" "a b") "a" t)
+
+(define-regression commands.parser.unread-rest-is-an-error.integer
+    commands.parser.unread-rest-is-an-error
+  1 " x")
+
+(define-regression commands.parser.unread-rest-is-an-error.no-argument
+    commands.parser.unread-rest-is-an-error
+  0 " x")

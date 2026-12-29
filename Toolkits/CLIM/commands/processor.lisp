@@ -38,11 +38,10 @@
         (or (null gesture) (activation-gesture-p gesture)))))
 
 (defun complete-command-from-string (command stream)
-  (loop (when (command-input-finished-p stream)
-          (return))
-        (let ((gesture (read-gesture :stream stream)))
-          (unless (member gesture '(#\Space #\Tab #\Newline))
-            (simple-parse-error "Extra input after the command: ~S." gesture))))
+  (check-for-unread-text
+   (with-output-to-string (rest)
+     (loop until (command-input-finished-p stream)
+           do (write-char (read-gesture :stream stream) rest))))
   (let ((complete-command (expand-partial-command command)))
     (when (partial-command-p complete-command)
       (simple-parse-error "Not all arguments of the command were supplied."))

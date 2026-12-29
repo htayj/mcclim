@@ -103,10 +103,28 @@
   (when (and delimited-too
              (delimiter-gesture-p (stream-read-gesture editing-stream :peek-p t)))
     (return-from stream-read-until-activated-p))
-  (setf (stream-scan-pointer editing-stream)
-        (stream-fill-pointer editing-stream))
-  (loop until (stream-activated-p editing-stream)
-        do (stream-read-gesture editing-stream)))
+  (let ((start (stream-scan-pointer editing-stream)))
+    (setf (stream-scan-pointer editing-stream)
+          (stream-fill-pointer editing-stream))
+    (loop until (stream-activated-p editing-stream)
+          do (stream-read-gesture editing-stream))
+    (when delimited-too
+      (check-for-unread-text (unread-text editing-stream start)))))
+
+(defun unread-text (editing-stream start)
+  "The text between START and the end of the input, with a clicked object as it is printed."
+  (with-output-to-string (stream)
+    (dolist (item (slide-items (find-slide editing-stream :replace start
+                                           (find-cursor editing-stream :scan))))
+      (cond ((characterp item)
+             (write-char item stream))
+            ((accept-result-p item)
+             (princ (accept-result-object item) stream))))))
+
+(defun check-for-unread-text (text)
+  (let ((rest (string-trim '(#\Space #\Tab #\Newline #\Return) text)))
+    (unless (emptyp rest)
+      (simple-parse-error "Nothing reads the rest of the input: ~A" rest))))
 
 (defun edit-until-activated (editing-stream)
   (stream-read-until-activated-p editing-stream nil)

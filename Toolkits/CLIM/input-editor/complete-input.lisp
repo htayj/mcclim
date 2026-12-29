@@ -255,6 +255,7 @@ the end of the input. Return the same values as COMPLETE-INPUT."
                       (ref-property stream :show-possibilities)))
     (let ((activated nil)
           (quotation nil)
+          (shorter nil)
           (so-far (create-string "" 0 0)))
       (loop
         (block process-gesture
@@ -286,6 +287,21 @@ the end of the input. Return the same values as COMPLETE-INPUT."
                                (toggle-possibilities)))
                            (replace-input-string string action))
                        (values string successp object)))
+                   (possible-p (string)
+                     (let ((count (nth-value 3 (funcall function string :possibilities))))
+                       (and count (plusp count))))
+                   (longer-choice-p (string)
+                     (and (not allow-any-input)
+                          (null quotation)
+                          (possible-p (concatenate 'string string " "))))
+                   (only-blank-after-shorter-p ()
+                     (and shorter
+                          (= (length so-far) (1+ (length (second shorter))))))
+                   ;; What was typed behind the shorter choice is read again.
+                   (finish-shorter-choice ()
+                     (destructuring-bind (object string position) shorter
+                       (reset-scan-pointer stream position)
+                       (return-from complete-input (values object t string))))
                    (finish-input-string (object success string)
                      (setf activated (list object success string)))
                    (accept-any-input (action)
@@ -324,6 +340,13 @@ the end of the input. Return the same values as COMPLETE-INPUT."
                          ((completion-gesture-p gesture)
                           (update-input-string :complete-maximal)
                           (immediate-rescan stream))
+                         ((and (only-blank-after-shorter-p)
+                               (activation-gesture-p gesture))
+                          (setf (stream-activator stream) gesture)
+                          (finish-shorter-choice))
+                         ((and (only-blank-after-shorter-p)
+                               (delimiter-gesture-p gesture))
+                          (finish-shorter-choice))
                          ((and (eq quotation :open)
                                (not (activation-gesture-p gesture))
                                (or (delimiter-gesture-p gesture)
@@ -336,12 +359,11 @@ the end of the input. Return the same values as COMPLETE-INPUT."
                          ((partial-completion-gesture-p gesture)
                           (multiple-value-bind (string successp object)
                               (update-input-string :complete-limited)
-                            ;; This means in particular that if one command
-                            ;; is a left prefix of another one followed by a
-                            ;; delimiter/partial-completer, then the longer
-                            ;; command can't be typed from keyboard.
                             (when (and successp (delimiter-gesture-p gesture))
-                              (setf activated (list object successp string)))))
+                              (if (longer-choice-p string)
+                                  (setf shorter (list object string
+                                                      (stream-scan-pointer stream)))
+                                  (setf activated (list object successp string))))))
                          ((activation-gesture-p gesture)
                           (when (= (stream-scan-pointer stream)
                                    (stream-fill-pointer stream))
@@ -381,7 +403,9 @@ the end of the input. Return the same values as COMPLETE-INPUT."
                        (next-quotation quotation gesture so-far)
                      (setf quotation state)
                      (when part-of-token-p
-                       (vector-push-extend gesture so-far)))))))))))))
+                       (vector-push-extend gesture so-far))
+                     (when (and shorter (not (possible-p so-far)))
+                       (finish-shorter-choice)))))))))))))
 
 ;;; Here we can decide whether we the character case matters.
 (defparameter *match-test* #'char-equal)
