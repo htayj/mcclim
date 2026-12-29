@@ -784,6 +784,8 @@ and raster images are for output.
   the window changed its size.
 - Pixmaps of patterns that are collected are freed.
 - Clipping to a rectangle covers the same pixels as filling it.
+- A line whose first pixel inside of a clipping region lies just behind its bounds is shown at once, for
+  example one of thickness 1 at 20.5 with a clip from 21. It appeared only when the whole pane was painted.
 - A program can give its window any size, also under a window manager that keeps to limits.
 - Text can have any size. A character with more than about 256,000 pixels was an error, for example at
   a size of 430. The same holds for `mcclim-freetype` from about 64,000 pixels.

@@ -267,7 +267,9 @@ as a whole, so that its corners do not break.
 The ink of a line at .5 lies up to a pixel outside of the bounds of its record, as on CLX. Repaints
 cover that already: `region-of-whole-pixels` widens each of them. The bounds are as they were.
 Only a record with a clipping region had to learn it. A line whose bounds end where its clip begins
-was taken for hidden, and its pixels inside of the clip were never drawn. This holds on every backend.
+was taken for hidden, and its pixels inside of the clip were not drawn. CLX had this fault before: of a
+line of 40 pixels at 20.5, with a clip from 21, none was there after drawing or after a repaint of its
+place, and all were after a repaint of the whole pane. SDL2 had its ink in row 20, outside of the clip.
 
 ## Open
 
