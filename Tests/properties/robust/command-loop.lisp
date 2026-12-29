@@ -283,6 +283,40 @@ function of an incremental pane runs in an UPDATING-OUTPUT, so nothing is shown 
                 (robust-check-differences window (robust-repaint-differences window))))
          (disown-frame manager frame))))))
 
+(defproperty repaint.a-moved-thumb-is-painted-once
+    ((steps (list (tuple (gen-integer-in 0 400) (gen-boolean)) :min-length 1 :max-length 6)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  "A step is a value in thirds of a pixel and whether the thumb is dragged there."
+  (robust-call-with-port
+   '(:robust-raster)
+   (lambda (port)
+     (let* ((manager (find-frame-manager :port port))
+            (frame (make-application-frame 'loop-log-frame :frame-manager manager))
+            (*application-frame* frame))
+       (enable-frame frame)
+       (unwind-protect
+            (let* ((window (sheet-mirror (frame-top-level-sheet frame)))
+                   (pane (find-pane-named frame 'log))
+                   (bar (climi::scroller-pane-vertical-scroll-bar (climi::pane-scroller pane))))
+              (setf (loop-lines frame) 30)
+              (redisplay-frame-panes frame :force-p t)
+              (loop for (thirds dragged) in steps
+                    for value = (min (/ thirds 3) (gadget-max-value bar))
+                    do (let ((*loop-requests* '()))
+                         (cond (dragged
+                                (setf (gadget-value bar) value)
+                                (climi::drag-callback bar (gadget-client bar) (gadget-id bar) value))
+                               (t
+                                (setf (gadget-value bar :invoke-callback t) value)))
+                         (holds (= 1 (count bar *loop-requests* :key #'car))
+                                "the bar is painted ~D times for ~A"
+                                (count bar *loop-requests* :key #'car) value))
+                       (holds (< (abs (- (gadget-value bar)
+                                         (bounding-rectangle-min-y (pane-viewport-region pane))))
+                                 1/1000))
+                       (robust-check-differences window (robust-repaint-differences window))))
+         (disown-frame manager frame))))))
+
 (defproperty repaint.command-loop-shows-what-a-repaint-shows
     ((commands (list (gen-loop-command) :min-length 1 :max-length 14)))
     (:suite :mcclim.properties.repaint :cost :heavy)
@@ -364,3 +398,14 @@ function of an incremental pane runs in an UPDATING-OUTPUT, so nothing is shown 
                  (region-equal (climi::sheet-repaint-region sheet region) +nowhere+))
         (dispatch-repaint mirrored +nowhere+)))
     (call-original sheet region)))
+
+(define-regression repaint.a-moved-thumb-is-painted-once.dragged
+  repaint.a-moved-thumb-is-painted-once ((100 t) (61 t)))
+(define-regression repaint.a-moved-thumb-is-painted-once.set
+  repaint.a-moved-thumb-is-painted-once ((100 nil)))
+
+(define-planted-defect repaint.thumb-is-painted-before-it-is-rounded
+    (:suite :mcclim.properties.repaint :function climi::scroll-bar-place)
+  (lambda (bar value)
+    (declare (ignore bar))
+    value))

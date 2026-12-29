@@ -252,3 +252,80 @@ Another one scrolls the pane meanwhile."
 (define-planted-defect threads.repaint.old-place-is-stored
     (:suite :mcclim.properties.threads :function climi::geometry-changes)
   (constantly 0))
+
+;;; The display gets what a window shows before an event is read. Another process than the
+;;; reader has to send its repaint itself, because the reader may be asleep already.
+
+(defun repaint-steps (function)
+  "Call FUNCTION. Return :PAINT for each repaint of a pane and :SEND for each output that is
+sent to the display, in order."
+  (let ((steps '()) (lock (clim-sys:make-lock "steps")))
+    (flet ((note (step)
+             (lambda (function &rest arguments)
+               (multiple-value-prog1 (apply function arguments)
+                 (clim-sys:with-lock-held (lock) (push step steps))))))
+      (sb-int:encapsulate 'handle-repaint 'repaint-steps (note :paint))
+      (sb-int:encapsulate 'climi::port-force-output 'repaint-steps (note :send))
+      (unwind-protect (funcall function)
+        (sb-int:unencapsulate 'climi::port-force-output 'repaint-steps)
+        (sb-int:unencapsulate 'handle-repaint 'repaint-steps)))
+    (reverse steps)))
+
+(defproperty threads.repaint.repaint-is-sent-unless-the-reader-does
+    ((where (gen-member :another-process :reader :wait-function))
+     (sheet (gen-member :pane :window)) (times (gen-integer-in 1 3)))
+    (:suite :mcclim.properties.threads)
+  (classify where)
+  (growth-call-with-pane
+   :plain
+   (lambda (session)
+     (let* ((frame (growth-session-frame session))
+            (window (frame-top-level-sheet frame))
+            (sheet (ecase sheet
+                     (:pane (find-pane-named frame 'scrolled))
+                     (:window window))))
+       (loop while (event-read-no-hang window))
+       (dotimes (index times)
+         (let ((steps (repaint-steps
+                       (lambda ()
+                         (flet ((repaint ()
+                                  (dispatch-repaint sheet (make-rectangle* 5 5 30 30))
+                                  t))
+                           (ecase where
+                             (:another-process (threads-run #'repaint))
+                             (:reader (repaint))
+                             (:wait-function
+                              (event-listen-or-wait window :timeout 1
+                                                           :wait-function #'repaint))))))))
+           (holds (member :paint steps))
+           (if (eq where :reader)
+               (holds (not (member :send steps)) "~S" steps)
+               (holds (eq :send (first (last steps))) "~S" steps))))))))
+
+(define-regression threads.repaint.repaint-is-sent-unless-the-reader-does.other
+    threads.repaint.repaint-is-sent-unless-the-reader-does
+  :another-process :pane 1)
+
+(define-regression threads.repaint.repaint-is-sent-unless-the-reader-does.reader
+    threads.repaint.repaint-is-sent-unless-the-reader-does
+  :reader :pane 1)
+
+(define-regression threads.repaint.repaint-is-sent-unless-the-reader-does.wait-function
+    threads.repaint.repaint-is-sent-unless-the-reader-does
+  :wait-function :pane 1)
+
+(define-planted-defect threads.repaints-wait-for-the-reader
+    (:suite :mcclim.properties.threads :function climi::show-repaint)
+  (lambda (sheet)
+    (declare (ignore sheet))))
+
+(define-planted-defect threads.every-repaint-is-sent-by-itself
+    (:suite :mcclim.properties.threads :function climi::read-by-current-process-p)
+  (lambda (sheet)
+    (declare (ignore sheet))))
+
+(define-planted-defect threads.waiting-readers-count-as-awake
+    (:suite :mcclim.properties.threads :function climi::do-port-force-output)
+  (lambda (queue)
+    (call-original queue)
+    (setf (climi::queue-last-reader queue) (clim-sys:current-process))))

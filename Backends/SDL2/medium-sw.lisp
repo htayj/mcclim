@@ -109,7 +109,8 @@ pixels begin PITCH bytes apart. The rectangle has to be inside both."
 (defmethod port-force-output ((port sdl2-sw-port))
   (flet ((sync (id resource)
            (declare (ignore id))
-           (when (typep resource 'sdl2-mirror)
+           (when (and (typep resource 'sdl2-mirror)
+                      (mcclim-render:image-changed-p resource))
              (%mirror-force-output resource))))
     (map-sdl2-resources #'sync port)))
 

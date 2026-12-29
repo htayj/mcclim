@@ -40,15 +40,23 @@
     (when-port-alive (port)
       (call-unless-degrafted sheet #'call-next-method))))
 
+(defgeneric invoke-with-repaint-state (function sheet)
+  (:documentation "Call FUNCTION, which paints SHEET. A repaint can happen inside of drawing options
+that a program has set for its own output; a sheet that keeps such options takes them away here.")
+  (:method (function sheet)
+    (declare (ignore sheet))
+    (funcall function)))
+
 (defmethod handle-repaint :around ((sheet sheet-with-medium-mixin) region)
-  (typecase region
-    (nowhere-region)
-    (everywhere-region
-     (call-next-method))
-    (otherwise
-     (with-sheet-medium (medium sheet)
-       (letf (((medium-region medium) region))
-         (call-next-method))))))
+  (flet ((paint ()
+           (if (typep region 'everywhere-region)
+               (call-next-method)
+               (with-sheet-medium (medium sheet)
+                 (letf (((medium-region medium) region))
+                   (call-next-method))))))
+    (declare (dynamic-extent #'paint))
+    (unless (typep region 'nowhere-region)
+      (invoke-with-repaint-state #'paint sheet))))
 
 ;;; NOTE the native region may be smaller than the sheet region.
 ;;; NOTE see #1280 to learn why SHEET-NATIVE-VISIBLE-REGION is introduced.
@@ -276,6 +284,20 @@ repaint and a list of the sheets that are shown whole after it.")
       (defer-repaint sheet region)
       (repaint-from-mirror-now sheet region)))
 
+(defun read-by-current-process-p (sheet)
+  (and (typep sheet 'sheet-event-queue-mixin)
+       (eq (queue-last-reader (sheet-event-queue sheet)) (current-process))))
+
+(defun show-repaint (sheet)
+  "Send a repaint of the window SHEET to the display, unless this process does so anyway before
+it looks for the next event of SHEET. Any other reader may be asleep already."
+  (unless (read-by-current-process-p sheet)
+    (when-let ((port (port sheet)))
+      (port-force-output port))))
+
+(defvar *repaint-is-shown-later* nil
+  "Whether this repaint is part of another one, which sends it when it has released the mirror.")
+
 (defun repaint-from-mirror-now (sheet region)
   ;; Only repaint when the sheet has a mirror. Repaint directly from the mirror
   ;; to ensure, that transparent parts are rendered correctly.
@@ -285,13 +307,17 @@ repaint and a list of the sheets that are shown whole after it.")
     (when msheet
       ;; If another process moved SHEET between the computation of the region and
       ;; the painting, the old place would be painted.
-      (with-mirror-locked (msheet :repaint)
-        (setf region (sheet-repaint-region sheet region))
-        (if (eq msheet sheet)
-            (repaint-window sheet (region-of-rectangles region))
-            (unless (region-equal region +nowhere+)
-              (let ((transf (ancestry-transformation sheets msheet)))
-                (dispatch-repaint msheet (transform-region transf region)))))))))
+      (let ((part *repaint-is-shown-later*)
+            (*repaint-is-shown-later* t))
+        (with-mirror-locked (msheet :repaint)
+          (setf region (sheet-repaint-region sheet region))
+          (if (eq msheet sheet)
+              (repaint-window sheet (region-of-rectangles region))
+              (unless (region-equal region +nowhere+)
+                (let ((transf (ancestry-transformation sheets msheet)))
+                  (dispatch-repaint msheet (transform-region transf region))))))
+        (unless part
+          (show-repaint msheet))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;
