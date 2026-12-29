@@ -1023,8 +1023,8 @@ highlighted and open, all of it on the screen, and every way out leaves no windo
 (defun check-menu-arrows (pane)
   "An arrow is there if and only if items are hidden somewhere."
   (let ((hidden (or (climi::menu-items-hidden-p pane :up) (climi::menu-items-hidden-p pane :down))))
-    (dolist (arrow (climi::menu-scroll-pane-arrows pane))
-      (holds (eq hidden (sheet-enabled-p arrow))))))
+    (holds (eq hidden (and (climi::menu-scroll-pane-arrows pane)
+                           (every #'sheet-enabled-p (climi::menu-scroll-pane-arrows pane)))))))
 
 (defun point-at-sheet (port sheet)
   (let ((position (multiple-value-call #'window-position-at port sheet

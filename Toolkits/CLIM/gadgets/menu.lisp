@@ -112,15 +112,21 @@ stays here."))
 
 (defclass menu-scroll-pane (multiple-child-composite-pane)
   ((rack :initarg :rack :reader menu-scroll-pane-rack)
-   (scroller :reader menu-scroll-pane-scroller)
-   (arrows :reader menu-scroll-pane-arrows))
-  (:documentation "The items of a menu. The arrows are there only if not all items can show."))
+   (scroller :initform nil :reader menu-scroll-pane-scroller)
+   (arrows :initform '() :reader menu-scroll-pane-arrows))
+  (:documentation "The items of a menu. What scrolls them is made when they do not fit for the first
+time, since most menus never need it."))
 
 (defmethod initialize-instance :after ((pane menu-scroll-pane) &key)
+  (sheet-adopt-child pane (menu-scroll-pane-rack pane)))
+
+(defun make-menu-scroller (pane)
   (with-slots (rack scroller arrows) pane
-    (setf scroller (scrolling (:scroll-bars nil) rack)
-          arrows (loop for direction in '(:up :down)
-                       collect (make-pane 'menu-arrow-pane :direction direction :enabled-p nil)))
+    (sheet-disown-child pane rack)
+    (with-look-and-feel-realization ((frame-manager (pane-frame pane)) (pane-frame pane))
+      (setf scroller (scrolling (:scroll-bars nil) rack)
+            arrows (loop for direction in '(:up :down)
+                         collect (make-pane 'menu-arrow-pane :direction direction))))
     (dolist (child (cons scroller arrows))
       (sheet-adopt-child pane child))))
 
@@ -136,13 +142,15 @@ stays here."))
   (let* ((needed (space-requirement-height (compose-space (menu-scroll-pane-rack pane))))
          (scrollsp (< (+ height 1/100) needed))
          (edge (if scrollsp *menu-arrow-height* 0)))
+    (when (and scrollsp (null (menu-scroll-pane-scroller pane)))
+      (make-menu-scroller pane))
     (loop for arrow in (menu-scroll-pane-arrows pane)
           for y in (list 0 (- height edge))
           do (when scrollsp
                (move-and-resize-sheet arrow 0 y width edge))
              (setf (sheet-enabled-p arrow) scrollsp))
-    (layout-child (menu-scroll-pane-scroller pane) :expand :expand
-                  0 edge width (- height (* 2 edge)))))
+    (layout-child (or (menu-scroll-pane-scroller pane) (menu-scroll-pane-rack pane))
+                  :expand :expand 0 edge width (- height (* 2 edge)))))
 
 (defun menu-scroll-pane-of (sheet)
   "The pane that scrolls the menu that SHEET belongs to, or NIL."
@@ -533,8 +541,8 @@ stays here."))
     (let ((fm (frame-manager (pane-frame button)))
           (sf (submenu-frame button)))
       (adopt-frame fm sf)
-      (when-let ((pane (menu-scroll-pane-of (submenu-pane button))))
-        (scroll-extent (menu-scroll-pane-rack pane) 0 0))
+      (when (pane-viewport (submenu-pane button))
+        (scroll-extent (submenu-pane button) 0 0))
       (place-submenu button (frame-top-level-sheet sf))
       (enable-frame sf))))
 

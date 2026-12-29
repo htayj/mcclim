@@ -128,7 +128,8 @@ with an arrow, 12 pixels high. An arrow shows only where items are hidden. It is
   neither chooses nor closes.
 - The arrow keys scroll to the item that they reach.
 - An open submenu moves with its item and closes when the item is hidden.
-- A menu that fits has no strips.
+- A menu that fits has no strips. The viewport and the arrows are made when a menu does not fit for the
+  first time.
 
 A menu that fits on the screen but neither below nor above its button scrolls too. Before, it covered its
 button.
