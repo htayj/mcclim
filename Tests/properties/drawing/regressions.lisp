@@ -251,3 +251,51 @@
 
 (define-regression drawing.design.lines-stay-near-the-curve.there-and-back
   drawing.design.lines-stay-near-the-curve ((20 30) (60 30) (60 30) (20 30)))
+
+(define-regression drawing.design.elliptical-arc.part-of-a-circle
+    drawing.design.elliptical-arc
+  (:ellipse 32 32 20 0 0 20 0 1.5707963267948966d0) (:rgb 0 0 0) 4 (:tr 0 -1 1 0 0 64))
+
+(define-regression drawing.design.polyline.open
+    drawing.design.polyline
+  (:polyline nil (10 10) (50 10) (50 50)) (:rgb 0 0 0) 4 (:tr -1 0 0 1 64 0))
+
+(define-regression drawing.design.polyline.closed
+    drawing.design.polyline
+  (:polyline t (10 10) (50 10) (50 50)) (:rgb 1 0 0) 4 (:tr 1/2 0 0 1 3 5))
+
+(define-regression drawing.design.bezier-curve.area
+    drawing.design.bezier-curve
+  ((60 10 60 50 30 50) (0 50 0 10 0 0)) :area (:rgb 0 0 1) 1 (:tr 1 0 0 1 4 4))
+
+(define-regression drawing.design.bezier-curve.path
+    drawing.design.bezier-curve
+  ((60 10 60 50 30 50)) :path (:rgb 0 0 0) 4 (:tr 1 0 0 1 4 4))
+
+(define-regression drawing.design.bezier-curve.out-and-back
+    drawing.design.bezier-curve
+  ((0 0 1 7 0 0)) :path (:rgb 0 0 0) 3 (:tr 1 0 0 1 0 0))
+
+(define-regression drawing.design.bezier-curve.beyond-its-end
+    drawing.design.bezier-curve
+  ((60 0 60 0 10 0)) :path (:rgb 0 0 0) 4 (:tr 1 0 0 1 0 8))
+
+(define-regression drawing.design.ink-out-of-region-paints-the-rest.polygon
+    drawing.design.ink-out-of-region-paints-the-rest
+  (:polygon (10 10) (50 10) (10 50)) (:rgb 0 0 1) (:tr 1 0 0 1 8 0))
+
+(define-regression drawing.design.of-an-output-record.from-outside-of-the-window
+    drawing.design.of-an-output-record
+  (:scene ((:draw-rectangle (:rect 8 8 20 20) t (:rgb 0 0 0) (:line-style 1 :butt :miter nil)))
+   nil nil)
+  200 (:tr 1 0 0 1 0 0) :record)
+
+(define-regression drawing.design.of-an-output-record.keeps-its-place
+    drawing.design.of-an-output-record
+  (:scene ((:draw-rectangle (:rect 8 8 20 20) t (:rgb 0 0 0) (:line-style 1 :butt :miter nil)))
+   nil nil)
+  5 (:tr 2 0 0 1 3 0) :design)
+
+(define-regression drawing.design.of-an-output-record-is-an-ink.two-rectangles
+    drawing.design.of-an-output-record-is-an-ink
+  (:rect 10 12 20 20) (:rect 20 20 30 10) (:rgb 0 0 0) (:rgb 1 0 0) 5 -3 1/2)

@@ -82,7 +82,7 @@
                (length (+ (square dx) (square dy)))
                (along (if (zerop length)
                           0
-                          (alexandria:clamp (/ (+ (* (- x x1) dx) (* (- y y1) dy)) length) 0 1))))
+                          (clamp (/ (+ (* (- x x1) dx) (* (- y y1) dy)) length) 0 1))))
           (<= (+ (square (- x (+ x1 (* along dx)))) (square (- y (+ y1 (* along dy)))))
               (square distance)))))))
 

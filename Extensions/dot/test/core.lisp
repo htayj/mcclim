@@ -19,7 +19,7 @@
   (:metaclass c2mop:funcallable-standard-class))
 
 (defmethod mcclim-dot:draw-dot-arc :before
-    ((drawer noting-arc-drawer) stream from to from-x from-y to-x to-y &key)
+    ((drawer noting-arc-drawer) stream from to from-x from-y to-x to-y &key &allow-other-keys)
   (declare (ignore stream from-x from-y to-x to-y))
   (push (list from to) (noted-arcs drawer)))
 

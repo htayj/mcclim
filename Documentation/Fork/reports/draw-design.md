@@ -1,6 +1,6 @@
-# `draw-design` of paths, curves and composed regions
+# The lines of curves, and composed regions with a clip
 
-Item 7 of the proposal in [coverage.md](coverage.md). Each kind of design was drawn in six ways (plain,
+What was left of item 7 of [coverage.md](coverage.md) beside [cover-drawing.md](cover-drawing.md). Each kind of design was drawn in six ways (plain,
 moved, scaled, mirrored, turned and sheared), as an option of `draw-design`, around it, and with the
 region transformed, and compared with a drawing made another way.
 
@@ -29,17 +29,11 @@ intersections and 38 of 40 differences were painted outside of the clip.
 
 ## Without a finding
 
-Elliptical arcs, open and closed polylines, and `compose-over` of two shapes agree in all six ways.
-
-## Open
-
-- An output record drawn on a turned sheet differed in up to 6 pixels from the same shapes drawn there.
-  Not explained.
-- The design of an output record, see [robust-faults.md](robust-faults.md).
+Elliptical arcs, open and closed polylines, and `compose-over` of two shapes agree in all six ways. Their
+laws are in `paths.lisp`.
 
 ## Tests
 
-`drawing.design.lines-stay-near-the-curve`, `drawing.design.path-equals-drawing-function` and
+`drawing.design.lines-stay-near-the-curve` and
 `drawing.design.composed-region-keeps-the-clip-of-the-caller`, with the planted defects
-`drawing.curves-are-as-flat-as-an-area`, `drawing.open-polylines-are-closed` and
-`drawing.composed-regions-forget-the-clip`.
+`drawing.curves-are-as-flat-as-an-area` and `drawing.composed-regions-forget-the-clip`.

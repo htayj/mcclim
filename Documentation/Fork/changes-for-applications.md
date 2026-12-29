@@ -178,8 +178,8 @@ and raster images are for output.
 - **`accept-from-string` refuses more.** (G)
   - Before: `1 x` was read as 1 for an `integer`.
   - Now: text after the object is a `parse-error`.
-  - Do: cut the text yourself, or handle `parse-error`. Empty text now takes the `:default`; it was an
-    error.
+  - Do: cut the text yourself, or handle `parse-error`. Empty text now takes the `:default`, also
+    before a delimiter; it was an error. So does an argument of a command that is read from a string.
 - **`accept` on a string stream stops at the end of the line** and leaves the newline or the delimiter
   in the stream. (G) Do: read that character before you read on with other functions.
 - **Types of what is presented without a type.** (G) Lists and vectors have the type `expression`, not
@@ -321,6 +321,9 @@ and raster images are for output.
   yourself.
 - **A raster image begins at 0,0 and has the `:width` and `:height` that you give.** Output at negative
   coordinates made it larger before. Do: move such output, or it is cut off.
+- **`make-design-from-output-record` returns a design that replays the record at its place.** (S, G)
+  It was a pattern that began at 0,0. Do: do not move it to the place of the record any more. The design
+  keeps the record, not a copy: do not change the record while you use the design.
 
 ## SDL2
 
@@ -441,6 +444,8 @@ and raster images are for output.
   does nothing. It closed the menu. (own)
 - `hierarchical-menu-choose` keeps a menu open while the menu of one of its items is, and opens that
   beside it. The title stays with the first menu. It was the same as `menu-choose`. (F)
+- A menu is painted when the window system shows it, no longer already when it is enabled. A program that
+  draws in a menu itself sees one repaint. A highlighted presentation is repainted once. (own)
 - A submenu of a menu bar opens on the other side of its item when the screen ends there. An item is
   highlighted only while a release or Return would choose it, and a key closes the menus before the
   command runs. (own)
@@ -498,6 +503,8 @@ and raster images are for output.
   the fields of a dialog that you are not typing in. (G, S)
 - A pointer gesture of the type `:pointer-button` also matches a click and a hold.
 - During a drag the pointer has the cursor `:move`.
+- Bind or push accelerator gestures: a change in place (`nconc`, `(setf car)`) to the list in
+  `*accelerator-gestures*` is not seen before the next `with-accelerator-gestures`.
 
 ## Drawing and text
 
@@ -508,8 +515,6 @@ and raster images are for output.
 - A `region-union` of areas is painted as one shape and is one output record. Translucent overlaps are
   no longer darker. (S)
 - A polygon that crosses itself has holes on SDL2 and in raster images, as on CLX.
-- Bezier curves are smooth. The lines that they are drawn with were up to six pixels beside the curve,
-  and a curve that goes out and back on one line was a point. So the pixels of curves change.
 - `draw-design` of an intersection or a complement of regions, and of `compose-out`, keeps to the
   `:clipping-region` that is given with it. It was ignored. (S)
 - `text-size` gives the width by which the cursor moves. (G, S)
@@ -526,6 +531,11 @@ and raster images are for output.
   and `format-items` require an output recording stream; passing an ordinary stream now
   signals a `type-error` that names `output-recording-stream`.
 - `:end-of-page-action :wrap` scrolls. (G; S goes back to the top)
+- Bezier curves are smooth and drawn whole, so their pixels change. The lines that they are drawn with were
+  up to six pixels beside the curve. One that goes beyond its end, or out and back on one line, could lose
+  its tip or vanish. SVG has the curves themselves.
+- `:smaller` never makes a small text style larger, nor `:larger` a large one smaller. Without another size
+  they are relative to the default text style.
 - PDF, PostScript and SVG draw patterns and translucent inks. `:point` lines in PDF and PostScript are
   half as thick again, which is their right thickness. SVG text has the size it is measured in.
 - **`cursor-visibility` is `:off` in a window of `open-window-stream`** unless you pass
@@ -540,6 +550,10 @@ and raster images are for output.
 - TrueType files are opened when they are needed, so the first window opens sooner.
 - The width of a character is its advance. In italic styles it was too small before.
 - A character without a glyph is a question mark and a warning in PDF and PostScript, not an error.
+- Text at the end of a page of PDF or PostScript stays on it without a newline. It came on the next page, or
+  was lost on the last one.
+- A PostScript document contains the fonts of `make-device-font-text-style` that its text uses. They were
+  only named before, so the text came out in another font.
 
 ## SDL2
 
@@ -645,6 +659,14 @@ All are in `CLIM` unless a package is named.
   as `(setf pane-text-style)` does. (F)
 - **Command table of a frame:** `(:command-table name)` is short for `(:command-table (name))`. (F)
 - **`graft` of a frame** answers while the panes of the frame are being made. It was `nil`. (F)
+- **Sizes for one layout:** an element of `:layouts` can end with lists such as `(a :height 40)`. The
+  pane `a` has that size in this layout and its own again in the next. (F)
+- **A pattern or a pixmap as a label** is drawn by the buttons and by label panes. (F)
+- **An option pane without `:items`** can be laid out. It was an error. (F)
+- **`:label` of an option pane** is taken and is its `gadget-label`. It is not shown. (G, F)
+- **A graft makes pixmaps and menus:** `with-output-to-pixmap`, `allocate-pixmap` and
+  `with-sheet-medium` take it as any sheet, and it can be the associated window of `with-menu` and
+  `menu-choose`. All of these were errors. (S, F)
 - **`:key` and `:test` of `format-graph-from-root`** are `:duplicate-key` and `:duplicate-test` of
   `format-graph-from-roots`. (G, F)
 - **`:store-objects nil` in `format-graph-from-root` and `format-graph-from-roots`:** the nodes do not

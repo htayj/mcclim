@@ -5,7 +5,7 @@ The forms behind `Documentation/Fork/reports/fix-formatting.md`, and what CLIM
 
     cd Tools/genera-oracle
     ./oracle.sh up
-    for f in start text tables items equal-items graphs align-y indented-tables moved-lines table-bodies mixed-cells graph-from-root store-objects baselines arc-objects mixed-sizes stop; do
+    for f in start text tables items equal-items graphs align-y indented-tables moved-lines table-bodies mixed-cells graph-from-root store-objects baselines arc-objects mixed-sizes table-cursor table-cursor-sizes stop; do
       ./oracle.sh eval ../../Tests/properties/formatting/genera/$f.lisp
     done
     ./oracle.sh down
@@ -86,3 +86,11 @@ What stands otherwise there and was left alone here:
   `fill-word-of-two-sizes` and `fill-word-that-ends-in-a-presentation`. Here a word of two sizes stays whole,
   as in Franz CLIM, and a presentation is a place for a break.
 - In `fill-table` the text after a table goes past the width, to 120 with 80.
+
+`table-cursor` and `table-cursor-sizes`: the cursor after one to three tables on a line, and after tables
+with small and very large letters. It stands at the right edge of the table, and above its lower edge by
+the height of the line: 12, or 20 if there are very large letters on the line before the table, in any of
+its cells, or in the text style around it. So tables of letters stand level, a box of 20 by 20 moves the
+next table down by 8, and one of 20 by 5 moves it up by 7. A new line in a cell begins a new line, so very
+large letters above small ones in one cell do not count. The other way round they do not count either,
+though they are on the last line; here they do. `item-lists` fails because its lists do not fill their grid.

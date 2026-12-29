@@ -363,7 +363,7 @@ room, and on the screen as far as possible."
               (if (typep (sheet-parent button) 'hrack-pane)
                   (values x1 (beside y1 y2 height max-y))
                   (values (beside x1 x2 width max-x) y1))
-            (move-sheet window (on-screen x width max-x) (on-screen y height max-y))))))))
+            (place-menu-window window (on-screen x width max-x) (on-screen y height max-y))))))))
 
 (defgeneric disarm-menu-button-callback (button)
   (:method ((button menu-button-pane)))
