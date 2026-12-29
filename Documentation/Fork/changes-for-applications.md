@@ -675,6 +675,9 @@ All are in `CLIM` unless a package is named.
   `(setf pane-text-style)`, `(setf stream-output-history)`, `(setf gadget-active-p)`,
   `(setf gadget-orientation)`, `(setf displayed-output-record-ink)`, `(setf clim-silica:gadget-editable-p)`,
   `(setf clim-silica:gadget-columns)`, `(setf clim-silica:gadget-lines)`. (own; Genera stores the value)
+- **The first window opens sooner on SBCL,** because McCLIM keeps the dispatch code that SBCL would
+  compile then. It uses internal functions of SBCL. Do, if you do not want that:
+  `(pushnew :mcclim-without-kept-dispatch-code *features*)` before you load McCLIM. (own)
 - **Other contents for a scroller:** `(setf (silica:pane-contents scroller) pane)` shows PANE from its
   upper left corner. It must not have a parent. The old contents can be put back later, with what was
   written to them meanwhile. If a named

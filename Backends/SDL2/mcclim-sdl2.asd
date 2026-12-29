@@ -29,7 +29,8 @@
 ;;; Soft renderer (slow)
 (defsystem "mcclim-sdl2/slow"
   :depends-on ("mcclim-sdl2/base" "mcclim-render")
-  :components ((:file "medium-sw")))
+  :components ((:file "medium-sw")
+               (:file "kept-dispatch" :depends-on ("medium-sw"))))
 
 ;;; SDL2 renderer (fast)
 (defsystem "mcclim-sdl2/fast"
