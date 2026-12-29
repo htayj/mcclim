@@ -1,0 +1,6 @@
+(("tab-origin.style" ((((:FIX :ROMAN :NORMAL) 8 8 80 16))))
+ ("tab-origin.at-zero" (((64 (64)))))
+ ("tab-origin.indented-3" (((0 64 (24 88)))))
+ ("tab-origin.indented-11" (((0 64 (88 152)))))
+ ("tab-origin.cell-behind-x" (((0 64 (16 80)))))
+ ("tab-origin.cell-behind-a wider cell" (((0 64 (104 168))))))

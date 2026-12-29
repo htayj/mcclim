@@ -87,9 +87,12 @@ run_to_end flock "$build_cache/$checkout_id.lock" \
   exit 1
 }
 
+screen=1280x900x24
+[ ! -f "$case_directory/screen" ] || screen=$(cat "$case_directory/screen")
+
 status=0
 run_to_end timeout --kill-after=10 $((limit + 30)) \
-  xvfb-run --wait=0 --server-num=$((100 + $$ % 10000)) -a -s '-r -noreset -nolisten tcp -screen 0 1280x900x24' \
+  xvfb-run --wait=0 --server-num=$((100 + $$ % 10000)) -a -s "-r -noreset -nolisten tcp -screen 0 $screen" \
   "${lisp[@]}" --load "$MCCLIM_ROOT/Tests/gui/driver.lisp" --end-toplevel-options "$@" || status=$?
 if [ "$status" -ne 0 ] && [ -f "$GUI_OUTPUT/app.log" ]; then
   echo "--- last lines of app.log"
