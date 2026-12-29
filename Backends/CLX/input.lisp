@@ -369,7 +369,7 @@
                            :timeout 0 :peek-p t
                            :handler (lambda (&key event-key code time &allow-other-keys)
                                       (if (and (eq event-key :key-press)
-                                               (eql code (keyboard-event-key-code event))
+                                               (eql code (climi::keyboard-event-key-code event))
                                                (eql time (event-timestamp event)))
                                           :held
                                           :other)))))
@@ -383,7 +383,7 @@
                                :force-output-p t)))
     (let ((event (next-event)))
       (if (eq (release-of-held-key-p display event) :held)
-          (let ((*repeated-key* (keyboard-event-key-code event)))
+          (let ((*repeated-key* (climi::keyboard-event-key-code event)))
             (next-event))
           event))))
 
