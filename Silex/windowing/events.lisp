@@ -269,6 +269,10 @@
 (define-event-class window-unpainted-event (window-event) ()
   (:default-initargs :region +nowhere+))
 
+;;; A window that no window manager moves gets it when its screen has another size.
+(define-event-class window-screen-size-event (window-event) ()
+  (:default-initargs :region +nowhere+))
+
 (define-event-class window-manager-event            (standard-event)       ())
 (define-event-class window-manager-delete-event     (window-manager-event) ())
 (define-event-class window-manager-focus-event      (window-manager-event) ())

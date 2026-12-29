@@ -289,6 +289,8 @@ and raster images are for output.
 - **Control-V scrolls in the input editor and in text gadgets.** (G) Control-Y pastes. Meta-T,
   Meta-U, Meta-L, Meta-C, Meta-( and digits with Control or Meta are taken too, while an editor
   reads. Do: choose other keystrokes for your commands.
+- **An open menu comes back onto a screen that gets smaller.** (own) It stayed where it was, which could be
+  outside. Windows and dialogs stay where they are; the window manager can move them.
 - **A field loses the keyboard when the user goes to another program,** and gets it back on return. (F)
   - Before: nothing in the program heard of it, and the cursor stayed red.
   - Now: the cursor is blue meanwhile. `note-input-focus-changed` and `:focus-out-callback` are called

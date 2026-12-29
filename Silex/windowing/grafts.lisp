@@ -29,10 +29,24 @@
 
 (defun note-graft-region (graft region)
   "The screen of GRAFT has the REGION now. The windows stay where they are, so this does not go
-through (SETF SHEET-REGION), which would send their geometry to the port."
+through (SETF SHEET-REGION), which would send their geometry to the port. Only open menus come back
+onto the screen, each in the process that reads its events."
   (unless (region-equal region (sheet-region graft))
     (setf (slot-value graft 'region) region)
-    (note-sheet-region-changed graft :port-did-it t)))
+    (note-sheet-region-changed graft :port-did-it t)
+    (dolist (window (sheet-children graft))
+      (when (typep window '(and unmanaged-sheet-mixin standard-sheet-input-mixin))
+        (queue-event window (make-instance 'window-screen-size-event :sheet window))))))
+
+(defmethod handle-event ((sheet unmanaged-sheet-mixin) (event window-screen-size-event))
+  (when-let ((graft (graft sheet)))
+    (multiple-value-bind (width height) (bounding-rectangle-size sheet)
+      (multiple-value-bind (left top) (transform-position (sheet-transformation sheet) 0 0)
+        (with-bounding-rectangle* (x1 y1 x2 y2) graft
+          (let ((x (max x1 (min left (- x2 width))))
+                (y (max y1 (min top (- y2 height)))))
+            (unless (and (= x left) (= y top))
+              (move-sheet sheet x y))))))))
 
 (defmethod sheet-grafted-p ((sheet basic-sheet))
   (when-let ((parent (sheet-parent sheet)))
