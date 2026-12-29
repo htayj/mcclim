@@ -714,6 +714,24 @@ answered. It reads the next command of the frame."
         (is (every (lambda (state) (every #'null state)) *states-of-accept*)
             "~S" (remove-duplicates *states-of-accept* :test #'equal))))))
 
+(test ledger.accept-values-pane.leaves-the-reader-alone
+  "A question that is not being edited has nothing to finish. The signal for that would end the line
+that the user types to the frame."
+  (with-ledger-frame (frame 'ledger-state-frame)
+    (let ((pane (find-pane-named frame 'dialog)) (signals '()))
+      (redisplay-frame-pane frame pane :force-p t)
+      (flet ((note-signal (condition) (push (type-of condition) signals)))
+        (handler-bind ((accelerator-gesture #'note-signal) (abort-gesture #'note-signal))
+          (climi::av-select-query (climi::find-av-query "Title" pane))
+          (climi::av-select-query (climi::find-av-query "Graph type" pane))
+          (climi::av-change-query (climi::find-av-query "Title" pane) "Three")
+          (climi::av-delete-query (climi::find-av-query "Graph type" pane))
+          (climi::av-execute-action
+           pane (lambda () (climi::av-change-query (climi::find-av-query "Title" pane) "Four")) t)
+          (climi::accept-values-resynchronize pane)))
+      (is (null signals) "~S" signals)
+      (is (equal "Four" (climi::query-current-value (climi::find-av-query "Title" pane)))))))
+
 (defun prompt-inks (query)
   "The inks of the texts in the record of QUERY."
   (let ((inks '()))
