@@ -463,3 +463,7 @@
   (lambda (record stream &optional (dx 0) (dy 0))
     (declare (ignore dx))
     (call-original record stream 0 dy)))
+
+(define-planted-defect redisplay.bodies-around-do-not-hear-of-another-ending
+    (:suite :mcclim.properties.redisplay :function climi::run-bodies-around-again)
+  (constantly nil))

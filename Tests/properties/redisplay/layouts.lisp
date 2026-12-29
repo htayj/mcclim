@@ -703,3 +703,49 @@ no place."
           (redisplay record stream)
           (holds (zerop runs) "The body ran though nothing before it in the cell has changed")
           (destroy-redisplay-stream stream))))))
+
+;;; An inner body that is redisplayed by itself can get a tab or a line break, or another width, and
+;;; the body around it does not run then. At the next redisplay that one may not be kept as it was.
+
+(defun show-body-in-a-body (stream length text behind-p)
+  (write-string (make-string length :initial-element #\m) stream)
+  (updating-output (stream :unique-id :outer :cache-value t)
+    (write-string "in" stream)
+    (updating-output (stream :unique-id :kept :cache-value (funcall text) :cache-test #'equal)
+      (write-string (funcall text) stream))
+    (when behind-p
+      (write-string "behind" stream))))
+
+(defproperty redisplay.layout.an-inner-body-ends-elsewhere-by-itself
+    ((lengths (tuple (gen-integer-in 0 9) (gen-integer-in 0 9) (gen-integer-in 0 9)))
+     (new-text (gen-member (format nil "a~Cb" #\tab) (format nil "a~%b") "ab"))
+     (table-p (gen-member nil t))
+     (behind-p (gen-member nil t)))
+    (:suite :mcclim.properties.redisplay)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((length (first lengths)) (text "x"))
+      (flet ((show ()
+               (let ((stream (make-redisplay-stream port '(500 200))))
+                 (flet ((display ()
+                          (show-body-in-a-body stream length (lambda () text) behind-p)))
+                   (values stream
+                           (prog1 (updating-output (stream :unique-id :document)
+                                    (if table-p
+                                        (formatting-table (stream)
+                                          (formatting-row (stream)
+                                            (formatting-cell (stream) (write-string "Beside" stream))
+                                            (formatting-cell (stream) (display))))
+                                        (display)))
+                             (finish-output stream)))))))
+        (multiple-value-bind (stream record) (show)
+          (setf length (second lengths))
+          (redisplay record stream)
+          (setf text new-text)
+          (redisplay (alone-body-in (stream-output-history stream)) stream)
+          (setf length (third lengths))
+          (redisplay record stream)
+          (finish-output stream)
+          (let* ((plain (show)) (texts (alone-texts stream)) (plain-texts (alone-texts plain)))
+            (holds (redisplay-equal texts plain-texts) "~S" (first-difference texts plain-texts))
+            (destroy-redisplay-stream plain))
+          (destroy-redisplay-stream stream))))))
