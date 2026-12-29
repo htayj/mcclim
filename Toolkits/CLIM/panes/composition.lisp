@@ -1949,15 +1949,17 @@ that is left. REST was left by the step before. It is dropped where the directio
 
 (defun viewport-places (viewport)
   "Two lists, across and down: how far the origin of what VIEWPORT shows lies before the corner
-of VIEWPORT, and the least and the most that scrolling can make of it."
-  (let ((child (sheet-child viewport)))
+of VIEWPORT, the least and the most that scrolling can make of it, and how far SCROLL-EXTENT takes
+the contents to be scrolled, which is never beyond their edges."
+  (let* ((child (sheet-child viewport))
+         (transf (sheet-transformation child)))
     (multiple-value-bind (min-x max-x min-y max-y width height from-left from-top)
         (scroller-pane/scroll-boundaries viewport)
       (declare (ignore min-x min-y width height))
-      (multiple-value-bind (x y) (transform-position (sheet-transformation child) 0 0)
-        (let ((left (- (- x) from-left)) (top (- (- y) from-top)))
-          (values (list (- x) left (+ left max-x))
-                  (list (- y) top (+ top max-y))))))))
+      (with-bounding-rectangle* (left top) (transform-region transf (sheet-region child))
+        (multiple-value-bind (x y) (transform-position transf 0 0)
+          (values (list (- x) (- left x) (+ (- left x) max-x) from-left)
+                  (list (- y) (- top y) (+ (- top y) max-y) from-top)))))))
 
 ;;; Distances are specified in the viewport coordinates. -- jd 2021-03-17
 ;;; Only a pane that moves by whole pixels keeps what it shows, see MOVE-PIXELS.
@@ -1965,22 +1967,22 @@ of VIEWPORT, and the least and the most that scrolling can make of it."
   (when-let ((viewport (pane-viewport sheet)))
     (let ((step (rationalize (* *mouse-scroll-distance* (scroll-quantum sheet))))
           (rests (viewport-wheel-rests viewport)))
-      (destructuring-bind (rest-x rest-y)
-          (if (eq (first rests) sheet) (rest rests) '(0 0))
-        (multiple-value-bind (across down) (viewport-places viewport)
-          (multiple-value-bind (x rest-x)
-              (apply #'wheel-place (first across) rest-x (* step (rationalize horizontal))
-                     (rest across))
-            (multiple-value-bind (y rest-y)
-                (apply #'wheel-place (first down) rest-y (* step (rationalize vertical))
-                       (rest down))
-              (let ((dx (- x (first across))) (dy (- y (first down))))
-                (unless (= 0 dx dy)
+      (flet ((turn (places rest distance)
+               (destructuring-bind (place first last scrolled) places
+                 (multiple-value-bind (whole rest)
+                     (wheel-place place rest (* step (rationalize distance)) first last)
+                   (values whole rest (- whole first scrolled))))))
+        (destructuring-bind (rest-x rest-y)
+            (if (eq (first rests) sheet) (rest rests) '(0 0))
+          (multiple-value-bind (across down) (viewport-places viewport)
+            (multiple-value-bind (x rest-x dx) (turn across rest-x horizontal)
+              (multiple-value-bind (y rest-y dy) (turn down rest-y vertical)
+                (unless (and (= x (first across)) (= y (first down)))
                   (multiple-value-call #'scroll-extent sheet
-                    (untransform-position (sheet-delta-transformation sheet viewport) dx dy))))
-              (multiple-value-bind (across down) (viewport-places viewport)
-                (when (and (coordinate= x (first across)) (coordinate= y (first down)))
-                  (setf (viewport-wheel-rests viewport) (list sheet rest-x rest-y)))))))))))
+                    (untransform-position (sheet-delta-transformation sheet viewport) dx dy)))
+                (multiple-value-bind (across down) (viewport-places viewport)
+                  (when (and (coordinate= x (first across)) (coordinate= y (first down)))
+                    (setf (viewport-wheel-rests viewport) (list sheet rest-x rest-y))))))))))))
 
 (defmethod handle-event ((sheet mouse-wheel-scroll-mixin)
                          (event pointer-scroll-event))

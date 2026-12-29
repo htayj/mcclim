@@ -681,6 +681,9 @@
 (define-regression layout.scroller.wheel-goes-by-whole-pixels.contents-begin-at-a-part
   layout.scroller.wheel-goes-by-whole-pixels 3 0 4 ((:wheel 1 :rational) (:wheel -25 :rational)))
 
+(define-regression layout.scroller.wheel-goes-by-whole-pixels.beyond-the-first-place
+  layout.scroller.wheel-goes-by-whole-pixels 1 0 4 ((:bar -1) (:bar 1) (:wheel 0 :rational)))
+
 (define-regression layout.scroller.wheel-goes-by-whole-pixels.program-scrolls
   layout.scroller.wheel-goes-by-whole-pixels 0 0 73/48
   ((:program 400) (:wheel 3 :rational) (:program 1200) (:wheel 3 :rational)
