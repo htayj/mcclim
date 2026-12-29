@@ -214,6 +214,7 @@ and raster images are for output.
 - **The message about a wrong input is visible in a full pane, and there is a beep.** (F) So are the
   possibilities, the help and what a program writes in `with-input-editor-typeout`: the pane scrolls to
   them, but the line with the cursor stays visible. They were below the visible part. SDL2 beeps under X11.
+  `beep` did nothing before for a stream pane, on CLX too.
 - **A typed blank does not finish a choice or a command name if a longer one begins with it.** (own)
   With `red` and `red wine`, `red wine` can be typed now. The next prompt comes when the next
   characters show that `red` was meant; Return, Tab and a click finish as before. Blanks behind `red`

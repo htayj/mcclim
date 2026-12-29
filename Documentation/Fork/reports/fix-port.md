@@ -1600,10 +1600,15 @@ Held keys had no such gap: SDL sends the releases when the keyboard leaves.
 If the program reads nothing while the workspace goes away and comes back, the window is visible again when
 the port asks. Then the press can still be lost. That was not tried.
 
-## The bell on SDL2
+## The bell
 
 `beep` did nothing on SDL2. Under X11 the port now rings the bell of the X server, as on CLX. Elsewhere it
-still does nothing. Nobody has heard it: the replay `beep` counts the calls.
+still does nothing.
+
+For a stream pane `beep` did nothing on CLX either. Such a pane records its output with a medium that knows no
+backend, and the bell went there. Now the pane asks the medium of its port, as it does to measure text.
+
+Nobody has heard the bell: the replay `beep` counts the calls.
 
 ## A full-screen window that keeps its size
 
