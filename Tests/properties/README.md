@@ -133,7 +133,9 @@ defect on some seeds, but a pin catches it on all of them.
 
 `--planted` installs each defect in turn. It runs the pinned cases of the module
 until one fails, then the random trials of one seed. Pins and properties that
-already fail without a defect are left out. For each defect it prints:
+already fail without a defect are left out: a `PLANTED-SKIPPED` line names each such
+property with its known failure, or says that it `fails without a planted defect` and
+prints the failure, which is then a fault without an entry. For each defect it prints:
 
 | Line | Meaning | Exit |
 |---|---|---|
