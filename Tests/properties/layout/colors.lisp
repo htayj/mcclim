@@ -213,6 +213,125 @@
                                 (pane-text-style pane))
                             "~S has the text style ~S" pane (pane-text-style pane))))))))
 
+;;; Panes in panes.
+
+(define-application-frame nested-color-frame ()
+  ((nest :initarg :nest :reader color-frame-nest))
+  (:menu-bar nil)
+  (:panes (holder (make-pane 'vrack-pane
+                             :contents (list (if (color-frame-nest *application-frame*)
+                                                 (make-color-nest *application-frame*)
+                                                 (make-pane 'push-button :label "first"))))))
+  (:layouts (default holder)))
+
+(defun make-color-nest (frame)
+  (labels ((make (panes)
+             (destructuring-bind (pane . inner) panes
+               (apply #'make-pane (append (color-descriptor pane)
+                                          (and inner (list :contents (list (make inner)))))))))
+    (make (color-frame-nest frame))))
+
+(defun gen-color-container ()
+  (generator (tuple (gen-member '(vrack-pane) '(hrack-pane) '(spacing-pane :thickness 2)
+                                '(climi::raised-pane) '(outlined-pane :thickness 2)
+                                '(label-pane :label "abc"))
+                    (gen-color-ink) (gen-color-ink) (gen-color-style))))
+
+(defun gen-color-leaf ()
+  (generator (tuple (gen-member '(push-button :label "abc") '(label-pane :label "abc")
+                                '(application-pane :display-function display-color-text))
+                    (gen-color-ink) (gen-color-ink) (gen-color-style))))
+
+(defun inherited-colors (kind around options)
+  "What a pane of KIND takes when it gives no color. AROUND are the panes that hold it."
+  (declare (ignore around))
+  (destructuring-bind (foreground background style) options
+    (declare (ignore style))
+    (if (eq kind 'outlined-pane)
+        (list foreground foreground)
+        (list foreground background))))
+
+(defun check-color-nest (panes options holder)
+  (loop for around = '() then (cons descriptor around)
+        for descriptor in panes
+        for ((kind) foreground background style) = descriptor
+        for pane = (first (sheet-children holder)) then (first (sheet-children pane))
+        for (wanted-foreground wanted-background)
+          = (if (or foreground background)
+                (list foreground background)
+                (inherited-colors kind around options))
+        do (when wanted-foreground
+             (holds (eq wanted-foreground (pane-foreground pane))
+                    "~S has the foreground ~S" pane (pane-foreground pane)))
+           (when wanted-background
+             (holds (eq wanted-background (pane-background pane))
+                    "~S has the background ~S" pane (pane-background pane)))
+           (when (third options)
+             (unless style
+               (holds (eq (merge-text-styles (third options) (pane-text-style pane))
+                          (pane-text-style pane))
+                      "~S has the text style ~S" pane (pane-text-style pane))))
+           (with-sheet-medium (medium pane)
+             (holds (and (eq (medium-foreground medium) (pane-foreground pane))
+                         (eq (medium-background medium) (pane-background pane)))
+                    "The medium of ~S has other colors" pane))))
+
+(defproperty layout.colors.nested-panes-ask-themselves-and-the-frame
+    ((containers (list (gen-color-container) :min-length 1 :max-length 4))
+     (leaf (gen-color-leaf))
+     (options (gen-color-options))
+     (while-it-runs (gen-boolean)))
+    (:suite :mcclim.properties.layout)
+  (destructuring-bind (foreground background style) options
+    (let* ((panes (append containers (list leaf)))
+           (frame (make-application-frame
+                   'nested-color-frame
+                   :frame-manager (find-frame-manager
+                                   :port (find-port :server-path '(:null)))
+                   :foreground foreground :background background :text-style style
+                   :nest (if while-it-runs '() panes)))
+           (*application-frame* frame))
+      (unwind-protect
+           (let ((holder (find-pane-named frame 'holder)))
+             (enable-frame frame)
+             (when while-it-runs
+               (setf (slot-value frame 'nest) panes)
+               (sheet-disown-child holder (first (sheet-children holder)))
+               (with-look-and-feel-realization ((frame-manager frame) frame)
+                 (sheet-adopt-child holder (make-color-nest frame))))
+             (check-color-nest panes options holder))
+        (destroy-frame frame)))))
+
+(defproperty layout.colors.menus-follow-their-frame
+    ((options (gen-color-options)) (new (gen-color-options))
+     (own-foreground (gen-color-ink)) (own-background (gen-color-ink)))
+    (:suite :mcclim.properties.layout)
+  (let ((panes '(((application-pane) nil nil nil) ((push-button :label "abc") nil nil nil)
+                 ((push-button :label "abc") nil nil nil))))
+    (with-color-frame (frame panes options)
+      (with-menu (menu (color-frame-pane frame 0))
+        (when own-foreground
+          (setf (pane-foreground menu) own-foreground))
+        (when own-background
+          (setf (pane-background menu) own-background))
+        (dolist (options (list options new))
+          (set-frame-options frame options)
+          (destructuring-bind (foreground background)
+              (if (or own-foreground own-background)
+                  (list own-foreground own-background)
+                  (subseq options 0 2))
+            (when foreground
+              (holds (eq foreground (pane-foreground menu))
+                     "The menu has the foreground ~S" (pane-foreground menu)))
+            (when background
+              (holds (eq background (pane-background menu))
+                     "The menu has the background ~S" (pane-background menu))))
+          (when (third options)
+            (holds (eq (merge-text-styles (third options) (pane-text-style menu))
+                       (pane-text-style menu))
+                   "The menu has the text style ~S" (pane-text-style menu)))
+          (check-media-follow menu))))))
+
 (defproperty layout.colors.texts-are-visible
     ((panes (tuple (gen-color-pane) (gen-color-pane) (gen-color-pane)))
      (options (gen-color-options))

@@ -120,6 +120,21 @@ code. The groups that were agreed on are added one by one:
   "NIL". The same holds for the title of a tab page, which `find-tab-page-named` does not find
   as "NIL" any more.
 
+**C3, bitmap files and palettes, in `CLIM`:**
+
+- `(write-bitmap-file pathname array &key designs format)` has the arguments of Franz. The elements
+  of the array number the designs. Without designs they are pixels, as `read-bitmap-file` returns
+  them. The pathname can be a stream.
+- The format is `:bitmap`, the bitmap file of X11 with two colors, unless another one is given.
+  `:pixmap` is XPM, which can hold colors and transparent pixels. `:png` keeps translucent colors
+  too, `:tiff` makes every pixel opaque. Apart from that, what is written in these formats is the
+  same when it is read again. The name of the file does not matter.
+- `read-bitmap-file` keeps the order of the specification, `(type pathname)`. The order of Franz,
+  `(pathname &key format)`, has only one required argument. If both were taken, a method of a
+  program on `(type pathname)` would not load any more.
+- `palette-full-palette` and `palette-full-color` read the condition `palette-full`. The fork does
+  not signal it, since its palettes never fill up.
+
 **C2, methods that an application can define, in `CLIM`:**
 
 - `(frame-pointer-button-documentation frame button)` and
@@ -176,9 +191,9 @@ name without a use there can still have one elsewhere.
 
 | Group | Names | What it is for | Who has it | Here | Proposal |
 |---|---|---|---|---|---|
-| **F3** options of a frame | 3 | Colors and text style for all panes of a frame, with init options of the same names | Franz | nothing; each pane has its own options | decide: a small feature |
+| **F3** options of a frame | 3 | Colors and text style for all panes of a frame, with init options of the same names | Franz | was nothing | done, see [fix-port.md](fix-port.md) |
 | **S6** geometry macros | 7 | Transform many coordinates in place, for own output records | both | `transform-position` for each point. Internal functions of two of the names take other arguments | leave out until a program needs them |
-| **C3** here, not exported or nearly here | 11 | Write and read bitmap files, look into palettes, focus as an event | Franz | `write-bitmap-file` exists inside with the first two arguments exchanged; palette readers inside | export the palette reader; the rest on request |
+| **C3** here, not exported or nearly here | 11 | Write and read bitmap files, look into palettes, focus as an event | Franz | see above | `write-bitmap-file`, `palette-full-palette` and `palette-full-color` are done; the rest on request |
 
 ### Leave out
 
@@ -262,7 +277,9 @@ superclass for its handles.
 ## All names
 
 This list is as it was planned. Setters of it that were added later are in
-[genera-setters.md](genera-setters.md).
+[genera-setters.md](genera-setters.md). Of the names that were to be left out, these exist now:
+the readers of the position of a pointer, `sheet-cursor`, `sheet-grabbed-pointer-cursor`,
+`port-frame-managers` and `window-label`.
 
 - **S1, focus callbacks:** `focus-gadget`, `focus-in-callback`, `focus-out-callback`, `gadget-focus-in-callback`, `gadget-focus-out-callback`
 - **S2, gadget readers:** `gadget-editable-p`, `gadget-columns`, `gadget-lines`, `gadget-alignment`, `gadget-visible-items`, `list-pane-selected-item-p`

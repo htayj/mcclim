@@ -52,7 +52,8 @@
    :format :png))
 
 (defun write-icon ()
-  (climi::write-bitmap-file climi::*default-icon-small* (light-file "icon.png") :format :png))
+  (climi::make-bitmap-file-from-pattern (light-file "icon.png") climi::*default-icon-small*
+                                        :format :png))
 
 (defun check-advice (name function)
   (let ((condition (handler-case (progn (funcall function) nil) (error (c) c))))

@@ -299,6 +299,24 @@
    ((push-button :label "abc") nil nil nil))
   (#.+white+ #.+black+ nil))
 
+(define-regression layout.colors.nested-panes-ask-themselves-and-the-frame.around
+    layout.colors.nested-panes-ask-themselves-and-the-frame
+  (((vrack-pane) #.+white+ #.+red+ nil) ((spacing-pane :thickness 2) nil nil nil))
+  ((push-button :label "abc") nil nil nil) (#.+black+ #.+green+ (:fix :bold 14)) nil)
+
+(define-regression layout.colors.nested-panes-ask-themselves-and-the-frame.while-it-runs
+    layout.colors.nested-panes-ask-themselves-and-the-frame
+  (((outlined-pane :thickness 2) nil nil nil))
+  ((label-pane :label "abc") nil nil nil) (#.+white+ #.+red+ (:fix :bold 14)) t)
+
+(define-regression layout.colors.menus-follow-their-frame.of-the-frame
+    layout.colors.menus-follow-their-frame
+  (#.+white+ #.+black+ nil) (#.+red+ #.+green+ (:fix :bold 14)) nil nil)
+
+(define-regression layout.colors.menus-follow-their-frame.own
+    layout.colors.menus-follow-their-frame
+  (#.+white+ #.+black+ nil) (nil nil nil) #.+red+ #.+green+)
+
 (define-regression layout.colors.texts-are-visible.white-field
     layout.colors.texts-are-visible
   (((text-field :value "abc") nil nil nil) ((list-pane :items ("ab" "h") :value "h") nil nil nil)

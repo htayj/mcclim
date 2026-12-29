@@ -33,7 +33,9 @@
    (colors :initform '() :accessor palette-colors)))
 
 (define-condition palette-full (error)
-  ((palette :initarg :palette :reader palette-full-palette))
+  ((palette :initarg :palette :reader palette-full-palette)
+   (color :initarg :color :initform nil :reader palette-full-color
+          :documentation "The color that did not fit in, or NIL."))
   (:report (lambda (condition stream)
              (format stream "The palette ~A is full" (palette-full-palette condition)))))
 
