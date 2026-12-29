@@ -252,3 +252,7 @@
 (define-regression commands.parser.string-gives-what-the-line-gives.last-word-only-begins
     commands.parser.string-gives-what-the-line-gives
   ("ab c" "a a") "a c" t)
+
+(define-regression commands.parser.trailing-delimiter.no-more-keywords
+    commands.parser.trailing-delimiter
+  (:command-call (:required) (:keywords ((:boolean nil) nil) ((:string "") t)) nil))
