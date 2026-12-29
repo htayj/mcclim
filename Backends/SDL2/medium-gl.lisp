@@ -61,8 +61,6 @@
                     'sdl2-gl-mirror sheet title x y w h flags :synchronize t)))
       (register-resource port mirror)
       (create-gl-context mirror :synchronize t)
-      (when (sheet-enabled-p sheet)
-        (show-window mirror))
       mirror)))
 
 (defmethod realize-mirror ((port sdl2-gl-port) (sheet top-level-sheet-mixin))

@@ -30,8 +30,6 @@
            (mirror (sdl2-create-mirror
                     'sdl2-mirror sheet title x y w h flags :synchronize t)))
       (register-resource port mirror)
-      (when (sheet-enabled-p sheet)
-        (show-window mirror))
       mirror)))
 
 (defmethod realize-mirror ((port sdl2-port) (sheet top-level-sheet-mixin))
@@ -79,6 +77,13 @@
     (when (sdl2-mirror-limits mirror)
       (with-bounding-rectangle* (:width width :height height) sheet
         (tell-size-limits mirror sheet width height)))))
+
+;;; The generic methods have made the mirror and put it in its place before. Shown any earlier, the
+;;; window would jump.
+(defmethod climi::note-sheet-grafted-internal :after
+    ((port sdl2-port) (sheet mirrored-sheet-mixin))
+  (when (climi::%sheet-mirror-enabled-p sheet)
+    (enable-mirror port sheet)))
 
 ;;; The limits are told first when the window is about to be shown and has its size.
 (defmethod enable-mirror :before ((port sdl2-port) (sheet climi::top-level-sheet-pane))
