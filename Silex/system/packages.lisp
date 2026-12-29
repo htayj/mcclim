@@ -2349,6 +2349,7 @@
    ;; CLIM-INTERNALS
    #:find-port-type
    #:make-graft
+   #:note-graft-region
    #:make-frame-manager
    ;; window managament
    #:realize-mirror
