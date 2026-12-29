@@ -95,12 +95,17 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
     (return-from replay (replay record (encapsulating-stream-stream stream) region)))
   (stream-close-text-output-record stream)
   (when (stream-drawing-p stream)
-    (with-output-recording-options (stream :record nil)
-      (with-cursor-off ((stream-text-cursor stream))
-        (reset-stream-cursor stream (stream-text-cursor stream))
-        (with-identity-transformation (stream)
-          (replay-output-record record stream
-                                (or region (sheet-visible-region stream))))))))
+    (flet ((draw ()
+             (with-output-recording-options (stream :record nil)
+               (with-cursor-off ((stream-text-cursor stream))
+                 (reset-stream-cursor stream (stream-text-cursor stream))
+                 (with-identity-transformation (stream)
+                   (replay-output-record record stream
+                                         (or region (sheet-visible-region stream))))))))
+      (declare (dynamic-extent #'draw))
+      (if (typep stream 'standard-output-recording-stream)
+          (call-with-window-history stream #'draw)
+          (draw)))))
 
 (defmethod replay-output-record
     ((record compound-output-record) (stream encapsulating-stream)
@@ -201,7 +206,7 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
 ;;; Some queries are an exceptions handled by the stream. -- jd 2024-11-13
 (defgeneric make-context-medium (stream)
   (:method (stream)
-    (make-instance-for-setup 'basic-medium :port (port stream) :stream stream)))
+    (make-instance 'basic-medium :port (port stream) :stream stream)))
 
 (defmethod slot-unbound ((class standard-class)
                          (self tls-record-context)
@@ -421,10 +426,170 @@ add output recording facilities. It is not instantiable."))
                            ((output-history-lock-state ,history) ,state))
                       ,@body)))
              (declare (dynamic-extent #',run))
-             (if (and ,nested (not (eq (output-history-lock-owner ,history) (current-process))))
-                 (call-with-second-history ,history #',run)
-                 (with-recursive-lock-held ((output-history-lock ,history) ,state)
-                   (,run)))))))))
+             (unwind-protect
+                  (if (and ,nested
+                           (not (eq (output-history-lock-owner ,history) (current-process))))
+                      (call-with-second-history ,history #',run)
+                      (with-recursive-lock-held ((output-history-lock ,history) ,state)
+                        (,run)))
+               (when (output-history-window-to-reset-p ,history)
+                 (reset-window-options ,history)))))))))
+
+;;; The options of the window's medium
+
+(defun call-with-free-history (history function)
+  "Call FUNCTION with HISTORY locked if no other process has it. Return whether it was free."
+  (flet ((run ()
+           (letf (((output-history-lock-owner history) (current-process))
+                  ((output-history-lock-state history) :window-options))
+             (funcall function))))
+    #+(and sb-thread clim-mp)
+    (sb-thread:with-recursive-lock ((output-history-lock history) :wait-p nil)
+      (run)
+      t)
+    #-(and sb-thread clim-mp)
+    (when (member (output-history-lock-owner history) (list nil (current-process)))
+      (with-recursive-lock-held ((output-history-lock history))
+        (run))
+      t)))
+
+(defun call-with-history-if-possible (history function)
+  "Call FUNCTION, with HISTORY locked unless another process has it and this one may not wait: it
+has another history, for which that process may wait. This never signals a deadlock."
+  (unwind-protect
+       (cond (*deferred-repaints*
+              (unless (call-with-free-history history function)
+                (funcall function)))
+             (t
+              (with-recursive-lock-held ((output-history-lock history))
+                (call-with-free-history history function))))
+    (when (output-history-window-to-reset-p history)
+      (reset-window-options history))))
+
+(defun window-options (medium stream)
+  (let ((text-style (medium-text-style medium)))
+    (list (medium-ink medium)
+          (medium-line-style medium)
+          ;; The stream may get another style of its own before these options are set again.
+          (if (eq text-style (stream-own-text-style stream)) :own text-style)
+          (medium-line-direction medium)
+          (medium-page-direction medium)
+          (medium-transformation medium)
+          (medium-region medium))))
+
+(defun plain-window-options ()
+  (list +foreground-ink+ *default-line-style* :own
+        *default-line-direction* *default-page-direction*
+        +identity-transformation+ +everywhere+))
+
+(defun set-window-options (medium stream options)
+  "Only what differs is assigned, because that can be slow."
+  (destructuring-bind (ink line-style text-style line-direction page-direction
+                       transformation region)
+      options
+    (macrolet ((assign (&rest places)
+                 `(progn ,@(loop for (accessor value) in places
+                                 collect `(unless (eq (,accessor medium) ,value)
+                                            (setf (,accessor medium) ,value))))))
+      (let ((text-style (if (eq text-style :own) (stream-own-text-style stream) text-style)))
+        (assign (medium-ink ink)
+                (medium-line-style line-style)
+                (medium-text-style text-style)
+                (medium-line-direction line-direction)
+                (medium-page-direction page-direction)
+                (medium-transformation transformation)
+                (medium-region region))))))
+
+(defun reset-window-options (history)
+  "Do what another process has left to the owner of HISTORY, once the lock is released."
+  (flet ((reset ()
+           (when (output-history-window-to-reset-p history)
+             (setf (output-history-window-to-reset-p history) nil)
+             (when-let* ((stream (output-history-stream history))
+                         (medium (%sheet-medium stream)))
+               (set-window-options medium stream (plain-window-options))))))
+    ;; If the lock is taken again, its new owner sees the mark when it releases it.
+    (loop while (and (output-history-window-to-reset-p history)
+                     (not (eq (output-history-lock-owner history) (current-process)))
+                     (call-with-free-history history #'reset)))))
+
+(defun leave-window-plain (history)
+  "Take the options from the window's medium, or let the present owner of HISTORY do it."
+  (setf (output-history-window-to-reset-p history) t)
+  (reset-window-options history))
+
+(defvar *streams-with-window-options* '()
+  "The streams for which this process has set the options of the window's medium.")
+
+(defun call-with-window-history (stream function)
+  "Call FUNCTION, which draws on the window of STREAM and undoes what it sets there. No other
+process repaints meanwhile. If this one has another history and that of STREAM is busy, it only
+draws and does not wait, because the two could wait for each other."
+  (let ((history (stream-output-history stream)))
+    (if (or (null *deferred-repaints*)
+            (eq (output-history-lock-owner history) (current-process)))
+        (with-stream-history-locked (stream :window)
+          (funcall function))
+        (unwind-protect
+             (unless (call-with-free-history history function)
+               (unwind-protect (funcall function)
+                 (unless (member stream *streams-with-window-options*)
+                   (leave-window-plain history))))
+          (when (output-history-window-to-reset-p history)
+            (reset-window-options history))))))
+
+(defmacro with-window-history ((stream) &body body)
+  (with-gensyms (continuation)
+    `(flet ((,continuation () ,@body))
+       (declare (dynamic-extent #',continuation))
+       (call-with-window-history ,stream #',continuation))))
+
+(defun call-with-window-options (function stream options)
+  "Call FUNCTION, which may be of the program, while the window's medium of STREAM has OPTIONS, a
+list as from WINDOW-OPTIONS. All processes share this medium, but the history is locked only
+while the options are set and put back, so that a repaint is not disturbed. What is found there
+can be of another process. So the outermost call in a process leaves the plain options, and only
+one inside of it puts back what it found."
+  (let ((medium (%sheet-medium stream))
+        (outermost-p (not (member stream *streams-with-window-options*)))
+        (found nil))
+    (if (null medium)
+        (funcall function)
+        (unwind-protect
+             (let ((*streams-with-window-options* (cons stream *streams-with-window-options*)))
+               (flet ((enter ()
+                        ;; Once FOUND is set, this call cleans up, also for the one that left
+                        ;; the mark.
+                        (setf found (window-options medium stream))
+                        (when outermost-p
+                          (setf (output-history-window-to-reset-p (stream-output-history stream))
+                                nil))
+                        (set-window-options medium stream options)))
+                 (call-with-history-if-possible (stream-output-history stream) #'enter))
+               (funcall function))
+          (when found
+            (let ((history (stream-output-history stream)))
+              (cond ((not outermost-p)
+                     (call-with-history-if-possible
+                      history (lambda () (set-window-options medium stream found))))
+                    ((eq (output-history-lock-owner history) (current-process))
+                     (set-window-options medium stream (plain-window-options)))
+                    (t
+                     (leave-window-plain history)))))))))
+
+(defmethod invoke-with-repaint-state (function (stream standard-output-recording-stream))
+  "Paint with the plain options and put back what was there: it can belong to a program that
+is still drawing. If that one ends meanwhile, it leaves the plain options to this process."
+  (with-stream-history-locked (stream :repaint)
+    (with-output-recording-options (stream :record nil :draw t)
+      (if-let ((medium (%sheet-medium stream)))
+        (let ((found (window-options medium stream))
+              (*streams-with-window-options* (cons stream *streams-with-window-options*)))
+          (unwind-protect
+               (progn (set-window-options medium stream (plain-window-options))
+                      (funcall function))
+            (set-window-options medium stream found)))
+        (funcall function)))))
 
 (defun stream-add-dirty-region (self dirty-region)
   (with-stream-history-locked (self :dirty-region)
@@ -966,11 +1131,47 @@ add output recording facilities. It is not instantiable."))
   (with-output-recording-options (self :record nil :draw t)
     (call-next-method)))
 
+(defvar *unrecorded-streams* '()
+  "The streams for which this process is inside of a body that does not record.")
+
+(defmethod invoke-with-output-recording-options :around
+    ((stream standard-output-recording-stream) continuation save draw)
+  (declare (ignore continuation draw))
+  (if save
+      (call-next-method)
+      (let ((*unrecorded-streams* (cons stream *unrecorded-streams*)))
+        (call-next-method))))
+
+(defun invoke-with-copying-medium (continuation stream)
+  (if (and (stream-drawing-p stream) (not (stream-recording-p stream)))
+      (funcall continuation)
+      (let ((options (window-options stream stream))
+            ;; What an unrecorded body has set belongs to the program and comes back.
+            (*streams-with-window-options*
+              (if (member stream *unrecorded-streams*)
+                  (cons stream *streams-with-window-options*)
+                  *streams-with-window-options*)))
+        (flet ((copy ()
+                 (with-output-recording-options (stream :record nil :draw t)
+                   (funcall continuation))))
+          (declare (dynamic-extent #'copy))
+          (with-window-history (stream)
+            (call-with-window-options #'copy stream options))))))
+
+(defmacro with-copying-medium ((stream) &body body)
+  "Evaluate BODY with the medium of the window in place of the one that records. It has the
+transformation and the clipping region of STREAM. A repaint sets them on the same medium, so
+the lock of the history keeps it out."
+  (with-gensyms (continuation)
+    `(flet ((,continuation () ,@body))
+       (declare (dynamic-extent #',continuation))
+       (invoke-with-copying-medium #',continuation ,stream))))
+
 (defmethod copy-from-pixmap (pixmap pixmap-x pixmap-y width height
                              (self standard-output-recording-stream)
                              sheet-x sheet-y &optional (function boole-1))
   (declare (ignore pixmap pixmap-x pixmap-y width height sheet-x sheet-y function))
-  (with-output-recording-options (self :record nil :draw t)
+  (with-copying-medium (self)
     (call-next-method)))
 
 (defmethod copy-to-pixmap ((self standard-output-recording-stream)
@@ -978,45 +1179,54 @@ add output recording facilities. It is not instantiable."))
                            &optional pixmap (pixmap-x 0) (pixmap-y 0)
                                      (function boole-1))
   (declare (ignore sheet-x sheet-y width height pixmap pixmap-x pixmap-y function))
-  (with-output-recording-options (self :record nil :draw t)
+  (with-copying-medium (self)
     (call-next-method)))
 
 ;;; Self-copy
 (defmethod copy-area ((self standard-output-recording-stream) src-x src-y
                       copy-ws copy-hs dst-x dst-y &optional (function boole-1))
   (declare (ignore src-x src-y copy-ws copy-hs dst-x dst-y function))
-  (with-output-recording-options (self :record nil :draw t)
+  (with-copying-medium (self)
     (call-next-method)))
 
 (defmethod medium-copy-area ((self standard-output-recording-stream) src-x src-y
                              copy-ws copy-hs destination dst-x dst-y)
   (declare (ignore src-x src-y copy-ws copy-hs destination dst-x dst-y))
-  (with-output-recording-options (self :record nil :draw t)
+  (with-copying-medium (self)
     (call-next-method)))
 
-(defmethod medium-copy-area (source src-x src-y copy-ws copy-hs
-                             (self standard-output-recording-stream) dst-x dst-y)
-  (declare (ignore source src-x src-y copy-ws copy-hs dst-x dst-y))
-  (with-output-recording-options (self :record nil :draw t)
-    (call-next-method)))
+(macrolet ((define-copy-to-stream (&rest source-classes)
+             `(progn
+                ,@(loop for class in source-classes
+                        collect `(defmethod medium-copy-area
+                                     ((source ,class) src-x src-y copy-ws copy-hs
+                                      (self standard-output-recording-stream) dst-x dst-y)
+                                   (declare (ignore src-x src-y copy-ws copy-hs dst-x dst-y))
+                                   (with-copying-medium (self)
+                                     (call-next-method)))))))
+  ;; The class of the source decides before that of the target, so a method for any source
+  ;; would come after those for a sheet and a medium.
+  (define-copy-to-stream t sheet basic-medium))
 
 (defmethod medium-copy-area ((self1 standard-output-recording-stream)
                              src-x src-y copy-ws copy-hs
                              (self2 standard-output-recording-stream)
                              dst-x dst-y)
   (declare (ignore src-x src-y copy-ws copy-hs dst-x dst-y))
-  (with-output-recording-options (self1 :record nil :draw t)
-    (with-output-recording-options (self2 :record nil :draw t)
+  (with-copying-medium (self1)
+    (with-copying-medium (self2)
       (call-next-method))))
 
 (defmethod medium-clear-area ((stream output-recording-stream) left top right bottom)
   (declare (ignore left top right bottom))
   (when (stream-drawing-p stream)
+    ;; Under the lock this would be deferred, and paint the old output over what is cleared.
     (force-output stream)
-    (let ((transformation (medium-transformation stream)))
-      (with-output-recording-options (stream :record nil)
-        (letf (((medium-transformation stream) transformation))
-          (call-next-method))))))
+    (with-window-history (stream)
+      (let ((transformation (medium-transformation stream)))
+        (with-output-recording-options (stream :record nil)
+          (letf (((medium-transformation stream) transformation))
+            (call-next-method)))))))
 
 ;;; Text metrics are heavily dependent on the port, so we must use the
 ;;; specialized medium allocated by it. -- jd 2024-11-13

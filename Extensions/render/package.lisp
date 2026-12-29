@@ -43,6 +43,7 @@
    #:blend-image
    #:fill-image)
   (:import-from #:alexandria
+                #:if-let
                 #:when-let
                 #:when-let*
                 #:ensure-gethash)

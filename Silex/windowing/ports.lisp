@@ -369,7 +369,7 @@ these processes."
             (when-let ((window (get-top-level-sheet new-sheet)))
               (unless (eq new-sheet window)
                 (setf (focused-sheet window) new-sheet))
-              (when (eq window pending)
+              (when (and pending (chosen-after-report-p window pending))
                 (setf (port-pending-window port) nil))))
           (setf (port-keyboard-away-p port) (not (port-keyboard-here-p port)))
           (values old (and (port-keyboard-here-p port) (port-keyboard-input-focus port)))))

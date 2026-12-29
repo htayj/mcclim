@@ -29,9 +29,6 @@ The replay `listener-commands` types these commands and compares what the pane s
 
 ## In the library
 
-- The readers of `mcclim-bitmaps` turn every error into `unsupported-bitmap-format` without a
-  text. `(make-pattern-from-bitmap-file "broken.png" :format :png)` says that the format is not
-  supported, though the file is broken.
 - Many short lines are slow in an interactor. 306 of them took 5.7 s on CLX in the test
   container, about 19 ms a line. Half of the samples of the profiler are in `sched_yield`, so
   the process mostly waits. That is nearly all of the 6.5 s of `Show Generic Function

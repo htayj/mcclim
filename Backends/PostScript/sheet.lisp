@@ -26,6 +26,9 @@
 
 (in-package #:clim-postscript)
 
+(defun device-font-postscript-name (text-style)
+  (%font-name-postscript-name (clim-internals::device-font-name text-style)))
+
 (defun write-font-to-postscript-stream (stream text-style)
   (with-open-file (font-stream
                    (clim-postscript-font:postscript-device-font-name-font-file
@@ -34,7 +37,8 @@
                    :external-format :latin-1)
     (let ((font (make-string (file-length font-stream))))
       (read-sequence font font-stream)
-      (write-string font (medium-drawable stream)))))
+      (format (sheet-mirror stream) "%%BeginResource: font ~A~%~A~&%%EndResource~%"
+              (device-font-postscript-name text-style) font))))
 
 (defmethod invoke-with-output-to-drawing-stream
     (continuation (port (eql :ps)) file-stream &rest args
@@ -68,8 +72,9 @@
              (with-graphics-state (stream)
                ;; we need at least one level of saving -- APD, 2002-02-11
                (funcall continuation stream)
-               (unless trim-page-to-output-size
-                 (new-page stream)))) ; Close final page.
+               (if trim-page-to-output-size
+                   (stream-close-text-output-record stream)
+                   (new-page stream)))) ; Close final page.
            (format file-stream "%!PS-Adobe-3.0~@[ EPSF-3.0~*~]~@
                                            %%Creator: McCLIM~@
                                            %%Title: ~A~@
@@ -94,6 +99,8 @@
                          width height
                          (if (listp paper) "Custom" paper)
                          width height)))
+           (format file-stream "~@[%%DocumentSuppliedResources: ~{font ~A~%~^%%+ ~}~]"
+                   (mapcar #'device-font-postscript-name (document-device-fonts stream)))
            (format file-stream "%%DocumentNeededResources: (atend)~@
                                            %%EndComments~%~%")
            (write-postscript-dictionary file-stream)
@@ -103,7 +110,7 @@
                                   %%EndSetup~%"
                      (graft-width (graft stream))
                      (graft-height (graft stream))))
-           (dolist (text-style (clim-postscript-font:device-fonts stream))
+           (dolist (text-style (document-device-fonts stream))
              (write-font-to-postscript-stream stream text-style))
            (start-page stream)
            (format file-stream "~@[~A ~]~@[~A translate~%~]" translate-x translate-y)
@@ -142,6 +149,7 @@
       (format file-stream "~A begin~%" *dictionary-name*))))
 
 (defmethod new-page ((stream postscript-stream))
+  (stream-close-text-output-record stream)
   (push (stream-output-history stream) (postscript-pages stream))
   (let ((history (make-instance 'standard-tree-output-history :stream stream)))
     (setf (slot-value stream 'climi::output-history) history
@@ -155,10 +163,21 @@
   (start-page stream)
   (postscript-save-graphics-state stream))
 
-(defmethod clim-postscript-font:device-fonts ((stream postscript-stream))
-  (with-output-recording-options (stream :draw t :record nil)
-    (with-sheet-medium (medium stream)
-      (clim-postscript-font:device-fonts medium))))
+(defun document-device-fonts (stream)
+  "A text style for each device font in the recorded output of STREAM. The fonts come before
+the pages in the document, so they must be known before the output is replayed."
+  (let ((text-styles '()))
+    (labels ((visit (record)
+               (when (typep record 'climi::gs-text-style-mixin)
+                 (let ((text-style (climi::graphics-state-text-style record)))
+                   (when (device-font-text-style-p text-style)
+                     (pushnew text-style text-styles
+                              :key #'device-font-postscript-name :test #'string=))))
+               (when (typep record 'climi::compound-output-record)
+                 (map-over-output-records #'visit record))))
+      (mapc #'visit (reverse (postscript-pages stream)))
+      (visit (stream-output-history stream)))
+    (nreverse text-styles)))
 
 
 ;;; Output Protocol

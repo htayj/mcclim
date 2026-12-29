@@ -369,6 +369,23 @@ first opening to the second; on SDL2 a smaller collection moved from
 the second to the third. We cannot infer a comparable saving in elapsed
 time from the first interval alone.
 
+The context medium has its optimized constructor again, and `Tests/light.lisp`
+allows it. A stream makes one such medium for each output record, not one for
+each window. Instructions in the thread that draws, CLX with TrueType fonts,
+three runs in a fresh Lisp each:
+
+| Millions of instructions | Before | After |
+|---|---:|---:|
+| First window with an interactor | 1770-1775 | 1783-1788 |
+| Table of 1000 rows, 9001 media | 1370.8 | 1266.2 |
+
+The first use compiles the constructor, 14 million instructions or 3 ms. That
+is saved again after about 1,250 records. We did not move this to the time when
+McCLIM is loaded: a program would pay the same there, also one that opens no
+window. It can not go into the FASLs, as explained below for saved images. A
+program that saves an image does pay it in the build, because the sample table
+of `prepare-for-save` records its cells.
+
 ### Would one compiled file help?
 
 We recorded the ordered file names from ASDF and replayed them with `load`,
