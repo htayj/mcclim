@@ -265,8 +265,11 @@ window belongs until then."
              (setf (sdl2-mirror-position mirror) position
                    (sdl2-mirror-size mirror) size
                    (sdl2-mirror-unplaced-p mirror) nil)
-             (unless (placed-when-shown-p mirror)
-               (set-window-position window position))
+             (cond ((placed-when-shown-p mirror))
+                   ((sdl2-mirror-inside-placed-p mirror)
+                    (move-x11-window window (first position) (second position)))
+                   (t
+                    (set-window-position window position)))
              (set-window-size window size))
             ((not (equal size (sdl2-mirror-size mirror)))
              (setf (sdl2-mirror-size mirror) size)
@@ -323,6 +326,16 @@ window belongs until then."
 (defmethod window-frame-margins ((port sdl2-port) (sheet climi::top-level-sheet-pane))
   (values-list (get-window-margins (sheet-direct-mirror sheet) :synchronize t)))
 
+;;; SDL2 takes the frame off a place that it is asked for, as some window managers want it. I3 does not,
+;;; so the window would come too far to the left and the top. All follow the gravity or need none.
+(define-sdl2-request place-by-inside (mirror)
+  (with-existing-window (window mirror)
+    (when (sdl2-mirror-show-order mirror)
+      (setf (sdl2-mirror-inside-placed-p mirror) (tell-gravity window +static-gravity+)))))
+
+(defmethod note-window-shown ((port sdl2-port) (sheet climi::top-level-sheet-pane))
+  (place-by-inside (sheet-direct-mirror sheet)))
+
 ;;; The place of a window that is shown for the first time is that of the whole window. Later it is
 ;;; that of its inside, but a window manager takes the place that is set here for the whole window.
 (defun place-to-show (mirror)
@@ -345,6 +358,8 @@ window belongs until then."
            (setf (sdl2-mirror-restoring-p mirror) t)
            (sdl2-ffi.functions:sdl-restore-window window))
           (t
+           (when (shiftf (sdl2-mirror-inside-placed-p mirror) nil)
+             (tell-gravity window +north-west-gravity+))
            (let ((unplaced-p (shiftf (sdl2-mirror-unplaced-p mirror) nil)))
              (unless (eq (window-kind (sdl2-mirror-sheet mirror)) :menu)
                (map-window window (unless unplaced-p (place-to-show mirror)))))

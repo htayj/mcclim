@@ -25,7 +25,11 @@
    (shown-p
     :initform nil
     :accessor shown-p
-    :documentation "Whether the window has appeared, so that its place is that of its inside."))
+    :documentation "Whether the window has appeared, so that its place is that of its inside.")
+   (margins
+    :initform '(0 0)
+    :accessor margins
+    :documentation "What WINDOW-FRAME-MARGINS gave before the window was hidden."))
   (:default-initargs :sheet (alexandria:required-argument :sheet)
                      :pixmap nil
                      :buffering-p nil))
@@ -182,6 +186,23 @@ numbers have 16 bits."
   (when-let ((mirror (sheet-mirror sheet)))
     (setf (xlib:window-priority (window mirror)) :below)
     (xlib:display-force-output (clx-port-display port))))
+
+;;; Openbox leaves a window that is shown again where it is. I3 puts the whole window at the place in
+;;; the hints.
+(defmethod enable-mirror :before ((port clx-basic-port) (sheet top-level-sheet-pane))
+  (let ((mirror (sheet-direct-mirror sheet)))
+    (when (and mirror (shown-p mirror))
+      (when-let ((hints (xlib:wm-normal-hints (window mirror))))
+        (with-bounding-rectangle* (x y) (sheet-mirror-geometry sheet)
+          (destructuring-bind (left top) (margins mirror)
+            (setf (xlib:wm-size-hints-user-specified-position-p hints) t
+                  (xlib:wm-size-hints-x hints) (- (round-coordinate x) left)
+                  (xlib:wm-size-hints-y hints) (- (round-coordinate y) top)
+                  (xlib:wm-normal-hints (window mirror)) hints)))))))
+
+(defmethod disable-mirror :before ((port clx-basic-port) (sheet top-level-sheet-pane))
+  (when-let ((mirror (sheet-direct-mirror sheet)))
+    (setf (margins mirror) (multiple-value-list (window-frame-margins port sheet)))))
 
 (defmethod enable-mirror ((port clx-basic-port) (sheet mirrored-sheet-mixin))
   (when-let ((mirror (sheet-direct-mirror sheet)))
