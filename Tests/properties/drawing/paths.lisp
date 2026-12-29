@@ -159,12 +159,19 @@ which it is not known what is painted."
      (shape (gen-member :path :outline :area)) (width (gen-member 1 1/2 3)))
     (:suite :mcclim.properties.drawing)
   (let* ((closed (not (eq shape :path)))
-         (segments (geometry-curve-segments curves closed))
-         (operators (document-operators
-                     type
-                     (lambda (stream)
-                       (with-scaling (stream width 1)
-                         (climi::draw-bezigon* stream (geometry-curve-coordinates segments)
-                                               :closed closed :filled (eq shape :area)))))))
-    (holds (= (length segments) (count "c" operators :test #'string=)))
-    (holds (zerop (count "l" operators :test #'string=)))))
+         (filled (eq shape :area))
+         (segments (geometry-curve-segments curves closed)))
+    (flet ((operators (drawer)
+             (document-operators type (lambda (stream)
+                                        (with-scaling (stream width 1)
+                                          (funcall drawer stream))))))
+      (let ((found (operators (lambda (stream)
+                                (climi::draw-bezigon*
+                                 stream (geometry-curve-coordinates segments)
+                                 :closed closed :filled filled))))
+            (of-an-ellipse (operators (lambda (stream)
+                                        (draw-ellipse* stream 30 30 20 0 0 20
+                                                       :filled filled)))))
+        (holds (= (length segments) (count "c" found :test #'string=)))
+        (holds (= (count "l" of-an-ellipse :test #'string=)
+                  (count "l" found :test #'string=)))))))
