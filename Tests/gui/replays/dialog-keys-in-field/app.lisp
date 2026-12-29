@@ -27,6 +27,16 @@
   (gui-log:note "ASKED")
   (ask-number *standard-input* :command-table (find-command-table 'own-key)))
 
+(define-field-keys-command (com-text :name t) ()
+  (gui-log:note "ASKED")
+  (let ((stream *standard-input*))
+    (restart-case
+        (gui-log:note "TEXT ~S"
+                      (accepting-values (stream)
+                        (accept 'string :stream stream :prompt "Name" :default ""
+                                        :view +text-field-view+)))
+      (abort () (gui-log:note "TEXT CANCELLED")))))
+
 (define-field-keys-command (com-leave :name t) ()
   (frame-exit *application-frame*))
 

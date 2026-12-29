@@ -554,6 +554,12 @@ and raster images are for output.
   an argument. There was no key for it. (F)
 - The abort gesture leaves only the field while one is edited, and a second press leaves the dialog, as Cancel
   does. It had no effect outside of a field. (S, F)
+- The keys of OK and Cancel in a dialog, Control-[ and Control-], work while a field is edited too, also
+  in a text gadget. They did nothing there. OK takes the text of the field first, and the dialog is
+  refused if it cannot be read. Cancel throws the text away. A command of yours on the same key comes
+  first and works as before. Any other key that a text gadget does not use goes to its dialog.
+- With `:align-prompts`, a field in a cell of a table of your own has its prompt beside it. The prompt and
+  the field were drawn over each other.
 - `menu-choose-command-from-command-table` shows the menu in the order of the table, with its dividers and
   its `:function` items. All submenus came last, below headings that could be chosen. A disabled command is
   inactive. The answer is always a command, `(com-plain)` and no longer `com-plain`, and arguments that are

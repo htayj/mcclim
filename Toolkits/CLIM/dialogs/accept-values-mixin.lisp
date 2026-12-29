@@ -372,6 +372,15 @@ dialog says what is wrong with the first of them, and that field gets the keyboa
                                                'gadget-output-record)))
     (gadget record)))
 
+(defun query-text-gadget (query)
+  "The gadget in the record of QUERY that reads keys, or NIL."
+  (when-let ((gadget (query-gadget query)))
+    (map-over-sheets (lambda (sheet)
+                       (when (typep sheet 'text-editing-gadget)
+                         (return-from query-text-gadget sheet)))
+                     gadget)
+    nil))
+
 (defun scroll-to-query (query)
   (scroll-extent* (encapsulating-stream-stream* (query-stream query)) (query-record query)))
 
@@ -382,7 +391,7 @@ dialog says what is wrong with the first of them, and that field gets the keyboa
          (av-invoke-query query))
         (t
          (av-select-query query)
-         (when-let ((gadget (query-gadget query)))
+         (when-let ((gadget (query-text-gadget query)))
            (stream-set-input-focus gadget)))))
 
 ;;; The dialog is displayed again after this, so the field is only entered then.
