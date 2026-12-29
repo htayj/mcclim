@@ -498,3 +498,47 @@ no place."
              "~S is not in one of ~S" place rectangles))
     (when (= 1 (length places))
       (holds (equal places rectangles)))))
+
+;;; The lines of a body in a cell begin at the margin of the cell. The table moves the record of the
+;;; body with the cell, so its column on the pane says nothing about the column in the cell.
+
+(defun show-break-in-a-cell (stream length size part text note-run)
+  (formatting-table (stream)
+    (formatting-row (stream)
+      (formatting-cell (stream) (write-string text stream))
+      (formatting-cell (stream)
+        (with-text-style (stream (make-text-style :sans-serif :roman size))
+          (write-string (make-string length :initial-element #\m) stream))
+        (updating-output (stream :unique-id :kept :cache-value t)
+          (funcall note-run)
+          (ecase part
+            (:break (terpri stream))
+            (:tab (write-char #\tab stream)))
+          (write-string "below" stream))))))
+
+(defproperty redisplay.layout.a-break-in-a-cell-counts-from-the-cell
+    ((lengths (list (gen-integer-in 0 12) :min-length 2 :max-length 4))
+     (size (gen-member 10 30 60))
+     (part (gen-member :break :tab)))
+    (:suite :mcclim.properties.redisplay)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((length (first lengths)) (text "Beside") (runs 0))
+      (flet ((show ()
+               (let ((stream (make-redisplay-stream port '(900 200))))
+                 (values stream
+                         (prog1 (updating-output (stream :unique-id :document)
+                                  (show-break-in-a-cell stream length size part text
+                                                        (lambda () (incf runs))))
+                           (finish-output stream))))))
+        (multiple-value-bind (stream record) (show)
+          (dolist (next (rest lengths))
+            (setf length next)
+            (redisplay record stream)
+            (finish-output stream)
+            (let* ((plain (show)) (texts (alone-texts stream)) (plain-texts (alone-texts plain)))
+              (holds (redisplay-equal texts plain-texts) "~S" (first-difference texts plain-texts))
+              (destroy-redisplay-stream plain)))
+          (setf text "Beside it" runs 0)
+          (redisplay record stream)
+          (holds (zerop runs) "The body ran though nothing before it in the cell has changed")
+          (destroy-redisplay-stream stream))))))

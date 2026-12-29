@@ -424,3 +424,9 @@
     (:suite :mcclim.properties.redisplay :function climi::few-rectangles)
   (lambda (places)
     (subseq places 0 (min 8 (length places)))))
+
+(define-planted-defect redisplay.a-break-in-a-cell-counts-from-the-pane
+    (:suite :mcclim.properties.redisplay :function climi::starts-at-another-column-p)
+  (lambda (record stream)
+    (< 1/100 (abs (- (stream-cursor-position stream)
+                     (output-record-start-cursor-position record))))))

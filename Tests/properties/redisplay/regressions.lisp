@@ -781,3 +781,15 @@
     redisplay.layout.few-rectangles-cover-what-moved
   ((0 0 1 1) (300 0 1 1) (0 300 1 1) (300 300 1 1) (150 0 1 1) (0 150 1 1) (150 150 1 1)
    (300 150 1 1) (150 300 1 1) (75 75 1 1)))
+
+(define-regression redisplay.layout.a-break-in-a-cell-counts-from-the-cell.eight-to-nine
+    redisplay.layout.a-break-in-a-cell-counts-from-the-cell
+  (8 9) 60 :break)
+
+(define-regression redisplay.layout.a-break-in-a-cell-counts-from-the-cell.three-to-four
+    redisplay.layout.a-break-in-a-cell-counts-from-the-cell
+  (3 4) 60 :break)
+
+(define-regression redisplay.layout.a-break-in-a-cell-counts-from-the-cell.tab
+    redisplay.layout.a-break-in-a-cell-counts-from-the-cell
+  (2 5) 10 :tab)
