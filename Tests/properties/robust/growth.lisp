@@ -566,27 +566,58 @@ FRACTION of a pixel, and scroll to its end."
              (holds (integerp (- (rational (place)) (rational before)))
                     "from ~S to ~S" before (place)))))))))
 
-(defproperty repaint.only-the-noise-of-a-place-is-taken-away
-    ((halves (gen-integer-in -200000 200000))
-     (noise (gen-integer-in -400 400))
-     (kind (gen-member :left :scaling :flip :quarter :rotation)))
+(defproperty repaint.many-steps-leave-no-error
+    ((millionths (gen-integer-in 0 40000000))
+     (start (gen-integer-in -100000000 100000000))
+     (steps (list (gen-integer-in -700 700) :min-length 1 :max-length 40))
+     (kind (gen-member :scaling :flip :quarter :rotation)))
     (:suite :mcclim.properties.repaint)
-  (flet ((place (offset)
-           (values (transform-position (climi::place-in-window
-                                        (make-translation-transformation offset 3))
-                                       0 0))))
-    (let* ((meant (/ halves 2))
-           (place (float (+ meant (/ noise 1000)) 1d0))
-           (near (/ (round (* 2 (rational place))) 2)))
-      (holds (= meant (place (float meant 1f0))))
-      (holds (= meant (place (* (float meant 1d0) (+ 1 1d-7)))))
-      (holds (= (place place)
-                (if (<= (abs (- (rational place) near)) (max 1/1024 (* (abs place) (expt 2 -22))))
-                    near
-                    place))))
-    (let ((transformation (growth-transformation kind)))
-      (holds (or (eq kind :left)
-                 (eq transformation (climi::place-in-window transformation)))))))
+  (let ((parent (make-instance 'climi::bboard-pane))
+        (child (make-instance 'climi::bboard-pane))
+        (head (/ millionths 1f6))
+        (asked (/ start 1000)))
+    (sheet-adopt-child parent child)
+    (move-sheet child 0 (float asked 1f0))
+    (flet ((place ()
+             (nth-value 1 (transform-position
+                           (climi::native-transformation-of-child
+                            (make-translation-transformation 0 head)
+                            (sheet-transformation child))
+                           0 0))))
+      (let ((first (place)) (way 0))
+        (loop repeat 25
+              do (dolist (step steps)
+                   (incf way step)
+                   (move-sheet child 0 (float (+ asked way) 1f0))
+                   (holds (= way (- (rational (place)) (rational first)))
+                          "~D pixels from ~S to ~S" way first (place))))
+        (holds (< (abs (- (rational (place)) (rational head) asked way)) 1/20))))
+    (let ((native (make-translation-transformation 0 head))
+          (transformation (growth-transformation kind)))
+      (holds (transformation-equal (compose-transformations native transformation)
+                                   (climi::native-transformation-of-child native transformation))))))
+
+(defproperty repaint.the-wheel-keeps-its-rests-at-any-place
+    ((millionths (gen-integer-in 0 40000000))
+     (length (gen-integer-in 300 600))
+     (fraction (gen-member 0 1/4 1/3 0.3))
+     (pixels (gen-member 1/3 2/5 3/4 5/4))
+     (steps (gen-integer-in 3 12)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  (growth-call-with-pane
+   :plain
+   (lambda (session)
+     (let ((pane (scroll-below-a-head session (/ millionths 1f6) length fraction)))
+       (growth-perform session '(:scroll -13))
+       (growth-perform session '(:scroll -13))
+       (flet ((place ()
+                (nth-value 1 (bounding-rectangle-position (pane-viewport-region pane)))))
+         (let ((climi::*mouse-scroll-distance* (/ pixels (climi::scroll-quantum pane)))
+               (from (place)))
+           (loop repeat steps do (climi::scroll-sheet pane 0 -1))
+           (holds (< (abs (- from (place) (* steps pixels))) 101/100)
+                  "~D times ~S pixels from ~S to ~S" steps pixels from (place))
+           (growth-check session)))))))
 
 (define-regression repaint.edges-keep-their-pixels-when-scrolled.menu-bar
   repaint.edges-keep-their-pixels-when-scrolled 19498344 293 1/2 (-13 -13 -13))
@@ -603,8 +634,14 @@ FRACTION of a pixel, and scroll to its end."
 (define-regression repaint.edges-keep-their-pixels-when-scrolled.far
   repaint.edges-keep-their-pixels-when-scrolled 19498344 65700 1/2 (-13 -100 7))
 
-(define-regression repaint.only-the-noise-of-a-place-is-taken-away.turned
-  repaint.only-the-noise-of-a-place-is-taken-away -254 0 :rotation)
+(define-regression repaint.edges-keep-their-pixels-when-scrolled.quarter
+  repaint.edges-keep-their-pixels-when-scrolled 82843 214 1/4 (-1))
+
+(define-regression repaint.edges-keep-their-pixels-when-scrolled.no-step
+  repaint.edges-keep-their-pixels-when-scrolled 9903 1000 0 (1))
+
+(define-regression repaint.many-steps-leave-no-error.menu-bar
+  repaint.many-steps-leave-no-error 19498344 -131000 (-13 40 -300 127) :rotation)
 
 (define-regression repaint.grown-pane-equals-repaint.late-exposure
   repaint.grown-pane-equals-repaint
@@ -613,9 +650,13 @@ FRACTION of a pixel, and scroll to its end."
 (define-regression repaint.scrolling-moves-pixels.pin-1
   repaint.scrolling-moves-pixels (30 -7))
 
-(define-planted-defect repaint.a-scrolled-pane-keeps-the-noise-of-its-place
-    (:suite :mcclim.properties.repaint :function climi::offset-without-noise)
-  #'identity)
+(define-planted-defect repaint.a-step-keeps-the-noise-of-its-places
+    (:suite :mcclim.properties.repaint :function climi::whole-step)
+  (lambda (from to) (- to from)))
+
+(define-planted-defect repaint.places-are-added-as-single-floats
+    (:suite :mcclim.properties.repaint :function climi::exact-sum)
+  (lambda (a b) (float (+ a b) 1f0)))
 
 (define-planted-defect repaint.old-exposures-are-trusted
     (:suite :mcclim.properties.repaint
