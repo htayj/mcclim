@@ -406,15 +406,13 @@
         (length (text-output-record-length record))
         (direction (stream-line-direction sheet))
         (strategy (line-break-strategy sheet)))
-    (labels ((fits-p (index)
+    (labels ((advance (index)
                (multiple-value-bind (ws hs after below dx dy)
                    (text-metrics sheet record :start start :end index)
                  (declare (ignore ws hs after below))
                  (ecase direction
-                   ((:left-to-right :right-to-left)
-                    (<= (+ offset dx) margin))
-                   ((:top-to-bottom :bottom-to-top)
-                    (<= (+ offset dy) margin)))))
+                   ((:left-to-right :right-to-left) dx)
+                   ((:top-to-bottom :bottom-to-top) dy))))
              (break-after-p (elt)
                (if (listp strategy)
                    (member elt strategy)
@@ -435,7 +433,8 @@
                   (when (or (break-after-p elt) (not (characterp elt)))
                     (return-from next-word-break (1+ index))))
                 record :start start)))
-      (let ((char-end (bisect-from-start start length *line-break-step* #'fits-p)))
+      (let ((char-end (search-line-end start length *line-break-step*
+                                       #'advance (- margin offset))))
         (cond
           ((and (eql (stream-end-of-line-action sheet) :wrap*)
                 (last-word-break char-end)))
@@ -562,8 +561,8 @@
   (let ((break-line-p (member (stream-end-of-line-action stream) '(:wrap :wrap*)))
         (fresh-line-p (zerop (stream-text-offset stream cursor)))
         (start 0)
-        (split nil))
-    (declare (ignorable fresh-line-p))
+        (split nil)
+        (step *line-break-step*))
     (unless break-line-p
       (return-from stream-rewrap-text-record
         (stream-display-text-items stream cursor record 0 nil place-p)))
@@ -574,12 +573,16 @@
        (when place-p
          (setf (text-output-record-last-line record)
                (length (output-record-children record))))
+       ;; The next line is likely to be about as long.
+       (when (< *line-break-step* (text-output-record-length record))
+         (setf step (+ 2 (floor (* 9 (- split start)) 8))))
        (setf start split split nil)
        (setf fresh-line-p t)
        (go :start-line)
      :start-line
-       (when (text-exceeds-line-p stream cursor record start)
-         (setf split (stream-text-break stream cursor record start fresh-line-p)))
+       (let ((*line-break-step* step))
+         (when (text-exceeds-line-p stream cursor record start)
+           (setf split (stream-text-break stream cursor record start fresh-line-p))))
        (stream-display-text-items stream cursor record start split place-p)
        (when split
          (go :break-line)))))
