@@ -17,38 +17,53 @@
 (defmethod (setf frame-managers) (new-value (port basic-port))
   (setf (port-properties port :frame-managers) new-value))
 
-(defgeneric make-frame-manager (port)
-  (:method :around ((port basic-port))
+(defun port-frame-managers (port)
+  (copy-list (frame-managers port)))
+
+(defun (setf port-frame-managers) (managers port)
+  (dolist (manager managers)
+    (unless (eq port (port manager))
+      (error "The frame manager ~S is not on the port ~S." manager port)))
+  (dolist (manager (set-difference (frame-managers port) managers))
+    (when (frame-manager-frames manager)
+      (error "The frame manager ~S still has frames." manager)))
+  (setf (frame-managers port) (copy-list managers))
+  managers)
+
+(defgeneric make-frame-manager (port &key palette &allow-other-keys)
+  (:method :around ((port basic-port) &key)
     (let ((fm (call-next-method)))
       (appendf (frame-managers port) (list fm))
       fm))
-  (:method ((port basic-port))
-    (make-instance-for-setup 'standard-frame-manager :port port)))
+  (:method ((port basic-port) &key palette)
+    (make-instance-for-setup 'standard-frame-manager :port port :palette palette)))
 
-(defun frame-manager-fits-p (manager port)
-  "Whether MANAGER is on PORT, or on any port that was not destroyed or lost if PORT is NIL."
+(defun frame-manager-fits-p (manager port palette)
+  "Whether MANAGER is on PORT, or on any port that was not destroyed or lost if PORT is NIL, and
+has PALETTE, unless that is NIL."
   (let ((its-port (port manager)))
-    (if port
-        (eql port its-port)
-        (or (null its-port) (port-takes-sheets-p its-port)))))
+    (and (if port
+             (eql port its-port)
+             (or (null its-port) (port-takes-sheets-p its-port)))
+         (or (null palette)
+             (eq palette (frame-manager-palette manager))))))
 
-;; FIXME: The spec says the port must "conform to options".  I've added a check
-;; that the ports match, but we've no protocol for testing the other
-;; options. -Hefner
-(defun find-frame-manager (&rest options &key port &allow-other-keys)
+(defun find-frame-manager (&rest options &key port palette &allow-other-keys)
   (declare (special *frame-manager*))
-  (if (and (boundp '*frame-manager*)
-           (frame-manager-fits-p *frame-manager* port))
-      *frame-manager*
-      (if (and *default-frame-manager*
-               (frame-manager-p *default-frame-manager*)
-               (frame-manager-fits-p *default-frame-manager* port))
-          *default-frame-manager*
-          (let ((port (or port (with-keywords-removed (options (:port))
-                                 (apply #'find-port options)))))
-            (if-let ((managers (frame-managers port)))
-              (first managers)
-              (make-frame-manager port))))))
+  (cond ((and (boundp '*frame-manager*)
+              (frame-manager-fits-p *frame-manager* port palette))
+         *frame-manager*)
+        ((and *default-frame-manager*
+              (frame-manager-p *default-frame-manager*)
+              (frame-manager-fits-p *default-frame-manager* port palette))
+         *default-frame-manager*)
+        (t
+         (with-keywords-removed (options (:port :palette))
+           (let ((port (or port (apply #'find-port options))))
+             (or (find-if (lambda (manager)
+                            (frame-manager-fits-p manager port palette))
+                          (frame-managers port))
+                 (apply #'make-frame-manager port :palette palette options)))))))
 
 (defmacro with-frame-manager ((frame-manager) &body body)
   `(let ((*frame-manager* ,frame-manager))

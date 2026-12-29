@@ -22,7 +22,9 @@
 (defgeneric display (frame stream))
 
 (define-application-frame concurrent-grid ()
-  ((running :accessor running))
+  ((running :initform nil :accessor running)
+   (processes :initform '() :accessor processes))
+  (:top-level (run-until-processes-end))
   (:pane :application
    :width 600 :height 800
    :text-style (make-text-style :fix nil nil)
@@ -30,6 +32,16 @@
    :borders nil
    :display-time t
    :display-function #'display))
+
+;;; A process must not draw on a pane whose window is closed. The window is still there when the
+;;; top level function ends, so this is the place to wait for the processes.
+(defun run-until-processes-end (frame &rest arguments)
+  (unwind-protect (apply #'default-frame-top-level frame arguments)
+    (setf (running frame) nil)
+    (mapc #'clim-sys:join-process (shiftf (processes frame) '()))))
+
+(defun start-process (frame function)
+  (push (clim-sys:make-process function) (processes frame)))
 
 (defmethod display ((frame concurrent-grid) stream)
   (let ((ink1 +dark-grey+)
@@ -65,7 +77,8 @@
           (tile-size 200)
           (ink-no 0))
       (setf (running frame) t)
-      (clim-sys:make-process
+      (start-process
+       frame
        (lambda ()
          (let ((history (stream-output-history stream))
                (counter 0)
@@ -94,7 +107,8 @@
                 (ink2 (make-contrasting-inks 8 (mod (incf ink-no) 8)))
                 (x0 x)
                 (y0 y))
-            (clim-sys:make-process
+            (start-process
+             frame
              (lambda ()
                (stress-tile-2 stream x0 y0 ink1 ink2)))))))))
 

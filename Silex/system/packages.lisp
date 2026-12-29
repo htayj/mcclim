@@ -1717,6 +1717,7 @@
    #:window-inside-right                ;function
    #:window-inside-top                  ;function
    #:window-inside-width                ;function
+   #:window-label                       ;function
    #:window-margins                     ;generic function
    #:window-parent                      ;function
    #:window-root                        ;function
@@ -2530,6 +2531,11 @@
    #:make-frame-manager
    #:make-medium
    #:pane-contents
+   #:pointer-native-x-position
+   #:pointer-native-y-position
+   #:pointer-x-position
+   #:pointer-y-position
+   #:port-frame-managers
    #:raise-mirror
    #:scroll-down-line-callback
    #:scroll-down-page-callback
@@ -2539,6 +2545,8 @@
    #:scroll-up-page-callback
    #:scroller-pane-horizontal-scroll-bar
    #:scroller-pane-vertical-scroll-bar
+   #:sheet-cursor
+   #:sheet-grabbed-pointer-cursor
    #:sheet-top-level-sheet
    #:sheet-with-medium-mixin
    #:slider-decimal-places

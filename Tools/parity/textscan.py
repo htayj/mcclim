@@ -207,11 +207,28 @@ class Source:
             self.function(token(form[2]), "predicate", "generic", ["object"], site,
                           specializers=[name])
 
+    def structure(self, form, site):
+        name, options = form[1], []
+        if isinstance(name, list):
+            name, options = name[0], name[1:]
+        prefix = token(name) + "-"
+        for option in options:
+            if isinstance(option, list) and token(option[0]) == "conc-name":
+                prefix = (token(option[1]) or "" if len(option) > 1 else "").replace("nil", "")
+        for slot in form[2:]:
+            settings = slot[2:] if isinstance(slot, list) else []
+            slot = token(slot[0] if isinstance(slot, list) else slot)
+            if slot and not slot.startswith('"') and ":read-only" not in settings:
+                self.function(prefix + slot, "slot", "function", ["value", "object"], site,
+                              setf=True)
+
     def definition(self, op, form, site):
         name = token(form[1])
         if op in ("defgeneric", "defgeneric*", "defmethod", "defmethod*", "defun",
                   "defun-inline", "defmacro", "defoperation", "define-constructor"):
             self.operator(op, form, site)
+        elif op == "defstruct":
+            self.structure(form, site)
         elif op == "define-graphics-generic":
             self.graphics_generic(form, site)
         elif op == "define-protocol-p-method":

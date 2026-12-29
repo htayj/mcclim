@@ -297,8 +297,9 @@ repaint and a list of the sheets that are shown whole after it.")
         (setf region (sheet-repaint-region sheet region))
         (if (eq msheet sheet)
             (repaint-window sheet (region-of-rectangles region))
-            (let ((transf (ancestry-transformation sheets msheet)))
-              (dispatch-repaint msheet (transform-region transf region))))))))
+            (unless (region-equal region +nowhere+)
+              (let ((transf (ancestry-transformation sheets msheet)))
+                (dispatch-repaint msheet (transform-region transf region)))))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;

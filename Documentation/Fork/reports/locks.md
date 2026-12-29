@@ -118,8 +118,8 @@ waiters. History, layout and repaint run outside it.
 A new request during a pass belongs to the **next** pass. Even if the owner was deferring
 painting, an explicit request to paint is kept. A process flushing any pane or holding
 a mirror or history leaves its request and returns. Anyone else waits with the mutex released until
-the requested pass has ended. On a nonlocal exit, callers waiting for that or the next
-pass are woken to try again. The tests stop a second process at the wait, make the owner
+the requested pass has ended. On a nonlocal exit, one of the callers waiting for that or the next
+pass does the next one. The tests stop a second process at the wait, make the owner
 leave by a throw, and make a request with the history locked.
 
 ### A mirror or a second flush
@@ -152,6 +152,20 @@ that was ended while waiting. Its unwind cleanup removes its condition variable 
 the finish mutex. On `b419442e2` the stale entry suppressed the event for a request left
 by another process. The test stops a waiter after it has released the mutex to wait and
 joins it before the owner leaves.
+
+### An owner that flushes for the others
+
+The owner went on as long as others asked for another pass. With two processes that write in turn
+there always is one, so a frame process could stay in its flush and read no events, and its window
+could not be closed. Now the owner does one pass and hands the next one, with all who wait for it,
+to the process that has waited longest. The heir is the owner before the mutex is released, so
+nobody competes for the pass, and a process waits for the pass under way and its own at most. If
+the owner asked for that pass itself, from a layout method, it waits for it like the others.
+
+Requests left by processes that cannot wait have no heir. After
+`*most-finishes-within-finishes*` passes the owner stops and queues the retry event described above.
+An heir that is ended before it starts hands the pass on, or queues that event for work that was
+left. `Tests/locks/finish-limits.lisp` counts passes, not time.
 
 ### A flush that keeps asking for another
 

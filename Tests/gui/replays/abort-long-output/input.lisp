@@ -1,0 +1,13 @@
+(in-package "GUI-DRIVER")
+
+(defun exercise ()
+  (settle)
+  (xd "type" "--delay" 14 "Write")
+  (xd "key" "Return")
+  (wait-for-log "WRITING")
+  (sleep 2)
+  (xd "key" "ctrl+c")
+  (wait-for-log "STOPPED T")
+  (settle)
+  (enter "Leave")
+  (wait-for-log "LEFT"))

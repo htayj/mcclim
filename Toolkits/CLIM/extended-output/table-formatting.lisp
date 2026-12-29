@@ -409,8 +409,14 @@
         (incf (slot-value table 'grid-inset-y) (- top y))
         ;; On first display FORMAT-INSERT-TABLE does this.
         (when (output-record-parent table)
-          (setf (output-record-position table) (values x y))))))
+          (move-formatted-record table x y)))))
   table)
+
+(defun move-formatted-record (record x y)
+  "Move RECORD and draw the borders around it again, also if their contents keep their extent."
+  (note-moved-inside record)
+  (setf (output-record-position record) (values x y))
+  (renew-borders-around record))
 
 (defmethod format-output-record ((table standard-table-output-record) stream)
   (multiple-value-bind (x y) (table-anchor table stream)
@@ -673,7 +679,7 @@ and cell still has its own viewport starting at zero."
                 (layout-cell-grid table-rows ncols x-spacing y-spacing
                                   :x0 (- x grid-inset-x) :y0 (- y grid-inset-y)
                                   :equalize equalize-column-widths))))))
-  (tree-recompute-extent table-record))
+  (finish-moving-cells table-record))
 
 (defmethod adjust-multiple-columns ((table standard-table-output-record) stream
                                     &optional n-columns column-spacing)
@@ -711,7 +717,7 @@ and cell still has its own viewport starting at zero."
                        (move-cell cell (+ x dx) (+ y dy)))))
                  (incf y h)
                  (incf y y-spacing)))))
-  (tree-recompute-extent table))
+  (finish-moving-cells table))
 
 ;;; An item list is a grid with aligned rows and columns like a table, but its
 ;;; cells flow from left to right or from top to bottom.
@@ -814,7 +820,7 @@ across the slices or along them."
       (multiple-value-bind (n-columns n-rows)
           (item-list-dimensions record cells stream)
         (adjust-item-list-1 record cells n-columns n-rows))))
-  (tree-recompute-extent record))
+  (finish-moving-cells record))
 
 ;;; The distance from the top of CELL to the baseline it is aligned on or NIL if
 ;;; it is aligned otherwise. Cells without text are aligned at the bottom.
@@ -843,9 +849,27 @@ across the slices or along them."
 (defun move-cell (cell x y)
   "Move CELL without a word to the records around it. Each move could take CELL off an edge
 of its row and that row off an edge of the table, which then reads the extents of all rows.
-Whoever moves cells calls TREE-RECOMPUTE-EXTENT at the end, which also moves the borders."
-  (letf (((slot-value (output-record-parent cell) 'in-moving-p) t))
-    (setf (output-record-position cell) (values x y))))
+Whoever moves cells calls FINISH-MOVING-CELLS at the end."
+  (let ((parent (output-record-parent cell)))
+    (unless (or (null-bounding-rectangle-p cell) (cell-at-p cell x y))
+      (note-moved-inside parent))
+    (if (typep parent 'compound-output-record)
+        (letf (((slot-value parent 'in-moving-p) t))
+          (setf (output-record-position cell) (values x y)))
+        (setf (output-record-position cell) (values x y)))))
+
+(defun finish-moving-cells (record)
+  "Compute the extents in RECORD, a table or an item list whose cells have moved, and draw
+the borders in it and around it again."
+  (tree-recompute-extent record)
+  (renew-borders-around record)
+  record)
+
+(defun cell-at-p (cell x y)
+  "Whether CELL is at X, Y but for the last digits, which a layout may change each time."
+  (multiple-value-bind (old-x old-y) (output-record-position cell)
+    (and (< (abs (- x old-x)) 1/1000)
+         (< (abs (- y old-y)) 1/1000))))
 
 (defun adjust-cell* (cell x y w h ascent)
   (move-cell cell
