@@ -482,3 +482,19 @@
 (define-regression formatting.table.a-changed-cell-has-the-height-of-its-new-text.inside-a-nested-table
   formatting.table.a-changed-cell-has-the-height-of-its-new-text
   ((((:small)))) t ((0 t :large)))
+
+(define-regression formatting.table.a-gutter-is-a-transparent-rectangle.smallest
+  formatting.table.a-gutter-is-a-transparent-rectangle
+  nil (0 0) (0 0) nil 1)
+
+(define-regression formatting.table.a-gutter-is-a-transparent-rectangle.larger-than-a-word
+  formatting.table.a-gutter-is-a-transparent-rectangle
+  (:word "ab") (5 -5) (60 40) :moved 3)
+
+(define-regression formatting.table.a-gutter-is-a-transparent-rectangle.scaled
+  formatting.table.a-gutter-is-a-transparent-rectangle
+  nil (3 4) (10 20) :scaled 2)
+
+(define-regression formatting.table.a-gutter-is-a-transparent-rectangle.slanted
+  formatting.table.a-gutter-is-a-transparent-rectangle
+  (:box 5 5) (0 0) (20 10) :slanted 1)

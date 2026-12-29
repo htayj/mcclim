@@ -262,6 +262,23 @@ which RECORD is a part of. The corner lies at whole pixels, so the height is tha
                  (setf (cell-last-line-height around) nil)
                  (return))))
 
+(defun add-gutter (stream cell)
+  "Add a record to CELL that draws nothing and is as large as the cell has to be."
+  (multiple-value-bind (left top) (cell-content-position cell)
+    (let ((width (cell-min-width cell)) (height (cell-min-height cell)))
+      (if (rectilinear-transformation-p (medium-transformation stream))
+          (let ((gutter (make-instance 'standard-sequence-output-record)))
+            (add-output-record (make-instance 'draw-rectangle-output-record
+                                              :stream stream :ink +transparent-ink+
+                                              :left left :top top
+                                              :right (+ left (max width 1))
+                                              :bottom (+ top (max height 1))
+                                              :filled t)
+                               gutter)
+            (add-output-record gutter cell))
+          (with-output-to-output-record (stream nil nil :parent cell)
+            (ensure-gutter stream left top width height))))))
+
 (define-formatting-macro (formatting-cell standard-cell-output-record)
     ((align-x :default :left)
      (align-y :default :top)
@@ -270,11 +287,7 @@ which RECORD is a part of. The corner lies at whole pixels, so the height is tha
      (min-height :default 0
                  :transform (parse-space stream (or min-height 0) :vertical)))
   ((stream record)
-   (multiple-value-bind (left top) (cell-content-position record)
-     (with-output-to-output-record (stream nil nil :parent record)
-       (ensure-gutter stream left top
-                      (cell-min-width record)
-                      (cell-min-height record))))
+   (add-gutter stream record)
    (stream-add-output-record stream record)
    record))
 

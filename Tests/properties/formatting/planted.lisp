@@ -297,3 +297,7 @@
 (define-planted-defect formatting.cells-keep-an-old-height
     (:suite :mcclim.properties.formatting :function climi::note-contents-changed)
   (constantly nil))
+
+(define-planted-defect formatting.gutters-ignore-the-least-size
+    (:suite :mcclim.properties.formatting :function climi::cell-min-width)
+  (constantly 0))
