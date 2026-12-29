@@ -762,7 +762,9 @@ cursor motion of the whole line."
         (current-dy 0))
     (labels ((measure-line (idx0 idx1)
                (if (find #\tab string :start idx0 :end idx1)
-                   (let ((width 0) (height 0) (baseline 0))
+                   (multiple-value-bind (width height x y baseline)
+                       (text-size medium " " :text-style text-style)
+                     (declare (ignore x y))
                      (multiple-value-bind (dx dy)
                          (map-over-text-between-tabs
                           (lambda (idx0 idx1 offset-dx offset-dy)

@@ -193,7 +193,9 @@ in the units of its letters."
      (motion (gen-key *render-motions*)) (glyphs-turn (gen-boolean)))
     (:suite :mcclim.properties.render)
   (classify align-x) (classify align-y) (classify motion)
-  (let ((text (format nil (format nil "~~{~~A~~^~C~~}" #\Tab) pieces)))
+  (let ((text (format nil (format nil "~~{~~A~~^~C~~}" #\Tab) pieces))
+        ;; Between two pixels the rounding errors of a rotation would decide.
+        (start-x 421/7) (start-y 211/7))
     (flet ((image (function)
              (with-raster-image (stream :width 240 :height 60)
                (with-drawing-options (stream :transformation (getf *render-motions* motion)
@@ -201,7 +203,7 @@ in the units of its letters."
                  (funcall function stream)))))
       (holds (images-equal
               (image (lambda (stream)
-                       (draw-text* stream text 60 30 :align-x align-x :align-y align-y
+                       (draw-text* stream text start-x start-y :align-x align-x :align-y align-y
                                                      :transform-glyphs glyphs-turn)))
               (image (lambda (stream)
                        (multiple-value-bind (left top right bottom)
@@ -213,7 +215,7 @@ in the units of its letters."
                                      (:baseline 0) (:top (- top)) (:bottom (- bottom))
                                      (:center (/ (+ top bottom) -2)))))
                            (multiple-value-bind (x y)
-                               (render-along-text stream 60 30 dx dy glyphs-turn)
+                               (render-along-text stream start-x start-y dx dy glyphs-turn)
                              (loop for (piece distance) in (render-tabbed-pieces stream pieces)
                                    do (render-draw-piece stream piece x y distance
                                                          glyphs-turn))))))))))))
