@@ -668,3 +668,21 @@
 
 (define-regression layout.state.setter-does-it.in-another-process layout.state.setter-does-it
   ((:enabled t) (:shrunk t) (:enabled t) (:shrunk nil) (:disabled t) (:enabled nil)))
+
+(define-regression layout.dialog.buttons-of-choices.drawn layout.dialog.buttons-of-choices
+  (completion climi::radio-box-view) ("a" "bcd") t nil nil nil)
+
+(define-regression layout.dialog.buttons-of-choices.options layout.dialog.buttons-of-choices
+  (subset-completion climi::check-box-view) ("a" "bcd") nil #.+red+ #.+blue+ (:fix :bold 20))
+
+(define-regression layout.gadget.room-for-an-indicator.low-picture
+    layout.gadget.room-for-an-indicator
+  :pattern 40 1)
+
+(define-regression layout.colors.inactive-pictures-are-faded.record
+    layout.colors.inactive-pictures-are-faded
+  toggle-button :record 40 20 nil)
+
+(define-regression layout.colors.inactive-pictures-are-faded.pattern
+    layout.colors.inactive-pictures-are-faded
+  push-button :pattern 40 20 nil)

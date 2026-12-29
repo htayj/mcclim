@@ -310,12 +310,31 @@
    :value default
    :value-changed-callback (%standard-value-changed-callback present-p)))
 
+(defun choice-label (stream name printer text-style)
+  "NAME, or a record of what the PRINTER of the program draws for it."
+  (if (member printer (list 'write-token #'write-token))
+      name
+      (with-output-to-output-record (stream)
+        (with-drawing-options (stream :ink +foreground-ink+
+                                      :text-style (or text-style
+                                                      (make-text-style :sans-serif nil nil)))
+          (funcall printer name stream)
+          (stream-close-text-output-record stream)))))
+
+(defun make-choice-button (stream view indicator-type id name printer)
+  (let ((options (loop for (option value) on (view-gadget-initargs view) by #'cddr
+                       when (member option '(:background :foreground :text-style))
+                         append (list option value))))
+    (apply #'make-pane 'toggle-button
+           :indicator-type indicator-type :id id
+           :label (choice-label stream name printer (getf options :text-style))
+           options)))
+
 (define-dialog-accept-methods (completion radio-box-view)
   (let* ((buttons (loop for choice in sequence
-                        collect (make-pane 'toggle-button
-                                           :indicator-type :one-of
-                                           :id (funcall value-key choice)
-                                           :label (funcall name-key choice))))
+                        collect (make-choice-button stream view :one-of
+                                                    (funcall value-key choice)
+                                                    (funcall name-key choice) printer)))
          (selection (find default buttons :test test :key #'gadget-id)))
     (make-output-record-from-view view stream query-identifier
      :choices buttons
@@ -325,10 +344,9 @@
 
 (define-dialog-accept-methods (subset-completion check-box-view)
   (let* ((buttons (loop for choice in sequence
-                        collect (make-pane 'toggle-button
-                                           :indicator-type :some-of
-                                           :id (funcall value-key choice)
-                                           :label (funcall name-key choice))))
+                        collect (make-choice-button stream view :some-of
+                                                    (funcall value-key choice)
+                                                    (funcall name-key choice) printer)))
          (selection (remove-if-not (lambda (x)
                                      (find (gadget-id x) default :test test))
                                    buttons)))
