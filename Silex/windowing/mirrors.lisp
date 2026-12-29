@@ -141,7 +141,7 @@
               (put-mirror-geometry port sheet region)
               (set-mirror-geometry port sheet region)))
     (unless (or (eql *configuration-event-p* sheet)
-                (typep sheet 'top-level-sheet-mixin))
+                (window-manager-moves-p sheet))
       (%note-mirror-request sheet))
     geometry))
 

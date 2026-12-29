@@ -1,12 +1,9 @@
 (load (merge-pathnames "../../scripts/setup.lisp" *load-truename*))
 (in-package "FORK-SCRIPTS")
+(load (merge-pathnames "results.lisp" *load-truename*))
 
 ;;; Compares the results that measure.lisp wrote for two checkouts, prints a table in
 ;;; Markdown, and says with its exit status whether something became slower.
-
-(defun median (numbers)
-  (let ((sorted (sort (copy-list numbers) #'<)))
-    (elt sorted (floor (1- (length sorted)) 2))))
 
 (defun lowest (numbers)
   (reduce #'min numbers))
@@ -29,34 +26,8 @@
         (make-measure :name "layouts" :title "Layouts" :unit "" :factor 1.05 :margin 1))
   "The limits are justified in Documentation/Fork/reports/slow-check.md.")
 
-(defvar *values* (make-hash-table :test #'equal)
-  "The values of all rounds for a list of side, action and measure.")
-
-(defvar *actions* '())
-
-(defun kilobytes-p (name)
-  (member name '("bytes" "sent") :test #'string=))
-
-(defun read-value (measure string)
-  (if (string= measure "failed")
-      string
-      (let ((value (let ((*read-eval* nil)) (read-from-string string))))
-        (if (kilobytes-p measure) (/ value 1024.0) value))))
-
-(defun read-results (side)
-  (dolist (file (uiop:directory-files (uiop:ensure-directory-pathname
-                                       (uiop:getenv "MCCLIM_SPEED_RESULTS"))
-                                      (format nil "~A-*.tsv" side)))
-    (dolist (line (uiop:read-file-lines file))
-      (destructuring-bind (action measure value) (uiop:split-string line :separator '(#\Tab))
-        (pushnew action *actions* :test #'string=)
-        (push (read-value measure value) (gethash (list side action measure) *values*))))))
-
 (defun result (side action measure)
   (gethash (list side action (measure-name measure)) *values*))
-
-(defun failure (side action)
-  (first (gethash (list side action "failed") *values*)))
 
 (defun measured-p (side action)
   (some (lambda (measure) (result side action measure)) *measures*))
@@ -80,10 +51,6 @@ only if all rounds of one side are beyond the median of the other one."
               (cond ((not (and base candidate)) nil)
                     ((beyond-p candidate base) :more)
                     ((beyond-p base candidate) :less))))))
-
-(defun number-text (number)
-  (cond ((< number 100) (format nil "~,1F" number))
-        (t (format nil "~:D" (round number)))))
 
 (defun change-text (action measure)
   (multiple-value-bind (base candidate change) (change action measure)
@@ -124,8 +91,8 @@ only if all rounds of one side are beyond the median of the other one."
 
 (defun compare ()
   "Print the report. Return true if actions were compared, none became slower and none is broken."
-  (read-results "base")
-  (read-results "candidate")
+  (dolist (side '("base" "candidate"))
+    (read-results side (uiop:getenv "MCCLIM_SPEED_RESULTS")))
   (setf *actions* (reverse *actions*))
   (let ((slower (remove-if-not (lambda (action) (changed-p action :more)) *actions*))
         (faster (remove-if-not (lambda (action) (changed-p action :less)) *actions*))

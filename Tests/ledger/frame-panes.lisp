@@ -259,6 +259,66 @@
       (redisplay-frame-pane frame pane)
       (is (eq :end (shown-place pane))))))
 
+(define-application-frame kept-output-frame ()
+  ()
+  (:menu-bar nil)
+  (:panes (plain :application :scroll-bars nil)
+          (each-time :application :scroll-bars nil :display-time :command-loop)
+          (once :application :scroll-bars nil :display-time t)
+          (incremental :application :scroll-bars nil :incremental-redisplay t)
+          (shown :application :scroll-bars nil :display-function 'display-one-shape)
+          (shown-each-time :application :scroll-bars nil :display-function 'display-one-shape
+                                        :display-time :command-loop)
+          (by-method (make-pane 'pane-with-display-method)))
+  (:layouts (default (vertically () plain each-time once incremental shown shown-each-time
+                       by-method))))
+
+(defun display-one-shape (frame stream)
+  (declare (ignore frame))
+  (draw-rectangle* stream 0 0 5 5))
+
+(defclass pane-with-display-method (application-pane) ())
+
+(defmethod redisplay-frame-pane
+    ((frame kept-output-frame) (pane pane-with-display-method) &key force-p)
+  (declare (ignore force-p))
+  (display-one-shape frame pane))
+
+(defun records-after-displays (frame pane)
+  "The number of records after two shapes, after a redisplay, the same again, and after two shapes
+and a forced redisplay."
+  (flet ((records ()
+           (finish-output pane)
+           (output-record-count (stream-output-history pane)))
+         (draw-two ()
+           (with-output-recording-options (pane :draw nil :record t)
+             (draw-rectangle* pane 10 10 20 20)
+             (draw-rectangle* pane 30 30 40 40))))
+    (append (loop repeat 2
+                  do (draw-two)
+                  collect (records)
+                  do (redisplay-frame-pane frame pane)
+                  collect (records))
+            (progn (draw-two) (list (records)))
+            (progn (redisplay-frame-pane frame pane :force-p t) (list (records))))))
+
+(test ledger.redisplay-without-display-function
+  "A pane keeps its output if nothing displays it. The numbers are those of CLIM on Genera."
+  (with-ledger-frame (frame 'kept-output-frame :width 300 :height 700)
+    (loop for (name . records) in '((plain 2 2 4 4 6 6) (each-time 2 2 4 4 6 6) (once 2 2 4 4 6 6)
+                                    (incremental 2 2 4 4 6 6)
+                                    (shown 2 1 3 1 3 1) (shown-each-time 2 1 3 1 3 1)
+                                    (by-method 2 1 3 1 3 1))
+          do (is (equal records (records-after-displays frame (find-pane-named frame name)))
+                 "~S" name))))
+
+(test ledger.redisplay-without-display-function.place
+  "Such a pane also stays where the user has scrolled it."
+  (with-scrolled-pane (pane)
+    (redisplay-frame-panes (pane-frame pane))
+    (is (equal '(40 300) (mapcar #'round (multiple-value-list (window-viewport-position pane)))))
+    (is (= 1 (output-record-count (stream-output-history pane))))))
+
 (defvar *replayed-regions* '())
 
 (defclass region-noting-record (standard-sequence-output-record) ())

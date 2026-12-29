@@ -202,12 +202,19 @@
                          ,label
                          ,scroll-bars))))
 
+(defun menu-associated-frame (window)
+  "The frame that a menu for WINDOW belongs to, and its manager. No frame has a graft."
+  (let ((frame (if (or (null window) (graftp window))
+                   *application-frame*
+                   (pane-frame window))))
+    (values frame
+            (if (and (graftp window) (not (eq (port window) (port frame))))
+                (find-frame-manager :port (port window))
+                (frame-manager frame)))))
+
 (defun invoke-with-menu (continuation associated-window deexpose
                          label scroll-bars)
-  (let* ((associated-frame (if associated-window
-                               (pane-frame associated-window)
-                               *application-frame*))
-         (fm (frame-manager associated-frame)))
+  (multiple-value-bind (associated-frame fm) (menu-associated-frame associated-window)
     (with-look-and-feel-realization (fm associated-frame) ; hmm... checkme
       (let* ((menu-stream (make-pane-1 fm associated-frame 'menu-pane))
              (container (scrolling (:scroll-bar scroll-bars)
@@ -235,10 +242,7 @@
 
 (defmethod menu-choose
     (items &rest args &key associated-window &allow-other-keys)
-  (let* ((associated-frame (if associated-window
-                               (pane-frame associated-window)
-                               *application-frame*))
-         (frame-manager (frame-manager associated-frame)))
+  (let ((frame-manager (nth-value 1 (menu-associated-frame associated-window))))
     (apply #'frame-manager-menu-choose frame-manager items args)))
 
 (defvar *open-menus* '()
@@ -433,8 +437,7 @@ maximum size according to `frame')."
                 (setf left max-left))
               (when (and (null y-position) (> top max-top))
                 (setf top max-top))
-              (move-sheet top-level-pane
-                          (max left 0) (max top 0)))))))))
+              (place-menu-window top-level-pane (max left 0) (max top 0)))))))))
 
 (defmethod adjust-menu-size-and-position (menu &key &allow-other-keys)
   (declare (ignore menu))

@@ -422,3 +422,39 @@
 (define-regression formatting.indenting.lines-have-the-height-of-their-text.large-letters-inside
     formatting.indenting.lines-have-the-height-of-their-text
   (:indented :presented) ((:text "a ")) ((:large "b ") (:newline)) ((:text "c ") (:newline)))
+
+(define-regression formatting.table.several-stand-on-a-line.letters
+  formatting.table.several-stand-on-a-line
+  :rows :letters 3 nil)
+
+(define-regression formatting.table.several-stand-on-a-line.large-letters
+  formatting.table.several-stand-on-a-line
+  :item-list :large 2 nil)
+
+(define-regression formatting.table.several-stand-on-a-line.flat-boxes
+  formatting.table.several-stand-on-a-line
+  :columns :flat-box 3 nil)
+
+(define-regression formatting.table.ends-above-the-largest-letters-of-the-line.large-beside-small
+  formatting.table.ends-above-the-largest-letters-of-the-line
+  ((((:large)) ((:small)))) nil nil)
+
+(define-regression formatting.table.ends-above-the-largest-letters-of-the-line.large-above-boxes
+  formatting.table.ends-above-the-largest-letters-of-the-line
+  ((((:large)))) t nil)
+
+(define-regression formatting.table.ends-above-the-largest-letters-of-the-line.large-above-small
+  formatting.table.ends-above-the-largest-letters-of-the-line
+  ((((:large))) (((:small)))) nil nil)
+
+(define-regression formatting.table.ends-above-the-largest-letters-of-the-line.new-line-in-a-cell
+  formatting.table.ends-above-the-largest-letters-of-the-line
+  ((((:large) (:small)))) nil nil)
+
+(define-regression formatting.table.ends-above-the-largest-letters-of-the-line.large-before-the-table
+  formatting.table.ends-above-the-largest-letters-of-the-line
+  ((((:small)))) nil :large)
+
+(define-regression formatting.table.an-image-on-the-line-is-no-text.higher-than-the-table
+  formatting.table.an-image-on-the-line-is-no-text
+  100 "ab")

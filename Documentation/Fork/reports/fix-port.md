@@ -1425,3 +1425,29 @@ the first notice by itself. It starts them with a key now.
   owner of each notice is checked too, and `window-kinds` with openbox.
 - The replays `frame-colors`, `keyboard-after-dialog` and `dialogs-leave-no-window` on both backends.
 - Not run: the whole suites, the unit tests and the other replays.
+
+## A repaint that another process asks for
+
+`dispatch-repaint` of most panes paints in the process of the caller, as the specification says of
+`immediate-repainting-mixin`. The port sends its output to the display before a process looks for an event,
+and here the process of the frame was asleep and looked for none. On SDL2 the change stayed invisible until
+other output came, in frames with and without an interactor. CLX showed it.
+
+Now a queue knows the process whose look for an event returned last. A repaint in any other process calls
+`port-force-output` itself when it has released the window. So does a repaint in the wait function of a
+reader. A repaint in the process that reads the events is sent before its next look, together with others.
+A wrong guess can send once too often and never too rarely.
+
+A program that draws from another process without `dispatch-repaint` still has to call `force-output`.
+
+`port-force-output` of SDL2 asks only for windows that have changed. 1000 repaints of 10 by 10 pixels from
+another process, in a program with two windows, made 969 requests and 399 copies; the same in both windows
+at once made 2082 requests and 1074 copies. Before, there were none, and nothing was shown.
+
+### What was run
+
+- The replay `repaint-is-shown` on CLX and SDL2, and on SDL2 with openbox. Without the mend none of the 10
+  repaints is shown on SDL2. The replay `transformed-sheet` on both.
+- The property `threads.repaint.repaint-is-sent-unless-the-reader-does` with its pins and 3 planted defects,
+  and the properties of the queues and of repaints by several processes, with 3 seeds.
+- Two processes that repaint two windows at once, 1000 times each, came to their end on both.

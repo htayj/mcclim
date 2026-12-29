@@ -87,3 +87,13 @@
 
 (defmethod sheet-native-region* ((sheet graft))
   (bounding-rectangle* (sheet-region sheet)))
+
+(defmethod invoke-with-sheet-medium (continuation (sheet graft))
+  "Call CONTINUATION with a medium for this call only. A pixmap can be made from it."
+  (let* ((port (or (port sheet)
+                   (error 'sheet-is-not-grafted :sheet sheet)))
+         (medium (allocate-medium port sheet)))
+    (engraft-medium medium port sheet)
+    (unwind-protect (funcall continuation medium)
+      (degraft-medium medium port sheet)
+      (deallocate-medium port medium))))
