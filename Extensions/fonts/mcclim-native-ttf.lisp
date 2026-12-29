@@ -562,6 +562,8 @@ and the bounds of the ink."
    (font-families :initform '() :accessor font-families)
    (font-catalog-lock :initform (clim-sys:make-lock "font catalog") :reader font-catalog-lock)
    (font-catalog-complete-p :initform nil :accessor font-catalog-complete-p)
+   ;; The files that a warning has named, because they could not be opened.
+   (gone-font-files :initform (make-hash-table :test #'equal) :reader gone-font-files)
    ;; DPI (for font scaling)
    (font-dpi :initarg :dpi :accessor font-dpi)))
 
@@ -635,6 +637,12 @@ and the bounds of the ink."
   (clim-sys:with-lock-held ((font-catalog-lock port))
     (clear-font-catalog port :destroy t)))
 
+(defun open-font-source (source)
+  (let ((loader nil))
+    (unwind-protect (setf loader (zpb-ttf:open-font-loader source))
+      (unless loader
+        (close source)))))
+
 (defun ensure-truetype-font (port filename source size dpi &optional preload)
   (setf size (climb:normalize-font-size size))
   (with-slots (font-loader-cache font-family-cache font-direct-cache text-style-cache) port
@@ -645,7 +653,7 @@ and the bounds of the ink."
                            :direction :input
                            :element-type '(unsigned-byte 8)
                            #+ccl :sharing #+ccl nil)))
-      (let* ((loader (or loader (zpb-ttf:open-font-loader source)))
+      (let* ((loader (or loader (open-font-source source)))
              (f1-name (zpb-ttf:family-name loader))
              (f2-name (zpb-ttf:subfamily-name loader))
              (text-style (make-text-style f1-name f2-name size)))
@@ -719,6 +727,68 @@ and the bounds of the ink."
                                            (make-instance 'cached-truetype-font
                                                           :face listed :size size :dpi dpi)))))))
 
+(defclass replacement-font (cached-truetype-font) ()
+  (:documentation "The font of a text style whose own file cannot be opened."))
+
+(defun replacement-sources (port family face)
+  "The files to try for FACE of FAMILY, the best first. FAMILY is NIL for a device font."
+  (let ((default (text-style-family *default-text-style*)))
+    (flet ((rank (entry)
+             (destructuring-bind ((other-family other-face) . source) entry
+               (declare (ignore source))
+               (+ (cond ((eql other-family family) 0)
+                        ((eql other-family default) 2)
+                        (t 4))
+                  (if (equal other-face face) 0 1)))))
+      (remove-duplicates
+       (append (mapcar #'cdr (stable-sort (copy-list *families/faces*) #'< :key #'rank))
+               (alexandria:hash-table-keys (slot-value port 'font-loader-cache))
+               (directory (merge-pathnames "*.ttf" *truetype-font-path*)))
+       :test #'equal :from-end t))))
+
+(defun replacement-font (port text-style source size dpi reason)
+  "A font for TEXT-STYLE from another file than SOURCE, which could not be opened for REASON."
+  (multiple-value-bind (family face) (text-style-components text-style)
+    (dolist (other (remove source (replacement-sources port family face) :test #'equal))
+      (when-let ((font (handler-case (ensure-truetype-font port other other size dpi)
+                         (error () nil))))
+        (return-from replacement-font
+          (make-instance 'replacement-font :face (font-face font) :size (font-size font)
+                                           :dpi dpi)))))
+  (error "~S has no font for ~S. The file ~A cannot be opened (~A), and there is no other font."
+         port text-style source reason))
+
+(defun warn-of-replacement (source font reason)
+  (let ((face (font-face font)))
+    (warn "The font file ~A cannot be opened (~A). ~A ~A is used instead."
+          source reason (font-family-name (font-face-family face)) (font-face-name face))))
+
+;;; A handler of the warning may measure text, so the font lock is free by then.
+(defun font-or-replacement (port text-style source size dpi &optional preload)
+  (let ((gone (gone-font-files port))
+        (reason nil)
+        (font nil))
+    (clim-sys:with-lock-held (*zpb-font-lock*)
+      (handler-case (setf font (ensure-truetype-font port source source size dpi preload))
+        (error (condition)
+          (let ((why (substitute #\Space #\Newline (princ-to-string condition))))
+            (setf font (replacement-font port text-style source size dpi why))
+            (unless (gethash source gone)
+              (setf (gethash source gone) t
+                    reason why))))
+        (:no-error (&rest values)
+          (declare (ignore values))
+          (remhash source gone))))
+    (when reason
+      (warn-of-replacement source font reason))
+    font))
+
+(defmethod text-style-mapping-exists-p :around
+    ((port ttf-port-mixin) text-style &optional character-set exact-size-required)
+  (declare (ignore character-set exact-size-required))
+  (and (call-next-method)
+       (not (typep (text-style-mapping port text-style) 'replacement-font))))
+
 (defmethod text-style-mapping ((port ttf-port-mixin) (text-style standard-text-style)
                                &optional charset window)
   (declare (ignore charset window))
@@ -733,8 +803,7 @@ and the bounds of the ink."
             (multiple-value-bind (family face size) (text-style-components text-style)
               (when-let ((source (assoc-value *families/faces* (list family face)
                                               :test #'equal)))
-                (clim-sys:with-lock-held (*zpb-font-lock*)
-                  (ensure-truetype-font port source source size dpi)))))
+                (font-or-replacement port text-style source size dpi))))
         (error "~s can't map the text style ~s." port text-style))))
 
 (defclass ttf-device-text-style (climi::device-font-text-style)
@@ -760,11 +829,10 @@ and the bounds of the ink."
   (let* ((path (device-font-path text-style))
          (size (device-font-size text-style))
          (preload (device-font-preload text-style)))
-    (if-let ((file (and path (probe-file path))))
-      (let ((dpi (font-dpi port)))
-        (clim-sys:with-lock-held (*zpb-font-lock*)
-          (ensure-truetype-font port file file size dpi preload)))
-      (error "~s can't map the text style ~s." port text-style))))
+    (unless path
+      (error "~s can't map the text style ~s." port text-style))
+    (font-or-replacement port text-style (or (probe-file path) path) size (font-dpi port)
+                         preload)))
 
 
 

@@ -340,7 +340,9 @@ stack, 89 of the base and 178 of the change.
 | Scroll by a line, five times | 2.423 → 2.484 | +2.0 % | 0.6 % |
 
 Clearing takes the lock for each area, which it needs. The change against itself differed by at most 1.2 %.
-The instructions, counted: replay and strip the same, scrolling 0.6 % more, clearing 3.1 % more. On SDL2
+The instructions, counted: replay and strip the same, scrolling 0.6 % more, clearing 3.1 % more.
+Counted again on CLX with three seeds a side, clearing has 3.4 % more, 9.26 and 9.58 million, so its
+cost is real and does not come from the place of the code. On SDL2
 there is only a measurement with one build, in which nothing passed the limits.
 
 ## Limits of the audit

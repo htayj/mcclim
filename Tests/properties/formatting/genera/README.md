@@ -5,7 +5,7 @@ The forms behind `Documentation/Fork/reports/fix-formatting.md`, and what CLIM
 
     cd Tools/genera-oracle
     ./oracle.sh up
-    for f in start text tables items equal-items graphs align-y indented-tables moved-lines table-bodies mixed-cells graph-from-root store-objects baselines arc-objects mixed-sizes table-cursor table-cursor-sizes stop; do
+    for f in start text tables items equal-items graphs align-y indented-tables moved-lines table-bodies mixed-cells graph-from-root store-objects baselines arc-objects mixed-sizes table-cursor table-cursor-sizes unrecorded-text stop; do
       ./oracle.sh eval ../../Tests/properties/formatting/genera/$f.lisp
     done
     ./oracle.sh down
@@ -73,6 +73,10 @@ replay each text record has a baseline of its own. Letters that are on the page 
 ones after them, except in the replay of the plain line, which is one record. After a border the cursor
 is at its right edge on the last line of the body, and that line goes on with its baseline. After a
 body without text it is one line above the lower edge of the body.
+
+`unrecorded-text`: "x" at 50 30, "ag" in a very large size with recording and drawing on or off, then
+"z". The size is set inside or outside of `with-output-recording-options`; both give the same. If the
+text is recorded or drawn, the cursor is at 82 30 after it. If it is neither, the cursor stays at 58 30.
 
 `mixed-sizes`: small and very large letters, 8 and 12 wide and 12 and 20 high, in indented and filled output,
 with presentations and tables. A line is as high as its highest part and the next one follows 2 below it,

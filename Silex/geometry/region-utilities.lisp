@@ -1037,18 +1037,24 @@ unbounded line. Parameters 0 and 1 are the ends of the original segment."
                 maximizing y into ymax
                 finally (return (values xmin ymin xmax ymax)))))))
 
+;;; The lengths are the roots of the eigenvalues of [A B/2; B/2 C]. Their product is -F, so
+;;; the smaller one comes from a division: a difference would vanish for a thin ellipse.
 (defun ellipse-normal-radii* (a b c f)
-  (let* ((beta (/ (- c a) b))
-         (slope- (- beta (sqrt (1+ (square beta)))))
-         (slope+ (+ beta (sqrt (1+ (square beta)))))
-         (denom- (+ a (* b slope-) (* c (square slope-))))
-         (denom+ (+ a (* b slope+) (* c (square slope+)))))
-    (when (and (> denom- 0) (> denom+ 0))
-      (let* ((x1 (sqrt (/ (- f) denom-)))
-             (y1 (* slope- x1))
-             (x2 (sqrt (/ (- f) denom+)))
-             (y2 (* slope+ x2)))
-        (values x1 y1 x2 y2)))))
+  "The axes of the ellipse. The first one leads to negative y. B is not zero."
+  (let* ((larger (/ (+ a c (sqrt (+ (square (- a c)) (square b)))) 2))
+         (long (sqrt larger))
+         (short (sqrt (/ (- f) larger)))
+         (beta (/ (- c a) b))
+         (steepness (+ (abs beta) (sqrt (1+ (square beta)))))
+         (slope+ (if (minusp beta) (/ steepness) steepness))
+         (slope- (- (/ slope+))))
+    (when (plusp short)
+      (flet ((axis (slope length)
+               (let ((x (/ length (sqrt (1+ (square slope))))))
+                 (values x (* slope x)))))
+        (multiple-value-bind (length- length+)
+            (if (plusp b) (values long short) (values short long))
+          (multiple-value-call #'values (axis slope- length-) (axis slope+ length+)))))))
 
 (defun ellipse-simplified-representation (el)
   (multiple-value-bind (center-x center-y) (ellipse-center-point* el)

@@ -42,6 +42,10 @@
 (defmethod drei:handle-gesture :around ((pane drei:drei-gadget-pane) gesture)
   (declare (ignore gesture))
   (multiple-value-prog1 (call-next-method)
+    (when (find-if-not (lambda (character)
+                         (or (graphic-char-p character) (char= character #\Newline)))
+                       (gadget-value pane))
+      (gui-log:note "CONTROL"))
     (gui-log:note "LINE ~D."
                   (drei-buffer::line-number (drei::point (drei::view pane))))))
 

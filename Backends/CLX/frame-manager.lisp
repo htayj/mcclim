@@ -118,10 +118,12 @@
      (window (sheet-direct-mirror (slot-value frame 'top-level-sheet))))))
 
 (defun tell-window-manager-about-space-requirements
-    (pane &optional width height old-width old-height)
+    (pane &key width height old-width old-height only-changes-p
+     &aux (old-limits (and only-changes-p (climi::told-limits pane))))
   "Give the window manager the limits of PANE for WIDTH and HEIGHT, by default the size that
 the frame asks for. They include the old size, if there is one, because a window manager may
-force the window into the new limits before it hears of the new size."
+force the window into the new limits before it hears of the new size. With ONLY-CHANGES-P, the
+limits that it was told last are not told again, since it may answer them with a report."
   (unless (typep pane 'top-level-sheet-pane)
     (return-from tell-window-manager-about-space-requirements nil))
   (multiple-value-bind (w h x y) (climi::frame-geometry* (pane-frame pane))
@@ -129,20 +131,23 @@ force the window into the new limits before it hears of the new size."
           (height (or height h))
           (window (window (sheet-direct-mirror pane))))
       (multiple-value-bind (min-width min-height max-width max-height)
-          (climi::window-size-limits-to-tell pane width height)
-        (setf (xlib:wm-normal-hints window)
-              (xlib:make-wm-size-hints
-               :user-specified-position-p (and x y)
-               :x (and x (round-coordinate x)) :y (and y (round-coordinate y))
-               :width (round width) :height (round height)
-               :min-width (round (min min-width (or old-width min-width)))
-               :min-height (round (min min-height (or old-height min-height)))
-               :max-width (round (max max-width (or old-width max-width)))
-               :max-height (round (max max-height (or old-height max-height)))))))))
+          (climi::window-size-limits-to-tell pane width height
+                                             (or old-width width) (or old-height height))
+        (unless (and old-limits (equal old-limits (climi::told-limits pane)))
+          (setf (xlib:wm-normal-hints window)
+                (xlib:make-wm-size-hints
+                 :user-specified-position-p (and x y)
+                 :x (and x (round-coordinate x)) :y (and y (round-coordinate y))
+                 :width (round width) :height (round height)
+                 :min-width (round min-width)
+                 :min-height (round min-height)
+                 :max-width (round max-width)
+                 :max-height (round max-height))))))))
 
 (defmethod note-size-limits-changed ((port clx-basic-port) (sheet top-level-sheet-pane))
   (with-bounding-rectangle* (:width width :height height) sheet
-    (tell-window-manager-about-space-requirements sheet width height)
+    (tell-window-manager-about-space-requirements sheet :width width :height height
+                                                        :only-changes-p t)
     (xlib:display-force-output (clx-port-display port))))
 
 (defmethod adopt-frame :after

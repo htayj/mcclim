@@ -2141,6 +2141,7 @@
    #:window-ime-preedit-event
    #:window-ime-commit-event
    #:ime-text
+   #:keyboard-event-repeat-p
    #:ime-cursor-start
    #:ime-cursor-end
    #:pointer-scroll-event
