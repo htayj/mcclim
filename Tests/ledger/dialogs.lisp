@@ -139,3 +139,69 @@ action of the latest pass."
                   (symbol-macrolet ((s *query-io*)) (accepting-values (s) 1))
                   (with-slots (s) *dialog-variable* (accepting-values (s) 1))))
     (is (null (compile-warnings form)) "~S gives ~S" form (compile-warnings form))))
+
+(defun display-ledger-prompts (frame stream)
+  (declare (ignore frame))
+  (let ((text "Returned"))
+    (accept-values-command-button (stream) "Constant")
+    (accept-values-command-button (stream) text)
+    (accept-values-command-button (stream) (princ 'printed stream))
+    (accept-values-command-button (stream)
+        (with-text-face (stream :bold) (write-string "Bold" stream)))
+    (accept-values-command-button (stream) (lambda (stream) (write-string "Function" stream)))
+    (accept-values-command-button (stream) (draw-rectangle* stream 0 0 20 10))))
+
+(define-application-frame ledger-prompts-frame ()
+  ()
+  (:menu-bar nil)
+  (:command-table (ledger-prompts-frame :inherit-from (climi::accept-values-pane)))
+  (:panes (dialog climi::accept-values-pane
+                  :display-function '(climi::accept-values-pane-displayer
+                                      :displayer display-ledger-prompts)))
+  (:layouts (default dialog)))
+
+(test ledger.accept-values-command-button.prompt
+  "The prompt is a string or a form that draws the button. Each button is drawn once."
+  (with-ledger-frame (frame 'ledger-prompts-frame)
+    (let ((stream (find-pane-named frame 'dialog)))
+      (flet ((texts ()
+               (sort (mapcar #'string-capitalize
+                             (remove "" (recorded-words (stream-output-history stream))
+                                     :test #'string=))
+                     #'string<))
+             (buttons ()
+               (map 'list #'climi::query-identifier (climi::buttons stream))))
+        (redisplay-frame-pane frame stream :force-p t)
+        (is (equal '("Bold" "Constant" "Function" "Printed" "Returned") (texts)))
+        (is (= 6 (length (buttons))))
+        (let ((named (remove-if-not #'stringp (buttons))))
+          (is (= 5 (length named)))
+          (climi::accept-values-resynchronize stream)
+          (is (equal named (remove-if-not #'stringp (buttons))))
+          (is (equal '("Bold" "Constant" "Function" "Printed" "Returned") (texts))))))))
+
+(define-application-frame ledger-failing-dialog-frame () ()
+  (:menu-bar nil)
+  (:pane (make-pane 'application-pane :name 'pane)))
+
+(test ledger.accepting-values.failed-display
+  "A dialog whose first display ends with an error leaves no gadget on its stream."
+  (with-ledger-frame (frame 'ledger-failing-dialog-frame)
+    (let ((pane (find-pane-named frame 'pane)))
+      (write-line "before" pane)
+      (stream-close-text-output-record pane)
+      (let* ((stream pane)
+             (sheets (copy-list (sheet-children pane)))
+             (place (multiple-value-list (stream-cursor-position pane)))
+             (count (output-record-count (stream-output-history pane)))
+             (gadget-shown-p nil))
+        (signals arithmetic-error
+          (accepting-values (pane)
+            (accept '(member :red :green) :stream pane :default :red :prompt "Color"
+                                          :view climi::+option-pane-view+)
+            (setf gadget-shown-p (/= (length sheets) (length (sheet-children stream))))
+            (error 'arithmetic-error)))
+        (is-true gadget-shown-p)
+        (is (equal sheets (sheet-children pane)))
+        (is (equal place (multiple-value-list (stream-cursor-position pane))))
+        (is (= count (output-record-count (stream-output-history pane))))))))
