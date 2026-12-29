@@ -393,6 +393,9 @@ caller has given a place or that frame is on another display."
   (with-av-focus-manager (av av-cancel-query t t)
     (funcall action)))
 
+(defmethod leave-closed-frame ((frame accept-values))
+  (leave-dialog frame #'av-macro-cancel))
+
 (defun dialog-key-function (av command-table)
   "A function that does what the keys for the end of the dialog AV say, also while a query is edited.
 A command of the program on the same key is not touched."

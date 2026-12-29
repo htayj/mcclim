@@ -111,6 +111,28 @@
       (setf (command-enabled 'com-ledger-plain frame) nil)
       (is (equal '("Plain") (inactive))))))
 
+(test ledger.accept-in-a-pop-up-menu
+  "The value of the chosen item is accepted. A menu that is closed without a choice aborts ACCEPT."
+  (with-ledger-frame (frame 'ledger-command-frame)
+    (flet ((choose (name)
+             (sb-int:encapsulate 'menu-choose 'ledger
+                                 (lambda (function items &rest options)
+                                   (declare (ignore function options))
+                                   (let ((item (find name items :key #'first :test #'equal)))
+                                     (values (getf (rest item) :value) item (and item :event)))))
+             (unwind-protect
+                  (restart-case
+                      (multiple-value-list
+                       (accept '((completion ((:red "Scarlet" 1) (:green "Leaf" 2))
+                                  :value-key third)
+                                 :name-key second)
+                               :stream (frame-standard-output frame) :prompt nil
+                               :view 'climi::pop-up-menu-view))
+                    (abort () :aborted))
+               (sb-int:unencapsulate 'menu-choose 'ledger))))
+      (is (eql 2 (first (choose "Leaf"))))
+      (is (eq :aborted (choose nil))))))
+
 (test ledger.draw-standard-menu
   "The items are a sequence, and the presentation of the default item is returned."
   (with-ledger-frame (frame 'ledger-command-frame)

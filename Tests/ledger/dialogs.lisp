@@ -645,6 +645,58 @@ cursor and its selection. It was never taken off its pane, which would take the 
        (is (equal place (shown-gadget-place dialog))
            "~A moved from ~S to ~S" where place (shown-gadget-place dialog))))))
 
+(defun prompt-inks (query)
+  "The inks of the texts in the record of QUERY."
+  (let ((inks '()))
+    (labels ((visit (record)
+               (if (typep record 'climi::draw-text-output-record)
+                   (pushnew (climi::graphics-state-ink record) inks)
+                   (map-over-output-records #'visit record))))
+      (visit (climi::query-record query)))
+    inks))
+
+(test ledger.accepting-values.field-left-by-a-command
+  "A field that a command of the program leaves by a jump does not look open any more."
+  (with-ledger-frame (frame 'ledger-dialog-table-frame)
+    (let ((pane (find-pane-named frame 'pane)))
+      (destructuring-bind (&optional open closed)
+          (call-in-dialog
+           (lambda (dialog)
+             (let ((query (climi::find-av-query "Number" dialog))
+                   (open nil))
+               (catch 'command
+                 (queue-event pane (make-instance 'climi::lambda-event
+                                                  :sheet pane
+                                                  :thunk (lambda ()
+                                                           (setf open (prompt-inks query))
+                                                           (throw 'command nil))))
+                 (climi::av-invoke-query query))
+               (handle-queued-events pane)
+               (list open (prompt-inks query))))
+           pane
+           (lambda (stream)
+             (accept 'integer :stream stream :prompt "Number" :default 1)))
+        (is (member +dark-green+ open) "~S" open)
+        (is (not (member +dark-green+ closed)) "~S" closed)))))
+
+(test ledger.accepting-values.dialog-ends-in-a-field
+  "A dialog that ends while its field is open leaves nothing, also when its pane reads on."
+  (with-ledger-frame (frame 'ledger-dialog-table-frame)
+    (let ((pane (find-pane-named frame 'pane)) (query nil))
+      (call-in-dialog
+       (lambda (dialog)
+         (setf query (climi::find-av-query "Number" dialog))
+         (queue-event pane (make-instance 'climi::lambda-event
+                                          :sheet pane
+                                          :thunk (lambda () (invoke-restart 'climi::cancel))))
+         (climi::av-invoke-query query))
+       pane
+       (lambda (stream) (accept 'integer :stream stream :prompt "Number" :default 1)))
+      (is (not (null query)))
+      (is (not (null (event-listen pane))) "The field has not asked for its redisplay")
+      (handle-queued-events pane)
+      (is (zerop (output-record-count (stream-output-history pane)))))))
+
 (test ledger.text-gadget.gone-after-a-key
   "A text gadget may be gone after its callback."
   (dolist (class '(text-field text-editor))
@@ -661,3 +713,142 @@ cursor and its selection. It was never taken off its pane, which would take the 
         (press-in-gadget gadget :x #\x)
         (is (not (sheet-grafted-p gadget)))
         (is (equal "abx" (gadget-value gadget)))))))
+
+;;; Choices that the program draws
+
+(defun draw-choice (name stream)
+  (draw-rectangle* stream 0 0 (if (equal name "Lisp") 60 40) 30 :ink +red+))
+
+(defun call-with-choices (function type view)
+  "Call FUNCTION with the buttons of a radio box or a check box of TYPE in a dialog."
+  (with-ledger-frame (frame 'ledger-dialog-table-frame)
+    (let ((fiveam:*test-dribble* (make-broadcast-stream)))
+      (call-in-dialog
+       (lambda (dialog)
+         (climi::accept-values-resynchronize dialog)
+         (funcall function (climi::box-buttons
+                            (climi::query-gadget (climi::find-av-query "Kept" dialog)))))
+       (find-pane-named frame 'pane)
+       (lambda (stream) (accept type :stream stream :prompt "Kept" :view view))))))
+
+(defparameter *boxes-of-choices*
+  '((completion climi::radio-box-view) (subset-completion climi::check-box-view)))
+
+(test ledger.accepting-values.choices-of-a-printer
+  "The buttons of a radio box and of a check box show what the :PRINTER of the type draws."
+  (loop for (type view) in *boxes-of-choices*
+        for drawn = (call-with-choices
+                     (lambda (buttons)
+                       (loop for button in buttons
+                             for (width height) = (multiple-value-list
+                                                   (climi::label-picture-size
+                                                    (gadget-label button)))
+                             collect (list (gadget-id button) width height)))
+                     `((,type ("Ada" "Lisp")) :printer draw-choice) (list view))
+        do (is (equal '(("Ada" 40 30) ("Lisp" 60 30))
+                      (loop for (id width height) in drawn
+                            collect (list id (and width (round width))
+                                          (and height (round height)))))
+               "~S: ~S" type drawn)))
+
+(test ledger.accepting-values.choices-without-a-printer
+  "Without a :PRINTER the names stay the labels of the buttons."
+  (loop for (type view) in *boxes-of-choices*
+        do (is (equal '("Ada" "Lisp")
+                      (call-with-choices (lambda (buttons) (mapcar #'gadget-label buttons))
+                                         `(,type ("Ada" "Lisp")) (list view))))))
+
+(defparameter *panes-of-choices*
+  '((completion climi::option-pane-view) (completion climi::list-pane-view)
+    (subset-completion climi::list-pane-view)))
+
+(defun call-with-pane-of-choices (function type view)
+  "Call FUNCTION with the option pane or the list pane of TYPE in a dialog."
+  (with-ledger-frame (frame 'ledger-dialog-table-frame)
+    (let ((fiveam:*test-dribble* (make-broadcast-stream))
+          (pane (find-pane-named frame 'pane)))
+      (call-in-dialog
+       (lambda (dialog)
+         (climi::accept-values-resynchronize dialog)
+         (let ((gadget (climi::query-gadget (climi::find-av-query "Kept" dialog))))
+           (dispatch-repaint gadget +everywhere+)
+           (handle-queued-events pane)
+           (funcall function gadget)))
+       pane
+       (lambda (stream) (accept type :stream stream :prompt "Kept" :view view))))))
+
+(defun name-of-choice (gadget)
+  (funcall (climi::list-pane-name-key gadget) (elt (climi::list-pane-items gadget) 1)))
+
+(test ledger.accepting-values.panes-with-a-printer
+  "An option pane and a list pane have the room that the :PRINTER needs for its choices."
+  (loop for (type view) in *panes-of-choices*
+        for (name width height) = (call-with-pane-of-choices
+                                   (lambda (gadget)
+                                     (let ((space (compose-space gadget)))
+                                       (list (multiple-value-list
+                                              (climi::label-picture-size (name-of-choice gadget)))
+                                             (space-requirement-width space)
+                                             (space-requirement-height space))))
+                                   `((,type ("Ada" "Lisp")) :printer draw-choice) (list view))
+        do (is (equal '(60 30) (mapcar (lambda (size) (and size (round size))) name))
+               "~S: ~S" view name)
+           (is (<= 60 width) "~S: ~S" view width)
+           (is (<= (if (eq view 'climi::list-pane-view) 60 30) height) "~S: ~S" view height)))
+
+(test ledger.accepting-values.panes-with-names-that-are-no-strings
+  "Choices whose names are numbers or symbols are shown as they are printed."
+  (loop for (type view) in *panes-of-choices*
+        do (dolist (choices '((1 22 3) (:solid :dashed)))
+             (let ((width (ignore-errors
+                           (call-with-pane-of-choices
+                            (lambda (gadget) (space-requirement-width (compose-space gadget)))
+                            `((,type ,choices) :name-key identity) (list view)))))
+               (is (integerp (and width (round width))) "~S ~S: ~S" view choices width)))))
+
+(test ledger.accepting-values.choices-with-the-options-of-their-view
+  "The buttons have the :BACKGROUND, :FOREGROUND and :TEXT-STYLE of the view of their box."
+  (loop with style = (make-text-style :sans-serif :italic :huge)
+        for (type view) in *boxes-of-choices*
+        for options = (call-with-choices
+                       (lambda (buttons)
+                         (loop for button in buttons
+                               collect (list (pane-background button) (pane-foreground button)
+                                             (pane-text-style button))))
+                       `(,type ("Ada" "Lisp"))
+                       `(,view :background ,+red+ :foreground ,+blue+ :text-style ,style))
+        do (is (= 2 (length options)))
+           (loop for (background foreground text-style) in options
+                 do (is (eq +red+ background) "~S: ~S" type background)
+                    (is (eq +blue+ foreground) "~S: ~S" type foreground)
+                    (is (equal '(:italic :huge)
+                               (rest (multiple-value-list (text-style-components text-style))))
+                        "~S: ~S" type text-style))))
+
+(test ledger.toggle-button.room-for-its-indicator
+  "A button is as high as its indicator, also when its label is a lower picture. Here a line of text
+is 2 high."
+  (with-ledger-frame (frame 'ledger-dialog-table-frame)
+    (with-look-and-feel-realization ((frame-manager frame) frame)
+      (flet ((height (label)
+               (let ((button (make-pane 'toggle-button :label label)))
+                 (sheet-adopt-child (find-pane-named frame 'pane) button)
+                 (space-requirement-height (compose-space button)))))
+        (is (= (height "Ada")
+               (height (make-pattern (make-array '(1 40) :initial-element 0) (list +red+)))))))))
+
+(test ledger.label-of-an-output-record
+  "A record as a label is drawn with its upper left corner at the given place."
+  (let ((image (with-output-to-drawing-stream (stream :raster :pattern :width 100 :height 100)
+                 (draw-rectangle* stream 0 0 100 100 :ink +white+)
+                 (climi::draw-label-picture stream
+                                            (with-output-to-output-record (stream)
+                                              (draw-rectangle* stream 7 9 27 19 :ink +red+))
+                                            50 60))))
+    (loop for (x y red-p) in '((52 62 t) (68 68 t) (45 62 nil) (52 55 nil) (72 62 nil) (52 72 nil))
+          do (is (eq red-p (and (equalp (multiple-value-list (color-rgb +red+))
+                                        (mapcar (lambda (part) (rational part))
+                                                (multiple-value-list
+                                                 (color-rgb (climi::design-ink image x y)))))
+                                t))
+                 "~D ~D" x y))))

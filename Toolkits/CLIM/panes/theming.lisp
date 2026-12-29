@@ -170,16 +170,32 @@ stands for something inactive."
   (or label ""))
 
 (defun label-picture-size (label)
-  "The width and height of LABEL if it is a pattern or a pixmap, else NIL."
+  "The width and height of LABEL if it is a pattern, a pixmap or an output record, else NIL."
   (cond ((typep label '(or string symbol character)) nil)
+        ((output-record-p label) (bounding-rectangle-size label))
         ((typep label 'pattern) (values (pattern-width label) (pattern-height label)))
         ((compute-applicable-methods #'pixmap-width (list label))
          (values (pixmap-width label) (pixmap-height label)))))
 
 (defun draw-label-picture (sheet label x y)
-  (if (typep label 'pattern)
-      (draw-pattern* sheet label x y)
-      (copy-from-pixmap label 0 0 (pixmap-width label) (pixmap-height label) sheet x y)))
+  (cond ((typep label 'pattern)
+         (draw-pattern* sheet label x y))
+        ((output-record-p label)
+         (with-bounding-rectangle* (x1 y1) label
+           (with-translation (sheet (- x x1) (- y y1))
+             (replay-output-record label sheet))))
+        (t
+         (copy-from-pixmap label 0 0 (pixmap-width label) (pixmap-height label) sheet x y))))
+
+(defun fade-area (pane x1 y1 x2 y2 background)
+  "Make what was drawn in this area half BACKGROUND, as for an inactive gadget."
+  (draw-rectangle* pane x1 y1 x2 y2 :ink (compose-in background (make-opacity 1/2))))
+
+(defun label-of-name (name)
+  "NAME if it is a text or a picture, else the text that it prints."
+  (if (or (stringp name) (label-picture-size name))
+      name
+      (princ-to-string name)))
 
 (define-keyword-generic compose-label-space (gadget &key wider higher))
 (define-keyword-generic draw-label* (pane x1 y1 x2 y2 &key ink))
@@ -387,7 +403,11 @@ stands for something inactive."
            options))
 
   (defun draw-engraved-label* (pane x1 y1 x2 y2)
-    (draw-engraved pane
-                   (lambda (distance ink)
-                     (draw-label* pane (+ x1 distance) (+ y1 distance)
-                                  (+ x2 distance) (+ y2 distance) :ink ink)))))
+    (cond ((label-picture-size (gadget-label pane))
+           (draw-label* pane x1 y1 x2 y2)
+           (fade-area pane x1 y1 x2 y2 (effective-gadget-background pane)))
+          (t
+           (draw-engraved pane
+                          (lambda (distance ink)
+                            (draw-label* pane (+ x1 distance) (+ y1 distance)
+                                         (+ x2 distance) (+ y2 distance) :ink ink)))))))

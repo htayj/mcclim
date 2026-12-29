@@ -70,6 +70,7 @@ windowing abstraction Silica."
     ((:file "patch")                    ;first possible patches
      (:file "fix-impl")
      (:file "packages")
+     (:file "clock")
      (:file "multiprocessing" :if-feature :clim-mp)
      (:file "singleprocessing" :if-feature (:not :clim-mp))
      (:file "setf-star")

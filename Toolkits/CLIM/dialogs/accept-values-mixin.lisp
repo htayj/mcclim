@@ -578,6 +578,20 @@ now, nor does its layout. What is asked of the dialog of that one is done after 
 (defmacro with-av-focus-manager ((query exit-fn modifyp resyncp &key opens-dialog-p) &body body)
   `(call-with-av-focus ,query (lambda () ,@body) #',exit-fn ,modifyp ,resyncp ,opens-dialog-p))
 
+(defun redisplay-query-later (query)
+  "Redisplay QUERY when its dialog reads the next event, if it is shown then. A command of the
+program that is given while QUERY is edited leaves CALL-WITH-AV-FOCUS before its redisplay."
+  (let* ((dialog (av-query-dialog query))
+         (pane (encapsulating-stream-stream* dialog)))
+    (queue-event pane
+                 (make-instance 'lambda-event
+                                :sheet pane
+                                :thunk (lambda ()
+                                         (when (output-record-ancestor-p
+                                                (stream-output-history pane)
+                                                (query-record query))
+                                           (accept-values-redisplay-queries dialog query)))))))
+
 ;;; Invoke the query to activate its dialog - open a stream, show drop-down etc.
 ;;;
 ;;; FIXME gadget dialogs like option-pane may expand its list without the help
@@ -593,12 +607,17 @@ now, nor does its layout. What is asked of the dialog of that one is done after 
       (setf (selected-query av) query)
       (setf (av-query-executed-p query) t)
       (accept-values-redisplay-queries av query old-query)
-      (unwind-protect
-           (funcall-presentation-generic-function
-            accept (query-ptype query) av (query-view query)
-            :query-identifier (query-identifier query))
-        (setf (av-query-executed-p query) nil)
-        (push query *av-updated-queries*)))))
+      (let ((returnedp nil))
+        (unwind-protect
+             (multiple-value-prog1
+                 (funcall-presentation-generic-function
+                  accept (query-ptype query) av (query-view query)
+                  :query-identifier (query-identifier query))
+               (setf returnedp t))
+          (setf (av-query-executed-p query) nil)
+          (if returnedp
+              (push query *av-updated-queries*)
+              (redisplay-query-later query)))))))
 
 ;;; Delete the query to bring its values to defaults.
 (defun av-delete-query (query)

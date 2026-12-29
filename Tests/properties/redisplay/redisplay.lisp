@@ -2215,6 +2215,49 @@ genera/when-bodies-run.lisp. The specification and Franz let them run."
         (holds (plusp (image-diff-count expected (image '() nil))))
         (holds (zerop (image-diff-count expected (image options t))))))))
 
+;;; Output that is empty has no place, and nothing is painted for it.
+
+(defun write-empty-output (stream kind)
+  (flet ((point (ink)
+           (draw-rectangle* stream 20 20 20 20 :ink ink)))
+    (ecase kind
+      (:group (with-new-output-record (stream)))
+      (:nested (with-new-output-record (stream)
+                 (with-new-output-record (stream))
+                 (with-new-output-record (stream))))
+      (:clipping (with-drawing-options (stream :clipping-region (make-rectangle* 9 9 40 40))))
+      (:kept (updating-output (stream :unique-id :empty :cache-value t)))
+      (:invisible (point +transparent-ink+))
+      (:invisible-inside (with-new-output-record (stream)
+                           (point +transparent-ink+)))
+      (:point (point +red+))
+      (:point-inside (with-new-output-record (stream)
+                       (point +red+))))))
+
+(defproperty redisplay.only-what-draws-is-painted
+    ((kind (gen-member :group :nested :clipping :kept :invisible :invisible-inside
+                       :point :point-inside))
+     (erase-p (gen-member t nil)))
+    (:suite :mcclim.properties.redisplay)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((stream (make-redisplay-stream port '(64 64))))
+      (unwind-protect
+           (progn
+             (when erase-p
+               (write-empty-output stream kind))
+             (finish-output stream)
+             (setf *redisplay-painted* '())
+             (if erase-p
+                 (erase-output-record (elt (output-record-children (stream-output-history stream))
+                                           0)
+                                      stream)
+                 (write-empty-output stream kind))
+             (finish-output stream)
+             (holds (eq (null *redisplay-painted*)
+                        (not (member kind '(:point :point-inside))))
+                    "painted ~S" *redisplay-painted*))
+        (destroy-redisplay-stream stream)))))
+
 ;;; The frame of a highlighted presentation is where the presentation is, however that has moved,
 ;;; and it goes with the presentation.
 
