@@ -510,6 +510,7 @@ and raster images are for output.
 - A text field keeps the newlines of its value and shows them as blanks. (G, F)
 - A text field shows its input cursor only if the keys go to it. Before, every field showed one,
   blue without the keyboard. Now a blue one means that another program has the keyboard. (own)
+- Escape closes the open list of an option pane and keeps the value. Before, no key closed it. (own)
 - A slider and an option pane count the small steps of the wheel. With `:number-of-quanta` a step goes
   to the next quantum; without, it is 1, or a tenth of the range if that is less.
 - Twenty columns of a text field are up to 20 pixels narrower with TrueType fonts.
