@@ -238,6 +238,39 @@ options around BODY."
           (followed-text-style medium) (stream-own-text-style stream))
     (setf (context-medium self) medium)))
 
+(defun medium-for-body (stream)
+  "A new medium for a body that STREAM records, with the options around the body. The foreground
+and the background are those of STREAM, also where a program has set others for the medium."
+  (let ((outer (sheet-medium stream)))
+    #+sbcl
+    (when (and (stream-recording-p stream) (typep outer 'basic-medium))
+      (return-from medium-for-body (copy-recording-medium outer stream)))
+    (let ((medium (make-context-medium stream)))
+      (setf (graphics-state medium) outer)
+      (setf (followed-text-style medium) (or (followed-text-style outer)
+                                             (stream-own-text-style stream))
+            (text-style-bindings medium) (text-style-bindings outer))
+      medium)))
+
+#+sbcl
+(defun copy-recording-medium (medium stream)
+  "Copy the slots of MEDIUM, which already records for STREAM. To make another one and set its
+slots takes several times as long, and each record has a medium of its own."
+  (let* ((class (class-of medium))
+         (copy (allocate-instance class))
+         (colors (stream-own-colors stream)))
+    (dolist (slot (c2mop:class-slots class))
+      (let ((place (c2mop:slot-definition-location slot)))
+        (when (integerp place)
+          (setf (c2mop:standard-instance-access copy place)
+                (c2mop:standard-instance-access medium place)))))
+    (setf (medium-foreground copy) (if colors (first colors) +black+)
+          (medium-background copy) (if colors (second colors) +white+)
+          (followed-colors copy) colors
+          (medium-state-cached-p copy) nil
+          (medium-buffering-output-p copy) nil)
+    copy))
+
 ;;; 16.4. Output Recording Streams
 (defclass standard-output-recording-stream (updating-output-stream-mixin
                                             complete-medium-state
@@ -730,17 +763,11 @@ is still drawing. If that one ends meanwhile, it leaves the plain options to thi
                  (call-and-close-text stream continuation)
                  (funcall continuation stream))))
       (if save
-          (let ((medium (make-context-medium stream))
-                (outer-medium (sheet-medium stream)))
-            (setf (graphics-state medium) outer-medium)
-            (setf (followed-text-style medium) (or (followed-text-style outer-medium)
-                                                   (stream-own-text-style stream))
-                  (text-style-bindings medium) (text-style-bindings outer-medium))
-            (with-stream-context stream
-                ((draw-p draw)
-                 (save-p save)
-                 (medium medium))
-              (call-continuation)))
+          (with-stream-context stream
+              ((draw-p draw)
+               (save-p save)
+               (medium (medium-for-body stream)))
+            (call-continuation))
           (with-stream-context stream
               ((draw-p draw)
                (save-p save))
