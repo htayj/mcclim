@@ -254,3 +254,9 @@
   (lambda (cx cy a b theta start end filled &key tolerance)
     (declare (ignore tolerance))
     (call-original cx cy a b theta start end filled :tolerance (/ 25/2 (max a b)))))
+
+(define-planted-defect drawing.broken-picture-without-a-cause
+    (:suite :mcclim.properties.drawing :function climi::unreadable-bitmap-file)
+  (lambda (pathname cause)
+    (declare (ignore pathname cause))
+    (error 'unsupported-bitmap-format)))
