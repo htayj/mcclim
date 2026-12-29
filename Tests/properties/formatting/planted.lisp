@@ -264,6 +264,19 @@
     (:suite :mcclim.properties.formatting :function climi::raise-texts)
   (lambda (stream texts baseline) (declare (ignore stream texts baseline))))
 
+(define-planted-defect formatting.text-is-measured-again-to-place-it
+    (:suite :mcclim.properties.formatting :function climi::stream-cursor-motion-by-metrics)
+  (lambda (sheet cursor record &rest metrics)
+    (climi::text-metrics sheet record)
+    (apply #'call-original sheet cursor record metrics)))
+
+(define-planted-defect formatting.new-margins-compute-the-page-twice
+    (:suite :mcclim.properties.formatting
+     :method ((setf climi::layout-text-margins) (t climi::standard-page-layout)))
+  (lambda (margins layout)
+    (call-original margins layout)
+    (climi::recompute-page-region (climi::layout-sheet layout))))
+
 (define-planted-defect formatting.table-ends-above-an-exact-line
     (:suite :mcclim.properties.formatting :function climi::move-cursor-to-last-line)
   (lambda (record stream)

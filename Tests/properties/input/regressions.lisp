@@ -61,7 +61,7 @@ a" 0 0 ((:set-position 4) (:buffer-command :backward)))
 
 (define-regression input.gestures.match-their-specifications.gesture-match-ignores-shift
     input.gestures.match-their-specifications
-    ((:gesture :keyboard #\a 0)) 0 0)
+    ((:gesture :keyboard :left 0)) 0 0)
 
 (define-regression input.gestures.a-key-and-its-character-are-one.escape-is-no-character
     input.gestures.a-key-and-its-character-are-one
@@ -452,3 +452,15 @@ b" 1)
 (define-regression input.editor.a-key-draws-the-lines-that-it-changes.motion
     input.editor.a-key-draws-the-lines-that-it-changes
   12 7 :motion)
+
+(define-regression input.gestures.shift-need-not-be-named-with-its-character.sign
+    input.gestures.shift-need-not-be-named-with-its-character
+  (#\_ (:control :shift) (#\_ :control) t))
+
+(define-regression input.gestures.shift-need-not-be-named-with-its-character.letter-key
+    input.gestures.shift-need-not-be-named-with-its-character
+  (#\C (:control :shift) (:c :control) nil))
+
+(define-regression input.gestures.shift-need-not-be-named-with-its-character.arrow
+    input.gestures.shift-need-not-be-named-with-its-character
+  (nil (:control :shift) (:right :control) nil))

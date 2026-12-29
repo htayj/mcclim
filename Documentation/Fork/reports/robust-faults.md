@@ -199,6 +199,23 @@ What was run: each of these laws with its cases on headless ports, 4 planted def
 the replays `fault-two-frames faults`, `app-dialog-cancel` and `app-listener-sort` on CLX and SDL2
 without a window manager. Not run: the whole suites, the unit tests and the other replays.
 
+## The head of an arrow
+
+The head of an unfilled arrow grew with the thickness of the line: about 12 long instead of 8 for a
+`:head-length` of 8, a `:head-width` of 2 and a thickness of 1. The specification gives the head a
+length and a width and says nothing of the thickness. Franz CLIM draws a filled triangle of just this
+size. The arrow of the parity probe is 5 wide on Genera, which is the default width.
+
+Now the strokes of an unfilled head stay inside the triangle of `:head-length` and `:head-width`. If
+they are too thick to leave a hole, the triangle is filled. With a head of no length or no width only
+the line is drawn. The law `drawing.shape.arrow` has these bounds.
+
+`:head-filled` is not in the specification and stays `nil` by default. Franz CLIM always fills.
+
+What was run: the laws `drawing.shape.arrow` and `drawing.shape.points-or-positions` with 3 seeds and 4
+planted defects, `scripts/parity-genera`, and the replay `translucent-shapes` on CLX and SDL2. The arrow of
+the probe is 4.9 high now and was 6; on Genera it is 5.
+
 ## Open points
 
 Pieces of work that were begun and not finished. Each open one needs a decision before it goes on.
@@ -215,8 +232,7 @@ Pieces of work that were begun and not finished. Each open one needs a decision 
 2. **`disable-process`, `enable-process`, `restart-process`.** Not built, see
    [Disabling and restarting processes](#disabling-and-restarting-processes).
 3. **Slow region algebra on slanted sheets.** Done, see [Slanted sheets](#slanted-sheets).
-4. **The head of an arrow.** Whether it should grow with the thickness of the line, see
-   [Not covered](#not-covered). To do: compare `draw-arrow*` with Franz and Genera.
+4. **The head of an arrow.** Done, see [The head of an arrow](#the-head-of-an-arrow).
 5. **`draw-design` of patterns, and `make-design-from-output-record`.** The design of a record is done, see
    [cover-drawing.md](cover-drawing.md). What was read before:
    - A pattern uses only the clipping region and the transformation of the drawing options.
@@ -237,11 +253,6 @@ Pieces of work that were begun and not finished. Each open one needs a decision 
   connection.
 - Errors in a command unparser: no command of the tests reaches one.
 - Which references apply to a lost connection and a refused window: Genera was not asked.
-- The head of an unfilled arrow is longer than `:head-length` when it is narrow and the line thick,
-  about 12 instead of 8 for a length of 8, a width of 2 and a thickness of 1: the tip is moved back
-  so that the joint ends at the point. An arrow with two heads that is shorter than both is a
-  rhombus, whose points lie about two pixels beyond the ends. The law `drawing.shape.arrow` bounds
-  both. Franz and Genera were not compared.
 - The deep budget.
 
 ## Effects on in-tree applications

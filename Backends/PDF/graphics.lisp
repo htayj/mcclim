@@ -89,6 +89,9 @@ state KINDS set. EXTENT returns the values of *DRAWING-EXTENT*."
 (defmethod medium-draw-polygon* ((medium pdf-medium) coord-seq closed filled)
   (draw-outline medium (make-outline 2 (coerce coord-seq 'list) nil) closed filled))
 
+(defmethod medium-draw-bezigon* ((medium pdf-medium) coord-seq closed filled)
+  (draw-outline medium (make-outline 4 (coerce coord-seq 'list) nil) closed filled))
+
 (defmethod medium-draw-rectangle* ((medium pdf-medium) x1 y1 x2 y2 filled)
   (medium-draw-rectangles* medium (list x1 y1 x2 y2) filled))
 

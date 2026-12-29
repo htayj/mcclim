@@ -451,50 +451,47 @@ loses its port then."
                  (line-style (medium-line-style sheet))
                  (thickness (line-style-effective-thickness line-style sheet))
                  (width/2 (/ head-width 2))
-                 (a (atan (/ width/2 head-length)))
-                 (offset (if (and head-length (not (zerop head-length)))
-                             (/ thickness (* 2 (sin a )))
-                             0.0))
-                 (tip-to-peak (+ head-length
-                                 offset
-                                 (- (* thickness 0.5 (sin a)))))) ;; okay, a guess..
-            (when (not head-filled)
-              (when to-head   (incf p offset))
-              (when from-head (decf q offset)))
-            (if (and to-head
-                     from-head
-                     (< (abs (- start end)) (* 2 tip-to-peak)))
-                (let ((width (* 0.5 (+ head-width thickness)
-                                (/ (abs (- start end))
-                                   (* 2 tip-to-peak)) )))
-                  (draw-polygon* sheet
-                                 (list end 0
-                                       (/ start 2) width
-                                       start 0
-                                       (/ start 2) (- width))
-                                 :filled head-filled
-                                 :line-thickness 0))
-                (progn
-                  (when to-head
-                    (draw-polygon* sheet
-                                   (list (+ p head-length) (- width/2)
-                                         p 0
-                                         (+ p head-length) width/2)
-                                   :filled head-filled
-                                   :closed nil))
-                  (when from-head
-                    (draw-polygon* sheet
-                                   (list (- q head-length) (- width/2)
-                                         q 0
-                                         (- q head-length) width/2)
-                                   :filled head-filled
-                                   :closed nil))
-
-                  (unless (< q p)
-                    (when head-filled
-                      (when to-head   (incf p offset))
-                      (when from-head (decf q offset)))
-                    (draw-line* sheet q 0 p 0))))))))))
+                 (headed (and (plusp head-length) (plusp head-width)))
+                 (slope (if headed (atan width/2 head-length) 0.0))
+                 ;; How far the joint of a stroked head reaches beyond its corner.
+                 (offset (if headed (/ thickness (* 2 (sin slope))) 0.0))
+                 ;; The strokes stay inside the triangle of HEAD-LENGTH and HEAD-WIDTH, and
+                 ;; fill it if they are too thick to leave a hole.
+                 (filled (or head-filled (<= head-length (* 2 offset))))
+                 (shaft (min offset head-length)))
+            (flet ((draw-head (tip direction)
+                     (multiple-value-bind (corner base half-width)
+                         (if filled
+                             (values 0 head-length width/2)
+                             (let ((base (- head-length (* 1/2 thickness (sin slope)))))
+                               (values offset base (* (- base offset) (tan slope)))))
+                       (draw-polygon* sheet
+                                      (list (+ tip (* direction base)) (- half-width)
+                                            (+ tip (* direction corner)) 0
+                                            (+ tip (* direction base)) half-width)
+                                      :filled filled
+                                      :closed nil))))
+              (cond ((not headed)
+                     (draw-line* sheet q 0 p 0))
+                    ((and to-head from-head (< start (* 2 head-length)))
+                     (let ((half-width (* width/2 (/ start (* 2 head-length)))))
+                       (draw-polygon* sheet
+                                      (list end 0
+                                            (/ start 2) half-width
+                                            start 0
+                                            (/ start 2) (- half-width))
+                                      :filled head-filled
+                                      :line-thickness 0
+                                      :line-joint-shape :bevel)))
+                    (t
+                     (when to-head
+                       (draw-head end 1)
+                       (incf p shaft))
+                     (when from-head
+                       (draw-head start -1)
+                       (decf q shaft))
+                     (unless (< q p)
+                       (draw-line* sheet q 0 p 0)))))))))))
 
 (defun draw-oval (sheet center-pt x-radius y-radius
                   &rest drawing-options
