@@ -106,8 +106,10 @@
 
 (defun exercise ()
   (settle)
+  ;; Xdotool fails while there is no such window.
   (setf *foreign* (or (wait-until (lambda ()
-                                    (first (xd "search" "--onlyvisible" "--name" "Foreign"))))
+                                    (ignore-errors
+                                     (first (xd "search" "--onlyvisible" "--name" "Foreign")))))
                       (error "The other window is missing")))
   (back)
   (click 150 50)
