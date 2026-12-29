@@ -69,7 +69,7 @@
   (when (and (typep sheet 'climi::top-level-sheet-pane)
              (not (typep sheet 'unmanaged-sheet-mixin)))
     (multiple-value-bind (min-width min-height max-width max-height)
-        (climi::window-size-limits sheet width height)
+        (climi::window-size-limits-to-tell sheet width height)
       (limit-window-size mirror
                          (max 1 (floor min-width)) (max 1 (floor min-height))
                          (max 1 (ceiling max-width)) (max 1 (ceiling max-height))))))

@@ -51,14 +51,28 @@
   (loop for line in (uiop:split-string (app-log) :separator '(#\Newline))
         when (uiop:string-prefix-p "LAYOUT " line) collect (numbers line)))
 
-(defun change-by-order (name size)
+(defun manager-process ()
+  (let ((display (format nil "DISPLAY=~A" (uiop:getenv "DISPLAY"))))
+    (find-if (lambda (process)
+               (ignore-errors
+                (search display (uiop:read-file-string (format nil "/proc/~A/environ" process)))))
+             (uiop:run-program '("pgrep" "-x" "openbox") :output :lines))))
+
+(defun order-while-manager-waits (name)
+  "Openbox hears of all requests at once and reads the last limits before the first request."
+  (let ((process (manager-process)))
+    (uiop:run-program (list "kill" "-STOP" process))
+    (unwind-protect (order name)
+      (uiop:run-program (list "kill" "-CONT" process)))))
+
+(defun change-by-order (name size &optional (order #'order))
   "Give the order NAME. The window has to take SIZE without any other size on the way. Openbox
 makes a window larger in one direction before it makes it smaller in the other one."
   (let* ((before (length (layouts)))
          (allowed (list size
                         (when (equal (window-manager) "openbox")
                           (mapcar #'max size (window-size))))))
-    (order name)
+    (funcall order name)
     (expect-size name size)
     (let ((others (set-difference (nthcdr before (layouts)) allowed :test #'equal)))
       (when others
@@ -86,4 +100,11 @@ makes a window larger in one direction before it makes it smaller in the other o
     (drag-to 100 700 '(600 140)))
   (change-by-order "narrow and fit" '(400 200))
   (expect-limits "The narrow layout" '(300 150) '(500 300))
+  (when (equal (window-manager) "openbox")
+    (order "wide")
+    (order "fit")
+    (expect-size "The wide layout again" '(700 120))
+    (drag-to 100 700 '(600 140))
+    (change-by-order "narrow and fit" '(400 200) #'order-while-manager-waits)
+    (expect-limits "The narrow layout again" '(300 150) '(500 300)))
   (order "exit"))

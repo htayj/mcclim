@@ -81,6 +81,22 @@ because a window manager may refuse any other size."
             (min largest (max width (space-requirement-max-width space)))
             (min largest (max height (space-requirement-max-height space))))))
 
+(defun window-size-limits-to-tell (sheet width height)
+  "The limits for the window manager when SHEET gets WIDTH and HEIGHT. A window manager can read
+them before it hears of the new size and force the window into them. So they include the size that
+the window still has, until the new one is reported."
+  (flet ((same-p (x y) (< (abs (- x y)) 1)))
+    (setf (wider-limits-p sheet) t)
+    (destructuring-bind (&optional (old-width width) (old-height height)) (reported-size sheet)
+      (when (and (same-p width old-width) (same-p height old-height))
+        (setf (wider-limits-p sheet) nil
+              old-width width
+              old-height height))
+      (multiple-value-bind (min-width min-height max-width max-height)
+          (window-size-limits sheet width height)
+        (values (min min-width old-width) (min min-height old-height)
+                (max max-width old-width) (max max-height old-height))))))
+
 (defclass standard-application-frame (application-frame
                                       properties-mixin
                                       frame-geometry-mixin
