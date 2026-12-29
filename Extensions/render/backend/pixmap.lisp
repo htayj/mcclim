@@ -49,13 +49,18 @@
                                to-array to-x to-y)
               (note-image-change target to-x to-y (+ to-x width) (+ to-y height))))))))
 
+(defun %medium-sheet-transformation (medium)
+  "The transformation of the sheet of MEDIUM. The medium of a pixmap has no sheet."
+  (if-let ((sheet (medium-sheet medium)))
+    (sheet-transformation sheet)
+    +identity-transformation+))
+
 (defmethod medium-copy-area ((from-drawable render-medium-mixin) from-x from-y
                              width height
                              (to-drawable render-medium-mixin) to-x to-y)
-  (medium-finish-output from-drawable)
   (multiple-value-bind (w h)
       (multiple-value-call #'transform-distance
-        (sheet-transformation (medium-sheet to-drawable))
+        (%medium-sheet-transformation to-drawable)
         (untransform-distance (medium-transformation from-drawable)
                               width height))
     (with-bounding-rectangle* (min-x min-y max-x max-y)
@@ -103,10 +108,9 @@
 (defmethod medium-copy-area ((from-drawable image-pixmap-mixin) from-x from-y
                              width height
                              (to-drawable render-medium-mixin) to-x to-y)
-  (when-let* ((to-sheet (medium-sheet to-drawable))
-              (to-native (medium-native-transformation to-drawable))
-              (to-transformation (sheet-transformation to-sheet)))
-    (when (medium-drawable to-drawable)
+  (when (medium-drawable to-drawable)
+    (let ((to-native (medium-native-transformation to-drawable))
+          (to-transformation (%medium-sheet-transformation to-drawable)))
       (multiple-value-bind (w h)
           (transform-distance to-transformation width height)
         (with-bounding-rectangle* (min-x min-y max-x max-y)

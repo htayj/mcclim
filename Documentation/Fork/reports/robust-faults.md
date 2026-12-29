@@ -217,7 +217,8 @@ Pieces of work that were begun and not finished. Each open one needs a decision 
 3. **Slow region algebra on slanted sheets.** Done, see [Slanted sheets](#slanted-sheets).
 4. **The head of an arrow.** Whether it should grow with the thickness of the line, see
    [Not covered](#not-covered). To do: compare `draw-arrow*` with Franz and Genera.
-5. **`draw-design` of patterns, and `make-design-from-output-record`.** Read, not measured:
+5. **`draw-design` of patterns, and `make-design-from-output-record`.** The design of a record is done, see
+   [cover-drawing.md](cover-drawing.md). What was read before:
    - A pattern uses only the clipping region and the transformation of the drawing options.
    - The design of a record is a pattern of pixels, made from the record moved to (0, 0), so it does
      not keep its place. Without a raster port it is the bounding rectangle. The specification wants

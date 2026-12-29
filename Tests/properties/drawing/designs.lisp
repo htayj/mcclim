@@ -46,6 +46,48 @@
           (holds (zerop (image-diff-count image design
                                           :tolerance *drawing-rounding-tolerance*))))))))
 
+;;; The lines of curves
+
+(defun gen-drawing-curve ()
+  "The control points of one cubic curve. On a line it may go beyond its ends and back."
+  (flet ((gen-place ()
+           (generator (tuple (gen-canvas-coordinate) (gen-canvas-coordinate)))))
+    (generator (frequency (3 (tuple (gen-place) (gen-place) (gen-place) (gen-place)))
+                          (1 (map (lambda (places)
+                                    (loop for (place) in places collect (list place place)))
+                                  (tuple (gen-place) (gen-place) (gen-place) (gen-place))))))))
+
+(defun drawing-curve-places (points steps)
+  (loop for step from 0 to steps
+        for after = (/ step (float steps 1d0))
+        for before = (- 1 after)
+        for weights = (list (expt before 3) (* 3 before before after)
+                            (* 3 before after after) (expt after 3))
+        collect (loop for axis in (list #'first #'second)
+                      collect (loop for weight in weights
+                                    for point in points
+                                    sum (* weight (funcall axis point))))))
+
+(defun drawing-distance-to-lines (place places)
+  (loop with (x y) = place
+        for ((x1 y1) (x2 y2)) on places
+        while x2
+        minimize (let* ((direction (complex (- x2 x1) (- y2 y1)))
+                        (offset (complex (- x x1) (- y y1)))
+                        (along (if (zerop direction)
+                                   0
+                                   (max 0 (min 1 (realpart (/ offset direction)))))))
+                   (abs (- offset (* along direction))))))
+
+(defproperty drawing.design.lines-stay-near-the-curve
+    ((points (gen-drawing-curve)))
+    (:suite :mcclim.properties.drawing)
+  (let ((lines (loop for (x y) on (climi::polygonalize-bezigon (alexandria:flatten points))
+                       by #'cddr
+                     collect (list x y))))
+    (dolist (place (drawing-curve-places points 100))
+      (holds (<= (drawing-distance-to-lines place lines) 13/100) "at ~S" place))))
+
 (defproperty drawing.design.rectangle-set
     ((region (map (lambda (first others) (list* :rectangle-set first others))
                   (gen-canvas-rectangle) (list (gen-canvas-rectangle) :max-length 4)))
@@ -143,6 +185,23 @@
     (:suite :mcclim.properties.drawing :cost :heavy)
   (drawing-check-region (drawing-design-image (realize region) :ink (realize color))
                         region (realize color) :band 2))
+
+(defproperty drawing.design.composed-region-keeps-the-clip-of-the-caller
+    ((region (frequency (1 (gen-drawing-composed-region :intersection))
+                        (1 (gen-drawing-composed-region :difference))
+                        (1 (tuple :outside (gen-drawing-area)))))
+     (clip (gen-canvas-rectangle)) (color (gen-ink)))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (classify (first region))
+  (drawing-discarding-divisions
+    (multiple-value-bind (design shown)
+        (if (eq (first region) :outside)
+            (values (compose-out (realize color) (realize (second region)))
+                    (list :difference clip (second region)))
+            (values (compose-in (realize color) (realize region))
+                    (list :intersection clip region)))
+      (drawing-check-region (drawing-design-image design :clipping-region (realize clip))
+                            shown (realize color) :band 2))))
 
 (defun drawing-check-uniform (image ink &optional (tolerance 0))
   (do-drawing-pixels (x y image)
@@ -524,6 +583,31 @@
           (holds (and (<= (+ x left) column) (<= (+ column 1) (+ x right))
                       (<= (+ y top) row) (<= (+ row 1) (+ y bottom)))
                  "pixel (~D ~D) is outside ~S at (~D ~D)" column row rectangle x y))))))
+
+(defun drawing-write-broken-picture (file contents)
+  (ecase contents
+    ((:empty :text)
+     (with-open-file (stream file :direction :output :if-exists :supersede)
+       (when (eq contents :text)
+         (write-string "This is no picture." stream))))
+    (:cut
+     (climi::write-bitmap-file (make-pattern (make-array '(8 8) :initial-element 0) (list +red+))
+                                file :format :png)
+     (let ((bytes (alexandria:read-file-into-byte-vector file)))
+       (alexandria:write-byte-vector-into-file (subseq bytes 0 (floor (length bytes) 2)) file
+                                               :if-exists :supersede)))))
+
+(defproperty drawing.pictures.broken-file-is-named-with-the-cause
+    ((contents (gen-member :empty :text :cut)) (type (gen-member :png :jpeg :gif :tiff)))
+    (:suite :mcclim.properties.drawing)
+  (uiop:with-temporary-file (:pathname file :type "png")
+    (drawing-write-broken-picture file contents)
+    (let ((condition (handler-case (progn (make-pattern-from-bitmap-file file :format type) nil)
+                       (unsupported-bitmap-format (condition) condition))))
+      (holds condition "the broken file is read")
+      (holds (search (pathname-name file) (princ-to-string condition)))
+      (holds (some (lambda (argument) (typep argument 'error))
+                   (simple-condition-format-arguments condition))))))
 
 ;;; Comparison with the vector backends
 

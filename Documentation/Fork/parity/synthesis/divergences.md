@@ -31,6 +31,8 @@ notes for applications are in `../../reports/missing-names.md`.
   with `:label` or the title of a window, and does nothing for a pane that has neither.
 - **`(setf frame-state)` does it.** It calls `enable-frame`, `disable-frame`, `shrink-frame` or
   `disown-frame`. In the source of Franz it changes a slot, and the window stays as it was.
+- **`(setf sheet-pointer-cursor)` of a sheet in no window keeps the cursor.** Genera signals an
+  error: it has no method for a port that is `nil`.
 - **`(setf viewport-viewport-region)` scrolls** to the upper left corner of the region. The size of the
   viewport comes from the layout, so that of the region does not count.
 - **`invoke-with-text-style` has the order of the specification,** `(medium continuation style)`.
@@ -85,6 +87,11 @@ notes for applications are in `../../reports/missing-names.md`.
   as on Genera, `:off` unless `:initial-cursor-visibility` says otherwise, but the cursor of a stream
   is never drawn, also when it is `:on`; only those of input lines and text fields are. Measured with
   `Tests/properties/robust/genera/window-cursor.lisp`.
+- **Copies follow the transformation and the clipping region.** On Genera `copy-area` takes its
+  positions as they are and copies outside of the clipping region too, and so does the source of Franz
+  on X. The specification says for all four copying functions that the positions are transformed. It
+  does not mention the clipping region, which holds here for copies as for other output. Measured with
+  `Tests/properties/robust/genera/copies.lisp`.
 - **A kept body runs again if its first line starts at another column.** On Genera a body of
   `updating-output` with the same `:cache-value` does not run again here; it moves as a whole. Behind text
   that grew by 40, its first line goes from x 28 to 68, and its second from the margin at x 0 to 40.
