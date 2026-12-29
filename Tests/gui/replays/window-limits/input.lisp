@@ -124,7 +124,9 @@ has, and no longer than it has it."
     (order "fit")
     (expect-size "A new layout of a tiled window" size)
     (expect-wide-limits "The tiled window")
-    (refuse-size)
+    ;; SDL2 does not tell when a full-screen window refuses a size.
+    (when (string= (uiop:getenv "GUI_BACKEND") "clx")
+      (refuse-size))
     (order "exit")))
 
 (defun exercise-floating ()
