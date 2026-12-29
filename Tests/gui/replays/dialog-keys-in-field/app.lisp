@@ -20,14 +20,17 @@
     (abort () (gui-log:note "CANCELLED"))))
 
 (define-field-keys-command (com-ask :name t) ()
+  (window-clear *standard-output*)
   (gui-log:note "ASKED")
   (ask-number *standard-input*))
 
 (define-field-keys-command (com-own-key :name t) ()
+  (window-clear *standard-output*)
   (gui-log:note "ASKED")
   (ask-number *standard-input* :command-table (find-command-table 'own-key)))
 
 (define-field-keys-command (com-text :name t) ()
+  (window-clear *standard-output*)
   (gui-log:note "ASKED")
   (let ((stream *standard-input*))
     (restart-case

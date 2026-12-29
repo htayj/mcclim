@@ -15,7 +15,7 @@
     (error "~A was not started" command))
   (settle)
   (snap (format nil "dialog-~D" dialogs))
-  (click 100 43)
+  (click 100 18)
   (settle))
 
 (defun exercise ()
