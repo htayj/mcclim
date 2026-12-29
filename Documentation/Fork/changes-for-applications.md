@@ -77,6 +77,12 @@ and raster images are for output.
   - Do: give `:incremental-redisplay t` to keep the place of the reader. If the picture does not
     change with each command, `:display-time t` displays it once, and `:display-time nil` leaves the
     drawing to your commands. `:end-of-page-action :allow` alone does not keep the place.
+- **A pane that nothing displays keeps its output.** (G, F)
+  - Before: an `:application` pane without a display function was cleared before each command, unless it
+    had `:display-time nil`. Now also `redisplay-frame-pane` with `:force-p` leaves its output there.
+  - Do: call `window-clear` in a command that wants an empty pane. A pane with a display function, or
+    with a method of the program on `redisplay-frame-pane`, is cleared as before.
+  - `pane-display-function` of such a pane is `nil`, no longer a function that does nothing.
 - **An incremental redisplay leaves the pane where the reader has scrolled it to.** (G, F) It went to
   the end of the text. With `:force-p t` the pane begins again at the end, or with
   `:end-of-page-action :allow` at the top. Do: call `scroll-extent` after the redisplay if new lines
