@@ -277,7 +277,11 @@ caller has given a place or that frame is on another display."
              (setf (stream-open-p stream) t)
              (when event
                (stream-process-gesture stream event t))
-             (handler-case (restart-input-editing stream)
+             (handler-case (let ((*editor-key-function*
+                                   (dialog-key-function
+                                    (query-stream query)
+                                    (frame-command-table *application-frame*))))
+                             (restart-input-editing stream))
                (:no-error (&rest values)
                  (declare (ignore values))
                  (av-apply-stream stream query))
@@ -368,18 +372,37 @@ caller has given a place or that frame is on another display."
   (when (find-restart 'cancel)
     (invoke-restart 'cancel)))
 
-(macrolet ((define-accelerator (keystroke &body body)
-             `(add-keystroke-to-command-table 'accept-values ',keystroke
-                                              :action (lambda (&rest args)
-                                                        (declare (ignore args))
-                                                        ,@body)
-                                              :errorp nil)))
-  (define-accelerator (#\[ :control)
-      (when-let ((av (focused-av-stream)))
-        (av-execute-action av #'av-macro-submit t)))
-  (define-accelerator (#\] :control)
-      (when-let ((av (focused-av-stream)))
-        (av-execute-action av #'av-macro-cancel t))))
+(defun kbd-macro-submit (&rest args)
+  (declare (ignore args))
+  (when-let ((av (focused-av-stream)))
+    (av-execute-action av #'av-macro-submit t)))
+
+(defun kbd-macro-cancel (&rest args)
+  (declare (ignore args))
+  (when-let ((av (focused-av-stream)))
+    (av-execute-action av #'av-macro-cancel t)))
+
+(add-keystroke-to-command-table 'accept-values '(#\[ :control)
+                                :action 'kbd-macro-submit :errorp nil)
+(add-keystroke-to-command-table 'accept-values '(#\] :control)
+                                :action 'kbd-macro-cancel :errorp nil)
+
+(defun leave-dialog (av action)
+  "Queue ACTION behind the query of AV that is edited, and end that query without its new text."
+  (with-av-focus-manager (av av-cancel-query t t)
+    (funcall action)))
+
+(defun dialog-key-function (av command-table)
+  "A function that does what the keys for the end of the dialog AV say, also while a query is edited.
+A command of the program on the same key is not touched."
+  (lambda (gesture)
+    (when-let ((item (lookup-keystroke-item gesture command-table)))
+      (let ((*accepting-values-stream* av))
+        (case (command-menu-item-value item)
+          (kbd-submit (av-execute-action av (lambda () (av-verify av)) t) t)
+          (kbd-cancel (leave-dialog av (lambda () (av-cancel av))) t)
+          (kbd-macro-submit (av-execute-action av #'av-macro-submit t) t)
+          (kbd-macro-cancel (leave-dialog av #'av-macro-cancel) t))))))
 
 (defmethod display-exit-boxes ((frame accept-values) stream view)
   (declare (ignore stream))

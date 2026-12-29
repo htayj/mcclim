@@ -523,6 +523,7 @@ now, nor does its layout. What is asked of the dialog of that one is done after 
                    (*av-active-query* nil)
                    (*av-queued-actions* '())
                    (*av-query-event* nil)
+                   (*editor-key-function* nil)
                    (*changing-space-requirements* nil))
                (funcall function))
           (appendf *av-queued-actions* (rest waiting))))))
@@ -679,11 +680,18 @@ now, nor does its layout. What is asked of the dialog of that one is done after 
     (object)
   (av-delete-query object))
 
-(define-av-accelerator (kbd-submit :keystroke av-submit) (av)
-  (av-submit av))
+(defun kbd-submit (&rest args)
+  (declare (ignore args))
+  (when-let ((av (focused-av-stream)))
+    (av-submit av)))
 
-(define-av-accelerator (kbd-cancel :keystroke av-cancel) (av)
-  (av-cancel av))
+(defun kbd-cancel (&rest args)
+  (declare (ignore args))
+  (when-let ((av (focused-av-stream)))
+    (av-cancel av)))
+
+(add-keystroke-to-command-table 'accept-values-pane 'av-submit :action 'kbd-submit :errorp nil)
+(add-keystroke-to-command-table 'accept-values-pane 'av-cancel :action 'kbd-cancel :errorp nil)
 
 (define-av-accelerator (kbd-invoke-selected-query :keystroke av-invoke) (av)
   (when-let ((query (selected-query av)))
