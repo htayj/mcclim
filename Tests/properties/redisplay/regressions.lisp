@@ -442,3 +442,15 @@
 (define-regression redisplay.shows-what-a-repaint-shows.other-record-erased-with-a-change
     redisplay.shows-what-a-repaint-shows
   ((:piece 1 :solid 1 5 5)) ((:piece-edit :stray-and-value 0 1 0)) 5 t)
+
+(define-regression redisplay.text.a-tab-follows-the-text-before-it.text
+  redisplay.text.a-tab-follows-the-text-before-it ("a" "abcd" "abcd" "a") :text)
+
+(define-regression redisplay.text.a-tab-follows-the-text-before-it.nested
+  redisplay.text.a-tab-follows-the-text-before-it ("a" "abcd" "abcd" "a") :nested)
+
+(define-regression redisplay.text.a-tab-follows-the-text-before-it.presentation
+  redisplay.text.a-tab-follows-the-text-before-it ("a" "abcd" "abcd" "a") :presentation)
+
+(define-regression redisplay.text.a-tab-follows-the-text-before-it.table
+  redisplay.text.a-tab-follows-the-text-before-it ("a" "abcd" "abcd" "a") :table)

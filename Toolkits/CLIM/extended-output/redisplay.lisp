@@ -426,16 +426,31 @@ it. The bodies that run inside another one take their records out and put them b
         (update layout-vertical-spacing)
         (update layout-horizontal-spacing)))))
 
-(defun first-line-moves-sideways-p (record stream)
-  "Whether RECORD has a line break and its first line starts at another column than before. Its
-other lines start at the margin, so it can not move as a whole."
-  (multiple-value-bind (start-x start-y) (output-record-start-cursor-position record)
-    (and (< 1/100 (abs (- (stream-cursor-position stream) start-x)))
-         (< 1/100 (abs (- (nth-value 1 (output-record-end-cursor-position record)) start-y))))))
-
 (defun line-break-p (record)
   (< 1/100 (abs (- (nth-value 1 (output-record-end-cursor-position record))
                    (nth-value 1 (output-record-start-cursor-position record))))))
+
+(defun text-with-tab-p (record)
+  "Whether a tab in RECORD counts from the margin of the page. Tables and graphs lay out their
+parts by themselves."
+  (labels ((visit (record)
+             (cond ((tab-output-record-p record)
+                    (return-from text-with-tab-p t))
+                   ((not (or (table-output-record-p record)
+                             (item-list-output-record-p record)
+                             (graph-output-record-p record)))
+                    (map-over-output-records #'visit record)))))
+    (visit record)
+    nil))
+
+(defun line-break-or-tab-moves-sideways-p (record stream)
+  "Whether the first line of RECORD starts at another column than before and RECORD has a line
+break or a tab. Its other lines start at the margin and its tabs count from there, so it can
+not move as a whole."
+  (and (< 1/100 (abs (- (stream-cursor-position stream)
+                        (output-record-start-cursor-position record))))
+       (or (line-break-p record)
+           (text-with-tab-p record))))
 
 (defun first-line-text (record placed-p)
   "The text record that is the whole first line of the body that has just run, or NIL. Everything
@@ -559,7 +574,7 @@ besides its own texts, and the baseline of the first line that has ended."
                          cache-value
                          (output-record-cache-value record)))
            (and (not fixed-position)
-                (or (first-line-moves-sideways-p record stream)
+                (or (line-break-or-tab-moves-sideways-p record stream)
                     (null (setf shift (first-line-shift record stream))))))
        (let ((*current-updating-output* record)
              (*discarded-output-records* *discarded-output-records*))

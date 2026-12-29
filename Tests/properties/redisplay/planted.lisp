@@ -308,3 +308,11 @@
   (lambda (stream cursor)
     (climi::raise-texts stream (rest (climi::cursor-line-texts cursor))
                         (climi::cursor-offset-y cursor))))
+
+(define-planted-defect redisplay.tabs-are-not-looked-for
+    (:suite :mcclim.properties.redisplay :function climi::text-with-tab-p)
+  (constantly nil))
+
+(define-planted-defect redisplay.tabs-in-tables-are-looked-for
+    (:suite :mcclim.properties.redisplay :function table-output-record-p)
+  (constantly nil))

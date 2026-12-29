@@ -559,3 +559,24 @@
 (define-regression formatting.table.a-gutter-is-a-transparent-rectangle.in-two-encapsulating-streams
   formatting.table.a-gutter-is-a-transparent-rectangle
   (:box 5 5) (3 4) (10 20) :scaled 2 2)
+
+(define-regression formatting.text.tabs-lead-to-stops.one-line
+  formatting.text.tabs-lead-to-stops ("a" "" "WWW" "") 700 :left-to-right :allow)
+
+(define-regression formatting.text.tabs-lead-to-stops.broken
+  formatting.text.tabs-lead-to-stops ("a" "abcdefgh" "WWW" "i i") 150 :left-to-right :wrap*)
+
+(define-regression formatting.text.tabs-lead-to-stops.right-to-left
+  formatting.text.tabs-lead-to-stops ("a" "abcd" "WWW" "i i") 150 :right-to-left :wrap)
+
+(define-regression formatting.text.tabs-count-from-the-margin.pin
+  formatting.text.tabs-count-from-the-margin ("a" "abcd") 24)
+
+(define-regression formatting.text.tabs-count-from-the-cell.pin
+  formatting.text.tabs-count-from-the-cell ("a" "abcd") "abcdefghijkl")
+
+(define-regression formatting.text.a-tab-is-one-character.pin
+  formatting.text.a-tab-is-one-character ("abcd" "" "WWW"))
+
+(define-regression formatting.text.copied-text-keeps-its-tabs.pin
+  formatting.text.copied-text-keeps-its-tabs ("abcd" "" "WWW"))
