@@ -378,7 +378,9 @@ when the pointer is outside of the window."
   (let* ((*robust-drag-tester* *robust-drag-tester*)
          (started nil) (pressed nil) (checked nil)
          (kept (not (eq change :erased)))
-         (back (and back kept)))
+         (back (and back kept))
+         ;; The panes are displayed again after an aborted command, an erased mark too.
+         (shown-at-last (or kept (eq ending :abort))))
     (robust-run
      '(:robust-null) :workbench '()
      :finish
@@ -403,8 +405,8 @@ when the pointer is outside of the window."
                                        (robust-move-over session pane mark 0 0)))
                                (list :paced
                                      (lambda ()
-                                       (holds (= (robust-count-highlighted pane) (if kept 1 0))
-                                              "not highlighted when the pointer comes back")
+                                       (holds (= (robust-count-highlighted pane) (if shown-at-last 1 0))
+                                              "wrong highlight when the pointer comes back")
                                        (setf checked t))))))))))
     (holds checked)))
 

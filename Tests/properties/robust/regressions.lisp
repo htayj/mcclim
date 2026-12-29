@@ -87,6 +87,9 @@
 (define-regression robust.null.drag-unhighlights-its-source.abort
   robust.null.drag-unhighlights-its-source 0 t :kept nil :abort)
 
+(define-regression robust.null.drag-unhighlights-its-source.abort-shows-the-erased-source
+    robust.null.drag-unhighlights-its-source 0 nil :erased nil :abort)
+
 (define-regression robust.null.drag-belongs-to-the-frame-of-its-window.pin-1
   robust.null.drag-belongs-to-the-frame-of-its-window 0)
 
