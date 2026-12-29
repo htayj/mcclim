@@ -28,7 +28,21 @@ A curve has more lines now, on average over 400 random ones:
 | 256 pixels | 15.2 | 28.4 |
 | 1024 pixels | 37.3 | 54.6 |
 
-What that costs in time was not measured.
+A replay of 400 curves with control points within 64 pixels, on CLX with TrueType, counted, the same for a
+second pass but for 0.3 million instructions:
+
+| | Instructions, before → now | Bytes sent, before → now |
+| --- | --- | --- |
+| Open curves | 35.4 → 84.1 million | 15,980 → 29,172 |
+| Filled areas | 35.6 → 84.4 million | 19,180 → 32,372 |
+
+So a curve takes about 122,000 instructions more. The number of requests is the same, 401. What that costs in
+time was not measured.
+
+PostScript and PDF write the curves themselves, as SVG does, so there the number of lines does not matter.
+
+At the tip of a curve that runs out and back on one line, `rsvg-convert` paints half the line's width too much, for
+a file written by hand too. So `ledger.documents.curve-on-a-line` looks at PostScript and PDF only.
 
 ## The clip of the caller
 
@@ -48,6 +62,11 @@ laws are in `paths.lisp`.
 `drawing.design.lines-stay-near-the-curve` and
 `drawing.design.composed-region-keeps-the-clip-of-the-caller`, with the planted defects
 `drawing.curves-are-as-flat-as-an-area` and `drawing.composed-regions-forget-the-clip`.
+
+`drawing.design.curve-stays-a-curve-in-a-document` counts the operators in a PostScript or PDF file, with the
+planted defects `drawing.curves-are-lines-in-postscript` and `drawing.curves-are-lines-in-pdf`. Curves, crossing,
+closed, dashed and scaled unevenly, are compared with the raster image in `ledger.documents.fill` and
+`ledger.documents.line`.
 
 ## Checks
 

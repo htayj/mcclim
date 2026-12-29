@@ -173,6 +173,19 @@
         (multiple-value-bind (x2 y2) (point-position end)
           (<= (abs (- (* (- x x1) (- y2 y1)) (* (- y y1) (- x2 x1)))) 10))))))
 
+(defun draw-curve-with-lines (medium coordinates closed filled)
+  (medium-draw-polygon* medium (climi::polygonalize-bezigon coordinates) closed filled))
+
+(define-planted-defect drawing.curves-are-lines-in-postscript
+    (:suite :mcclim.properties.drawing
+     :method (climi::medium-draw-bezigon* (clim-postscript::postscript-medium t t t)))
+  #'draw-curve-with-lines)
+
+(define-planted-defect drawing.curves-are-lines-in-pdf
+    (:suite :mcclim.properties.drawing
+     :method (climi::medium-draw-bezigon* (clim-pdf::pdf-medium t t t)))
+  #'draw-curve-with-lines)
+
 (define-planted-defect drawing.composed-regions-forget-the-clip
     (:suite :mcclim.properties.drawing
      :method (draw-design (t climi::standard-region-complement)))

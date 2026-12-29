@@ -252,6 +252,12 @@
 (define-regression drawing.design.lines-stay-near-the-curve.there-and-back
   drawing.design.lines-stay-near-the-curve ((20 30) (60 30) (60 30) (20 30)))
 
+(define-regression drawing.design.curve-stays-a-curve-in-a-document.postscript
+  drawing.design.curve-stays-a-curve-in-a-document :ps ((60 10 60 50 30 50)) :path 3)
+
+(define-regression drawing.design.curve-stays-a-curve-in-a-document.pdf
+  drawing.design.curve-stays-a-curve-in-a-document :pdf ((60 0 60 0 10 0)) :path 3)
+
 (define-regression drawing.design.elliptical-arc.part-of-a-circle
     drawing.design.elliptical-arc
   (:ellipse 32 32 20 0 0 20 0 1.5707963267948966d0) (:rgb 0 0 0) 4 (:tr 0 -1 1 0 0 64))

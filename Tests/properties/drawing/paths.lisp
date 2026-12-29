@@ -145,3 +145,26 @@ which it is not known what is painted."
      (list :difference everything
            (drawing-transformed-shape (geometry-model-matrix transformation) shape))
      (realize color) :band 2)))
+
+(defun document-operators (type drawer)
+  "The last word of each line in the document that DRAWER draws."
+  (uiop:with-temporary-file (:pathname file :type (string-downcase type))
+    (let ((pdf:*compress-streams* nil))
+      (climi::invoke-with-output-to-drawing-stream drawer type file))
+    (loop for line in (uiop:read-file-lines file :external-format :latin-1)
+          collect (subseq line (1+ (or (position #\Space line :from-end t) -1))))))
+
+(defproperty drawing.design.curve-stays-a-curve-in-a-document
+    ((type (gen-member :ps :pdf)) (curves (gen-drawing-curves))
+     (shape (gen-member :path :outline :area)) (width (gen-member 1 1/2 3)))
+    (:suite :mcclim.properties.drawing)
+  (let* ((closed (not (eq shape :path)))
+         (segments (geometry-curve-segments curves closed))
+         (operators (document-operators
+                     type
+                     (lambda (stream)
+                       (with-scaling (stream width 1)
+                         (climi::draw-bezigon* stream (geometry-curve-coordinates segments)
+                                               :closed closed :filled (eq shape :area)))))))
+    (holds (= (length segments) (count "c" operators :test #'string=)))
+    (holds (zerop (count "l" operators :test #'string=)))))

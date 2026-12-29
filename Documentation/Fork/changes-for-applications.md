@@ -560,7 +560,7 @@ and raster images are for output.
 - `:end-of-page-action :wrap` scrolls. (G; S goes back to the top)
 - Bezier curves are smooth and drawn whole, so their pixels change. The lines that they are drawn with were
   up to six pixels beside the curve. One that goes beyond its end, or out and back on one line, could lose
-  its tip or vanish. SVG has the curves themselves.
+  its tip or vanish. PostScript, PDF and SVG have the curves themselves.
 - `:smaller` never makes a small text style larger, nor `:larger` a large one smaller. Without another size
   they are relative to the default text style.
 - PDF, PostScript and SVG draw patterns and translucent inks. `:point` lines in PDF and PostScript are
