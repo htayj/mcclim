@@ -666,7 +666,7 @@ FRACTION of a pixel, and scroll to its end."
   (lambda (from to) (- to from)))
 
 (define-planted-defect repaint.the-wheel-takes-the-noise-for-a-step
-    (:suite :mcclim.properties.repaint :function climi::same-place-p)
+    (:suite :mcclim.properties.repaint :function climi::no-step-p)
   #'=)
 
 (define-planted-defect repaint.places-are-added-as-single-floats

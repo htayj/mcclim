@@ -1981,7 +1981,7 @@ the contents to be scrolled, which is never beyond their edges."
                   (multiple-value-call #'scroll-extent sheet
                     (untransform-position (sheet-delta-transformation sheet viewport) dx dy)))
                 (multiple-value-bind (across down) (viewport-places viewport)
-                  (when (and (same-place-p x (first across)) (same-place-p y (first down)))
+                  (when (and (no-step-p x (first across)) (no-step-p y (first down)))
                     (setf (viewport-wheel-rests viewport) (list sheet rest-x rest-y))))))))))))
 
 (defmethod handle-event ((sheet mouse-wheel-scroll-mixin)

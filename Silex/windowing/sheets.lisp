@@ -299,7 +299,7 @@ the part of a pixel at which it stands, and is never further than that error fro
         whole
         step)))
 
-(defun same-place-p (from to)
+(defun no-step-p (from to)
   "True if a sheet does not move on its way from the coordinate FROM to TO."
   (zerop (whole-step from to)))
 
