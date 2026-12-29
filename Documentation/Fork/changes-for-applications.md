@@ -618,6 +618,8 @@ and raster images are for output.
   frame whose panes give a fixed width can no longer be made wider by the user.
 - A program ends while frames still run in other processes. It could hang before.
 - A request after the last port is gone signals `mcclim-sdl2::sdl2-loop-ended`. It was a plain error.
+- An object that is no text replaces a text that the program had put on the clipboard or the primary
+  selection before. The older text came back when somebody asked for text. (X11)
 
 ## CLX
 
