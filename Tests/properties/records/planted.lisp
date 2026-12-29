@@ -165,6 +165,27 @@
     (multiple-value-prog1 (call-original stream continuation)
       (stream-increment-cursor-position stream 1 0))))
 
+(define-planted-defect records.diverted-output-leaves-its-visibility
+    (:suite :mcclim.properties.records :function climi::invoke-with-pristine-viewport)
+  (lambda (stream continuation)
+    (let* ((cursor (stream-text-cursor stream))
+           (visibility (cursor-visibility cursor)))
+      (multiple-value-prog1
+          (call-original stream (lambda (stream)
+                                  (multiple-value-prog1 (funcall continuation stream)
+                                    (setf visibility (cursor-visibility cursor)))))
+        (setf (cursor-visibility cursor) visibility)))))
+
+(define-planted-defect records.equal-margins-always-keep-the-page
+    (:suite :mcclim.properties.records :function climi::page-kept-p)
+  (constantly t))
+
+(define-planted-defect records.a-page-without-end-keeps-its-width
+    (:suite :mcclim.properties.records :function climi::page-kept-p)
+  (lambda (layout)
+    (loop for (nil (nil space)) on (climi::layout-text-margins layout) by #'cddr
+          always (numberp space))))
+
 (define-planted-defect records.text-record-drops-last-character
     (:suite :mcclim.properties.records
      :method (text-displayed-output-record-string

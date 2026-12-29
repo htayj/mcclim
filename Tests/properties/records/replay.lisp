@@ -397,6 +397,119 @@ its record's rectangle does not touch."
                result)))
       (holds (equalp (run t) (run nil))))))
 
+;;; The cursor of the stream around diverted output
+
+(defun cursor-places (stream)
+  (let ((cursor (stream-text-cursor stream)))
+    (list (cursor-visibility cursor)
+          (multiple-value-list (cursor-position cursor))
+          (multiple-value-list (climi::cursor-offset cursor))
+          (multiple-value-list (climi::cursor-extent cursor))
+          (climi::cursor-line-size cursor)
+          (climi::cursor-used-line cursor)
+          (climi::cursor-line-texts cursor)
+          (climi::cursor-first-baseline cursor)
+          (climi::stream-text-margins stream)
+          (multiple-value-list (bounding-rectangle* (climi::stream-page-region stream))))))
+
+(defun change-cursor-place (stream place value)
+  (let ((cursor (stream-text-cursor stream)))
+    (ecase place
+      (:visibility (setf (cursor-visibility cursor) (if (evenp value) :off nil)))
+      (:position (setf (cursor-position cursor) (values value (1+ value))))
+      (:offset (setf (climi::cursor-offset cursor) (values value (1+ value))))
+      (:extent (setf (climi::cursor-extent cursor) (values value (1+ value))))
+      (:line-size (setf (climi::cursor-line-size cursor) value))
+      (:used-line (setf (climi::cursor-used-line cursor) value))
+      (:line-texts (setf (climi::cursor-line-texts cursor) (list value)))
+      (:first-baseline (setf (climi::cursor-first-baseline cursor) value))
+      (:margins (setf (climi::stream-text-margins stream) `(:left (:absolute ,value)))))))
+
+(defun gen-cursor-changes ()
+  (generator (list (tuple (gen-member :visibility :position :offset :extent :line-size :used-line
+                                      :line-texts :first-baseline :margins)
+                          (gen-integer-in 1 9)))))
+
+(defproperty records.diverted-output-leaves-every-place-of-the-cursor
+    ((before (gen-cursor-changes)) (inside (gen-cursor-changes)) (thrown (gen-boolean)))
+    (:suite :mcclim.properties.records)
+  (with-raster-image (stream)
+    (records-only-recording (stream)
+      (flet ((change (changes)
+               (loop for (place value) in changes
+                     do (change-cursor-place stream place value))))
+        (change before)
+        (let ((places (cursor-places stream)))
+          (catch 'leave
+            (with-output-to-output-record (stream)
+              (change inside)
+              (when thrown (throw 'leave nil))))
+          (holds (equal places (cursor-places stream))))))))
+
+(defproperty records.a-saved-cursor-is-read-once
+    ((changes (gen-cursor-changes)))
+    (:suite :mcclim.properties.records)
+  (with-raster-image (stream)
+    (let ((places (cursor-places stream)) (reads 0))
+      (climi::with-cursor-off ((progn (incf reads) (stream-text-cursor stream)))
+        (loop for (place value) in changes
+              unless (member place '(:used-line :margins))
+                do (change-cursor-place stream place value)))
+      (holds (= 1 reads))
+      (holds (equal places (cursor-places stream))))))
+
+;;; The page of a stream
+
+(defun gen-page-margins ()
+  (generator (list (tuple (gen-member :left :top :right :bottom) (gen-member :absolute :relative)
+                          (one-of (gen-integer-in 0 6) (gen-member '(1 :character) '(1 :line)))))))
+
+(defun gen-page-steps ()
+  "Margins to set, :AGAIN for those that are set, a text size, or a region of the sheet."
+  (generator (list (frequency
+                    (3 (tuple :margins (gen-page-margins)))
+                    (3 (gen-member '(:again)))
+                    (2 (tuple :size (gen-integer-in 6 20)))
+                    (2 (tuple :region (one-of (gen-integer-in 20 60) (gen-member :everywhere))))))))
+
+(defun page-edges (stream)
+  (multiple-value-list (bounding-rectangle* (climi::stream-page-region stream))))
+
+(defun page-edges-computed-anew (stream)
+  (setf (climi::layout-last-viewport (climi::stream-page-layout stream)) +nowhere+)
+  (page-edges stream))
+
+(defun call-with-sheet-region (function region)
+  (sb-int:encapsulate 'climi::page-sheet-region 'page-steps
+                      (lambda (original sheet)
+                        (declare (ignore original sheet))
+                        (funcall region)))
+  (unwind-protect (funcall function)
+    (sb-int:unencapsulate 'climi::page-sheet-region 'page-steps)))
+
+(defproperty records.margins-set-the-page-of-the-moment
+    ((steps (gen-page-steps)))
+    (:suite :mcclim.properties.records)
+  (with-raster-image (stream)
+    (let ((region (make-rectangle* 0 0 40 30)))
+      (call-with-sheet-region
+       (lambda ()
+         (loop for (kind value) in steps
+               do (ecase kind
+                    (:margins (setf (climi::stream-text-margins stream)
+                                    (loop for (edge from space) in value
+                                          append (list edge (list from space)))))
+                    (:again (setf (climi::stream-text-margins stream)
+                                  (climi::stream-text-margins stream)))
+                    (:size (setf (medium-text-style stream) (make-text-style :fix :roman value)))
+                    (:region (setf region (if (eq value :everywhere)
+                                              +everywhere+
+                                              (make-rectangle* 0 0 value (* 2 value))))))
+                  (when (member kind '(:margins :again))
+                    (let ((edges (page-edges stream)))
+                      (holds (equalp edges (page-edges-computed-anew stream)))))))
+       (lambda () region)))))
+
 ;;; Text records
 
 (defun gen-records-text ()
