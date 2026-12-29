@@ -215,9 +215,9 @@ so nothing can clash.
 
 | Genera and Franz | Fork |
 |---|---|
-| `pointer-x-position`, `pointer-y-position`, and `native` | `pointer-position`, `pointer-native-position`: two values |
+| `pointer-x-position`, `pointer-y-position`, and `native` | `pointer-position`, `pointer-native-position`: two values; the single ones work now too |
 | `graft-pixel-width`, `graft-mm-width`, and `height` | `graft-width`, `graft-height` with `:units :device` or `:millimeters` |
-| `sheet-cursor` | `sheet-pointer-cursor` |
+| `sheet-cursor` | `sheet-pointer-cursor`; both work now |
 | `with-medium-clipping-region` | `with-drawing-options` with `:clipping-region` |
 | `with-mouse-grabbed-in-window` | `with-pointer-grabbed` |
 | `with-menu-as-popup` | not needed, `menu-choose` does it |
@@ -233,6 +233,7 @@ so nothing can clash.
 | `window-shift-visible-region` | `scroll-extent` |
 | `process-event-locally` | `handle-event` |
 | `medium-text-bounding-box` | `text-bounding-rectangle*` |
+| a method on `invoke-with-text-style` with `(medium style continuation original-stream)` | `(medium continuation style)`, as in the specification. Exchange the two and drop the fourth argument; the continuation is called with the medium or stream itself. In the old order the method does not load. Calls are better written with `with-text-style` |
 | `(setf point-x)`, `(setf point-y)` | make a new point |
 | `(setf bounding-rectangle*)`, `(setf rectangle-min-x)` and the others of a box | a new box from `make-bounding-rectangle`; for a record `(setf output-record-position)`; for a sheet `move-and-resize-sheet` |
 
@@ -260,6 +261,9 @@ superclass for its handles.
   `(setf gadget-editable-p)` is there for sliders as well.
 
 ## All names
+
+This list is as it was planned. Setters of it that were added later are in
+[genera-setters.md](genera-setters.md).
 
 - **S1, focus callbacks:** `focus-gadget`, `focus-in-callback`, `focus-out-callback`, `gadget-focus-in-callback`, `gadget-focus-out-callback`
 - **S2, gadget readers:** `gadget-editable-p`, `gadget-columns`, `gadget-lines`, `gadget-alignment`, `gadget-visible-items`, `list-pane-selected-item-p`

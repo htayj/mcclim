@@ -101,6 +101,34 @@
         (transform-position (sheet-native-transformation window) x y)))
     (pointer-screen-position pointer)))
 
+(defun pointer-x-position (pointer)
+  (nth-value 0 (pointer-position pointer)))
+
+(defun pointer-y-position (pointer)
+  (nth-value 1 (pointer-position pointer)))
+
+(defun (setf pointer-x-position) (x pointer)
+  (pointer-set-position pointer x (or (pointer-y-position pointer) 0))
+  x)
+
+(defun (setf pointer-y-position) (y pointer)
+  (pointer-set-position pointer (or (pointer-x-position pointer) 0) y)
+  y)
+
+(defun pointer-native-x-position (pointer)
+  (nth-value 0 (pointer-native-position pointer)))
+
+(defun pointer-native-y-position (pointer)
+  (nth-value 1 (pointer-native-position pointer)))
+
+(defun (setf pointer-native-x-position) (x pointer)
+  (pointer-set-native-position pointer x (or (pointer-native-y-position pointer) 0))
+  x)
+
+(defun (setf pointer-native-y-position) (y pointer)
+  (pointer-set-native-position pointer (or (pointer-native-x-position pointer) 0) y)
+  y)
+
 (defmethod pointer-set-native-position
     ((pointer standard-pointer) x y &optional port-did-it)
   (unless port-did-it

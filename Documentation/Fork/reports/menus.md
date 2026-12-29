@@ -1,0 +1,121 @@
+# menus: hierarchical menus, presses in a menu and menu bars
+
+Base `528a75472`. Code and tests up to `e8a805cce`; the commit with this report changes
+documentation only.
+
+## What was wrong
+
+| Symptom | Cause | Pinned case or replay |
+|---|---|---|
+| `hierarchical-menu-choose` was the same as `menu-choose` | It only called it | `hierarchical-menu` |
+| A press on an inactive item, a label, a divider or an empty place closed the menu | The input context accepted `blank-area` and took it for the end | `menus-follow-the-model.press-on-no-item` |
+| After a menu had closed the frame still held its highlighted presentation and its pane | Nothing unhighlighted it | `menus-follow-the-model`, random |
+| A submenu of a menu bar ran off the right or lower edge of the screen | Its place did not depend on its size | `menu-bars-follow-the-model.right-edge`, `.bottom-edge`, `menu-bar-edges` |
+| Pointing at an inactive submenu opened it; the second time `sheet-already-has-parent` was signalled | The code that closes the other submenus also opened this one, without arming it | `.inactive-submenu` |
+| A submenu stayed armed when its command table was disabled while it was open | `disarm-gadget` did nothing for an inactive gadget | `.disabled-while-open` |
+| An item stayed highlighted with the pointer on a divider or outside, where a release chooses nothing | Only another item took the highlight away, and the exit event counted as a motion over the item | `.divider`, `.pointer-away`, `menu-bar-edges` |
+| The arrow keys stopped when the pointer was on an inactive item | The next item was looked for among the active ones only | `menu-keys-pass-inactive-items` (its planted defect; not run on the old code) |
+
+## The rules now
+
+- The highlighted item is the one that a click or a key chooses.
+- A press in a menu on no item does nothing. A press beside all open menus, Escape and an abort gesture
+  close them all, and the value is `nil`.
+- The release of the button that opened a menu neither chooses nor closes.
+- Every way out leaves no window, no grab, no highlight and the keyboard where it was: a choice, a key,
+  a press beside, an error, the end or the destruction of the frame.
+- A menu and its submenus are on the screen. If neither side has room, a submenu can cover others.
+
+## Properties
+
+`Tests/properties/robust/menus.lisp`. Random menus of up to three levels with inactive items, labels,
+dividers and inactive submenus, opened by a command, a dialog in a pane and a dialog in its own window.
+
+| Property | Trials on `e8a805cce`, seeds from 5001 | Failures |
+|---|---|---|
+| `robust.null.menus-follow-the-model` | 950 | 0 |
+| `robust.null.long-menus-reach-every-item` | 400 | 0 |
+| `robust.null.menu-bars-follow-the-model` | 3200 | 0 |
+| `robust.null.menu-keys-pass-inactive-items` | 3950 | 0 |
+
+All 19 pinned cases pass. Six planted defects are each caught by at least one of them. On the code before
+the change the first and the third property fail. The second passes there too: it guards what worked.
+
+The replays `hierarchical-menu`, `press-beside-menu` and `menu-crossing` ended with 0 on CLX and SDL2 on
+`45a18245c`, which has the same library code. `menu-bar-edges` ended with 0 on both on `e8a805cce`; it was
+not run on the code before the change.
+
+## A menu is painted once
+
+A menu was painted two to three times before it stood, and the item under the pointer twice more.
+
+| What was wrong | Cause | Now |
+|---|---|---|
+| A menu was painted when its window was enabled and again when the window system showed it | Both asked for a repaint | Only the window system asks. This holds for windows of menus only |
+| On SDL2 a menu could be painted again for each report of its geometry | The window gets several geometries before it is shown. The report of an early one came after the last request, and moved the menu away and back | A window that no window manager touches passes over a report that answers an older request, as inner windows did |
+| A highlight was painted twice | Redisplay painted the change, and then the same place was painted again | Redisplay paints it. This holds for every presentation that is highlighted as a single box |
+
+A menu also has a size and a place in whole pixels now.
+
+One menu of 40 items with `scripts/compare-speed --actions 'Open a menu of 40 items'`, `a62eb869a` against
+`1508a46f3`, two rounds:
+
+| | X requests | Sent to X, kB | Repaints | Layouts |
+|---|---|---|---|---|
+| CLX | 835 to 266 | 23.7 to 6.8 | 44 to 20 | 43 to 33 |
+| SDL2 | | | 36 to 30 | 33, the same |
+
+The action used to close the menu as soon as it was enabled, which could be before it was painted. It
+waits now until the window system has shown the menu, for both revisions. Counts from before that change
+can not be compared with these.
+
+| Property | Trials on `a62eb869a`, seeds from 7201 | Failures |
+|---|---|---|
+| `robust.null.menus-are-painted-once` | 400 | 0 |
+| `robust.null.menus-pass-over-older-reports` | 900 | 0 |
+
+Both fail on the code before the change. A trace of the paintings on CLX and SDL2 shows one for a short menu,
+a menu that scrolls, a submenu and a submenu of a menu bar, and one more for a highlighted item.
+The replays `hierarchical-menu`, `menu-bar-edges`, `menu-crossing`, `press-beside-menu` and
+`tooltip-highlight` ended with 0 on both.
+
+## Rows, columns and the greatest size
+
+| Argument | Before | Now | From |
+|---|---|---|---|
+| none | One column | The same | Genera |
+| `:n-rows` | No effect, as `:n-columns` was 1 | That many rows | Specification |
+| `:n-columns nil` | As many columns as fit | The same as not given | own |
+| `:max-width` | No effect | The window is not wider. One column stays | Specification, one column from Genera |
+| `:max-height` | No effect | As many columns as it takes, and the window is not higher. What does not fit scrolls | Specification |
+
+`:n-rows` and `:n-columns` go before the greatest size: the items keep that shape, and the menu scrolls. The
+greatest size holds for the whole window with its label, scroll bar and border. Whether it does on
+Genera was not asked, as that needs an open menu. Genera signals an error when the last row or column is
+not full; here it stays allowed.
+
+A difference from the specification: without `:row-wise` a menu with several columns is filled column by
+column. The specification has `:row-wise t` for `menu-choose`. On Genera `draw-standard-menu` and
+`hierarchical-menu-choose` have `nil` as the default and `menu-choose` has none, and `draw-standard-menu`
+fills by columns. Genera goes first, so nothing changes here. Not known: whether `menu-choose` on Genera
+puts something else for the `nil` further in. `:row-wise t` fills by rows.
+
+`robust.null.menus-have-the-shape-asked-for` fails on the code before the change. It takes `:row-wise` at
+random.
+
+## Not done, not tested
+
+- The window of a menu still gets four or five geometries before it is shown, and its panes are laid out for
+  several of them. No painting comes from that any more.
+
+- No whole suite and no other replay was run.
+- Not asked on Genera, as it needs the mouse there: does a press on an inactive item or a divider leave
+  a menu open?
+- A menu of a menu bar that is higher than the screen does not scroll.
+- `menu-choose` has no arrow keys.
+- A menu with a scroll bar can not be lower than the shortest scroll bar with the label and the border: 82
+  with a title on the test port. A smaller `:max-height` gives that height.
+- With `:max-width` an item that is wider is cut off at the right, as a menu has only a vertical scroll
+  bar unless `:scroll-bars` asks for more. It can still be chosen.
+- From reading the code, not measured: only the text of an item is sensitive in a wide menu, and a
+  scroll bar shows where nothing can scroll. The first is so on Genera too.

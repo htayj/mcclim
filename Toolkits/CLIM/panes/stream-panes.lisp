@@ -28,7 +28,7 @@
                             basic-pane)
   ((redisplay-needed :initarg :display-time)
    (display-time :initarg :display-time :reader pane-display-time)
-   (display-function :initform (constantly nil)
+   (display-function :initform nil
                      :initarg :display-function
                      :accessor pane-display-function))
   (:default-initargs :display-time t :size-rule :stream)
@@ -46,7 +46,9 @@
         (letf (((cursor-position cursor) (cursor-position cursor))
                ((cursor-offset cursor) (cursor-offset cursor))
                ((cursor-extent cursor) (cursor-extent cursor))
-               ((cursor-line-size cursor) (cursor-line-size cursor)))
+               ((cursor-line-size cursor) (cursor-line-size cursor))
+               ((cursor-line-texts cursor) (cursor-line-texts cursor))
+               ((cursor-first-baseline cursor) (cursor-first-baseline cursor)))
           (call-next-method)))
       (call-next-method)))
 
@@ -119,11 +121,27 @@
     (when (output-record-ancestor-p (stream-output-history pane) record)
       record)))
 
+(defun methods-of-classes-p (function arguments classes)
+  "Whether no method of FUNCTION for ARGUMENTS is for a subclass of one of CLASSES."
+  (every (lambda (method)
+           (every (lambda (class specializer)
+                    (and (typep specializer 'class)
+                         (subtypep class specializer)))
+                  classes (c2mop:method-specializers method)))
+         (compute-applicable-methods function arguments)))
+
+(defun displayed-by-nothing-p (frame pane)
+  "Whether PANE has no display function and no method of the program displays it."
+  (and (typep pane 'clim-stream-pane)
+       (null (pane-display-function pane))
+       (methods-of-classes-p #'redisplay-frame-pane (list frame pane)
+                             '(application-frame clim-stream-pane))))
+
 (defmethod redisplay-frame-pane
     ((frame application-frame) (pane clim-stream-pane) &key force-p)
   ;; The stream cursor should be reset when the pane is cleared (not here).
   (let ((incremental-redisplay (pane-incremental-redisplay pane)))
-    (cond ((not incremental-redisplay)
+    (cond ((or (not incremental-redisplay) (displayed-by-nothing-p frame pane))
            (invoke-display-function frame pane))
           ((or (null (recorded-updating-record pane)) force-p)
            (window-clear pane)
@@ -279,11 +297,7 @@
 
 (defun drawn-by-stream-methods-p (pane function)
   "Whether no subclass of CLIM-STREAM-PANE has its own method of FUNCTION for PANE."
-  (every (lambda (method)
-           (let ((specializer (first (c2mop:method-specializers method))))
-             (and (typep specializer 'class)
-                  (subtypep 'clim-stream-pane specializer))))
-         (compute-applicable-methods function (list pane +everywhere+))))
+  (methods-of-classes-p function (list pane +everywhere+) '(clim-stream-pane)))
 
 (defun painted-by-stream-methods-p (pane)
   (and (drawn-by-stream-methods-p pane #'handle-repaint)
@@ -460,10 +474,9 @@
                               (scroll-bars scroll-bar)
                               (borders t))
   (wrap-clim-pane stream-pane
-                  (when user-space-requirements
-                    (list* :size-rule (and (pane-size-rule stream-pane)
-                                           (if scroll-bars :scrolled :stream))
-                           user-space-requirements))
+                  (list* :size-rule (and (pane-size-rule stream-pane)
+                                         (if scroll-bars :scrolled :stream))
+                         user-space-requirements)
                   :label label :label-alignment label-alignment
                   :scroll-bars scroll-bars :borders borders))
 

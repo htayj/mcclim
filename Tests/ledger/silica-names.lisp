@@ -443,3 +443,207 @@ layout."
         (setf (silica:gadget-alignment (make-pane 'push-button)) :top))
       (signals type-error
         (setf (gadget-indicator-type (make-pane 'toggle-button)) :none)))))
+
+(define-application-frame exchange-frame ()
+  ()
+  (:menu-bar nil)
+  (:panes (first :application :scroll-bars nil :borders nil :width 200 :height 300)
+          (second :application :scroll-bars nil :borders nil :width 90 :height 400
+                               :display-time t :display-function 'display-exchanged)
+          (each-time :application :scroll-bars nil :borders nil :width 90 :height 90
+                                  :display-function 'display-exchanged)
+          (prompt :interactor :scroll-bars nil :borders nil :width 100 :height 40))
+  (:layouts (default (vertically ()
+                       (scrolling (:scroll-bars t :width 100 :height 50) first)
+                       prompt))))
+
+(defun display-exchanged (frame stream)
+  (assert (eq frame *application-frame*))
+  (write-string "displayed" stream))
+
+(defun history-text (stream)
+  (let ((texts '()))
+    (labels ((visit (record)
+               (if (typep record 'text-displayed-output-record)
+                   (push (text-displayed-output-record-string record) texts)
+                   (map-over-output-records #'visit record))))
+      (visit (stream-output-history stream)))
+    (format nil "~{~A~}" (reverse texts))))
+
+(test ledger.set-scroller-contents
+  (with-ledger-frame (frame 'exchange-frame)
+    (let* ((first (find-pane-named frame 'first))
+           (second (cdr (assoc 'second (climi::frame-panes-for-layout frame))))
+           (prompt (find-pane-named frame 'prompt))
+           (scroller (pane-scroller first)))
+      (is (eq first (frame-standard-output frame)))
+      (is (eq second (setf (silica:pane-contents scroller) second)))
+      (is (eq second (silica:pane-contents scroller)))
+      (is (null (sheet-parent first)))
+      (is (sheet-grafted-p second))
+      (is (equal "displayed" (history-text second)))
+      (is (stream-drawing-p second))
+      (write-string "while away" first)
+      (finish-output first)
+      (is (eq second (find-pane-named frame 'second)))
+      (is (equal (list second prompt) (frame-current-panes frame)))
+      (is (eq second (frame-standard-output frame)))
+      (is (eq prompt (frame-standard-input frame)))
+      (is (eq second (gadget-client (silica:scroller-pane-vertical-scroll-bar scroller))))
+      (signals climi::sheet-already-has-parent
+        (setf (silica:pane-contents scroller) prompt))
+      (signals type-error
+        (setf (silica:pane-contents scroller) nil))
+      (is (eq second (silica:pane-contents scroller)))
+      (setf (silica:pane-contents scroller) first)
+      (is (eq first (frame-standard-output frame)))
+      (is (equal "while away" (history-text first)))
+      (is (stream-drawing-p first))
+      (is (not (stream-drawing-p second)))
+      (let ((other (make-string-output-stream)))
+        (setf (frame-standard-output frame) other
+              (silica:pane-contents scroller) second)
+        (is (eq second (frame-standard-output frame)))))))
+
+(test ledger.set-scroller-contents.displayed-by-the-command-loop
+  "Such a pane does not open empty, and keeps its output until the command loop displays it."
+  (with-ledger-frame (frame 'exchange-frame)
+    (let* ((first (find-pane-named frame 'first))
+           (pane (cdr (assoc 'each-time (climi::frame-panes-for-layout frame))))
+           (scroller (pane-scroller first)))
+      (setf (silica:pane-contents scroller) pane)
+      (is (equal "displayed" (history-text pane)))
+      (setf (silica:pane-contents scroller) first)
+      (write-string " while away" pane)
+      (setf (silica:pane-contents scroller) pane)
+      (is (equal "displayed while away" (history-text pane)))
+      (redisplay-frame-panes frame)
+      (is (equal "displayed" (history-text pane))))))
+
+(test ledger.set-scroller-contents.other-streams-stay
+  "A stream that the program gave the frame stays when unnamed panes are exchanged."
+  (with-ledger-frame (frame 'exchange-frame)
+    (let* ((first (find-pane-named frame 'first))
+           (scroller (pane-scroller first))
+           (*application-frame* frame)
+           (other (make-string-output-stream)))
+      (with-look-and-feel-realization ((frame-manager frame) frame)
+        (setf (silica:pane-contents scroller) (make-pane 'push-button :label "a")
+              (frame-standard-output frame) other
+              (silica:pane-contents scroller) (make-pane 'push-button :label "b"))
+        (is (eq other (frame-standard-output frame)))))))
+
+(test ledger.sheet-cursor
+  (let ((pane (make-instance 'own-leaf-pane)))
+    (is (null (silica:sheet-cursor pane)))
+    (is (eq :move (setf (silica:sheet-cursor pane) :move)))
+    (is (eq :move (sheet-pointer-cursor pane))))
+  (with-ledger-frame (frame 'scroller-frame)
+    (let ((output (find-pane-named frame 'output)))
+      (setf (silica:sheet-cursor output) :busy)
+      (is (eq :busy (sheet-pointer-cursor output)))
+      (is (eq :busy (silica:sheet-cursor output))))))
+
+(test ledger.window-label
+  (let ((port (find-port :server-path '(:null)))
+        (clim-sys:*multiprocessing-p* nil))
+    (unwind-protect
+         (dolist (label '("before" nil))
+           (let ((window (open-window-stream :port port :label label)))
+             (is (equal (or label "McCLIM Window") (window-label window)))
+             (is (equal "after" (setf (window-label window) "after")))
+             (is (equal "after" (window-label window)))
+             (is (equal "after" (frame-pretty-name (pane-frame window))))
+             (is (equal "after" (sheet-pretty-name (silica:sheet-top-level-sheet window))))
+             (destroy-frame (pane-frame window))))
+      (destroy-port port)))
+  (with-ledger-frame (frame 'scroller-frame)
+    (let ((output (find-pane-named frame 'output))
+          (top (frame-top-level-sheet frame)))
+      (is (null (window-label output)))
+      (is (equal "a" (setf (window-label output) "a")))
+      (is (null (window-label output)))
+      (is (equal (frame-pretty-name frame) (window-label top)))
+      (setf (window-label top) "title")
+      (is (equal "title" (frame-pretty-name frame))))))
+
+(test ledger.set-history-element
+  (let ((element (make-presentation-history-element :object 1 :type 'integer)))
+    (setf (presentation-history-element-object element) "a"
+          (presentation-history-element-type element) 'string)
+    (is (equal "a" (presentation-history-element-object element)))
+    (is (eq 'string (presentation-history-element-type element)))))
+
+(test ledger.set-pointer-coordinates
+  "Each setter moves the pointer in one direction and keeps the other coordinate."
+  (let* ((port (find-port :server-path '(:null)))
+         (pointer (make-instance 'placed-pointer :port port)))
+    (find-graft :port port)
+    (setf (pointer-place pointer) '(30 40))
+    (unwind-protect
+         (progn
+           (is (= 30 (silica:pointer-x-position pointer)))
+           (is (= 40 (silica:pointer-y-position pointer)))
+           (is (= 5 (setf (silica:pointer-x-position pointer) 5)))
+           (is (equal '(5 40) (mapcar #'round (pointer-place pointer))))
+           (is (= 6 (setf (silica:pointer-y-position pointer) 6)))
+           (is (equal '(5 6) (mapcar #'round (pointer-place pointer))))
+           (is (= 7 (setf (silica:pointer-native-x-position pointer) 7)))
+           (is (= 8 (setf (silica:pointer-native-y-position pointer) 8)))
+           (is (= 7 (silica:pointer-native-x-position pointer)))
+           (is (= 8 (silica:pointer-native-y-position pointer)))
+           (is (equal '(7 8) (mapcar #'round (pointer-place pointer)))))
+      (destroy-port port))))
+
+(test ledger.set-primary-pointer
+  (with-ledger-frame (frame 'scroller-frame)
+    (let* ((output (find-pane-named frame 'output))
+           (usual (port-pointer (port output)))
+           (other (make-instance 'placed-pointer :port (port output))))
+      (is (eq usual (stream-primary-pointer output)))
+      (is (eq other (setf (stream-primary-pointer output) other)))
+      (is (eq other (stream-primary-pointer output)))
+      (setf (stream-primary-pointer output) nil)
+      (is (eq usual (stream-primary-pointer output)))
+      (signals type-error (setf (stream-primary-pointer output) 1)))))
+
+(test ledger.sheet-grabbed-pointer-cursor
+  (with-ledger-frame (frame 'scroller-frame)
+    (let* ((output (find-pane-named frame 'output)) (port (port output)))
+      (flet ((cursor () (climi::sheet-pointer-cursor-now port output)))
+        (setf (sheet-pointer-cursor output) :move)
+        (is (null (silica:sheet-grabbed-pointer-cursor output)))
+        (is (eq :busy (setf (silica:sheet-grabbed-pointer-cursor output) :busy)))
+        (is (eq :move (cursor)))
+        (climi::letf (((climi::port-grabbed-sheet port) output))
+          (is (eq :busy (cursor)))
+          (setf (silica:sheet-grabbed-pointer-cursor output) nil)
+          (is (eq :move (cursor))))))))
+
+(test ledger.set-frame-state
+  "The setter does what ENABLE-FRAME and the like do."
+  (with-ledger-frame (frame 'scroller-frame)
+    (let ((sheet (frame-top-level-sheet frame)))
+      (is (eq :disabled (setf (frame-state frame) :disabled)))
+      (is (eq :disabled (frame-state frame)))
+      (is (not (sheet-enabled-p sheet)))
+      (setf (frame-state frame) :enabled)
+      (is (sheet-enabled-p sheet))
+      (signals type-error (setf (frame-state frame) :open))
+      (is (eq :enabled (frame-state frame)))
+      (let ((manager (frame-manager frame)))
+        (setf (frame-state frame) :disowned)
+        (is (null (frame-manager frame)))
+        (signals error (setf (frame-state frame) :enabled))
+        (adopt-frame manager frame)))))
+
+(test ledger.port-frame-managers
+  (with-ledger-frame (frame 'scroller-frame)
+    (let* ((port (port frame)) (manager (frame-manager frame))
+           (other (silica:make-frame-manager port)))
+      (is (equal (list manager other) (silica:port-frame-managers port)))
+      (setf (silica:port-frame-managers port) (list other manager))
+      (is (eq other (find-frame-manager :port port)))
+      (signals error (setf (silica:port-frame-managers port) (list other)))
+      (setf (silica:port-frame-managers port) (list manager))
+      (is (equal (list manager) (silica:port-frame-managers port))))))

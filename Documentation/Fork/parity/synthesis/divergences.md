@@ -23,8 +23,44 @@ notes for applications are in `../../reports/missing-names.md`.
   is moved keeps its old box, and a setter on the region of a sheet changes the sheet without a
   notification.
 - **A setter of a shown pane shows.** `(setf gadget-label)`, `(setf pane-foreground)`,
-  `(setf pane-text-style)`, `(setf stream-output-history)` and `(setf silica:gadget-editable-p)`
-  paint the pane, and it gets the space it needs within the window. Genera only stores the value.
+  `(setf pane-text-style)`, `(setf stream-output-history)`, `(setf silica:gadget-editable-p)`,
+  `(setf silica:pane-contents)` and `(setf window-label)` paint the pane, and it gets the space it
+  needs within the window. Genera only stores the value. For `(setf silica:pane-contents)` and the
+  scroll bars of a scroller only the source of Franz was read, which stores too. On Genera
+  `window-label` is always NIL and its setter changes nothing; here it shows the label of a pane made
+  with `:label` or the title of a window, and does nothing for a pane that has neither.
+- **`(setf frame-state)` does it.** It calls `enable-frame`, `disable-frame`, `shrink-frame` or
+  `disown-frame`. In the source of Franz it changes a slot, and the window stays as it was.
+- **`(setf viewport-viewport-region)` scrolls** to the upper left corner of the region. The size of the
+  viewport comes from the layout, so that of the region does not count.
+- **`invoke-with-text-style` has the order of the specification,** `(medium continuation style)`.
+  Genera has `(medium style continuation original-stream)`, and Franz takes that order too. One
+  function that takes both would have to guess from the types, and every method on it would need the
+  fourth argument. Programs use `with-text-style`, which is the same everywhere. A method that a
+  program brings from Genera or Franz needs its arguments in the other order, without the fourth.
+- **Setters that would do harm are left out,** as are those that belong to the inside of Genera.
+  A setter does harm if it changes something shown without showing it, or an object that others share.
+
+  | Left out: `setf` of | Reason | Use |
+  | --- | --- | --- |
+  | `point-x`, `point-y`, `rectangle-min-x`, `rectangle-min-y`, `rectangle-max-x`, `rectangle-max-y` | shared: regions and sheets keep points and boxes, see above | a new point or box |
+  | `space-requirement-width`, `space-requirement-height` | shared: panes keep the requirement they computed, and constants are among them | `change-space-requirements`, `make-space-requirement` |
+  | `frame-top-level-sheet` | the old window would stay open without a frame | `adopt-frame`, `disown-frame` |
+  | `port`, also with `:graft` | the sheet would have no mirror and no medium there | `sheet-adopt-child` |
+  | `sheet-medium`, `medium-sheet` | sheet and medium would disagree on what is drawn where | `with-sheet-medium`, `engraft-medium` |
+  | `sheet-event-queue` | shared by the panes of a frame; events in the old one would be lost | the option `:input-buffer` |
+  | `sheet-device-transformation`, `sheet-native-transformation` | computed; the next change of the sheet would undo it, and nothing shows until then | `(setf sheet-transformation)` |
+  | `medium-merged-text-style` | computed from the two styles; the next change of one would undo it | `(setf medium-text-style)` |
+  | `output-record-contents-ok` | computed; the fork keeps no such mark | `:cache-value` of `updating-output` |
+  | `output-record-unique-id` | shared: the parent finds the record by its old id | `:unique-id` of `updating-output` |
+  | `stream-text-output-record` | the open line would be lost from the history | `stream-close-text-output-record` |
+  | `stream-rescanning-p` | the input editor would read its buffer twice or not at all | `queue-rescan`, `immediate-rescan` |
+  | `port-alive-p` | says whether the connection is there, which a setter does not change | `destroy-port` |
+  | `port-modifier-state`, `pointer-button-state` | say what the user holds down; the next event would undo it | nothing |
+  | `stream-pointers` | the reader fails on Genera; a port has one pointer | `stream-primary-pointer` |
+  | `frame-shell`, `medium-+y-upward-p`, `sheet-cached-device-region`, `sheet-cached-device-transformation`, `scroller-pane-gadget-supplies-scrolling-p`, `port-dispatch-override` | inside of Genera | nothing |
+  | `port-default-text-style`, `port-undefined-text-style`, `port-grabbing-sheet`, `port-input-focus-selection`, `port-process` | for the port, not for programs | `with-pointer-grabbed`, `stream-set-input-focus` |
+
 - **Rows and cells start with a local cursor.** With a table at 50,30, `stream-cursor-position`
   starts at 50,30 in the table body here and on Genera. In the row and cell bodies it starts at
   0,0 here, also for a table inside a cell. On Genera it stays at 50,30 even in the second row,
@@ -35,6 +71,9 @@ notes for applications are in `../../reports/missing-names.md`.
   58 by 42. Here both start at the corner of the cell. Moving the table should not put empty
   space between the text and the rectangle or change the size of the cell.
   See `table-bodies.lisp` and `mixed-cells.lisp` in `Tests/properties/formatting/genera/`.
+- **A word of two text sizes stays whole in `filling-output`.** Genera breaks it where the size
+  changes. Franz keeps it whole too. See `mixed-sizes.lisp` in
+  `Tests/properties/formatting/genera/`.
 - **`command-callback` waits** until the frame reads its next command. In Franz the gadget beeps
   when the frame is busy.
 - **`display-invalid-queries` does nothing by default;** the fields turn red. Franz shows a
@@ -46,6 +85,11 @@ notes for applications are in `../../reports/missing-names.md`.
   as on Genera, `:off` unless `:initial-cursor-visibility` says otherwise, but the cursor of a stream
   is never drawn, also when it is `:on`; only those of input lines and text fields are. Measured with
   `Tests/properties/robust/genera/window-cursor.lisp`.
+- **Copies follow the transformation and the clipping region.** On Genera `copy-area` takes its
+  positions as they are and copies outside of the clipping region too, and so does the source of Franz
+  on X. The specification says for all four copying functions that the positions are transformed. It
+  does not mention the clipping region, which holds here for copies as for other output. Measured with
+  `Tests/properties/robust/genera/copies.lisp`.
 - **A kept body runs again if its first line starts at another column.** On Genera a body of
   `updating-output` with the same `:cache-value` does not run again here; it moves as a whole. Behind text
   that grew by 40, its first line goes from x 28 to 68, and its second from the margin at x 0 to 40.
@@ -66,9 +110,19 @@ notes for applications are in `../../reports/missing-names.md`.
   only the preferred one and the gadget keeps its own least and greatest size, so a push button
   with `:width 300` asks for 300 between 57 and 57. Stream panes follow Genera: the size is also
   the least, and the pane may grow. Measured with the same probe.
+- **A slider without `:value` starts within its range:** at 0, or at the end that is nearer to 0. On
+  Genera it is 0 also with a range from 50 to 60. Measured on a frame that was made and not enabled.
+- **A graft makes pixmaps.** `with-output-to-pixmap` takes any sheet in the specification, and Franz
+  uses it with a graft. On Genera a graft has no medium, and this is an error.
 - **A `:min-width` or `:min-height` of a stream pane with scroll bars holds for the box around
   it.** On Genera only the scroller's own minimum counts there, and a minimum that the program
   gives has no effect. Measured with the same probe.
+- **An argument of a command read from a string takes its default,** as in a typed line, if only its
+  delimiter or nothing stands there. On Genera `accept-from-string` of a command signals a parse
+  error for every such argument, though it takes the default of a type that is read alone. Franz takes
+  it at a delimiter too. An argument without a default is an error everywhere.
+- **`accept-from-string` of a `string` with a default gives the default for no input.** On Genera it
+  is the empty string. Both measured with `Tests/properties/commands/genera/12-defaults.lisp`.
 
 ## As on Genera, unlike the specification and Franz
 
@@ -77,17 +131,16 @@ notes for applications are in `../../reports/missing-names.md`.
   source of Franz the bodies inside run. To have them run, give them a new `:cache-value`.
   Measured with `Tests/properties/redisplay/genera/when-bodies-run.lisp`.
 
-## A. Calls of Genera that the fork rejects (3)
+
+## A. Calls of Genera that the fork rejects (1)
 
 The column *Spec* is the status the ledger gives the fork against the specification.
 
 | Name | Spec | What the fork does not take | Franz | Genera | Fork |
 | --- | --- | --- | --- | --- | --- |
-| `catch-abort-gestures` | no | takes the form format-args where the Genera has a list | takes the Genera calls | `((format-string &rest format-args) &body body)` | `(format-args &rest rest)` |
 | `invoke-with-text-style` | conforms | accepts at most 3 positional arguments, Genera 4 | takes the Genera calls | `(medium style continuation original-stream)` | `(medium cont text-style)` |
-| `with-aligned-prompts` | no | in nested list: limits &rest to named keywords: align-prompts | takes the Genera calls | `((stream &rest args) &body body)` | `((stream &rest rest &key align-prompts) &rest rest)` |
 
-## B. Names of `CLIM` and `CLIM-SYS` that the fork does not export (8)
+## B. Names of `CLIM` and `CLIM-SYS` that the fork does not export (7)
 
 *Ledger* says whether the ledger lists the name among the Franz extensions.
 
@@ -100,11 +153,10 @@ The column *Spec* is the status the ledger gives the fork against the specificat
 | `realize-graft` | no | Franz extension | takes the Genera calls | `(port graft)` |
 | `reset-watcher` | no | Franz extension | exported, nothing defined | `(watcher how)` |
 | `stream-pointers` | no | Franz extension | takes the Genera calls | `(stream)` |
-| `window-label` | no | Franz extension | exported, nothing defined | `(stream)` |
 
-## C. Names of `CLIM-SILICA` that the fork does not export (199)
+## C. Names of `CLIM-SILICA` that the fork does not export (170)
 
-The fork has no package of this name; some of these are internals of the Genera port.
+The package `CLIM-SILICA` of the fork has what programs use; most of these are internals of the Genera port. `../../reports/missing-names.md` says for each group why it is left out.
 
 | Name | Spec | Franz | Genera |
 | --- | --- | --- | --- |
@@ -129,7 +181,6 @@ The fork has no package of this name; some of these are internals of the Genera 
 | `clear-space-requirement-caches-in-tree` | no | takes the Genera calls | `(sheet)` |
 | `clear-space-requirement-caching-in-ancestors` | no | takes the Genera calls | `(menu)` |
 | `client-overridability-mixin` | no | defined |  |
-| `composite-pane` | no | absent |  |
 | `compute-gadget-label-size` | no | takes the Genera calls | `(pane)` |
 | `compute-list-pane-selected-items` | no | takes the Genera calls | `(sheet value)` |
 | `compute-menu-bar-pane` | no | takes the Genera calls | `(frame command-table)` |
@@ -148,28 +199,16 @@ The fork has no package of this name; some of these are internals of the Genera 
 | `draw-gadget-label` | no | takes the Genera calls | `(pane medium x y &key)` |
 | `dropshadow-pane` | no | absent |  |
 | `fit-region*-in-region*` | no | takes the Genera calls | `(left1 top1 right1 bottom1 left2 top2 right2 bottom2)` |
-| `focus-gadget` | no | defined |  |
-| `focus-in-callback` | no | absent | `(gadget client id)` |
 | `focus-in-gadget-event` | no | defined |  |
-| `focus-out-callback` | no | absent | `(gadget client id)` |
 | `focus-out-gadget-event` | no | defined |  |
 | `foreground-background-and-text-style-mixin` | no | absent |  |
 | `frame-input-buffer` | no | takes the Genera calls | `(standard-application-frame)` |
 | `frame-manager-matches-options-p` | no | takes the Genera calls | `(framem port &key)` |
 | `frame-manager-note-pretty-name-changed` | no | takes the Genera calls | `(framem frame)` |
 | `frame-shell` | no | takes the Genera calls | `(standard-application-frame)` |
-| `frame-user-specified-position-p` | no | takes the Genera calls | `(standard-application-frame)` |
-| `frame-user-specified-size-p` | no | takes the Genera calls | `(standard-application-frame)` |
 | `frame-wrapper` | no | takes the Genera calls | `(framem frame pane)` |
-| `gadget-alignment` | no | takes the Genera calls | `(labelled-gadget-mixin)` |
-| `gadget-columns` | no | takes the Genera calls | `(text-editor)` |
-| `gadget-editable-p` | no | takes the Genera calls | `(slider)` |
 | `gadget-event` | no | defined |  |
-| `gadget-focus-in-callback` | no | takes the Genera calls | `(focus-gadget)` |
-| `gadget-focus-out-callback` | no | takes the Genera calls | `(focus-gadget)` |
-| `gadget-lines` | no | takes the Genera calls | `(text-editor)` |
 | `gadget-supplied-scrolling` | no | takes the Genera calls | `(frame-manager frame contents &rest #:ignore-93)` |
-| `gadget-visible-items` | no | takes the Genera calls | `(list-pane)` |
 | `generic-label-pane` | no | defined |  |
 | `generic-scroller-pane` | no | defined |  |
 | `get-drawing-function-description` | no | takes the Genera calls | `(name)` |
@@ -179,14 +218,11 @@ The fork has no package of this name; some of these are internals of the Genera 
 | `graft-pixel-width` | no | takes the Genera calls | `(standard-graft)` |
 | `inhibit-updating-scroll-bars` | no | differs: requires 1 arguments, Genera 0 | `(&body body)` |
 | `initialize-pull-down-menu` | no | takes the Genera calls | `(menu &body buttons)` |
-| `invoke-callback-function` | no | takes the Genera calls | `(function &rest args)` |
 | `invoke-with-menu-as-popup` | no | takes the Genera calls | `(framem window continuation)` |
 | `invoke-with-mouse-grabbed-in-window` | no | takes the Genera calls | `(framem window continuation &key)` |
 | `invoke-with-pointer-grabbed` | no | takes the Genera calls | `(sheet continuation &rest options)` |
 | `invoke-with-sheet-medium` | no | takes the Genera calls | `(sheet continuation)` |
 | `layout-mixin` | no | defined |  |
-| `leaf-pane` | no | absent |  |
-| `list-pane-selected-item-p` | no | takes the Genera calls | `(sheet item)` |
 | `make-pane-arglist` | no | takes the Genera calls | `(framem type &rest options)` |
 | `make-pane-class` | no | takes the Genera calls | `(framem class &rest options)` |
 | `make-pixmap-medium` | no | takes the Genera calls | `(port sheet &key width height)` |
@@ -212,16 +248,11 @@ The fork has no package of this name; some of these are internals of the Genera 
 | `non-drawing-option-keywords` | no | takes the Genera calls | `(arglist)` |
 | `note-layout-mixin-region-changed` | no | takes the Genera calls | `(pane &key)` |
 | `note-sheet-tree-grafted` | no | takes the Genera calls | `(port sheet)` |
-| `pane-contents` | no | takes the Genera calls | `(scroller-pane)` |
 | `parse-gesture-spec` | no | takes the Genera calls | `(gesture-spec)` |
 | `pixmap-from-menu-item` | no | differs: accepts at most 4 positional arguments, Genera 5 | `(associated-window menu-item printer presentation-type &optional text-style)` |
 | `pixmap-sheet` | no | defined |  |
 | `pixmap-stream` | no | defined |  |
 | `pixmap` | no | defined |  |
-| `pointer-native-x-position` | no | takes the Genera calls | `(standard-pointer)` |
-| `pointer-native-y-position` | no | takes the Genera calls | `(standard-pointer)` |
-| `pointer-x-position` | no | takes the Genera calls | `(standard-pointer)` |
-| `pointer-y-position` | no | takes the Genera calls | `(standard-pointer)` |
 | `popup-menu-sheet` | no | defined |  |
 | `port-allocate-pixmap` | no | takes the Genera calls | `(port medium width height)` |
 | `port-canonical-gesture-specs` | no | takes the Genera calls | `(basic-port)` |
@@ -235,7 +266,6 @@ The fork has no package of this name; some of these are internals of the Genera 
 | `port-draw-cursor` | no | differs: requires 8 arguments, Genera 6 | `(port cursor stream x y on-p &optional focus)` |
 | `port-event-loop` | no | takes the Genera calls | `(port)` |
 | `port-event-wait` | no | takes the Genera calls | `(port waiter &key (wait-reason *whostate-awaiting-user-input*) timeout)` |
-| `port-frame-managers` | no | absent | `(basic-port)` |
 | `port-glyph-for-character` | no | takes the Genera calls | `(port character style &optional our-font)` |
 | `port-grabbing-sheet` | no | absent | `(basic-port)` |
 | `port-graft-class` | no | takes the Genera calls | `(port)` |
@@ -264,22 +294,16 @@ The fork has no package of this name; some of these are internals of the Genera 
 | `scroll-bar-target-pane` | no | defined |  |
 | `scroll-bar-value-changed-callback` | no | takes the Genera calls | `(sheet client id value size)` |
 | `scroller-pane-gadget-supplies-scrolling-p` | no | takes the Genera calls | `(scroller-pane)` |
-| `scroller-pane-horizontal-scroll-bar` | no | takes the Genera calls | `(scroller-pane)` |
-| `scroller-pane-vertical-scroll-bar` | no | takes the Genera calls | `(scroller-pane)` |
 | `set-mirror-edges*` | no | exported, nothing defined | `(port sheet minx miny maxx maxy)` |
 | `set-mirror-region*` | no | exported, nothing defined | `(port sheet minx miny maxx maxy)` |
 | `set-sheet-mirror-edges*` | no | takes the Genera calls | `(port sheet left top right bottom)` |
 | `sheet-actual-native-edges*` | no | takes the Genera calls | `(sheet)` |
 | `sheet-cached-device-region` | no | takes the Genera calls | `(sheet-transformation-mixin)` |
 | `sheet-cached-device-transformation` | no | takes the Genera calls | `(sheet-transformation-mixin)` |
-| `sheet-cursor` | no | takes the Genera calls | `(leaf-pane)` |
-| `sheet-grabbed-pointer-cursor` | no | exported, nothing defined |  |
 | `sheet-shell` | no | takes the Genera calls | `(sheet)` |
 | `sheet-top-level-mirror` | no | takes the Genera calls | `(sheet)` |
-| `sheet-top-level-sheet` | no | takes the Genera calls | `(sheet)` |
 | `space-requirement-cache-mixin` | no | defined |  |
 | `space-requirement-mixin` | no | defined |  |
-| `standard-sheet` | no | defined |  |
 | `standardize-text-style-1` | no | takes the Genera calls | `(port style character-set size-alist)` |
 | `standardize-text-style` | no | takes the Genera calls | `(port style &optional character-set)` |
 | `stream-scan-character-for-writing` | no | takes the Genera calls | `(stream medium character style cursor-x max-x)` |
@@ -300,7 +324,6 @@ The fork has no package of this name; some of these are internals of the Genera 
 | `update-scroll-bars` | no | takes the Genera calls | `(viewport)` |
 | `update-slider-value` | no | takes the Genera calls | `(pane coord min max)` |
 | `value-changed-gadget-event` | no | defined |  |
-| `viewport-contents-extent` | no | takes the Genera calls | `(viewport)` |
 | `viewport-region-changed` | no | takes the Genera calls | `(pane viewport)` |
 | `window-shift-visible-region` | no | takes the Genera calls | `(window old-left old-top old-right old-bottom new-left new-top new-right new-bottom)` |
 | `with-medium-clipping-region` | no | takes the Genera calls | `((medium region) &body body)` |
@@ -308,78 +331,46 @@ The fork has no package of this name; some of these are internals of the Genera 
 | `with-mouse-grabbed-in-window` | no | takes the Genera calls | `((window &rest options) &body body)` |
 | `wrapping-space-mixin` | no | defined |  |
 
-## D. Setf functions of Genera that were not found in the fork (66)
+## D. Setf functions of Genera that were not found in the fork (34)
 
 Found by a scan of the source text, not in a loaded image.
 
 | Name | Accessor in the fork | Franz |
 | --- | --- | --- |
-| `(setf cell-min-height)` | exported | takes the Genera calls |
-| `(setf cell-min-width)` | exported | takes the Genera calls |
-| `(setf cursor-focus)` | exported | takes the Genera calls |
-| `(setf displayed-output-record-ink)` | exported | takes the Genera calls |
-| `(setf frame-name)` | exported | takes the Genera calls |
 | `(setf frame-shell)` | absent | takes the Genera calls |
-| `(setf frame-state)` | exported | takes the Genera calls |
 | `(setf frame-top-level-sheet)` | exported | takes the Genera calls |
-| `(setf gadget-active-p)` | exported | takes the Genera calls |
-| `(setf gadget-alignment)` | absent | takes the Genera calls |
-| `(setf gadget-columns)` | absent | takes the Genera calls |
-| `(setf gadget-editable-p)` | absent | takes the Genera calls |
-| `(setf gadget-lines)` | absent | takes the Genera calls |
-| `(setf gadget-orientation)` | exported | takes the Genera calls |
-| `(setf graph-node-object)` | exported | takes the Genera calls |
 | `(setf medium-+y-upward-p)` | absent | takes the Genera calls |
 | `(setf medium-merged-text-style)` | exported | takes the Genera calls |
 | `(setf medium-sheet)` | exported | takes the Genera calls |
 | `(setf output-record-contents-ok)` | exported | takes the Genera calls |
 | `(setf output-record-unique-id)` | exported | takes the Genera calls |
-| `(setf pane-contents)` | absent | takes the Genera calls |
-| `(setf pane-foreground)` | exported | takes the Genera calls |
-| `(setf pane-name)` | exported | takes the Genera calls |
-| `(setf pane-text-style)` | exported | takes the Genera calls |
 | `(setf point-x)` | exported | takes the Genera calls |
 | `(setf point-y)` | exported | takes the Genera calls |
 | `(setf pointer-button-state)` | exported | takes the Genera calls |
-| `(setf pointer-native-x-position)` | absent | takes the Genera calls |
-| `(setf pointer-native-y-position)` | absent | takes the Genera calls |
-| `(setf pointer-x-position)` | absent | takes the Genera calls |
-| `(setf pointer-y-position)` | absent | takes the Genera calls |
 | `(setf port-alive-p)` | exported | absent |
 | `(setf port-default-text-style)` | absent | absent |
 | `(setf port-dispatch-override)` | absent | absent |
-| `(setf port-frame-managers)` | absent | absent |
 | `(setf port-grabbing-sheet)` | absent | absent |
 | `(setf port-input-focus-selection)` | absent | takes the Genera calls |
 | `(setf port-modifier-state)` | exported | takes the Genera calls |
 | `(setf port-process)` | absent | takes the Genera calls |
 | `(setf port-undefined-text-style)` | absent | takes the Genera calls |
-| `(setf presentation-history-element-object)` | exported | absent |
-| `(setf presentation-history-element-type)` | exported | absent |
 | `(setf rectangle-max-x)` | exported | takes the Genera calls |
 | `(setf rectangle-max-y)` | exported | takes the Genera calls |
 | `(setf rectangle-min-x)` | exported | takes the Genera calls |
 | `(setf rectangle-min-y)` | exported | takes the Genera calls |
 | `(setf scroller-pane-gadget-supplies-scrolling-p)` | absent | takes the Genera calls |
-| `(setf scroller-pane-horizontal-scroll-bar)` | absent | takes the Genera calls |
-| `(setf scroller-pane-vertical-scroll-bar)` | absent | takes the Genera calls |
 | `(setf sheet-cached-device-region)` | absent | takes the Genera calls |
 | `(setf sheet-cached-device-transformation)` | absent | takes the Genera calls |
-| `(setf sheet-cursor)` | absent | takes the Genera calls |
 | `(setf sheet-device-transformation)` | exported | takes the Genera calls |
 | `(setf sheet-event-queue)` | exported | takes the Genera calls |
-| `(setf sheet-grabbed-pointer-cursor)` | absent | takes the Genera calls |
 | `(setf sheet-medium)` | exported | takes the Genera calls |
 | `(setf sheet-native-transformation)` | exported | takes the Genera calls |
 | `(setf space-requirement-height)` | exported | takes the Genera calls |
 | `(setf space-requirement-width)` | exported | takes the Genera calls |
-| `(setf stream-output-history)` | exported | takes the Genera calls |
 | `(setf stream-pointers)` | absent | absent |
-| `(setf stream-primary-pointer)` | exported | absent |
 | `(setf stream-rescanning-p)` | exported | takes the Genera calls |
 | `(setf stream-text-output-record)` | exported | takes the Genera calls |
-| `(setf viewport-viewport-region)` | exported | takes the Genera calls |
-| `(setf window-label)` | absent | takes the Genera calls |
 
 ## E. Exported by the fork with nothing defined, defined on Genera (0)
 
@@ -388,17 +379,16 @@ The ledger counts these among the exports without a definition and does not say 
 | Name | Franz | Genera |
 | --- | --- | --- |
 
-## F. Names outside the specification where the fork and Franz differ (7)
+## F. Names outside the specification where the fork and Franz differ (6)
 
-Exported by both and defined in both.
+Exported by both and defined in both. Where only Franz rejects something, the fork takes every call of Franz.
 
 | Name | Difference | Franz | Fork |
 | --- | --- | --- | --- |
 | `(setf port)` | the fork rejects: keywords not accepted: graft | `(port sheet &key graft)` | `(value object)` |
 | `accept-values-pane-displayer` | Franz rejects: rejects other keywords | `(frame pane &key displayer resynchronize-every-pass check-overlapping view align-prompts max-height max-width)` | `(frame stream &key displayer resynchronize-every-pass align-prompts &allow-other-keys)` |
 | `draw-pixmap*` | Franz rejects: rejects other keywords; keywords not accepted: copy-hs copy-ws from-x from-y | `(medium pixmap x y &rest rest &key ink clipping-region transformation function)` | `(sheet pixmap x y &rest rest &key function from-x from-y copy-ws copy-hs &allow-other-keys)` |
-| `format-graph-from-root` | Franz rejects: requires 3 arguments, the fork 1; limits &rest to named keywords: arc-drawer arc-drawing-options center-nodes cutoff-depth generation-separation graph-type key maximize-generations merge-duplicates move-cursor orientation store-objects stream test within-generation-separation | `(root-object object-printer inferior-producer &rest rest &key stream orientation center-nodes cutoff-depth merge-duplicates graph-type key test arc-drawer arc-drawing-options generation-separation within-generation-separation maximize-generations store-objects move-cursor)` | `(root-object &rest rest)` |
-| `make-frame-manager` | the fork rejects: rejects other keywords; keywords not accepted: palette | `(port &key palette &allow-other-keys)` | `(port)` |
+| `format-graph-from-root` | Franz rejects: rejects other keywords | `(root-object object-printer inferior-producer &rest rest &key stream orientation center-nodes cutoff-depth merge-duplicates graph-type key test arc-drawer arc-drawing-options generation-separation within-generation-separation maximize-generations store-objects move-cursor)` | `(root-object object-printer inferior-producer &rest rest &key key test &allow-other-keys)` |
 | `pointer-input-rectangle*` | Franz rejects: keywords not accepted: draw-on-exit | `(&key left top right bottom stream pointer multiple-window finish-on-release)` | `(&key stream pointer multiple-window left top right bottom finish-on-release draw-on-exit)` |
 | `pointer-place-rubber-band-line*` | Franz rejects: keywords not accepted: draw-on-exit finish-on-release | `(&key start-x start-y stream pointer multiple-window)` | `(&key stream pointer multiple-window start-x start-y finish-on-release draw-on-exit)` |
 

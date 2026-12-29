@@ -877,21 +877,91 @@ is still drawing. If that one ends meanwhile, it leaves the plain options to thi
       (stream-rewrap-text-record stream cursor record :place-p nil)
       (cursor-position cursor))))
 
+(defun hand-over-line-texts (to from)
+  (setf (cursor-line-texts to) (cursor-line-texts from)
+        (cursor-first-baseline to) (cursor-first-baseline from)
+        (cursor-line-texts from) '()
+        (cursor-first-baseline from) nil))
+
+(defun move-last-line (stream record baseline)
+  "Put the last line of the text RECORD on BASELINE."
+  (let* ((cursor (record-text-cursor record))
+         (dy (- baseline (cursor-offset-y cursor))))
+    (unless (<= (abs dy) 1/100)
+      (let ((old-extent (copy-bounding-rectangle record))
+            (children (output-record-children record)))
+        (loop for index from (text-output-record-last-line record) below (length children)
+              do (move-output-record (aref children index) 0 dy))
+        (setf (cursor-offset-y cursor) baseline)
+        (loop for parent = (output-record-parent record) then (output-record-parent parent)
+              while parent
+              when (and (typep parent 'standard-updating-output-record)
+                        (eq (output-record-dirty parent) :select))
+                do (setf (output-record-dirty parent) :modify))
+        (when (and (output-record-ancestor-p (stream-output-history stream) record)
+                   (not (compared-by-redisplay-p stream record)))
+          (stream-add-dirty-region stream old-extent)
+          (stream-add-dirty-region stream record))))))
+
+(defun raise-texts (stream texts baseline)
+  (dolist (record texts)
+    (when (< (cursor-offset-y (record-text-cursor record)) baseline)
+      (move-last-line stream record baseline))))
+
+(defun raise-line-texts (stream cursor)
+  "Move the text on the line of CURSOR down to its baseline."
+  (when-let ((line (cursor-line-texts cursor)))
+    (destructuring-bind (reached . texts) line
+      (let ((baseline (cursor-offset-y cursor)))
+        (when (< reached baseline)
+          (raise-texts stream texts baseline)
+          (setf (cursor-line-texts cursor) (cons baseline texts)))))))
+
+(defun add-line-texts (stream cursor texts)
+  "TEXTS, latest first, are on the line of CURSOR after what is there already."
+  (raise-line-texts stream cursor)
+  (when texts
+    (let ((baseline (cursor-offset-y cursor)))
+      (raise-texts stream texts baseline)
+      (setf (cursor-line-texts cursor)
+            (cons baseline (append texts (rest (cursor-line-texts cursor))))))))
+
+(defun settle-line (stream cursor)
+  "The line of CURSOR ends. Text that a redisplay has kept can stand too low for it."
+  (when (slot-boundp cursor 'dy)
+    (orf (cursor-first-baseline cursor) (cursor-offset-y cursor)))
+  (if (stream-redisplaying-p stream)
+      (dolist (record (rest (cursor-line-texts cursor)))
+        (move-last-line stream record (cursor-offset-y cursor)))
+      (raise-line-texts stream cursor))
+  (setf (cursor-line-texts cursor) '()))
+
+(defun note-line-text (stream record)
+  (add-line-texts stream (stream-text-cursor stream)
+                  (when (and (stream-recording-p stream)
+                             (not (text-output-record-closed record))
+                             (not (emptyp (output-record-children record)))
+                             (eq (stream-page-direction stream) :top-to-bottom))
+                    (list record))))
+
 (defun finish-text-output-record (stream record)
   (with-stream-history-locked (stream :write-text)
     (let ((stream-cursor (stream-text-cursor stream))
           (record-cursor (record-text-cursor record)))
       (update-cursor record-cursor stream-cursor)
+      (hand-over-line-texts record-cursor stream-cursor)
       (tracking-cursor (stream record-cursor record)
         (rewrap-text-output-record stream record)
         (when (text-output-record-closed record)
           (stream-advance-one-line stream record-cursor nil)))
       (update-cursor stream-cursor record-cursor)
+      (hand-over-line-texts stream-cursor record-cursor)
       (tree-recompute-extent record)
       (cond ((stream-recording-p stream)
              (stream-add-output-record stream record))
             ((stream-drawing-p stream)
              (stream-draw-output-record stream record)))
+      (note-line-text stream record)
       ;; Nothing in the output tells later why the cursor is where it is.
       (unless (stream-recording-p stream)
         (setf (cursor-placed-p stream-cursor) t)))
@@ -1091,11 +1161,47 @@ is still drawing. If that one ends meanwhile, it leaves the plain options to thi
   (with-output-recording-options (self :record nil :draw t)
     (call-next-method)))
 
+(defvar *unrecorded-streams* '()
+  "The streams for which this process is inside of a body that does not record.")
+
+(defmethod invoke-with-output-recording-options :around
+    ((stream standard-output-recording-stream) continuation save draw)
+  (declare (ignore continuation draw))
+  (if save
+      (call-next-method)
+      (let ((*unrecorded-streams* (cons stream *unrecorded-streams*)))
+        (call-next-method))))
+
+(defun invoke-with-copying-medium (continuation stream)
+  (if (and (stream-drawing-p stream) (not (stream-recording-p stream)))
+      (funcall continuation)
+      (let ((options (window-options stream stream))
+            ;; What an unrecorded body has set belongs to the program and comes back.
+            (*streams-with-window-options*
+              (if (member stream *unrecorded-streams*)
+                  (cons stream *streams-with-window-options*)
+                  *streams-with-window-options*)))
+        (flet ((copy ()
+                 (with-recording-context (stream :record nil :draw t)
+                   (funcall continuation))))
+          (declare (dynamic-extent #'copy))
+          (with-window-history (stream)
+            (call-with-window-options #'copy stream options))))))
+
+(defmacro with-copying-medium ((stream) &body body)
+  "Evaluate BODY with the medium of the window in place of the one that records. It has the
+transformation and the clipping region of STREAM. A repaint sets them on the same medium, so
+the lock of the history keeps it out."
+  (with-gensyms (continuation)
+    `(flet ((,continuation () ,@body))
+       (declare (dynamic-extent #',continuation))
+       (invoke-with-copying-medium #',continuation ,stream))))
+
 (defmethod copy-from-pixmap (pixmap pixmap-x pixmap-y width height
                              (self standard-output-recording-stream)
                              sheet-x sheet-y &optional (function boole-1))
   (declare (ignore pixmap pixmap-x pixmap-y width height sheet-x sheet-y function))
-  (with-output-recording-options (self :record nil :draw t)
+  (with-copying-medium (self)
     (call-next-method)))
 
 (defmethod copy-to-pixmap ((self standard-output-recording-stream)
@@ -1103,35 +1209,42 @@ is still drawing. If that one ends meanwhile, it leaves the plain options to thi
                            &optional pixmap (pixmap-x 0) (pixmap-y 0)
                                      (function boole-1))
   (declare (ignore sheet-x sheet-y width height pixmap pixmap-x pixmap-y function))
-  (with-output-recording-options (self :record nil :draw t)
+  (with-copying-medium (self)
     (call-next-method)))
 
 ;;; Self-copy
 (defmethod copy-area ((self standard-output-recording-stream) src-x src-y
                       copy-ws copy-hs dst-x dst-y &optional (function boole-1))
   (declare (ignore src-x src-y copy-ws copy-hs dst-x dst-y function))
-  (with-output-recording-options (self :record nil :draw t)
+  (with-copying-medium (self)
     (call-next-method)))
 
 (defmethod medium-copy-area ((self standard-output-recording-stream) src-x src-y
                              copy-ws copy-hs destination dst-x dst-y)
   (declare (ignore src-x src-y copy-ws copy-hs destination dst-x dst-y))
-  (with-output-recording-options (self :record nil :draw t)
+  (with-copying-medium (self)
     (call-next-method)))
 
-(defmethod medium-copy-area (source src-x src-y copy-ws copy-hs
-                             (self standard-output-recording-stream) dst-x dst-y)
-  (declare (ignore source src-x src-y copy-ws copy-hs dst-x dst-y))
-  (with-output-recording-options (self :record nil :draw t)
-    (call-next-method)))
+(macrolet ((define-copy-to-stream (&rest source-classes)
+             `(progn
+                ,@(loop for class in source-classes
+                        collect `(defmethod medium-copy-area
+                                     ((source ,class) src-x src-y copy-ws copy-hs
+                                      (self standard-output-recording-stream) dst-x dst-y)
+                                   (declare (ignore src-x src-y copy-ws copy-hs dst-x dst-y))
+                                   (with-copying-medium (self)
+                                     (call-next-method)))))))
+  ;; The class of the source decides before that of the target, so a method for any source
+  ;; would come after those for a sheet and a medium.
+  (define-copy-to-stream t sheet basic-medium))
 
 (defmethod medium-copy-area ((self1 standard-output-recording-stream)
                              src-x src-y copy-ws copy-hs
                              (self2 standard-output-recording-stream)
                              dst-x dst-y)
   (declare (ignore src-x src-y copy-ws copy-hs dst-x dst-y))
-  (with-output-recording-options (self1 :record nil :draw t)
-    (with-output-recording-options (self2 :record nil :draw t)
+  (with-copying-medium (self1)
+    (with-copying-medium (self2)
       (call-next-method))))
 
 (defmethod medium-clear-area ((stream output-recording-stream) left top right bottom)

@@ -928,9 +928,8 @@ the same text record."
   (classify shape)
   (check-after-display shape :cached-line document script))
 
-;;; Text stands on the baseline of its line, whatever begins there. No part here reaches
-;;; higher above the baseline than one before it: what is on the page does not move for it.
-;;; A border can end like a table, and then the parts after it begin the last line of the border.
+;;; Text stands on the baseline of its line, whatever begins there, and moves down with it
+;;; for a higher part that follows.
 
 (defun draw-line-part (stream part)
   (destructuring-bind (kind size around) part
@@ -947,32 +946,6 @@ the same text record."
         (:updating (updating-output (stream) (draw stream)))
         (:both (updating-output (stream)
                  (with-output-as-presentation (stream part 'expression) (draw stream))))))))
-
-(defun line-part-ascent (stream part)
-  (destructuring-bind (kind size around) part
-    (declare (ignore around))
-    (flet ((letters ()
-             (text-style-ascent (merge-text-styles (make-text-style nil nil size)
-                                                   *redisplay-text-style*)
-                                stream)))
-      (ecase kind
-        (:text (letters))
-        (:border (+ 5 (letters)))
-        (:box size)))))
-
-(defun line-without-higher-parts (stream first parts)
-  "FIRST and those of PARTS that reach no higher than what is before them on their line."
-  (let* ((border-p (eq (first first) :border))
-         (highest (if border-p nil (line-part-ascent stream first)))
-         (new-p border-p))
-    (cons first
-          (loop for part in parts
-                for ascent = (line-part-ascent stream part)
-                when (or (null highest) (<= ascent highest))
-                  collect part
-                  and do (when new-p
-                           (setf highest ascent))
-                         (setf new-p (eq (first part) :border))))))
 
 (defun draw-line-parts (stream lines)
   "Return the cursor after each part."
@@ -1029,7 +1002,8 @@ the same text record."
     (let* ((stream (make-redisplay-stream port '(300 260)))
            (plain (make-redisplay-stream port '(300 260)))
            (lines (loop for part in highest
-                        collect (line-without-higher-parts stream part parts))))
+                        collect (cons part parts)
+                        collect (append parts (list part)))))
       (let ((cursors (draw-line-parts stream lines))
             (expected (let ((*after-cached* nil)) (draw-line-parts plain lines))))
         (finish-output stream)
@@ -1038,6 +1012,128 @@ the same text record."
         (holds (equal (line-part-places stream) (line-part-places plain))))
       (destroy-redisplay-stream stream)
       (destroy-redisplay-stream plain))))
+
+(defun leave-a-body (stream)
+  "Leave an UPDATING-OUTPUT body on STREAM before its end."
+  (catch 'left
+    (updating-output (stream)
+      (throw 'left nil))))
+
+(defproperty redisplay.line.kept-text-moves-for-a-part-after-it
+    ((sizes (list (gen-integer-in 4 40) :min-length 2 :max-length 4))
+     (kind (gen-member :text :border :box))
+     (texts (list (gen-member "ag" (format nil "ag~%ag") :presentation :left)
+                  :min-length 1 :max-length 3))
+     (after (gen-member nil "ag")) (end-p (gen-member t nil)))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((stream (make-redisplay-stream port '(200 260)))
+          (fresh (make-redisplay-stream port '(200 260)))
+          (plain (make-redisplay-stream port '(200 260)))
+          (runs 0))
+      (flet ((display (stream size)
+               (with-drawing-options (stream :text-style *redisplay-text-style*)
+                 (loop for text in texts
+                       for id from 0
+                       do (updating-output (stream :unique-id id :cache-value 1)
+                            (incf runs)
+                            (case text
+                              (:presentation
+                               (with-output-as-presentation (stream 1 'integer)
+                                 (write-string "ag" stream)))
+                              (:left (format stream "ag~%ag")
+                               (leave-a-body stream))
+                              (t (write-string text stream)))))
+                 (updating-output (stream :unique-id :part :cache-value size)
+                   (draw-line-part stream (list kind size nil)))
+                 (when after
+                   (updating-output (stream :unique-id :after :cache-value 1)
+                     (incf runs)
+                     (write-string after stream)))
+                 (when end-p
+                   (terpri stream)
+                   (write-string "end" stream))))
+             (display-plain (stream size)
+               (with-drawing-options (stream :text-style *redisplay-text-style*)
+                 (dolist (text texts)
+                   (write-string (case text
+                                   (:presentation "ag")
+                                   (:left (format nil "ag~%ag"))
+                                   (t text))
+                                 stream))
+                 (draw-line-part stream (list kind size nil))
+                 (when after
+                   (write-string after stream))
+                 (when end-p
+                   (terpri stream)
+                   (write-string "end" stream)))))
+        (let* ((size (first sizes))
+               (record (updating-output (stream :unique-id :all) (display stream size))))
+          (dolist (next (rest sizes))
+            (setf size next
+                  runs 0)
+            (redisplay record stream)
+            (holds (zerop runs) "~D bodies ran for ~D." runs size)
+            (window-clear fresh)
+            (updating-output (fresh :unique-id :all) (display fresh size))
+            (finish-output fresh)
+            (window-clear plain)
+            (display-plain plain size)
+            (finish-output plain)
+            (holds (equal (line-part-places fresh) (line-part-places plain)))
+            (let ((drawn (redisplay-image fresh)))
+              (holds (zerop (image-diff-count (redisplay-image stream) drawn))
+                     "Another picture with ~D" size)
+              (window-refresh fresh)
+              (finish-output fresh)
+              (holds (zerop (image-diff-count drawn (redisplay-image fresh)))
+                     "A repaint changes the picture with ~D" size)))))
+      (destroy-redisplay-stream stream)
+      (destroy-redisplay-stream fresh)
+      (destroy-redisplay-stream plain))))
+
+(defvar *line-text-looks* nil
+  "How often the place of a text record was asked for, or NIL if nobody counts.")
+
+(defun call-counting-looks (function)
+  (sb-int:encapsulate 'climi::record-text-cursor 'line-text-looks
+                      (lambda (original record)
+                        (when *line-text-looks*
+                          (incf *line-text-looks*))
+                        (funcall original record)))
+  (unwind-protect (funcall function)
+    (sb-int:unencapsulate 'climi::record-text-cursor 'line-text-looks)))
+
+(defproperty redisplay.line.looks-at-every-text-equally-often
+    ((kind (gen-member :written :kept :redisplayed)) (count (gen-integer-in 5 20)))
+    (:suite :mcclim.properties.redisplay)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (flet ((looks (count)
+             (let ((stream (make-redisplay-stream port '(100 60))))
+               (setf (stream-end-of-line-action stream) :allow)
+               (flet ((pieces (stream)
+                        (dotimes (id count)
+                          (if (eq kind :written)
+                              (with-new-output-record (stream)
+                                (write-string "a" stream))
+                              (updating-output (stream :unique-id id :cache-value 1)
+                                (write-string "a" stream))))))
+                 (unwind-protect
+                      (let ((record (when (eq kind :redisplayed)
+                                      (updating-output (stream :unique-id :all)
+                                        (pieces stream))))
+                            (*line-text-looks* 0))
+                        (if record
+                            (redisplay record stream)
+                            (pieces stream))
+                        *line-text-looks*)
+                   (destroy-redisplay-stream stream))))))
+      (call-counting-looks
+       (lambda ()
+         (let ((once (looks count)) (twice (looks (* 2 count))) (often (looks (* 4 count))))
+           (holds (plusp once))
+           (holds (<= (- often twice) (* 2 (- twice once)))
+                  "~D, ~D and ~D looks" once twice often)))))))
 
 (defproperty redisplay.line.kept-body-moves-with-its-baseline
     ((before (gen-integer-in 4 48)) (after (gen-integer-in 4 48))
@@ -1184,7 +1280,7 @@ the same text record."
          (gen-redisplay-value) (gen-integer-in 0 40) (gen-integer-in 0 40)))
 
 (defparameter *piece-edits*
-  '(:value :place :swap :hide :highlight :highlight-group :mark :stray :nothing))
+  '(:value :place :swap :hide :highlight :highlight-group :mark :stray :stray-and-value :nothing))
 
 (define-descriptor :piece-edit (kind index a b)
   :valid (and (member kind *piece-edits*) (typep index '(integer 0 5))
@@ -1194,7 +1290,7 @@ the same text record."
 (define-generator gen-piece-edit () (lambda (value) (descriptor-kind-p value :piece-edit))
   (tuple :piece-edit
          (gen-member :value :value :place :place :swap :swap :hide :highlight
-                     :highlight-group :mark :stray :nothing)
+                     :highlight-group :mark :stray :stray-and-value :nothing)
          (gen-integer-in 0 5) (gen-integer-in 0 40) (gen-integer-in 0 40)))
 
 (defun piece-record (root id)
@@ -1210,7 +1306,8 @@ the same text record."
     (let* ((pieces (copy-tree pieces))
            (piece (nth (mod index (length pieces)) pieces)))
       (case kind
-        (:value (setf (third piece) (mod (+ (third piece) a) *redisplay-values*)))
+        ((:value :stray-and-value)
+         (setf (third piece) (mod (+ (third piece) a) *redisplay-values*)))
         (:place (setf (fourth piece) a (fifth piece) b))
         (:swap (rotatef (nth (mod index (length pieces)) pieces)
                         (nth (mod a (length pieces)) pieces))))
@@ -1251,6 +1348,9 @@ the same text record."
                         (id (first (nth (mod (second edit) (length pieces)) pieces)))
                         (piece (piece-record record id)))
                    (classify (first edit))
+                   (when (and (member (first edit) '(:stray :stray-and-value))
+                              (output-record-parent stray))
+                     (setf erase-stray-p t))
                    (case (first edit)
                      (:hide (setf hidden (if (member id hidden)
                                              (remove id hidden)
@@ -1265,8 +1365,6 @@ the same text record."
                       ;; The next redisplay makes a new group and keeps the pieces in it.
                       (highlight-output-record (climi::sub-record record) stream :highlight))
                      (:mark (setf *mark-value* (mod (third edit) *redisplay-values*)))
-                     (:stray (when (output-record-parent stray)
-                               (setf erase-stray-p t)))
                      (t (setf pieces (edit-pieces pieces edit))))
                    (when (member (first edit) '(:highlight :highlight-group))
                      (let ((shown (redisplay-image stream)))
@@ -1578,7 +1676,7 @@ genera/when-bodies-run.lisp. The specification and Franz let them run."
        (write-string "x" stream))
       (:drawing-below (format stream "one~%")
        (draw-rectangle* stream 150 150 200 180))
-      ((:drawing-from-start :column :first-line-again :far-below)
+      ((:drawing-from-start :column :first-line-again :far-below :left-far-below)
        (multiple-value-bind (x y) (stream-cursor-position stream)
          (write-string "one" stream)
          (ecase kind
@@ -1590,9 +1688,11 @@ genera/when-bodies-run.lisp. The specification and Franz let them run."
            (:first-line-again
             (format stream "~%two")
             (setf (stream-cursor-position stream) (values (+ x 60) y)))
-           (:far-below
+           ((:far-below :left-far-below)
             (format stream "~%two")
-            (setf (stream-cursor-position stream) (values (+ x 60) (+ y 100)))))))
+            (setf (stream-cursor-position stream) (values (+ x 60) (+ y 100)))
+            (when (eq kind :left-far-below)
+              (leave-a-body stream))))))
       (:baseline (setf (stream-baseline stream) 60)
        (write-string "one" stream))
       (:baseline-of-the-cursor (write-string "one" stream)
@@ -1610,7 +1710,7 @@ genera/when-bodies-run.lisp. The specification and Franz let them run."
 (defproperty redisplay.line.kept-layout-keeps-its-place
     ((kind (gen-member :table :item-list :border :graph :records :presented :large-then-small
                        :graphics :placed :drawing-below :drawing-from-start :column
-                       :first-line-again :far-below :baseline :baseline-of-the-cursor
+                       :first-line-again :far-below :left-far-below :baseline :baseline-of-the-cursor
                        :unrecorded-after :unrecorded-before))
      (around (gen-member nil :presentation))
      (heights (list (gen-integer-in 4 48) :min-length 2 :max-length 4)))

@@ -389,12 +389,13 @@ Return what each dialog returned, the outermost first."
   (:command-table (left-by-button-frame :inherit-from (climi::accept-values-pane)))
   (:panes (fields climi::accept-values-pane
                   :display-function '(climi::accept-values-pane-displayer
-                                      :displayer show-leave-button)))
-  (:layouts (default fields)))
+                                      :displayer show-leave-button))
+          (box :push-button :label "Box" :height 20 :min-height 20 :max-height 20))
+  (:layouts (default (vertically (:width 200 :height 200) box (+fill+ fields)))))
 
-(defproperty robust.raster.frame-of-a-dialog-button-has-its-own-dialogs ()
-    (:suite :mcclim.properties.robust :cost :heavy)
-  "A button of a dialog runs a frame, and a button of a dialog pane in that frame ends it."
+(defun run-frame-from-dialog-button (function)
+  "Run a frame from a button of a dialog, call FUNCTION with it, and press its button to leave it.
+Return true if it was left."
   (call-with-inline-dialog-pane
    (lambda (pane window)
      (declare (ignore window))
@@ -409,10 +410,33 @@ Return what each dialog returned, the outermost first."
                            (let* ((frame (make-application-frame 'left-by-button-frame
                                                                  :frame-manager manager))
                                   (fields (find-pane-named frame 'fields)))
-                             (queue-in-pane fields (lambda () (press-dialog-button fields 'leave)))
+                             (queue-in-pane fields (lambda ()
+                                                     (funcall function frame)
+                                                     (press-dialog-button fields 'leave)))
                              (ending-dialog (run-frame-top-level frame)
                                             (setf left t))))))))
-       (holds left)))))
+       left))))
+
+(defproperty robust.raster.frame-of-a-dialog-button-has-its-own-dialogs ()
+    (:suite :mcclim.properties.robust :cost :heavy)
+  "A button of a dialog runs a frame, and a button of a dialog pane in that frame ends it."
+  (holds (run-frame-from-dialog-button #'identity)))
+
+(defproperty robust.raster.frame-of-a-dialog-button-lays-itself-out ((height (gen-integer-in 30 90)))
+    (:suite :mcclim.properties.robust :cost :heavy)
+  "A gadget that asks for more space gets it while the frame still runs."
+  (let ((before nil) (after nil))
+    (run-frame-from-dialog-button
+     (lambda (frame)
+       (let ((box (find-pane-named frame 'box)))
+         (setf before (bounding-rectangle-height box))
+         (change-space-requirements box :height height :min-height height :max-height height)
+         (setf after (bounding-rectangle-height box)))))
+    (holds (< before 30))
+    (holds (= after height))))
+
+(define-regression robust.raster.frame-of-a-dialog-button-lays-itself-out.pin
+  robust.raster.frame-of-a-dialog-button-lays-itself-out 60)
 
 (define-regression robust.raster.frame-of-a-dialog-button-has-its-own-dialogs.pin
   robust.raster.frame-of-a-dialog-button-has-its-own-dialogs)
@@ -837,6 +861,54 @@ stays open. A box may be only a name."
     (:suite :mcclim.properties.robust :function climi::notice-exit-boxes)
   (lambda (manager frame exit-boxes)
     (call-original manager frame (substitute '(helping "Help") :help exit-boxes))))
+
+(defproperty robust.raster.notice-gets-the-keyboard
+    ((reported (gen-member nil :frame :other-frame)) (key (gen-member :return :escape)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  "Keys go to a notice also if its frame has not handled yet the report that it got the keyboard,
+but not if the user has gone to a frame that has nothing to do with the notice."
+  (classify reported)
+  (call-with-notice-frame
+   (lambda (frame)
+     (let* ((manager (frame-manager frame))
+            (other (make-application-frame 'inline-dialog-frame :frame-manager manager))
+            (stayed nil))
+       (unwind-protect
+            (let ((window (frame-top-level-sheet (if (eq reported :other-frame) other frame))))
+              (enable-frame other)
+              (when reported
+                (distribute-event (port window)
+                                  (make-instance 'climb:window-manager-focus-event
+                                                 :sheet window)))
+              (setf (dialog-answer manager)
+                    (lambda (notice)
+                      (press-key-in-window window key 0)
+                      (queue-in-pane (frame-top-level-sheet notice)
+                                     (lambda ()
+                                       (setf stayed t)
+                                       (frame-exit notice)))))
+              (let ((outcome (ending-dialog
+                               (notify-user frame "message" :exit-boxes '(:exit :abort)))))
+                (holds (eq stayed (eq reported :other-frame)))
+                (holds (equal (list (if (and (eq key :return) (not stayed)) :exit :abort))
+                              outcome)
+                       "the answer is ~S" outcome)))
+         (layout-disown other))))))
+
+(define-regression robust.raster.notice-gets-the-keyboard.late-report
+  robust.raster.notice-gets-the-keyboard :frame :return)
+
+(define-regression robust.raster.notice-gets-the-keyboard.other-frame
+  robust.raster.notice-gets-the-keyboard :other-frame :return)
+
+(define-planted-defect robust.late-reports-take-the-keyboard
+    (:suite :mcclim.properties.robust :function climi::chosen-after-report-p)
+  (lambda (window reported)
+    (eq window reported)))
+
+(define-planted-defect robust.notices-take-the-keyboard-from-other-frames
+    (:suite :mcclim.properties.robust :function climi::chosen-after-report-p)
+  (constantly t))
 
 (defproperty robust.raster.notice-lies-over-its-window
     ((left (gen-member 0 60 300 5000)) (top (gen-member 0 40 200 5000))
