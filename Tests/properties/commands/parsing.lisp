@@ -411,6 +411,30 @@ deletes the rest of the line deletes it. Press Return again."
                             (commands-line-result type whole))
                         expected)))))))
 
+(defparameter *commands-values-before-blanks*
+  '((integer "3") (float "1.5") (boolean "yes") (symbol "foo") (keyword "foo") (expression "(a b)")
+    ((member :small :large) "small") ((member :small :large) "sm")
+    ((member :small :large) "\"small\"")
+    ((completion ("red" "red wine")) "red") ((completion ("red" "red wine")) "red wine")
+    ((subset :small :large) "small, large") ((sequence integer) "1,2")
+    ((or integer (member :small :large)) "small"))
+  "Types that do not count blanks, and a text of each.")
+
+(defproperty commands.accept.blanks-at-the-end-are-fine
+    ((index (gen-integer-in 0 13)) (count (gen-integer-in 1 3)) (string (gen-boolean)))
+    (:suite :mcclim.properties.commands)
+  (destructuring-bind (type text) (nth index *commands-values-before-blanks*)
+    (commands-with-package ()
+      (let* ((*package* *commands-package*)
+             (expected (accept-from-string type text))
+             (whole (concatenate 'string text
+                                 (make-string count :initial-element #\Space))))
+        (holds (equal (if string
+                          (handler-case (values (climi::accept-all-of-string type whole))
+                            (parse-error () :rejected))
+                          (commands-line-result type whole))
+                      expected))))))
+
 (defproperty commands.accept.declared-delimiter-ends-the-value
     ((index (gen-integer-in 0 6)))
     (:suite :mcclim.properties.commands)

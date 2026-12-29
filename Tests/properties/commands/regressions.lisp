@@ -216,3 +216,11 @@
 (define-regression commands.accept.unread-rest-of-a-single-value.window
     commands.accept.unread-rest-of-a-single-value
   0 " x" nil)
+
+(define-regression commands.accept.blanks-at-the-end-are-fine.string
+    commands.accept.blanks-at-the-end-are-fine
+  6 1 t)
+
+(define-regression commands.accept.blanks-at-the-end-are-fine.window
+    commands.accept.blanks-at-the-end-are-fine
+  6 2 nil)

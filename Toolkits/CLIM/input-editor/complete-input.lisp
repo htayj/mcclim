@@ -133,6 +133,18 @@ stream, it returns a function that makes this ACCEPT return the default.")
            :format-control "Invalid completion: ~A~@[ (the possibilities are ~{~A~^, ~})~]"
            :format-arguments (list so-far (mapcar #'first possibilities)))))
 
+(defun without-blanks-at-the-end (function text)
+  "TEXT, or TEXT without the blanks at its end if FUNCTION completes only that."
+  (let ((trimmed (string-right-trim " " text)))
+    (flet ((complete-p (text)
+             (nth-value 1 (funcall function text :complete))))
+      (if (or (emptyp trimmed)
+              (= (length trimmed) (length text))
+              (complete-p text)
+              (not (complete-p trimmed)))
+          text
+          trimmed))))
+
 (defgeneric complete-input (stream function &key partial-completers
                                                  allow-any-input
                                                  possibility-printer
@@ -211,6 +223,8 @@ the end of the input. Return the same values as COMPLETE-INPUT."
 ;;; completing input for substrings, for example "ye, 42".
 (defun complete-input-by-character (stream function &optional allow-any-input)
   (let ((so-far (read-token stream)))
+    (unless allow-any-input
+      (setf so-far (without-blanks-at-the-end function so-far)))
     (multiple-value-bind (string successp object)
         (funcall function so-far :complete)
       (unless (or successp allow-any-input)
@@ -311,6 +325,9 @@ the end of the input. Return the same values as COMPLETE-INPUT."
                            (finish-input-string object successp so-far)
                            (finish-input-string nil t so-far))))
                    (accept-try-input (action)
+                     (let ((text (without-blanks-at-the-end function so-far)))
+                       (unless (= (length text) (length so-far))
+                         (replace-input-string text action)))
                      (multiple-value-bind (string successp object)
                          (update-input-string action)
                        (if successp

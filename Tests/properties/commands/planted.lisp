@@ -96,3 +96,9 @@
 (define-planted-defect commands.unread-rest-is-skipped
     (:suite :mcclim.properties.commands :function climi::check-for-unread-text)
   (constantly nil))
+
+(define-planted-defect commands.blanks-belong-to-the-choice
+    (:suite :mcclim.properties.commands :function climi::without-blanks-at-the-end)
+  (lambda (function text)
+    (declare (ignore function))
+    text))
