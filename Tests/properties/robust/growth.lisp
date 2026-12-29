@@ -1034,6 +1034,15 @@ and a thickness."
 (define-regression repaint.strokes-leave-no-trace.outline
   repaint.strokes-leave-no-trace ((:outline 42 42 8 3)) (-1 -1) :strokes-first)
 
+(define-planted-defect repaint.repaints-keep-to-the-extents
+    (:suite :mcclim.properties.repaint :function climi::region-of-whole-pixels)
+  (lambda (sheet region)
+    (declare (ignore sheet))
+    (if (typep region '(or climi::everywhere-region climi::nowhere-region))
+        region
+        (with-bounding-rectangle* (x1 y1 x2 y2) region
+          (make-rectangle* (floor x1) (floor y1) (ceiling x2) (ceiling y2))))))
+
 (defun draw-beside-its-clip (stream)
   "A line that ends at 25.25. The bounds of a filled shape would be rounded to whole units."
   (with-new-output-record (stream)

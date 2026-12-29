@@ -201,3 +201,19 @@
 
 (define-regression render.a-single-piece-of-text-takes-no-detour.pin
   render.a-single-piece-of-text-takes-no-detour "abc 12" #\Tab)
+
+(define-regression render.upright-strokes-have-whole-pixels.level-at-a-half
+    render.upright-strokes-have-whole-pixels
+  :level 40 58 32 32 1 :butt)
+
+(define-regression render.upright-strokes-have-whole-pixels.upright-at-a-whole-place
+    render.upright-strokes-have-whole-pixels
+  :upright 56 40 32 32 1 :butt)
+
+(define-regression render.upright-strokes-have-whole-pixels.outline
+    render.upright-strokes-have-whole-pixels
+  :outline 42 42 32 32 3 :butt)
+
+(define-regression render.upright-strokes-have-whole-pixels.half-a-thickness
+    render.upright-strokes-have-whole-pixels
+  :level 40 56 32 32 5/2 :square)

@@ -149,3 +149,7 @@
     (:suite :mcclim.properties.render :function climi::one-piece-of-text-p)
   (lambda (string start end)
     (and end (call-original string start end))))
+
+(define-planted-defect render.upright-strokes-are-smooth
+    (:suite :mcclim.properties.render :function mcclim-render::upright-path-p)
+  (constantly nil))

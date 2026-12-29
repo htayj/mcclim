@@ -107,8 +107,13 @@ the distance from a place to the ink, or minus the distance to its edge."
             for py = (- y y1 (* along dy))
             minimize (sqrt (the (double-float 0d0) (+ (* px px) (* py py))))))))
 
-;;; With round caps and joints, the ink is what lies within half the thickness of the
-;;; line. The count of places is off by at most about 16 levels for each edge.
+(defun render-upright-p (points closed)
+  "Are the lines through POINTS all level or upright? Their edges are on whole pixels."
+  (loop for ((x1 y1) to) on (if closed (append points (list (first points))) points)
+        always (or (null to) (= x1 (first to)) (= y1 (second to)))))
+
+;;; With round caps and joints, the ink of a slanted path is what lies within half the thickness of
+;;; the line. The count of places is off by at most about 16 levels for each edge.
 (defproperty render.ink-is-the-covered-area
     ((a (gen-render-vertex)) (b (gen-render-vertex))
      (others (list (gen-render-vertex) :max-length 4))
@@ -124,6 +129,8 @@ the distance from a place to the ink, or minus the distance to its edge."
                    (draw-polygon* stream (apply #'append points)
                                   :closed closed :filled nil :line-style line-style))
                  :thickness thickness :joint-shape :round :cap-shape :round)))
+    (when (render-upright-p points closed)
+      (discard))
     (dotimes (y 44)
       (dotimes (x 44)
         (let ((levels (render-covered-levels (lambda (x y) (- (funcall distance x y) half))
@@ -297,6 +304,62 @@ the distance from a place to the ink, or minus the distance to its edge."
                      for after = (pixel moved (+ x dx) (+ y dy))
                      do (holds (<= (pixel-distance before after) 1)
                                "pixel (~D ~D) is #x~X, moved it is #x~X" x y before after))))))
+
+;;; The rule of genera/half-edges and genera/even-strokes
+
+(defun render-stroke-start (place thickness)
+  "The first row or column of a stroke at PLACE."
+  (- (floor (+ place 1/2)) (floor thickness 2)))
+
+(defun render-upright-piece (level-p along across length thickness longer)
+  "The columns and rows, the last ones left out, of a line. LONGER makes it longer at both ends by
+half of its thickness."
+  (let* ((start (if longer
+                    (render-stroke-start along thickness)
+                    (floor (+ along 1/2))))
+         (end (if longer
+                  (+ (render-stroke-start (+ along length) thickness) thickness)
+                  (floor (+ along length 1/2))))
+         (side (render-stroke-start across thickness)))
+    (if level-p
+        (list start side end (+ side thickness))
+        (list side start (+ side thickness) end))))
+
+(defproperty render.upright-strokes-have-whole-pixels
+    ((kind (gen-member :level :upright :outline))
+     (x (gen-integer-in 32 80)) (y (gen-integer-in 32 80))
+     (width (gen-integer-in 8 100)) (height (gen-integer-in 8 100))
+     (thickness (gen-member 1 2 3 4 5 6 7 1/4 3/2 5/2 7/2)) (cap (gen-member :butt :square)))
+    (:suite :mcclim.properties.render)
+  "Places and sizes are in quarters."
+  (classify kind)
+  (let* ((x (/ x 4)) (y (/ y 4)) (width (/ width 4)) (height (/ height 4))
+         (whole (max 1 (round thickness)))
+         (image (render-stroke-image
+                 (lambda (stream line-style)
+                   (ecase kind
+                     (:level (draw-line* stream x y (+ x width) y :line-style line-style))
+                     (:upright (draw-line* stream x y x (+ y height) :line-style line-style))
+                     (:outline (draw-rectangle* stream x y (+ x width) (+ y height)
+                                                :filled nil :line-style line-style))))
+                 :thickness thickness :cap-shape cap))
+         (longer (eq cap :square))
+         (pieces (ecase kind
+                   (:level (list (render-upright-piece t x y width whole longer)))
+                   (:upright (list (render-upright-piece nil y x height whole longer)))
+                   (:outline (list (render-upright-piece t x y width whole t)
+                                   (render-upright-piece t x (+ y height) width whole t)
+                                   (render-upright-piece nil y x height whole t)
+                                   (render-upright-piece nil y (+ x width) height whole t))))))
+    (dotimes (row +canvas-size+)
+      (dotimes (column +canvas-size+)
+        (let ((wanted (if (loop for (x1 y1 x2 y2) in pieces
+                                  thereis (and (<= x1 column (1- x2)) (<= y1 row (1- y2))))
+                          #xFF000000
+                          #xFFFFFFFF))
+              (found (pixel image column row)))
+          (holds (= wanted found) "~8,'0X instead of ~8,'0X at (~D ~D)"
+                 found wanted column row))))))
 
 (defproperty render.dashed-line-is-its-dashes
     ((pattern (list (tuple (gen-integer-in 1 8) (gen-integer-in 7 12))
