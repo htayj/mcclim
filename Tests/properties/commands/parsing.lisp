@@ -211,6 +211,143 @@ user to correct the line."
                            (climi::sheet-is-mute-for-input () :still-waiting))
                          (if another (list command -1) (list command))))))))))
 
+;;; Words in quotation marks
+
+(defproperty commands.parser.presented-name-is-read-back
+    ((characters (list (gen-member #\a #\Space #\" #\\) :min-length 1 :max-length 5))
+     (kind (gen-member :string :pathname :choice)) (typed (gen-boolean)))
+    (:suite :mcclim.properties.commands :cost :heavy)
+  (commands-with-package ()
+    (let* ((table (make-command-table (commands-symbol "TABLE")))
+           (name (commands-command 0))
+           (type `(command :command-table ,table))
+           (word (coerce (if (eq kind :pathname) (substitute #\b #\\ characters) characters)
+                         'string)))
+      (multiple-value-bind (argument-type object)
+          (ecase kind
+            (:string (values 'string word))
+            (:pathname (values '((pathname) :merge-default nil)
+                               (make-pathname :directory '(:absolute "none-here") :name word)))
+            (:choice (values `(member-alist ((,word . :found) ("other" . :other))) :found)))
+        (eval `(define-command (,name :command-table ,(command-table-name table)
+                                      :name "Do Thing")
+                   ((value ',argument-type) (count 'integer))
+                 (list value count)))
+        (let ((text (let ((*delimiter-gestures* '(#\Space)))
+                      (format nil "Do Thing ~A 3"
+                              (present-to-string object argument-type :acceptably t)))))
+          (holds (equal (if typed
+                            (commands-line-result type text)
+                            (handler-case (values (accept-from-string type text))
+                              (parse-error () :rejected)))
+                        (list name object 3))
+                 "text ~S" text))))))
+
+(defproperty commands.parser.tab-completes-in-an-open-mark
+    ((characters (list (gen-member #\a #\Space #\") :min-length 1 :max-length 6))
+     (typed (gen-integer-in 1 6)))
+    (:suite :mcclim.properties.commands :cost :heavy)
+  "TYPED is how many characters of the name are typed before Tab."
+  (commands-with-package ()
+    (let* ((table (make-command-table (commands-symbol "TABLE")))
+           (name (coerce characters 'string))
+           (start (subseq name 0 (min typed (length name)))))
+      (eval `(define-command (,(commands-command 0) :command-table ,(command-table-name table)
+                                                    :name "Do Thing")
+                 ((item '(member ,name "other")) (count 'integer))
+               (list item count)))
+      (with-raster-image (pane :width 16 :height 16)
+        (input-type-text pane (format nil "Do Thing ~A" (climi::quoted-token start :open t)) nil)
+        (climi::stream-append-gesture pane (input-press pane :tab #\Tab 0))
+        (input-type-text pane "\" 3")
+        (holds (equal (handler-case
+                          (accept `(command :command-table ,table) :stream pane :prompt nil)
+                        ((or parse-error climi::sheet-is-mute-for-input) () :rejected))
+                      (list (commands-command 0) name 3))
+               "name ~S, typed ~S" name start)))))
+
+(defparameter *commands-quoted-words*
+  '(("subdir" ("subdir" 6) (:joined 6))
+    ("\"sub dir\"" ("sub dir" 9) (:found 9))
+    ("\"subdir\"" ("subdir" 8) (:joined 8))
+    ("\"sub dir" ("sub dir" 8) (:found 8))
+    ("sub\"dir" ("sub\"dir" 7) :rejected)
+    ("\"sub dir\"x" ("sub dirx" 10) :rejected))
+  "Texts, and the object and the position that Genera returns for a string and a choice.")
+
+(defproperty commands.strings.quoted-words-as-on-genera
+    ((index (gen-integer-in 0 5)) (delimiters (gen-member () '(#\Space))))
+    (:suite :mcclim.properties.commands)
+  (destructuring-bind (text . expected) (nth index *commands-quoted-words*)
+    (loop for type in '(string (member-alist (("sub dir" . :found) ("subdir" . :joined))))
+          for answer in expected
+          do (holds (equal answer
+                           (handler-case
+                               (multiple-value-bind (object returned-type position)
+                                   (accept-from-string type text :delimiter-gestures delimiters)
+                                 (declare (ignore returned-type))
+                                 (list object position))
+                             (parse-error () :rejected)))
+                    "type ~S" type))))
+
+;;; Choices with blanks
+
+(define-generator gen-commands-choice () #'stringp
+  (map (lambda (words) (format nil "~{~A~^ ~}" words))
+       (list (gen-member "a" "ab" "b" "c") :min-length 1 :max-length 3)))
+
+(defun commands-begins-longer-p (choice choices)
+  "Can the words of CHOICE be the abbreviated first words of a longer one of the CHOICES?"
+  (flet ((words (name) (uiop:split-string name :separator " ")))
+    (some (lambda (other)
+            (and (< (length (words choice)) (length (words other)))
+                 (every #'alexandria:starts-with-subseq (words choice) (words other))))
+          choices)))
+
+(defun commands-choice-results (choices text)
+  "What the line and the string give for a choice named by TEXT and the integer 3."
+  (commands-with-package ()
+    (let* ((table (make-command-table (commands-symbol "TABLE")))
+           (type `(command :command-table ,table))
+           (line (format nil "Do Thing ~A 3" text)))
+      (eval `(define-command (,(commands-command 0) :command-table ,(command-table-name table)
+                                                    :name "Do Thing")
+                 ((item '(member ,@choices)) (count 'integer))
+               (list item count)))
+      (values (commands-line-result type line)
+              (handler-case (values (accept-from-string type line))
+                (parse-error () :rejected))))))
+
+(defproperty commands.parser.string-gives-what-the-line-gives
+    ((choices (list (gen-commands-choice) :min-length 2 :max-length 4))
+     (text (gen-commands-choice)))
+    (:suite :mcclim.properties.commands :cost :heavy)
+  "A typed line finishes a choice that begins a longer one at the blank, so these are left out."
+  (let ((choices (remove-if (lambda (choice) (commands-begins-longer-p choice choices))
+                            (remove-duplicates choices :test #'string=))))
+    (multiple-value-bind (typed string) (commands-choice-results choices text)
+      (classify (if (eq typed :rejected) :rejected :accepted))
+      (holds (equal typed string)))))
+
+(defproperty commands.strings.longest-choice
+    ((case (gen-integer-in 0 10)))
+    (:suite :mcclim.properties.commands)
+  (destructuring-bind (choices text expected)
+      (nth case '((("red" "red wine") "red wine" "red wine")
+                  (("red" "red wine") "red" "red")
+                  (("red" "red wine") "red w" "red wine")
+                  (("red" "red wine") "r w" "red wine")
+                  (("red wine" "water") "red wine" "red wine")
+                  (("red wine" "water") "red w" "red wine")
+                  (("red wine" "water") "wat" "water")
+                  (("red wine" "water") "red" :rejected)
+                  (("red wine" "red water") "red water" "red water")
+                  (("red wine" "red water") "red w" :rejected)
+                  (("red wine" "water") "red x" :rejected)))
+    (let ((string (nth-value 1 (commands-choice-results choices text))))
+      (holds (equal (if (consp string) (rest string) string)
+                    (if (stringp expected) (list expected 3) expected))))))
+
 ;;; An argument that has its delimiter and nothing else gets its default
 
 (defparameter *commands-argument-defaults*

@@ -431,6 +431,14 @@
     formatting.indenting.lines-have-the-height-of-their-text
   (:indented :presented) ((:text "a ")) ((:large "b ") (:newline)) ((:text "c ") (:newline)))
 
+(define-regression formatting.text.a-piece-is-measured-twice.one-word
+  formatting.text.a-piece-is-measured-twice
+  ("abc"))
+
+(define-regression formatting.text.a-piece-is-measured-twice.three-pieces
+  formatting.text.a-piece-is-measured-twice
+  ("abc" "de" "f"))
+
 (define-regression formatting.table.several-stand-on-a-line.letters
   formatting.table.several-stand-on-a-line
   :rows :letters 3 nil)
@@ -466,3 +474,40 @@
 (define-regression formatting.table.an-image-on-the-line-is-no-text.higher-than-the-table
   formatting.table.an-image-on-the-line-is-no-text
   100 "ab")
+
+(define-regression formatting.text.a-line-ends-where-a-search-of-all-text-ends-it.words
+  formatting.text.a-line-ends-where-a-search-of-all-text-ends-it
+  ((:text "abc ab") (:text "c abc ") (:large "ab a") (:text "abcd a"))
+  60 :left-to-right :wrap* 3)
+
+(define-regression formatting.text.a-line-ends-where-a-search-of-all-text-ends-it.images
+  formatting.text.a-line-ends-where-a-search-of-all-text-ends-it
+  ((:image 30) (:text "abc") (:image 40) (:image 50) (:text "a b")) 60 :left-to-right :wrap 1)
+
+(define-regression formatting.text.a-line-ends-where-a-search-of-all-text-ends-it.right-to-left
+  formatting.text.a-line-ends-where-a-search-of-all-text-ends-it
+  ((:text "abc ab") (:image 20) (:text "c abc ") (:large "ab a")) 60 :right-to-left :wrap* 2)
+
+(define-regression formatting.text.a-line-ends-where-a-search-of-all-text-ends-it.no-room
+  formatting.text.a-line-ends-where-a-search-of-all-text-ends-it
+  ((:text "abc")) 5 :left-to-right :wrap 1)
+
+(define-regression formatting.text.a-long-text-is-measured-in-proportion.pin
+  formatting.text.a-long-text-is-measured-in-proportion
+  200)
+
+(define-regression formatting.text.the-search-for-a-line-end-is-a-bisection.uneven
+  formatting.text.the-search-for-a-line-end-is-a-bisection
+  (1 1 1 1 1 1 1 1 1 1 1 1 1 1 40 40 40 40) 90 16)
+
+(define-regression formatting.text.the-search-for-a-line-end-is-a-bisection.nothing-moves
+  formatting.text.the-search-for-a-line-end-is-a-bisection
+  (0 0 0 0 50 0 0) 10 3)
+
+(define-regression formatting.text.more-text-does-not-move-the-cursor-back.pictures
+  formatting.text.more-text-does-not-move-the-cursor-back
+  "a" -50 5 :fix :roman :normal)
+
+(define-regression formatting.text.more-text-does-not-move-the-cursor-back.pairs
+  formatting.text.more-text-does-not-move-the-cursor-back
+  "AVAWA.T.,V.fjLT'\"" 0 10 :serif :italic 30)

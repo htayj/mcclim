@@ -216,6 +216,19 @@
     drawing.shape.arrow
   (12 32) (52 32) nil t (:head-length 6 :head-width 10 :head-filled nil :line-thickness 1))
 
+;;; Tests/parity/genera/expected/layout.sexp: the head is as wide as the default width.
+(define-regression drawing.shape.arrow.default-head
+    drawing.shape.arrow
+  (10 30) (60 30) nil t (:head-length 10 :head-width 5 :head-filled nil :line-thickness 1))
+
+(define-regression drawing.shape.arrow.head-too-narrow-for-its-strokes
+    drawing.shape.arrow
+  (10 30) (60 30) nil t (:head-length 8 :head-width 2 :head-filled nil :line-thickness 4))
+
+(define-regression drawing.shape.arrow.wide-head-of-thick-strokes
+    drawing.shape.arrow
+  (10 10) (50 50) t t (:head-length 12 :head-width 12 :head-filled nil :line-thickness 3))
+
 (define-regression drawing.shape.arrow.filled-heads
     drawing.shape.arrow
   (32 12) (32 52) t t (:head-length 6 :head-width 10 :head-filled t :line-thickness 2))
@@ -246,11 +259,31 @@
   (:difference (:ellipse 32 32 20 0 0 20 nil nil) (:polygon (30 30) (64 30) (64 64) (30 64)))
   (:rect 10 10 20 20) (:rgb 1 0 0))
 
+(define-regression drawing.design.curves-in-plain-numbers.integers
+  drawing.design.curves-in-plain-numbers
+  (0 30) ((0 0 60 0 60 30) (90 0 0 0 0 0)) :as-they-are list 1/8)
+
+(define-regression drawing.design.curves-in-plain-numbers.mixed
+  drawing.design.curves-in-plain-numbers
+  (0 30) ((1/3 0 60d0 0 60 30.5)) :as-they-are vector 1)
+
 (define-regression drawing.design.lines-stay-near-the-curve.arch
   drawing.design.lines-stay-near-the-curve ((0 30) (0 0) (60 0) (60 30)))
 
 (define-regression drawing.design.lines-stay-near-the-curve.there-and-back
   drawing.design.lines-stay-near-the-curve ((20 30) (60 30) (60 30) (20 30)))
+
+(define-regression drawing.design.curve-stays-a-curve-in-a-document.postscript
+  drawing.design.curve-stays-a-curve-in-a-document :ps ((60 10 60 50 30 50)) :path 3)
+
+(define-regression drawing.design.curve-stays-a-curve-in-a-document.pdf
+  drawing.design.curve-stays-a-curve-in-a-document :pdf ((60 0 60 0 10 0)) :path 3)
+
+(define-regression drawing.design.lines-stay-near-the-ellipse.small-and-slanted
+  drawing.design.lines-stay-near-the-ellipse 7 3 5 0 62 t)
+
+(define-regression drawing.design.lines-stay-near-the-ellipse.arc
+  drawing.design.lines-stay-near-the-ellipse 12 5 21 60 40 nil)
 
 (define-regression drawing.design.elliptical-arc.part-of-a-circle
     drawing.design.elliptical-arc

@@ -64,7 +64,8 @@ CLIM (Common Lisp Interface Manager) is an advanced graphical user
 interface management system."
   :depends-on ("mcclim/looks" "mcclim/extensions")
   :components ((:file "Auxiliary/default-icons")
-               (:file "Auxiliary/prepared-classes" :depends-on ("Auxiliary/default-icons")))
+               (:file "Auxiliary/prepared-classes" :depends-on ("Auxiliary/default-icons"))
+               (:file "Auxiliary/kept-dispatch" :depends-on ("Auxiliary/prepared-classes")))
   :in-order-to ((test-op (test-op "mcclim/test"))))
 
 ;;; A system that loads the appropriate backend for the current platform.
@@ -138,6 +139,7 @@ interface management system."
                              (:file "setf-star")
                              (:file "dynamic-vars")
                              (:file "classes")
+                             (:file "kept-dispatch")
                              (:file "compiler")
                              (:module "geometry"
                               :depends-on ("package")

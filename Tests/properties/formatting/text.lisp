@@ -875,3 +875,169 @@ CHARACTER-STYLE."
         (holds (<= top y (+ top (* (1+ (length string))
                                    (+ (stream-line-height stream)
                                       (stream-vertical-spacing stream))))))))))
+
+;;; The work for one piece of text
+
+(defun formatting-count-calls (name countp function)
+  "Call FUNCTION. Return how often NAME was called with arguments that satisfy COUNTP."
+  (let ((count 0))
+    (sb-int:encapsulate name 'formatting-count
+                        (lambda (original &rest arguments)
+                          (when (apply countp arguments) (incf count))
+                          (apply original arguments)))
+    (unwind-protect (funcall function)
+      (sb-int:unencapsulate name 'formatting-count))
+    count))
+
+(defproperty formatting.text.a-piece-is-measured-twice
+    ((words (list (gen-formatting-word) :min-length 1 :max-length 5)))
+    (:suite :mcclim.properties.formatting)
+  (formatting-capture (stream)
+    (setf (stream-end-of-line-action stream) :allow)
+    (flet ((draw ()
+             (with-output-to-output-record (stream)
+               (loop for word in words
+                     for face = :roman then (if (eq face :roman) :bold :roman)
+                     do (with-text-face (stream face)
+                          (write-string word stream))))))
+      (draw)
+      (let ((measured (formatting-count-calls 'climb:text-bounding-rectangle*
+                                              (lambda (medium &rest arguments)
+                                                (declare (ignore arguments))
+                                                (typep medium 'medium))
+                                              #'draw))
+            (pages (formatting-count-calls 'climi::recompute-page-region (constantly t) #'draw)))
+        (holds (<= measured (1+ (* 2 (length words)))) "~D for ~D pieces" measured (length words))
+        (holds (<= pages 2) "the page was computed ~D times" pages)))))
+
+;;; Where a long text is broken, and the work for it
+
+(defun formatting-write-line-piece (stream piece)
+  (destructuring-bind (kind contents) piece
+    (ecase kind
+      (:text (write-string contents stream))
+      (:large (with-text-size (stream 30) (write-string contents stream)))
+      (:image (climi::stream-write-object
+               stream (with-output-to-output-record (stream)
+                        (draw-rectangle* stream 0 0 contents 10)))))))
+
+(defun formatting-call-searching-all-text (function)
+  "Call FUNCTION while each line is measured to the end of the text and halved from there."
+  (sb-int:encapsulate 'climi::search-line-end 'formatting-old-search
+                      (lambda (original start end step advance limit)
+                        (declare (ignore original step))
+                        (climi::bisect start end
+                                       (lambda (index) (<= (funcall advance index) limit)))))
+  (sb-int:encapsulate 'climi::text-exceeds-line-p 'formatting-old-search
+                      (lambda (original stream cursor record start)
+                        (declare (ignore original))
+                        (nth-value 8 (climi::stream-cursor-motion stream cursor record
+                                                                  :start start :end nil))))
+  (unwind-protect (funcall function)
+    (sb-int:unencapsulate 'climi::search-line-end 'formatting-old-search)
+    (sb-int:unencapsulate 'climi::text-exceeds-line-p 'formatting-old-search)))
+
+(defun formatting-broken-places (pieces width direction action step)
+  "The place and size of each part on the lines, and the cursor at the end."
+  (let ((climi::*line-break-step* step))
+    (multiple-value-bind (record x y)
+        (formatting-capture (stream)
+          (setf (stream-text-margin stream) width
+                (climi::stream-line-direction stream) direction
+                (stream-end-of-line-action stream) action
+                (stream-cursor-position stream)
+                (climi::stream-cursor-initial-position stream))
+          (dolist (piece pieces)
+            (formatting-write-line-piece stream piece))
+          (climi::stream-close-text-output-record stream)
+          (stream-cursor-position stream))
+      (let ((parts '()))
+        (labels ((visit (record)
+                   (if (plusp (output-record-count record))
+                       (map-over-output-records #'visit record)
+                       (push (list (when (typep record 'climi::draw-text-output-record)
+                                     (copy-seq (slot-value record 'climi::string)))
+                                   (multiple-value-list (bounding-rectangle* record)))
+                             parts))))
+          (visit record))
+        (list x y (reverse parts))))))
+
+(defun formatting-parts-on-one-line-p (parts direction)
+  (loop for ((nil (left)) (nil (next-left))) on parts
+        always (or (null next-left)
+                   (if (eq direction :left-to-right) (<= left next-left) (>= left next-left)))))
+
+(defproperty formatting.text.a-line-ends-where-a-search-of-all-text-ends-it
+    ((pieces (list (frequency (4 (tuple :text (gen-formatting-word "abcd ")))
+                              (1 (tuple :large (gen-formatting-word "ab ")))
+                              (1 (tuple :image (gen-integer-in 1 60))))
+                   :min-length 1 :max-length 40))
+     (width (gen-integer-in 5 260))
+     (direction (gen-member :left-to-right :right-to-left))
+     (action (gen-member :wrap :wrap*))
+     (step (gen-member 1 2 3 7 16 128)))
+    (:suite :mcclim.properties.formatting)
+  (let ((expected (formatting-call-searching-all-text
+                   (lambda () (formatting-broken-places pieces width direction action step)))))
+    (classify (if (formatting-parts-on-one-line-p (third expected) direction)
+                  :one-line :broken))
+    (holds (equal expected (formatting-broken-places pieces width direction action step)))))
+
+(defun formatting-measured-characters (count)
+  "How many characters are measured to write a text of COUNT words on short lines."
+  (let ((text (apply #'concatenate 'string (loop repeat count collect "abcdefg ")))
+        (measured 0))
+    (formatting-capture (stream)
+      (setf (stream-text-margin stream) 200
+            (stream-end-of-line-action stream) :wrap*)
+      (formatting-count-calls 'climb:text-bounding-rectangle*
+                              (lambda (medium string &key (start 0) end &allow-other-keys)
+                                (when (typep medium 'medium)
+                                  (incf measured (- (or end (length string)) start))))
+                              (lambda ()
+                                (write-string text stream)
+                                (climi::stream-close-text-output-record stream))))
+    measured))
+
+(defproperty formatting.text.a-long-text-is-measured-in-proportion
+    ((count (gen-integer-in 200 400)))
+    (:suite :mcclim.properties.formatting :cost :heavy)
+  (let ((once (formatting-measured-characters count))
+        (twice (formatting-measured-characters (* 2 count))))
+    (holds (plusp once))
+    (holds (< twice (* 5/2 once)) "~D characters for ~D words, ~D for twice as many"
+           once count twice)))
+
+(defproperty formatting.text.the-search-for-a-line-end-is-a-bisection
+    ((widths (list (gen-integer-in 0 40) :min-length 1 :max-length 60))
+     (limit (gen-integer-in 0 600))
+     (step (gen-member 1 2 3 7 16 128)))
+    (:suite :mcclim.properties.formatting)
+  (let ((tests 0) (count (length widths)))
+    (flet ((advance (index)
+             (incf tests)
+             (reduce #'+ widths :end index)))
+      (let ((expected (climi::bisect 0 count (lambda (index) (<= (advance index) limit)))))
+        (setf tests 0)
+        (holds (= expected (climi::search-line-end 0 count step #'advance limit)))
+        (holds (<= tests (* 3 (1+ (integer-length count)))) "~D tests" tests)))))
+
+;;; The search for the end of a line relies on this.
+(defproperty formatting.text.more-text-does-not-move-the-cursor-back
+    ((string (gen-ascii-string)) (left (gen-integer-in -60 60)) (width (gen-integer-in 0 60))
+     (family (gen-member :fix :serif :sans-serif))
+     (face (gen-member :roman :bold :italic))
+     (size (gen-member :normal 7 30)))
+    (:suite :mcclim.properties.formatting)
+  (formatting-capture (stream)
+    (loop with style = (make-text-style family face size)
+          for end from 0 to (length string)
+          for advance = (nth-value 4 (climi::text-metrics stream string :text-style style
+                                                                        :start 0 :end end))
+          for last = 0 then before
+          for before = advance
+          do (holds (<= last advance) "~S is shorter than without its last letter"
+                    (subseq string 0 end)))
+    (let ((picture (with-output-to-output-record (stream)
+                     (draw-rectangle* stream left 0 (+ left width) 10))))
+      (holds (<= 0 (nth-value 4 (climi::text-metrics stream picture)))))))

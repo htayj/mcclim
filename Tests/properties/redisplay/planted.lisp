@@ -136,6 +136,28 @@
           unless (climi::same-place-p place (third (assoc record highlighted)))
             collect outline)))
 
+(define-planted-defect redisplay.old-contents-go-into-the-new-parent
+    (:suite :mcclim.properties.redisplay :function climi::leave-old-parent)
+  (constantly nil))
+
+(define-planted-defect redisplay.change-inside-a-kept-body-is-not-noticed
+    (:suite :mcclim.properties.redisplay :function climi::open-bodies-around)
+  (constantly nil))
+
+(define-planted-defect redisplay.kept-bodies-are-taken-for-known
+    (:suite :mcclim.properties.redisplay :function climi::body-known-p)
+  (constantly t))
+
+(define-planted-defect redisplay.kept-bodies-are-looked-at-each-time
+    (:suite :mcclim.properties.redisplay :function climi::body-known-p)
+  (lambda (record stream kinds)
+    (climi::rem-property record :contents)
+    (call-original record stream kinds)))
+
+(define-planted-defect redisplay.outline-inside-a-kept-body-is-left-out
+    (:suite :mcclim.properties.redisplay :function climi::outlines-inside)
+  (constantly nil))
+
 (define-planted-defect redisplay.other-dirt-is-dropped
     (:suite :mcclim.properties.redisplay :function climi::paint-redisplayed-region)
   (lambda (stream region)
