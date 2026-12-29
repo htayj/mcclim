@@ -190,5 +190,7 @@ end of the connection first, as when the server is lost."
                                                  :port port :region region :mirror nil
                                                  :orientation orientation :units units))
          (mirror (climi::make-instance-for-setup 'clx-window :mirror root :sheet graft)))
-    (setf (sheet-direct-mirror graft) mirror)
+    (setf (sheet-direct-mirror graft) mirror
+          (xlib:window-event-mask root) (logior (xlib:window-event-mask root)
+                                                (xlib:make-event-mask :structure-notify)))
     graft))

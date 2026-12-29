@@ -36,18 +36,22 @@
   (print-unreadable-object (self stream :type t :identity nil)
     (format stream ":dpi ~a" (display-dpi self))))
 
+(defun display-region ()
+  (destructuring-bind (x y width height) (sdl2-get-display-bounds 0 :synchronize t)
+    (make-bounding-rectangle x y (+ x width) (+ y height))))
+
 ;;; XXX :native-region?
 (defmethod climb:make-graft ((port sdl2-port) &key orientation units)
-  (let ((region (apply #'make-bounding-rectangle
-                       (sdl2-get-display-bounds 0 :synchronize t)))
+  (let ((region (display-region))
         (density (sdl2-get-display-dpi 0 :synchronize t)))
     (climi::make-instance-for-setup 'sdl2-graft
                                     :port port :region region
                                     :orientation orientation :units units :dpi density)))
 
-(defun update-graft-region (graft)
-  (let ((bounds (sdl2-get-display-bounds 0 :synchronize t)))
-    (setf (rectangle-edges* (sheet-region graft)) (values-list bounds))))
+(define-sdl2-request update-screen-size ()
+  (let ((region (display-region)))
+    (dolist (port (sdl2-clients *sdl2-port*))
+      (climi::map-over-grafts (lambda (graft) (climi::note-graft-region graft region)) port))))
 
 (defmethod graft-width ((graft sdl2-graft) &key (units :device))
   (case units
