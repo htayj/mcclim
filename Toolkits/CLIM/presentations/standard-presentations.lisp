@@ -716,7 +716,9 @@
     (when echo-space
       (cond ((input-editing-stream-p stream)
              ;; Make the space a noise string
-             (input-editor-format stream " "))
+             (input-editor-format stream " ")
+             (unless (eql separator #\Space)
+               (note-separator-end stream)))
             ((and (not (eql separator #\Space))
                   (eql (stream-read-gesture stream :peek-p t) #\Space))
              (stream-read-gesture stream))))
@@ -999,7 +1001,7 @@
         when (and defaultp (not string-type-p) (every #'whitespace-character-p string))
           do (empty-input-for-type type)
         do (handler-case
-               (return (accept-from-string
+               (return (accept-all-of-string
                         or-type
                         (if string-type-p
                             string

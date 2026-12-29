@@ -291,3 +291,8 @@
     (if sheet
         (call-original port sheet)
         (make-instance 'basic-medium :port port :sheet sheet))))
+
+(define-planted-defect backend.svg-outputs-share-a-port
+    (:suite :mcclim.properties.backend :function mcclim-svg::output-server-path)
+  (lambda (type args)
+    (list* type args)))

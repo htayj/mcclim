@@ -54,7 +54,6 @@
 (defgeneric graphics-state-clip (instance))
 (defgeneric graphics-state-line-style (instance))
 (defgeneric graphics-state-text-style (instance))
-(defgeneric graphics-state-line-style-border (record medium))
 (defgeneric (setf graphics-state) (new-value graphics-state))
 
 ;;; 10.2 Drawing Option Binding Forms
@@ -329,7 +328,8 @@ for a dashed line, rendered on MEDIUM with the style LINE-STYLE."))
 (declfun bitmap-output-supported-p (format))
 (pledge :condition unsupported-bitmap-format (error))
 (defgeneric read-bitmap-file (type pathname &key &allow-other-keys))
-(declfun write-bitmap-file (image pathname &key (format :bitmap)))
+(declfun write-bitmap-file (pathname array &key designs (format :bitmap)))
+(declfun make-bitmap-file-from-pattern (pathname image &key (format :bitmap)))
 (defgeneric pattern-width (instance))
 (defgeneric pattern-height (instance))
 (define-protocol-class pattern (design) ()

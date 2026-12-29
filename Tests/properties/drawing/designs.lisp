@@ -675,8 +675,8 @@ and the ends."
        (when (eq contents :text)
          (write-string "This is no picture." stream))))
     (:cut
-     (climi::write-bitmap-file (make-pattern (make-array '(8 8) :initial-element 0) (list +red+))
-                                file :format :png)
+     (write-bitmap-file file (make-array '(8 8) :initial-element 0)
+                        :designs (list +red+) :format :png)
      (let ((bytes (alexandria:read-file-into-byte-vector file)))
        (alexandria:write-byte-vector-into-file (subseq bytes 0 (floor (length bytes) 2)) file
                                                :if-exists :supersede)))))
@@ -692,6 +692,103 @@ and the ends."
       (holds (search (pathname-name file) (princ-to-string condition)))
       (holds (some (lambda (argument) (typep argument 'error))
                    (simple-condition-format-arguments condition))))))
+
+(defun gen-picture-color ()
+  (generator (or (tuple (gen-integer-in 0 255) (gen-integer-in 0 255) (gen-integer-in 0 255))
+                 (gen-member :transparent :foreground))))
+
+(defun picture-design (color)
+  (case color
+    (:transparent +transparent-ink+)
+    (:foreground +foreground-ink+)
+    (t (apply #'make-rgb-color (mapcar (lambda (part) (/ part 255)) color)))))
+
+(defun gen-picture ()
+  "The height, the width and the numbers of the pixels, which count around if they are too few."
+  (generator (tuple (gen-integer-in 1 20) (gen-integer-in 1 20)
+                    (list (gen-integer-in 0 200) :min-length 1 :max-length 40))))
+
+(defun picture-array (picture colors)
+  (destructuring-bind (height width numbers) picture
+    (let ((array (make-array (list height width))))
+      (dotimes (index (array-total-size array) array)
+        (setf (row-major-aref array index)
+              (mod (+ index (nth (mod index (length numbers)) numbers)) colors))))))
+
+(defun picture-pixels (pattern)
+  (climi::pattern-array (climi::%collapse-pattern pattern 0 0 (pattern-width pattern)
+                                                  (pattern-height pattern))))
+
+(defun write-picture (file to-stream array &rest args)
+  "Call WRITE-BITMAP-FILE with FILE, or with a stream of the element type TO-STREAM to it."
+  (if to-stream
+      (with-open-file (stream file :direction :output :if-exists :supersede
+                                   :element-type to-stream)
+        (apply #'write-bitmap-file stream array args))
+      (apply #'write-bitmap-file file array args)))
+
+(defproperty drawing.pictures.written-and-read-are-the-same
+    ((picture (gen-picture))
+     (colors (list (gen-picture-color) :min-length 1 :max-length 100))
+     (format (gen-member :png :tiff :pixmap :xpm))
+     (as-pixels (gen-boolean))
+     (to-stream (gen-boolean)))
+    (:suite :mcclim.properties.drawing)
+  (let* ((array (picture-array picture (length colors)))
+         ;; A TIFF file has no opacities.
+         (designs (mapcar #'picture-design (if (eq format :tiff)
+                                               (substitute :foreground :transparent colors)
+                                               colors)))
+         (pixels (picture-pixels (make-pattern array designs)))
+         (stream-type (and to-stream '(unsigned-byte 8))))
+    (uiop:with-temporary-file (:pathname file :type "data")
+      (if as-pixels
+          (write-picture file stream-type pixels :format format)
+          (write-picture file stream-type array :designs designs :format format))
+      (let ((read (make-pattern-from-bitmap-file file :format format)))
+        (holds (equalp pixels (picture-pixels read)) "~S gives other pixels" format)))))
+
+(defproperty drawing.pictures.bitmaps-written-and-read-are-the-same
+    ((picture (gen-picture))
+     (format (gen-member nil :bitmap :x11))
+     (stream-type (gen-member nil 'character '(unsigned-byte 8)))
+     (type (gen-member "xbm" "data")))
+    (:suite :mcclim.properties.drawing)
+  (let ((array (picture-array picture 2)))
+    (uiop:with-temporary-file (:pathname file :type type)
+      (apply #'write-picture file stream-type array (and format (list :format format)))
+      (multiple-value-bind (read designs) (read-bitmap-file (or format :bitmap) file)
+        (holds (equalp array read) "The numbers are ~S and not ~S" read array)
+        (holds (equal (list +background-ink+ +foreground-ink+) designs)))
+      (holds (equal (list (array-dimension array 1) (array-dimension array 0))
+                    (let ((pattern (make-pattern-from-bitmap-file file)))
+                      (list (pattern-width pattern) (pattern-height pattern))))))))
+
+(defun picture-text (type width height colors)
+  "The text of a file that names a size and has a single pixel."
+  (ecase type
+    (:bitmap (format nil "#define a_width ~D~%#define a_height ~D~%char a_bits[] = {~% 0x01};~%"
+                     width height))
+    (:xpm (format nil "/* XPM */~%static char *a[] = {~%\"~D ~D ~D 1\",~%\"X c red\",~%\"X\"};~%"
+                  width height colors))))
+
+(defproperty drawing.pictures.damaged-sizes-are-refused-at-once
+    ((type (gen-member :bitmap :xpm))
+     (width (gen-member 0 -1 1 9 3000 10000000))
+     (height (gen-member 0 -1 1 2 10000000))
+     (colors (gen-member 1 2 10000000)))
+    (:suite :mcclim.properties.drawing)
+  (when (and (= width height 1) (or (eq type :bitmap) (= colors 1)))
+    (discard))
+  (uiop:with-temporary-file (:stream stream :pathname file :type "data")
+    (write-string (picture-text type width height colors) stream)
+    (finish-output stream)
+    (let* ((before (sb-ext:get-bytes-consed))
+           (refused-p (handler-case (progn (read-bitmap-file type file) nil)
+                        (unsupported-bitmap-format () t)))
+           (bytes (- (sb-ext:get-bytes-consed) before)))
+      (holds refused-p "It is read")
+      (holds (< bytes 1000000) "~D bytes are allocated" bytes))))
 
 ;;; Comparison with the vector backends
 

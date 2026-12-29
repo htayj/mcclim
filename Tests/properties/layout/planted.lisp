@@ -236,6 +236,31 @@
   (lambda (frame)
     (values (frame-foreground frame) (frame-background frame))))
 
+(define-planted-defect layout.panes-take-the-colors-around-them
+    (:suite :mcclim.properties.layout :function climi::pane-frame-colors)
+  (lambda (pane)
+    (loop for parent = (sheet-parent pane) then (sheet-parent parent)
+          while (typep parent 'climi::basic-pane)
+          do (let ((foreground (slot-value parent 'climi::pane-foreground))
+                   (background (slot-value parent 'climi::pane-background)))
+               (when (or foreground background)
+                 (return (values foreground background))))
+          finally (return (call-original pane)))))
+
+(define-planted-defect layout.panes-of-a-running-frame-get-no-colors
+    (:suite :mcclim.properties.layout :function climi::frame-drawing-colors)
+  (lambda (frame)
+    (if (and frame (eq (frame-state frame) :enabled))
+        (values nil nil)
+        (call-original frame))))
+
+(define-planted-defect layout.menus-keep-the-colors-of-the-frame
+    (:suite :mcclim.properties.layout :function climi::pane-colors)
+  (lambda (pane)
+    (if (typep pane 'climi::menu-pane)
+        (climi::frame-drawing-colors (pane-frame pane))
+        (call-original pane))))
+
 (define-planted-defect layout.new-output-keeps-the-color-of-its-time
     (:suite :mcclim.properties.layout
      :method (climi::adopt-colors (clim-stream-pane t t)))

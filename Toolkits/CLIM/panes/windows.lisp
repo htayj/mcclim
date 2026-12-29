@@ -87,14 +87,17 @@ of the frame decides which size it gets.")
 
 (defun position-sheet-carefully (sheet x y)
   "Move the top level sheet SHEET to X, Y on its graft, or as near to that as it
-fits. A sheet inside a frame is placed by the layout and stays."
+fits with its title. A sheet inside a frame is placed by the layout and stays."
   (when (eq sheet (get-top-level-sheet sheet))
     (multiple-value-bind (width height) (bounding-rectangle-size sheet)
       (multiple-value-bind (graft-width graft-height)
           (bounding-rectangle-size (graft sheet))
-        (move-sheet sheet
-                    (max 0 (min x (- graft-width width)))
-                    (max 0 (min y (- graft-height height))))))))
+        (multiple-value-bind (left top) (if (sheet-direct-mirror sheet)
+                                            (window-frame-margins (port sheet) sheet)
+                                            (values 0 0))
+          (move-sheet sheet
+                      (max left (min x (- graft-width width)))
+                      (max top (min y (- graft-height height)))))))))
 
 (defun position-sheet-near-pointer (sheet &optional x y)
   "Move the top level sheet SHEET to the pointer unless both X and Y are given."

@@ -150,6 +150,16 @@
   (lambda (string start end)
     (and end (call-original string start end))))
 
+(define-planted-defect render.upright-strokes-are-smooth
+    (:suite :mcclim.properties.render :function mcclim-render::upright-path-p)
+  (constantly nil))
+
+(define-planted-defect render.ends-of-cut-lines-stay
+    (:suite :mcclim.properties.render :function mcclim-render::draw-back-ends)
+  (lambda (path distance)
+    (declare (ignore distance))
+    path))
+
 (define-planted-defect render.each-line-finds-its-own-direction
     (:suite :mcclim.properties.render :function climi::draw-multiline-text)
   (lambda (draw &rest arguments)

@@ -55,16 +55,6 @@
                                          collect (make-match m body))))))))
 
 ;;; Utilities
-(defun parse-method (description)
-  (loop
-    for (qualifier-or-ll . body) on description
-    until (listp qualifier-or-ll)
-    collect qualifier-or-ll into qualifiers
-    finally (return
-              (values qualifiers
-                      (c2mop:extract-specializer-names qualifier-or-ll)
-                      (c2mop:extract-lambda-list qualifier-or-ll)
-                      body))))
 
 (defun get-body-declarations (body)
   "Collect all declaration forms from a body of forms that may have

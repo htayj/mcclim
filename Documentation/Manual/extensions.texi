@@ -469,7 +469,8 @@ protocol. Pixel values are represented as 32-bit RGBA numbers.
 
 @code{make-pattern-from-bitmap-file} reads a file and returns a pattern.
 @code{read-bitmap-file} returns the array of the pixels and the inks
-instead.  To write an image, draw it with
+instead, and @code{write-bitmap-file} writes them.  To write what a program
+draws, draw it with
 @code{clime:with-output-to-drawing-stream} to the backend
 @code{:raster}, @pxref{Drawing backends}.  This example writes an image
 and reads it again:

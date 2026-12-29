@@ -112,6 +112,8 @@
   backend.pixmap.output-can-be-finished :buffer)
 (define-backend-regression backend.window.starts-as-its-sheet.pin-1
   backend.window.starts-as-its-sheet t)
+(define-backend-regression backend.window.starts-at-its-place.pin-1
+  backend.window.starts-at-its-place 100 60)
 (define-backend-regression backend.window.pixels-reach-the-screen.pin-1
   backend.window.pixels-reach-the-screen
   ((:draw 3 1 1 30 30 :red (0 0) nil) (:clear 3 10 10 45 31 :green (0 0) nil)))

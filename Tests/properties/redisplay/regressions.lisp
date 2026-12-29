@@ -447,7 +447,7 @@
     redisplay.unrecorded-output.has-the-options-around-it
   (:clipping-region :text-style))
 
-(define-regression redisplay.unrecorded-output.allocates-little-without-options
+(define-regression redisplay.unrecorded-output.allocates-little-without-options.2000-bodies
     redisplay.unrecorded-output.allocates-little-without-options
   2000)
 
@@ -515,6 +515,130 @@
     redisplay.shows-what-a-repaint-shows
   ((:piece 1 :solid 1 5 5)) ((:piece-edit :stray-and-value 0 1 0)) 5 t)
 
+(define-regression redisplay.highlight.is-where-the-presentation-is.redisplay
+    redisplay.highlight.is-where-the-presentation-is
+  t integer ((:lines 2)))
+
+(define-regression redisplay.highlight.is-where-the-presentation-is.redisplay.own-drawing
+    redisplay.highlight.is-where-the-presentation-is
+  t marked-integer ((:lines 2)))
+
+(define-regression redisplay.highlight.is-where-the-presentation-is.redisplay-back
+    redisplay.highlight.is-where-the-presentation-is
+  t integer ((:lines 2) (:unhighlight) (:highlight) (:lines 0)))
+
+(define-regression redisplay.highlight.is-where-the-presentation-is.redisplay-back.own-drawing
+    redisplay.highlight.is-where-the-presentation-is
+  t marked-integer ((:lines 2) (:unhighlight) (:highlight) (:lines 0)))
+
+(define-regression redisplay.highlight.is-where-the-presentation-is.by-hand
+    redisplay.highlight.is-where-the-presentation-is
+  t integer ((:move 20 15)))
+
+(define-regression redisplay.highlight.is-where-the-presentation-is.by-hand.own-drawing
+    redisplay.highlight.is-where-the-presentation-is
+  t marked-integer ((:move 20 15)))
+
+(define-regression redisplay.highlight.is-where-the-presentation-is.group-by-hand
+    redisplay.highlight.is-where-the-presentation-is
+  t integer ((:move-group 20 15)))
+
+(define-regression redisplay.highlight.is-where-the-presentation-is.group-by-hand.own-drawing
+    redisplay.highlight.is-where-the-presentation-is
+  t marked-integer ((:move-group 20 15)))
+
+(define-regression redisplay.highlight.is-where-the-presentation-is.outline-by-hand
+    redisplay.highlight.is-where-the-presentation-is
+  nil integer ((:move 20 15)))
+
+(define-regression redisplay.highlight.is-where-the-presentation-is.outline-group-by-hand
+    redisplay.highlight.is-where-the-presentation-is
+  nil integer ((:move-group 20 15)))
+
+(define-regression redisplay.highlight.is-where-the-presentation-is.outline-redisplay
+    redisplay.highlight.is-where-the-presentation-is
+  nil integer ((:lines 2)))
+
+(define-regression redisplay.highlight.goes-with-the-presentation.delete
+    redisplay.highlight.goes-with-the-presentation
+  t integer () :delete)
+
+(define-regression redisplay.highlight.goes-with-the-presentation.delete.own-drawing
+    redisplay.highlight.goes-with-the-presentation
+  t marked-integer () :delete)
+
+(define-regression redisplay.highlight.goes-with-the-presentation.delete-group
+    redisplay.highlight.goes-with-the-presentation
+  t integer () :delete-group)
+
+(define-regression redisplay.highlight.goes-with-the-presentation.delete-group.own-drawing
+    redisplay.highlight.goes-with-the-presentation
+  t marked-integer () :delete-group)
+
+(define-regression redisplay.highlight.goes-with-the-presentation.clear
+    redisplay.highlight.goes-with-the-presentation
+  t integer () :clear)
+
+(define-regression redisplay.highlight.goes-with-the-presentation.clear.own-drawing
+    redisplay.highlight.goes-with-the-presentation
+  t marked-integer () :clear)
+
+(define-regression redisplay.highlight.goes-with-the-presentation.delete.outline
+    redisplay.highlight.goes-with-the-presentation
+  nil integer () :delete)
+
+(define-regression redisplay.highlight.goes-with-the-presentation.delete-group.outline
+    redisplay.highlight.goes-with-the-presentation
+  nil integer () :delete-group)
+
+(define-regression redisplay.highlight.goes-with-the-presentation.clear.outline
+    redisplay.highlight.goes-with-the-presentation
+  nil integer () :clear)
+
+(define-regression redisplay.highlight.is-where-the-presentation-is.all-by-hand
+    redisplay.highlight.is-where-the-presentation-is
+  t integer ((:move-all 20 15)))
+
+(define-regression redisplay.highlight.goes-with-the-presentation.rewrite
+    redisplay.highlight.goes-with-the-presentation
+  t integer () :rewrite)
+
+(define-regression redisplay.highlight.is-where-the-presentation-is.all-by-hand.own-drawing
+    redisplay.highlight.is-where-the-presentation-is
+  t marked-integer ((:move-all 20 15)))
+
+(define-regression redisplay.highlight.goes-with-the-presentation.rewrite.own-drawing
+    redisplay.highlight.goes-with-the-presentation
+  t marked-integer () :rewrite)
+
+(define-regression redisplay.highlight.is-where-the-presentation-is.all-by-hand.outline
+    redisplay.highlight.is-where-the-presentation-is
+  nil integer ((:move-all 20 15)))
+
+(define-regression redisplay.highlight.goes-with-the-presentation.rewrite.outline
+    redisplay.highlight.goes-with-the-presentation
+  nil integer () :rewrite)
+
+(define-regression redisplay.highlight.goes-with-the-presentation.leave-out
+    redisplay.highlight.goes-with-the-presentation
+  t integer () :leave-out)
+
+(define-regression redisplay.highlight.goes-with-the-presentation.leave-out.own-drawing
+    redisplay.highlight.goes-with-the-presentation
+  t marked-integer () :leave-out)
+
+(define-regression redisplay.highlight.goes-with-the-presentation.leave-out.outline
+    redisplay.highlight.goes-with-the-presentation
+  nil integer () :leave-out)
+
+(define-regression redisplay.highlight.leaves-no-outline-in-empty-space.moved
+    redisplay.highlight.leaves-no-outline-in-empty-space
+  20 2 t)
+
+(define-regression redisplay.highlight.leaves-no-outline-in-empty-space.gone
+    redisplay.highlight.leaves-no-outline-in-empty-space
+  20 0 nil)
+
 (define-regression redisplay.layout.leaves-every-extent-right.cells-with-records-of-their-own
     redisplay.layout.leaves-every-extent-right
   ((:clipped :bordered) (:table :items) (:shade :word))
@@ -576,3 +700,84 @@
 
 (define-regression redisplay.text.a-tab-follows-the-text-before-it.table
   redisplay.text.a-tab-follows-the-text-before-it ("a" "abcd" "abcd" "a") :table)
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.border
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :border (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.cell
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :cell (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.cell-in-border
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :cell-in-border (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.border-in-cell
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :border-in-cell (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.items-in-cell
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :items-in-cell (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.items-in-border-in-cell
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :items-in-border-in-cell (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.table-in-cell
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :table-in-cell (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.row
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :row (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.cells
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :cells (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.all-cells
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :all-cells (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.cells-in-border
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :cells-in-border (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.cells-of-items
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :cells-of-items (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.underlined-cell
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :underlined-cell (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.right
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :right (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.columns
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :columns (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.boxes-in-border
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :boxes-in-border (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.right-below
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :right-below (1 9 9 2))
+
+(define-regression redisplay.layout.hears-of-a-body-redisplayed-by-itself.centered
+    redisplay.layout.hears-of-a-body-redisplayed-by-itself
+  :centered (1 9 9 2))
+
+(define-regression redisplay.layout.few-rectangles-cover-what-moved.column
+    redisplay.layout.few-rectangles-cover-what-moved
+  ((90 0 50 13) (90 15 20 13) (90 30 50 13) (90 280 50 13)))
+
+(define-regression redisplay.layout.few-rectangles-cover-what-moved.scattered
+    redisplay.layout.few-rectangles-cover-what-moved
+  ((0 0 1 1) (300 0 1 1) (0 300 1 1) (300 300 1 1) (150 0 1 1) (0 150 1 1) (150 150 1 1)
+   (300 150 1 1) (150 300 1 1) (75 75 1 1)))

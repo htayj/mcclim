@@ -77,7 +77,7 @@ shows that each check finds a defect that was planted for it.
 
 `--wm openbox` or `--wm i3` starts that window manager on the private screen before the
 application. openbox puts windows into frames and runs with its own defaults. i3 tiles them,
-with `wm/i3.conf`. Its output is in `wm.log`. A window manager decides about the place, the
+with `wm/i3.conf`. A case can bring its own settings in `openbox.conf` or `i3.conf`. The output is in `wm.log`. A window manager decides about the place, the
 size and the focus of a window, so a case that checks these may fail for a good reason.
 `*win*` and `visible-windows` are always the windows of the application, not the frames.
 `scripts/BACKEND-WM-known-failures.txt` lists the runs that fail only with that window manager.

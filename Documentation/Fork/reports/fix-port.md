@@ -1532,9 +1532,41 @@ repeated press.
 
 The CLX port leaves a release out if the next event is a press of the same key with the same time stamp. In
 the measurement each repeat was such a pair. The extension of X that turns these releases off is not in the
-CLX library. After each release the port waits up to 0.05 s for the next event. A program that sends two presses of one key within a millisecond would look like a held key.
+CLX library. A program that sends two presses of one key within a millisecond would look like a held key.
+
+To see whether a repeat follows, the port waits for the event after each release. So on CLX a real release
+reaches the program up to 50 ms later than before, if no other event comes in the meantime.
 
 A plain letter comes only as text on SDL2 while text input is on, without a press or a mark. That is step 4 of
 [held-keys.md](../plans/held-keys.md).
 
 The limits of a window are also computed only once for each time they are told.
+
+## The place of a window
+
+A window manager puts a title and a border around a window. The place that a sheet reported was that of the
+inside, but on CLX a place that was set was meant for the whole window. So a program that moved its window
+away and back to the reported place moved it by 1 and 20 pixels each time under openbox. SDL2 moved the
+inside, but took the place for the whole window when it showed a hidden one again.
+
+Now the place of a window that has appeared is that of its inside, on both, for reading, moving and showing
+again. The hint `win-gravity` says so to the window manager. It is set only when the window has appeared, as a
+window manager reads the hints late and could place a new frame by it.
+
+Openbox keeps the place that it knows when the gravity changes, but reads it by the new gravity. A first new
+size, or a first move to the reported place, then moved the window. So both ports also send the place once
+with its gravity, in the message `_NET_MOVERESIZE_WINDOW`, which moves nothing.
+
+SDL takes the margins off each place that it is asked for. I3 places the inside, so there the window came 2
+and 22 pixels too far to the left and the top with each move. The SDL2 port now asks X itself.
+
+A window that is hidden is new to a window manager when it is shown again. The SDL2 port notes the place and
+the margins when it hides a window, and shows it with the place of the whole window. A window that nobody had
+moved reported the place 0 0 while it was hidden. The CLX port keeps the place in the hints up to date, where
+i3 looks for it.
+
+The place of a new frame is still that of the whole window, which keeps the title on the screen.
+`position-sheet-carefully` leaves room for the title and the left border.
+
+The replay `bury-window` cannot pass under i3. I3 ignores a request to lower or raise a window, for a floating
+window too. Requests of `xdotool` had no effect either, while openbox obeyed them.

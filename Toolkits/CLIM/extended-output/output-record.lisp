@@ -341,7 +341,11 @@ the associated sheet can be determined."
 (defmethod* (setf output-record-position)
     :around (nx ny (record basic-output-record))
   (with-bounding-rectangle* (min-x min-y max-x max-y) record
-    (call-next-method)
+    (if (get-property record :highlight)
+        (multiple-value-bind (x y) (output-record-position record)
+          (call-next-method)
+          (carry-highlight record (- nx x) (- ny y)))
+        (call-next-method))
     (when-let ((parent (output-record-parent record)))
       (unless (and (typep parent 'compound-output-record)
                    (slot-value parent 'in-moving-p)) ; XXX
@@ -605,7 +609,11 @@ sheet it is one rectangle of the mirror: uniting many slanted ones takes too lon
 
 (defmethod clear-output-record :before ((record compound-output-record))
   (when-let ((sheet (find-output-record-sheet record)))
-    (map-over-output-records #'note-output-record-lost-sheet record 0 0 sheet)))
+    ;; A presentation that goes takes the record of its highlighting out of RECORD.
+    (let ((children '()))
+      (map-over-output-records (lambda (child) (push child children)) record)
+      (dolist (child (nreverse children))
+        (note-output-record-lost-sheet child sheet)))))
 
 (defmethod clear-output-record :around ((record compound-output-record))
   (multiple-value-bind (x1 y1 x2 y2) (bounding-rectangle* record)
@@ -2546,28 +2554,46 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
     ((record clipping-output-record) x y)
   (region-contains-position-p (graphics-state-clip record) x y))
 
-(defun shows-pixels-of-p (clip shape native)
+(defun strokes-p (record)
+  "Is there a line in RECORD?"
+  (typecase record
+    (compound-output-record
+     (map-over-output-records (lambda (child)
+                                (when (strokes-p child)
+                                  (return-from strokes-p t)))
+                              record)
+     nil)
+    (gs-line-style-mixin
+     (not (and (slot-exists-p record 'filled) (slot-value record 'filled))))))
+
+;;; The place of a line is rounded, a half goes up. With an odd thickness its bounds end on a whole
+;;; pixel then, and its ink is in the next one.
+(defun shows-pixels-of-p (clip shape native &optional strokes-p)
   "Whether a pixel that SHAPE covers in part may have its center in CLIP. Both are rectangles,
-less than a pixel apart, and NATIVE takes them to the window."
+less than a pixel apart, and NATIVE takes them to the window. STROKES-P says that SHAPE has lines."
   (or (not (rectilinear-transformation-p native))
       (with-bounding-rectangle* (cx1 cy1 cx2 cy2) (transform-region native clip)
         (with-bounding-rectangle* (sx1 sy1 sx2 sy2) (transform-region native shape)
           (flet ((common-p (clip-start clip-end shape-start shape-end)
                    (< (max (round-coordinate clip-start) (floor (+ shape-start 1/256)))
-                      (min (round-coordinate clip-end) (ceiling (- shape-end 1/256))))))
+                      (min (round-coordinate clip-end)
+                           (ceiling (+ shape-end (if strokes-p 1/256 -1/256)))))))
             (and (common-p cx1 cx2 sx1 sx2) (common-p cy1 cy2 sy1 sy2)))))))
 
-(defun shade-in-clip (clip shape native)
-  "The part of CLIP where pixels of SHAPE may show, which lies outside of CLIP. A pixel shows a
+(defun shade-in-clip (clip record native)
+  "The part of CLIP where pixels of RECORD may show, which lies outside of CLIP. A pixel shows a
 shape that covers it in part if the center of the pixel is in the clipping region."
   (multiple-value-bind (mxx mxy myx myy) (get-transformation (invert-transformation native))
     (let* ((dx (/ (+ (abs mxx) (abs mxy)) 2))
            (dy (/ (+ (abs myx) (abs myy)) 2))
+           (shape (bounding-rectangle record))
            (shade (with-bounding-rectangle* (x1 y1 x2 y2) shape
                     (region-intersection clip (make-bounding-rectangle
                                                (- x1 dx) (- y1 dy) (+ x2 dx) (+ y2 dy))))))
       (if (and (not (region-equal shade +nowhere+))
-               (shows-pixels-of-p clip (bounding-rectangle shape) native))
+               (or (shows-pixels-of-p clip shape native)
+                   (and (shows-pixels-of-p clip shape native t)
+                        (strokes-p record))))
           shade
           +nowhere+))))
 
@@ -2603,9 +2629,6 @@ shape that covers it in part if the center of the pixel is in the clipping regio
 (defun output-record-baseline (record)
   (multiple-value-bind (bx by) (output-record-offset record)
     (values by bx)))
-
-(defun output-record-offset-x (record)
-  (nth-value 0 (output-record-offset record)))
 
 (defun output-record-offset-y (record)
   (nth-value 1 (output-record-offset record)))

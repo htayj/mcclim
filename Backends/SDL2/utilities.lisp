@@ -150,10 +150,12 @@
   (alx:when-let ((function (cffi:foreign-symbol-pointer name)))
     (destructuring-bind (&optional (a (cffi:null-pointer)) (b (cffi:null-pointer))
                            (c (cffi:null-pointer)) (d (cffi:null-pointer))
-                           (e (cffi:null-pointer)))
+                           (e (cffi:null-pointer)) (f (cffi:null-pointer))
+                           (g (cffi:null-pointer)) (h (cffi:null-pointer)))
         pointers
       (cffi:foreign-funcall-pointer function () :pointer a :pointer b :pointer c :pointer d
-                                                :pointer e :pointer))))
+                                                :pointer e :pointer f :pointer g :pointer h
+                                                :pointer))))
 
 (cffi:defcallback handle-connection-error :int ((display :pointer))
   (unless (and *x11-display* (cffi:pointer-eq display *x11-display*))
@@ -332,9 +334,6 @@ SEND-BUTTON-RELEASE has the time 0."
                 (sdl2-ffi.functions:sdl-wait-event-timeout event timeout))))
     (= rc 1)))
 
-(defun %poll-sdl2 (event)
-  (= 1 (sdl2-ffi.functions:sdl-poll-event event)))
-
 ;;; This implements semantics of process-next-event but without distributing
 ;;; the event - there is no need for the port argument.
 (defun %next-sdl2 (wait-function timeout)
@@ -347,12 +346,6 @@ SEND-BUTTON-RELEASE has the time 0."
       (if (maybe-funcall wait-function)
           (values nil :wait-function)
           (values nil :timeout)))))
-
-(defun sdl2-window (window-id)
-  (let ((window (sdl2-ffi.functions:sdl-get-window-from-id window-id)))
-    (if (autowrap:wrapper-null-p window)
-        (log:warn "Window ~s doesn't exist." window-id)
-        window)))
 
 ;;; The function HANDLE-SDL2-EVENT performs libsdl calls and must be called
 ;;; from the same thread. All methods for that function must be specified with

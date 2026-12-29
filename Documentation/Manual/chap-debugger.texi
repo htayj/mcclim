@@ -36,6 +36,10 @@ The debugger is inspired by SLIME's debugger and uses Swank to gain
 portability across implementations.  The application is still under
 development and some details may change in the future.
 
+The debugger runs in the process that signaled the error. Until you leave
+it, the windows of that program handle no events: they do not answer and
+are not repainted.
+
 Clicking frame with the mouse pointer toggles the display of its details
 and selects it.  Each locale value may be inspected by selection with
 mouse pointer.  The selected frame is distinguished from others with red

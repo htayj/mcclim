@@ -104,10 +104,6 @@
   (with-round-coordinates (tr coord-seq)
     (xlib:render-triangle-fan dst op src 0 0 format coord-seq)))
 
-(defun clx-fill-tristrip (op src dst tr format coord-seq)
-  (with-round-coordinates (tr coord-seq)
-    (xlib:render-triangle-strip dst op src 0 0 format coord-seq)))
-
 (defun clx-fill-polygon (op src dst format tr coord-seq)
   (let ((coords (climi::expand-point-seq
                  (climi::triangulate-polygon (make-polygon* coord-seq)))))
