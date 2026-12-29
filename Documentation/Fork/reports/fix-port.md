@@ -1567,3 +1567,6 @@ i3 looks for it.
 
 The place of a new frame is still that of the whole window, which keeps the title on the screen.
 `position-sheet-carefully` leaves room for the title and the left border.
+
+The replay `bury-window` cannot pass under i3. I3 ignores a request to lower or raise a window, for a floating
+window too. Requests of `xdotool` had no effect either, while openbox obeyed them.
