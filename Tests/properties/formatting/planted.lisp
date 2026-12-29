@@ -280,3 +280,7 @@
 (define-planted-defect formatting.image-counts-as-text
     (:suite :mcclim.properties.formatting :function climi::last-line-height)
   (lambda (record) (max (call-original record) (bounding-rectangle-height record))))
+
+(define-planted-defect formatting.cells-keep-an-old-height
+    (:suite :mcclim.properties.formatting :function climi::note-contents-changed)
+  (constantly nil))

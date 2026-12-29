@@ -643,6 +643,87 @@ cell or, if EQUALIZE, of the widest cell of the table."
       (holds (formatting-close-p (- (formatting-bottom table) (if large-p large small))
                                  (nth-value 1 (stream-cursor-position stream)))))))
 
+(defun formatting-last-line-height (record)
+  "The height of the largest letters on the last line of RECORD, found by looking at all of it."
+  (let ((height 0))
+    (labels ((visit (record)
+               (cond ((typep record 'climi::standard-text-displayed-output-record)
+                      (let ((start (climi::text-output-record-last-line record)))
+                        (when (plusp start)
+                          (setf height 0))
+                        (loop for child across (subseq (output-record-children record) start)
+                              do (setf height
+                                       (max height
+                                            (if (typep child 'climi::draw-text-output-record)
+                                                (bounding-rectangle-height child)
+                                                (formatting-last-line-height child))))))
+                      (when (climi::text-output-record-closed record)
+                        (setf height 0)))
+                     ((cell-output-record-p record)
+                      (setf height (max height (formatting-last-line-height record))))
+                     (t (map-over-output-records #'visit record)))))
+      (if (cell-output-record-p record)
+          (map-over-output-records #'visit record)
+          (visit record)))
+    height))
+
+(define-generator gen-formatting-cell-change () #'listp
+  (tuple (gen-integer-in 0 5) (gen-boolean) (gen-member :small :large :newline :delete :clear)))
+
+(defun formatting-change-cell (stream cells inner index inner-p change)
+  "Change one of CELLS by hand, or the presentation in it that INNER lists."
+  (let* ((index (mod index (length cells)))
+         (record (elt (if inner-p inner cells) index)))
+    (ecase change
+      ((:small :large :newline)
+       (let ((added (with-output-to-output-record (stream)
+                      (formatting-write-lines stream (if (eq change :newline)
+                                                         '((:small) ())
+                                                         `((,change)))))))
+         (setf (output-record-position added) (bounding-rectangle-position record))
+         (add-output-record added record)))
+      (:delete
+       (let ((count (output-record-count record)))
+         (when (plusp count)
+           (delete-output-record (elt (output-record-children record) (1- count)) record))))
+      (:clear (clear-output-record record)))))
+
+(defproperty formatting.table.a-changed-cell-has-the-height-of-its-new-text
+    ((rows (list (gen-formatting-sized-row) :min-length 1 :max-length 3)) (nested (gen-boolean))
+     (changes (list (gen-formatting-cell-change) :min-length 1 :max-length 6)))
+    (:suite :mcclim.properties.formatting)
+  (formatting-capture (stream)
+    (let* ((inner '())
+           (table (flet ((write-table ()
+                           (formatting-table (stream)
+                             (dolist (row rows)
+                               (formatting-row (stream)
+                                 (dolist (lines row)
+                                   (formatting-cell (stream)
+                                     (draw-rectangle* stream 0 0 300 200)
+                                     (push (with-output-as-presentation (stream lines t)
+                                             (formatting-write-lines stream lines))
+                                           inner))))))))
+                    (if nested
+                        (formatting-table (stream)
+                          (formatting-row (stream)
+                            (formatting-cell (stream) (write-table))))
+                        (write-table))))
+           (cells (loop for record in inner
+                        collect (loop for around = (output-record-parent record)
+                                        then (output-record-parent around)
+                                      until (cell-output-record-p around)
+                                      finally (return around)))))
+      (holds (formatting-close-p (formatting-last-line-height table)
+                                 (climi::last-line-height table)))
+      (loop for (index inner-p change) in changes
+            do (classify change)
+               (formatting-change-cell stream cells inner index inner-p change)
+               (holds (formatting-close-p (formatting-last-line-height table)
+                                          (climi::last-line-height table))
+                      "~S leaves the height ~S, expected ~S" change
+                      (climi::last-line-height table) (formatting-last-line-height table))))))
+
 (defproperty formatting.table.an-image-on-the-line-is-no-text
     ((height (gen-integer-in 20 200)) (word (gen-formatting-word)))
     (:suite :mcclim.properties.formatting)

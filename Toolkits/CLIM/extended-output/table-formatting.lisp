@@ -161,7 +161,7 @@
 (defun line-of-text-height (stream)
   (- (stream-line-height stream) (stream-vertical-spacing stream)))
 
-(defun last-line-height (record)
+(defun compute-last-line-height (record)
   "The height of the largest letters in RECORD since its last line break. A cell and an object on
 a line have lines of their own."
   (let ((height 0))
@@ -241,9 +241,26 @@ which RECORD is a part of. The corner lies at whole pixels, so the height is tha
   ((align-x    :initarg :align-x    :reader cell-align-x)
    (align-y    :initarg :align-y    :reader cell-align-y)
    (min-width  :initarg :min-width  :accessor cell-min-width)
-   (min-height :initarg :min-height :accessor cell-min-height))
+   (min-height :initarg :min-height :accessor cell-min-height)
+   (last-line-height :initform nil :accessor cell-last-line-height))
   (:default-initargs
    :align-x :left :align-y :top :min-width 0 :min-height 0))
+
+(defun last-line-height (record)
+  "The height of COMPUTE-LAST-LINE-HEIGHT. Each cell that counts keeps its own."
+  (if (typep record 'standard-cell-output-record)
+      (or (cell-last-line-height record)
+          (setf (cell-last-line-height record) (compute-last-line-height record)))
+      (compute-last-line-height record)))
+
+(defun note-contents-changed (record)
+  "Forget the heights that the cells around a change in RECORD keep."
+  (loop for around = record then (output-record-parent around)
+        while around
+        when (typep around 'standard-cell-output-record)
+          do (if (cell-last-line-height around)
+                 (setf (cell-last-line-height around) nil)
+                 (return))))
 
 (define-formatting-macro (formatting-cell standard-cell-output-record)
     ((align-x :default :left)

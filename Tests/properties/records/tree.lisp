@@ -454,6 +454,17 @@
         (holds (and (<= left x1) (<= top y1) (>= right x2) (>= bottom y2))
                "~S is outside of the history" gadget)))))
 
+(defun records-cells (record)
+  (append (when (typep record 'climi::standard-cell-output-record) (list record))
+          (mapcan #'records-cells (records-inserted-children record))))
+
+(defun records-check-line-heights (record)
+  "What the cells below RECORD keep of their last lines is what they would find now."
+  (dolist (cell (records-cells record))
+    (let ((kept (climi::cell-last-line-height cell)))
+      (when kept
+        (holds (= kept (climi::compute-last-line-height cell)) "the height of ~S" cell)))))
+
 (defproperty records.every-way-tells-the-parent
     ((ways (gen-records-ways)))
     (:suite :mcclim.properties.records :cost :stateful :max-size 30)
@@ -463,7 +474,9 @@
            (history (stream-output-history stream)))
        (dolist (way ways)
          (classify (first way))
+         (mapc #'climi::last-line-height (records-cells history))
          (funcall run way)
+         (records-check-line-heights history)
          (when (member (first way) '(:rectangle :gadget))
            (holds (plusp (output-record-count history)) "nothing is recorded"))
          (when (eq (first way) :gadget)

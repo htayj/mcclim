@@ -537,6 +537,7 @@ sheet it is one rectangle of the mirror: uniting many slanted ones takes too lon
 
 (defmethod add-output-record :after (child (record compound-output-record))
   (recompute-extent-for-new-child record child)
+  (note-contents-changed record)
   (when (eq record (output-record-parent child))
     (when-let ((sheet (find-output-record-sheet record)))
       (note-output-record-got-sheet child sheet))))
@@ -558,6 +559,7 @@ sheet it is one rectangle of the mirror: uniting many slanted ones takes too lon
   (let ((childp (eq (output-record-parent child) record)))
     (multiple-value-prog1 (call-next-method)
       (when (and childp (not (discarded-output-record-p record)))
+        (note-contents-changed record)
         (with-bounding-rectangle* (x1 y1 x2 y2) child
           (recompute-extent-for-changed-child record child x1 y1 x2 y2))))))
 
@@ -568,6 +570,7 @@ sheet it is one rectangle of the mirror: uniting many slanted ones takes too lon
 (defmethod clear-output-record :around ((record compound-output-record))
   (multiple-value-bind (x1 y1 x2 y2) (bounding-rectangle* record)
     (call-next-method)
+    (note-contents-changed record)
     (when-let ((parent (output-record-parent record)))
       (recompute-extent-for-changed-child parent record x1 y1 x2 y2))))
 
