@@ -744,7 +744,8 @@ the UPDATING-OUTPUT records among them if RUNS-P."
           (let ((dx (- x1 old-x1)) (dy (- y1 old-y1)))
             (flet ((note-outline (record)
                      (when-let ((outline (get-property record :highlight)))
-                       (push (list record outline (record-place record dx dy))
+                       (push (list record (outline-before outline dx dy)
+                                   (record-place record dx dy))
                              (redisplay-comparison-highlighted comparison)))))
               (when (and compare-p (eq record root))
                 (note-outline record))
@@ -912,6 +913,47 @@ in its body, then comes that of the body in the one around it."
     (loop for ((nil . path) (nil . next)) on (sort numbers #'< :key #'car)
           always (or (null next) (earlier-path-p path next)))))
 
+(defun outline-before (outline dx dy)
+  "The rectangle around OUTLINE before its record has moved by DX and DY."
+  (with-bounding-rectangle* (x1 y1 x2 y2) outline
+    (make-bounding-rectangle (- x1 dx) (- y1 dy) (- x2 dx) (- y2 dy))))
+
+(defun renew-outline (record)
+  (unless (get-property record :highlight-record)
+    (set-property record :highlight (highlight-repaint-region record))))
+
+(defun repaint-highlight (stream region)
+  (if (and *redisplay-comparison*
+           (eq stream (redisplay-comparison-stream *redisplay-comparison*)))
+      (stream-add-dirty-region stream region)
+      (dispatch-repaint stream region)))
+
+(defun carry-highlight (record dx dy)
+  "RECORD has moved by DX and DY. Its outline, or the record of what its type has drawn to
+highlight it, goes with it."
+  (renew-outline record)
+  (when-let ((drawing (get-property record :highlight-record)))
+    (let ((old-region (get-property record :highlight))
+          (parent (output-record-parent drawing)))
+      (set-property record :highlight (outline-before old-region (- dx) (- dy)))
+      (unless (or (null parent) (slot-value parent 'in-moving-p))
+        (move-output-record drawing dx dy)
+        (when-let ((stream (find-output-record-sheet drawing)))
+          (repaint-highlight stream old-region)
+          (repaint-highlight stream (get-property record :highlight)))))))
+
+(defun drop-highlight-record (record)
+  "Take what the type of RECORD has drawn to highlight it out of the output."
+  (when-let ((drawing (get-property record :highlight-record)))
+    (rem-property record :highlight-record)
+    (rem-property record :highlight)
+    (when-let ((parent (output-record-parent drawing)))
+      (let ((stream (find-output-record-sheet drawing))
+            (region (copy-bounding-rectangle drawing)))
+        (delete-output-record drawing parent)
+        (when stream
+          (repaint-highlight stream region))))))
+
 (defun outlines-inside (old-places places)
   "The highlighted records inside of the units that are gone or somewhere else, as in
 LEFT-OUTLINES, and those of them that are still shown."
@@ -925,7 +967,9 @@ LEFT-OUTLINES, and those of them that are still shown."
                  (let ((dx (- x1 (second entry))) (dy (- y1 (third entry))))
                    (labels ((visit (record)
                               (when-let ((outline (get-property record :highlight)))
-                                (push (list record outline (record-place record dx dy)) old)
+                                (push (list record (outline-before outline dx dy)
+                                            (record-place record dx dy))
+                                      old)
                                 (when new
                                   (push (list record outline (record-place record)) shown)))
                               (when (typep record 'compound-output-record)
@@ -934,14 +978,16 @@ LEFT-OUTLINES, and those of them that are still shown."
     (values old shown)))
 
 (defun left-outlines (old-highlighted highlighted)
-  "The outlines of the highlighted records that are gone or somewhere else. A record that is
-somewhere else gets a new outline there."
+  "The outlines of the highlighted records that are gone or somewhere else, and the new ones of
+those that are somewhere else."
   (loop for (record outline place) in old-highlighted
         for new-place = (third (assoc record highlighted))
         unless (same-place-p place new-place)
           collect outline
-          and do (when new-place
-                   (set-property record :highlight (highlight-repaint-region record)))))
+          and if new-place
+                collect (progn (renew-outline record) (get-property record :highlight))
+              else
+                do (drop-highlight-record record)))
 
 (defun rectangle-around (places)
   (if (null places)

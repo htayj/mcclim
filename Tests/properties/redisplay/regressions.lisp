@@ -594,3 +594,47 @@
 (define-regression redisplay.highlight.goes-with-the-presentation.clear.outline
     redisplay.highlight.goes-with-the-presentation
   nil integer () :clear)
+
+(define-regression redisplay.highlight.is-where-the-presentation-is.all-by-hand
+    redisplay.highlight.is-where-the-presentation-is
+  t integer ((:move-all 20 15)))
+
+(define-regression redisplay.highlight.goes-with-the-presentation.rewrite
+    redisplay.highlight.goes-with-the-presentation
+  t integer () :rewrite)
+
+(define-regression redisplay.highlight.is-where-the-presentation-is.all-by-hand.own-drawing
+    redisplay.highlight.is-where-the-presentation-is
+  t marked-integer ((:move-all 20 15)))
+
+(define-regression redisplay.highlight.goes-with-the-presentation.rewrite.own-drawing
+    redisplay.highlight.goes-with-the-presentation
+  t marked-integer () :rewrite)
+
+(define-regression redisplay.highlight.is-where-the-presentation-is.all-by-hand.outline
+    redisplay.highlight.is-where-the-presentation-is
+  nil integer ((:move-all 20 15)))
+
+(define-regression redisplay.highlight.goes-with-the-presentation.rewrite.outline
+    redisplay.highlight.goes-with-the-presentation
+  nil integer () :rewrite)
+
+(define-regression redisplay.highlight.goes-with-the-presentation.leave-out
+    redisplay.highlight.goes-with-the-presentation
+  t integer () :leave-out)
+
+(define-regression redisplay.highlight.goes-with-the-presentation.leave-out.own-drawing
+    redisplay.highlight.goes-with-the-presentation
+  t marked-integer () :leave-out)
+
+(define-regression redisplay.highlight.goes-with-the-presentation.leave-out.outline
+    redisplay.highlight.goes-with-the-presentation
+  nil integer () :leave-out)
+
+(define-regression redisplay.highlight.leaves-no-outline-in-empty-space.moved
+    redisplay.highlight.leaves-no-outline-in-empty-space
+  20 2 t)
+
+(define-regression redisplay.highlight.leaves-no-outline-in-empty-space.gone
+    redisplay.highlight.leaves-no-outline-in-empty-space
+  20 0 nil)

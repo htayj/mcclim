@@ -343,3 +343,31 @@
   (lambda (stream cursor)
     (climi::raise-texts stream (rest (climi::cursor-line-texts cursor))
                         (climi::cursor-offset-y cursor))))
+
+(define-planted-defect redisplay.highlight-stays-behind
+    (:suite :mcclim.properties.redisplay :function climi::carry-highlight)
+  (lambda (record dx dy)
+    (declare (ignore record dx dy))
+    nil))
+
+(define-planted-defect redisplay.highlight-outlives-its-presentation
+    (:suite :mcclim.properties.redisplay :function climi::drop-highlight-record)
+  (lambda (record)
+    (declare (ignore record))
+    nil))
+
+(define-planted-defect redisplay.highlight-moves-twice
+    (:suite :mcclim.properties.redisplay :function climi::carry-highlight)
+  (lambda (record dx dy)
+    (let ((parent (alexandria:when-let ((drawing (climi::get-property record :highlight-record)))
+                    (output-record-parent drawing))))
+      (if (null parent)
+          (call-original record dx dy)
+          (climi::letf (((slot-value parent 'climi::in-moving-p) nil))
+            (call-original record dx dy))))))
+
+(define-planted-defect redisplay.moved-highlight-is-not-painted
+    (:suite :mcclim.properties.redisplay :function climi::repaint-highlight)
+  (lambda (stream region)
+    (declare (ignore stream region))
+    nil))
