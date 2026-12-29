@@ -346,9 +346,17 @@
      (token "cpp")
      (xpm-exit-string data index))))
 
+(defun check-picture-size (width height least-length length)
+  "Refuse a size that a file cannot have when LENGTH is left for its pixels."
+  (unless (and (typep width '(integer 1)) (typep height '(integer 1)) (<= least-length length))
+    (error "It cannot have ~D by ~D pixels." width height)))
+
 (defun xpm-parse* (data)
   (declare (type xpm-data-array data))
   (multiple-value-bind (width height ncolors cpp index) (xpm-parse-header data)
+    (unless (and (typep cpp '(integer 1 4)) (<= 0 ncolors (length data)))
+      (error "It cannot have ~D colors with names of ~D characters." ncolors cpp))
+    (check-picture-size width height (* width height cpp) (- (length data) index))
     (let ((color-hash (make-hash-table :test #'eql))
           (designs (make-array ncolors))
           (j 0))
@@ -429,7 +437,9 @@
 
 (defun xpm-parse-file (pathname)
   (with-open-file (input pathname :element-type '(unsigned-byte 8))
-    (xpm-parse-stream input)))
+    (handler-case (xpm-parse-stream input)
+      (error (cause)
+        (unreadable-bitmap-file pathname cause)))))
 
 ;;; Writing
 

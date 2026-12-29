@@ -871,9 +871,10 @@ All are in `CLIM` unless a package is named.
 - **Callbacks:** a callback can be a list of a function and more arguments; `command-callback` runs a
   function as a command of the frame. (F)
 - **Gadgets:** `gadget-current-selection`, `bulletin-board`, `:show-as-default`, `iconic-view`. (F, S)
-- **Bitmap files:** `(write-bitmap-file pathname array &key designs format)` writes a picture. The
-  format `:bitmap`, the default for writing and reading, is that of X11: before, such a file could not
-  be read. Other files are read by that default as before. (F)
+- **Bitmap files:** `(write-bitmap-file pathname array &key designs format)` writes a picture and
+  `(make-bitmap-file-from-pattern pathname pattern &key format)` a pattern. The format
+  `:bitmap`, the default for writing and reading, is that of X11: before, such a file could not be read.
+  Other files are read by that default as before. (F)
 - **`palette-full-palette` and `palette-full-color`** read the condition `palette-full`. (F)
 - **Focus:** `:focus-in-callback` and `:focus-out-callback` of text fields and editors,
   `note-sheet-gain-focus`, `note-sheet-lose-focus`. (F)

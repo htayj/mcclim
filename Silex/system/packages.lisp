@@ -1860,6 +1860,7 @@
    #:gesture-name-button-and-modifiers
    #:gesture-name-keysym-and-modifiers
    #:iconic-view
+   #:make-bitmap-file-from-pattern
    #:note-sheet-gain-focus
    #:note-sheet-lose-focus
    #:palette-full-color

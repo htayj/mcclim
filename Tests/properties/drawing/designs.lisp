@@ -764,6 +764,32 @@ and the ends."
                     (let ((pattern (make-pattern-from-bitmap-file file)))
                       (list (pattern-width pattern) (pattern-height pattern))))))))
 
+(defun picture-text (type width height colors)
+  "The text of a file that names a size and has a single pixel."
+  (ecase type
+    (:bitmap (format nil "#define a_width ~D~%#define a_height ~D~%char a_bits[] = {~% 0x01};~%"
+                     width height))
+    (:xpm (format nil "/* XPM */~%static char *a[] = {~%\"~D ~D ~D 1\",~%\"X c red\",~%\"X\"};~%"
+                  width height colors))))
+
+(defproperty drawing.pictures.damaged-sizes-are-refused-at-once
+    ((type (gen-member :bitmap :xpm))
+     (width (gen-member 0 -1 1 9 3000 10000000))
+     (height (gen-member 0 -1 1 2 10000000))
+     (colors (gen-member 1 2 10000000)))
+    (:suite :mcclim.properties.drawing)
+  (when (and (= width height 1) (or (eq type :bitmap) (= colors 1)))
+    (discard))
+  (uiop:with-temporary-file (:stream stream :pathname file :type "data")
+    (write-string (picture-text type width height colors) stream)
+    (finish-output stream)
+    (let* ((before (sb-ext:get-bytes-consed))
+           (refused-p (handler-case (progn (read-bitmap-file type file) nil)
+                        (unsupported-bitmap-format () t)))
+           (bytes (- (sb-ext:get-bytes-consed) before)))
+      (holds refused-p "It is read")
+      (holds (< bytes 1000000) "~D bytes are allocated" bytes))))
+
 ;;; Comparison with the vector backends
 
 (defun drawing-program-missing (program)
