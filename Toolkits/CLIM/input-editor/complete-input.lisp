@@ -134,14 +134,15 @@ stream, it returns a function that makes this ACCEPT return the default.")
            :format-arguments (list so-far (mapcar #'first possibilities)))))
 
 (defun without-blanks-at-the-end (function text)
-  "TEXT, or TEXT without the blanks at its end if FUNCTION completes only that."
+  "TEXT without the blanks at its end if FUNCTION completes that, unless a choice has them."
   (let ((trimmed (string-right-trim " " text)))
-    (flet ((complete-p (text)
-             (nth-value 1 (funcall function text :complete))))
+    (flet ((completion (text)
+             (multiple-value-bind (string successp) (funcall function text :complete)
+               (and successp string))))
       (if (or (emptyp trimmed)
               (= (length trimmed) (length text))
-              (complete-p text)
-              (not (complete-p trimmed)))
+              (equalp (completion text) text)
+              (null (completion trimmed)))
           text
           trimmed))))
 
@@ -373,6 +374,10 @@ the end of the input. Return the same values as COMPLETE-INPUT."
                                (not (stream-rescanning-p stream))
                                (funcall *default-for-empty-input* stream))
                           (finish-input-string nil nil so-far))
+                         ((and (partial-completion-gesture-p gesture)
+                               (not (delimiter-gesture-p gesture))
+                               (plusp (length so-far))
+                               (char= (last-elt so-far) #\Space)))
                          ((partial-completion-gesture-p gesture)
                           (multiple-value-bind (string successp object)
                               (update-input-string :complete-limited)

@@ -348,12 +348,14 @@ user to correct the line."
 (defun commands-type-and-correct (type line rest)
   "Type LINE and REST and press Return. The cursor stands at REST then, so that the key which
 deletes the rest of the line deletes it. Press Return again."
-  (with-raster-image (pane :width 16 :height 16)
-    (input-type-text pane (concatenate 'string line rest))
-    (climi::stream-append-gesture pane (input-command-event pane :kill-line))
-    (input-type-text pane "")
-    (let ((climi::*killring-uses-clipboard* nil))
-      (accept type :stream pane :prompt nil))))
+  (let ((result nil))
+    (with-raster-image (pane :width 16 :height 16)
+      (input-type-text pane (concatenate 'string line rest))
+      (climi::stream-append-gesture pane (input-command-event pane :kill-line))
+      (input-type-text pane "")
+      (let ((climi::*killring-uses-clipboard* nil))
+        (setf result (accept type :stream pane :prompt nil))))
+    result))
 
 (defproperty commands.parser.unread-rest-is-an-error
     ((index (gen-integer-in 0 6)) (rest (gen-member "" " " "   " " x" " 4" " :style list")))

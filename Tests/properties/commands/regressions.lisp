@@ -224,3 +224,7 @@
 (define-regression commands.accept.blanks-at-the-end-are-fine.window
     commands.accept.blanks-at-the-end-are-fine
   6 2 nil)
+
+(define-regression commands.accept.blanks-at-the-end-are-fine.shorter-choice
+    commands.accept.blanks-at-the-end-are-fine
+  9 2 nil)
