@@ -88,3 +88,10 @@
   backend.text.ink-has-a-height "" (:text-style :fix :roman :normal))
 (define-backend-regression backend.text.character-is-a-string.pin-1
   backend.text.character-is-a-string #\a (:text-style :fix :roman :normal))
+
+(define-backend-regression backend.text.tabs-lead-to-stops.at-a-stop
+  backend.text.tabs-lead-to-stops ("abcMWil." "" "a") (:text-style :fix :roman :normal))
+(define-backend-regression backend.text.tabs-lead-to-stops.proportional
+  backend.text.tabs-lead-to-stops ("a" "MWM" "") (:text-style :sans-serif :bold :very-large))
+(define-backend-regression backend.text.ink-after-a-tab-is-behind-the-stop.pin-1
+  backend.text.ink-after-a-tab-is-behind-the-stop "a" "b" (:text-style :serif :italic :large))

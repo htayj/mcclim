@@ -667,6 +667,43 @@ not return, nobody gets the pixmap, and it is deallocated."
     (declare (ignore width height))
     (values dx dy)))
 
+;;; A tab goes to the next multiple of eight times the step of the digit 0, always beyond
+;;; the place where it starts. The rule is the one of Franz CLIM, and Genera CLIM has the
+;;; same stops in the styles in which it was asked.
+(defun tab-column-width (medium text-style)
+  (let* ((text-style (merge-text-styles text-style (medium-merged-text-style medium)))
+         (step (values (text-style-character-width text-style medium #\0))))
+    (* 8 (if (plusp step)
+             step
+             (max 1 (text-style-width text-style medium))))))
+
+(defun tab-stop-after (distance column-width)
+  ;; Sums of fractions can end right before the stop on which they should be.
+  (* column-width (1+ (floor (+ distance (/ column-width 1000)) column-width))))
+
+(defun line-offset (medium distance)
+  "The horizontal and vertical offset of the place at DISTANCE from the start of a line."
+  (ecase (medium-line-direction medium)
+    (:left-to-right (values distance 0))
+    (:right-to-left (values (- distance) 0))
+    (:top-to-bottom (values 0 distance))
+    (:bottom-to-top (values 0 (- distance)))))
+
+(defun map-over-text-between-tabs (function medium string text-style start end)
+  "Call FUNCTION with the start and the end of each piece of a line, and with the offset of
+the piece from the start of the line. It returns the cursor motion of the piece. Return the
+cursor motion of the whole line."
+  (loop with column-width = (tab-column-width medium text-style)
+        with distance = 0
+        for idx0 = start then (1+ idx1)
+        for idx1 = (position #\tab string :start idx0 :end end)
+        do (multiple-value-bind (dx dy)
+               (multiple-value-call function idx0 (or idx1 end) (line-offset medium distance))
+             (incf distance (max (abs dx) (abs dy))))
+        while idx1
+        do (setf distance (tab-stop-after distance column-width))
+        finally (return (line-offset medium distance))))
+
 (defmethod text-bounding-rectangle* :around ((medium multiline-medium-mixin) string
                                              &key text-style start end)
   (setf string (string string))
@@ -678,15 +715,27 @@ not return, nobody gets the pixmap, and it is deallocated."
         (total-ymax 0)
         (current-dx 0)
         (current-dy 0))
-    (flet ((handle-line (idx0 idx1)
-             (multiple-value-bind (xmin ymin xmax ymax cursor-dx cursor-dy)
-                 (call-next-method medium string :text-style text-style
-                                                 :start idx0 :end idx1)
-               (minf total-xmin (+ current-dx xmin))
-               (minf total-ymin (+ current-dy ymin))
-               (maxf total-xmax (+ current-dx xmax))
-               (maxf total-ymax (+ current-dy ymax))
-               (values (+ current-dx cursor-dx) (+ current-dy cursor-dy)))))
+    (labels ((extend (dx dy xmin ymin xmax ymax)
+               (minf total-xmin (+ current-dx dx xmin))
+               (minf total-ymin (+ current-dy dy ymin))
+               (maxf total-xmax (+ current-dx dx xmax))
+               (maxf total-ymax (+ current-dy dy ymax)))
+             (handle-piece (idx0 idx1 dx dy)
+               (multiple-value-bind (xmin ymin xmax ymax cursor-dx cursor-dy)
+                   (call-next-method medium string :text-style text-style
+                                                   :start idx0 :end idx1)
+                 (extend dx dy xmin ymin xmax ymax)
+                 (values cursor-dx cursor-dy)))
+             (handle-line (idx0 idx1)
+               (multiple-value-bind (cursor-dx cursor-dy)
+                   (if (find #\tab string :start idx0 :end idx1)
+                       (multiple-value-bind (dx dy)
+                           (map-over-text-between-tabs #'handle-piece medium string text-style
+                                                       idx0 idx1)
+                         (extend dx dy 0 0 0 0)
+                         (values dx dy))
+                       (handle-piece idx0 idx1 0 0))
+                 (values (+ current-dx cursor-dx) (+ current-dy cursor-dy)))))
       (loop for idx0 = start then (1+ idx1)
             for idx1 = (position #\newline string :start idx0 :end end)
             until (null idx1)
@@ -707,29 +756,44 @@ not return, nobody gets the pixmap, and it is deallocated."
   (let ((block-ws 0)
         (block-hs 0)
         (current-dy 0))
-    (flet ((handle-line (idx0 idx1)
-             (multiple-value-bind (ws hs dx dy baseline)
-                 (call-next-method medium string :text-style text-style
-                                                 :start idx0 :end idx1)
-               (declare (ignore dx dy baseline))
-               (maxf block-ws ws)
-               (incf block-hs hs)
-               (ecase (medium-page-direction medium)
-                 ((:top-to-bottom :right-to-left)
-                  (incf current-dy hs))
-                 ((:bottom-to-top :left-to-right)
-                  (decf current-dy hs)))))
-           (handle-last (idx0)
-             (multiple-value-bind (ws hs dx dy baseline)
-                 (call-next-method medium string :text-style text-style
-                                                 :start idx0 :end end)
-               (declare (ignore dy))
-               (maxf block-ws ws)
-               (incf block-hs hs)
-               (values block-ws
-                       block-hs
-                       dx current-dy
-                       baseline))))
+    (labels ((measure-line (idx0 idx1)
+               (if (find #\tab string :start idx0 :end idx1)
+                   (let ((width 0) (height 0) (baseline 0))
+                     (multiple-value-bind (dx dy)
+                         (map-over-text-between-tabs
+                          (lambda (idx0 idx1 offset-dx offset-dy)
+                            (multiple-value-bind (ws hs dx dy piece-baseline)
+                                (call-next-method medium string :text-style text-style
+                                                                :start idx0 :end idx1)
+                              (maxf width (+ (abs offset-dx) ws))
+                              (maxf height (+ (abs offset-dy) hs))
+                              (maxf baseline piece-baseline)
+                              (values dx dy)))
+                          medium string text-style idx0 idx1)
+                       (values (max width (abs dx)) (max height (abs dy)) dx dy baseline)))
+                   (call-next-method medium string :text-style text-style
+                                                   :start idx0 :end idx1)))
+             (handle-line (idx0 idx1)
+               (multiple-value-bind (ws hs dx dy baseline)
+                   (measure-line idx0 idx1)
+                 (declare (ignore dx dy baseline))
+                 (maxf block-ws ws)
+                 (incf block-hs hs)
+                 (ecase (medium-page-direction medium)
+                   ((:top-to-bottom :right-to-left)
+                    (incf current-dy hs))
+                   ((:bottom-to-top :left-to-right)
+                    (decf current-dy hs)))))
+             (handle-last (idx0)
+               (multiple-value-bind (ws hs dx dy baseline)
+                   (measure-line idx0 end)
+                 (declare (ignore dy))
+                 (maxf block-ws ws)
+                 (incf block-hs hs)
+                 (values block-ws
+                         block-hs
+                         dx current-dy
+                         baseline))))
       (loop for idx0 = start then (1+ idx1)
             for idx1 = (position #\newline string :start idx0 :end end)
             until (null idx1)
@@ -742,6 +806,7 @@ not return, nobody gets the pixmap, and it is deallocated."
                                       align-x align-y toward-x toward-y
                                       transform-glyphs)
   (setf string (string string))
+  (orf end (length string))
   (let (text-transf dx dy)
     (labels ((text-transf ()
                (or text-transf
@@ -782,15 +847,37 @@ not return, nobody gets the pixmap, and it is deallocated."
                    (multiple-value-setq (dx dy)
                      (transform-distance (text-transf) line-dx line-dy))))
                (incf x dx) (incf toward-x dx)
-               (incf y dy) (incf toward-y dy)))
+               (incf y dy) (incf toward-y dy))
+             ;; The direction of text comes from rounded positions. A distant target gives
+             ;; each piece the direction of the line.
+             (draw-piece (idx0 idx1 offset-dx offset-dy)
+               (if (= idx0 idx1)
+                   (values 0 0)
+                   (multiple-value-bind (ux uy) (transform-distance (text-transf) 1 0)
+                     (let* ((offset (+ offset-dx offset-dy))
+                            (x (+ x (* offset ux)))
+                            (y (+ y (* offset uy))))
+                       (call-next-method medium string x y idx0 idx1 align-x align-y
+                                         (+ x (* 1000 ux)) (+ y (* 1000 uy))
+                                         transform-glyphs))
+                     (cursor-motion idx0 idx1))))
+             (cursor-motion (idx0 idx1)
+               (multiple-value-bind (xmin ymin xmax ymax dx dy)
+                   (text-bounding-rectangle* medium string :start idx0 :end idx1)
+                 (declare (ignore xmin ymin xmax ymax))
+                 (values dx dy))))
       (when (and (or (not (eq align-x :baseline))
                      (not (eq align-y :baseline)))
-                 (find #\newline string :start start :end end))
+                 (find-if (lambda (character) (member character '(#\newline #\tab)))
+                          string :start start :end end))
         (position-box))
       (loop for idx0 = start then (1+ idx1)
             for idx1 = (position #\newline string :start idx0 :end end)
-            do (call-next-method medium string x y idx0 (or idx1 end)
-                                 align-x align-y toward-x toward-y
-                                 transform-glyphs)
+            do (if (find #\tab string :start idx0 :end idx1)
+                   (map-over-text-between-tabs #'draw-piece medium string nil
+                                               idx0 (or idx1 end))
+                   (call-next-method medium string x y idx0 (or idx1 end)
+                                     align-x align-y toward-x toward-y
+                                     transform-glyphs))
             while idx1
             do (advance-line)))))
