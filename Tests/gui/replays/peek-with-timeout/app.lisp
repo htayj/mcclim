@@ -13,10 +13,13 @@
   (with-input-context ('integer) (number)
       (multiple-value-bind (gesture reason)
           (read-gesture :stream stream :peek-p t :timeout 1/2)
-        (if gesture
-            (gui-log:note "READ ~S after peeking at ~S"
-                          (read-gesture :stream stream :timeout 0) gesture)
-            (gui-log:note "TICK ~D ~S" (incf (slot-value frame 'ticks)) reason)))
+        (cond ((eql gesture #\q)
+               (frame-exit frame))
+              (gesture
+               (gui-log:note "READ ~S after peeking at ~S"
+                             (read-gesture :stream stream :timeout 0) gesture))
+              (t
+               (gui-log:note "TICK ~D ~S" (incf (slot-value frame 'ticks)) reason))))
     (t (gui-log:note "SELECTED ~D" number)))
   nil)
 

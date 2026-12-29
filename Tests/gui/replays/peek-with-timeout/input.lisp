@@ -15,4 +15,5 @@
   (wait-for-log "READ #\\x after peeking at #\\x")
   (click 150 100)
   (wait-for-log "SELECTED 42")
-  (assert (not (search "after peeking at #<" (app-log))) () "The click was read as an event"))
+  (assert (not (search "after peeking at #<" (app-log))) () "The click was read as an event")
+  (key "q"))
