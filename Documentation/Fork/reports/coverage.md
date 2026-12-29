@@ -1,6 +1,6 @@
 # Which functions no test ever runs
 
-Measured on b0640600 with SB-COVER, for Silex, `Toolkits/CLIM` and the backends. A function
+Measured on 67fe685bc with SB-COVER, for Silex, `Toolkits/CLIM` and the backends. A function
 counts as entered if any expression of its body ran in at least one of these:
 
 - the unit tests and all property suites (seed 3111)
@@ -16,41 +16,42 @@ a tier come first the names of which no method is entered at all.
 
 | Module | Entered | Never | Share | Not measurable |
 |---|---|---|---|---|
-| Backends/CLX | 210 | 53 | 80% | 2 |
+| Backends/CLX | 243 | 39 | 86% | 2 |
 | Backends/CLX-fb | 11 | 2 | 85% | 0 |
-| Backends/Null | 49 | 6 | 89% | 1 |
-| Backends/PDF | 52 | 4 | 93% | 0 |
-| Backends/PostScript | 114 | 29 | 80% | 0 |
-| Backends/RasterImage | 14 | 6 | 70% | 1 |
-| Backends/SDL2 | 169 | 41 | 80% | 0 |
-| Backends/SVG | 57 | 5 | 92% | 0 |
-| Silex/drawing | 245 | 58 | 81% | 2 |
-| Silex/geometry | 360 | 113 | 76% | 0 |
-| Silex/system | 46 | 11 | 81% | 0 |
-| Silex/utilities | 33 | 23 | 59% | 0 |
-| Silex/windowing | 373 | 88 | 81% | 3 |
+| Backends/Null | 50 | 5 | 91% | 1 |
+| Backends/PDF | 56 | 1 | 98% | 0 |
+| Backends/PostScript | 132 | 12 | 92% | 0 |
+| Backends/RasterImage | 20 | 0 | 100% | 1 |
+| Backends/SDL2 | 198 | 32 | 86% | 0 |
+| Backends/SVG | 58 | 5 | 92% | 0 |
+| Silex/drawing | 292 | 15 | 95% | 2 |
+| Silex/geometry | 433 | 48 | 90% | 0 |
+| Silex/system | 49 | 8 | 86% | 0 |
+| Silex/utilities | 43 | 13 | 77% | 0 |
+| Silex/windowing | 502 | 14 | 97% | 3 |
 | Toolkits/CLIM/builtin | 5 | 19 | 21% | 0 |
-| Toolkits/CLIM/commands | 83 | 11 | 88% | 2 |
-| Toolkits/CLIM/dialogs | 104 | 12 | 90% | 1 |
-| Toolkits/CLIM/extended-input | 91 | 21 | 81% | 1 |
-| Toolkits/CLIM/extended-output | 465 | 74 | 86% | 0 |
-| Toolkits/CLIM/frames | 248 | 24 | 91% | 14 |
-| Toolkits/CLIM/gadgets | 209 | 37 | 85% | 4 |
-| Toolkits/CLIM/input-editor | 262 | 38 | 87% | 65 |
-| Toolkits/CLIM/panes | 227 | 18 | 93% | 10 |
-| Toolkits/CLIM/presentations | 255 | 29 | 90% | 0 |
-| Toolkits/CLIM/system | 105 | 27 | 80% | 208 |
-| **Silex** | 1057 | 293 | 78% | 5 |
-| **Toolkits/CLIM** | 2054 | 310 | 87% | 305 |
-| **Backends** | 676 | 146 | 82% | 4 |
-| **All** | 3787 | 749 | 83% | 314 |
+| Toolkits/CLIM/commands | 87 | 8 | 92% | 2 |
+| Toolkits/CLIM/dialogs | 132 | 8 | 94% | 1 |
+| Toolkits/CLIM/extended-input | 93 | 20 | 82% | 1 |
+| Toolkits/CLIM/extended-output | 580 | 44 | 93% | 0 |
+| Toolkits/CLIM/frames | 288 | 9 | 97% | 14 |
+| Toolkits/CLIM/gadgets | 242 | 13 | 95% | 4 |
+| Toolkits/CLIM/input-editor | 288 | 35 | 89% | 14 |
+| Toolkits/CLIM/panes | 243 | 15 | 94% | 10 |
+| Toolkits/CLIM/presentations | 259 | 25 | 91% | 0 |
+| Toolkits/CLIM/system | 118 | 22 | 84% | 213 |
+| **Silex** | 1319 | 98 | 93% | 5 |
+| **Toolkits/CLIM** | 2335 | 218 | 91% | 259 |
+| **Backends** | 768 | 96 | 89% | 4 |
+| **All** | 4422 | 412 | 91% | 268 |
 
-Never entered by tier: 266, 49, 24, 99, 311.
+Never entered by tier: 84, 5, 8, 53, 262. The first measurement, on b0640600, had 3787 functions entered
+and 749 never, 83%.
 
 ## Limits of the numbers
 
 - Entered is not tested: a function counts even if no law looks at what it does.
-- Inlined functions count as never entered, because their body runs in the caller. 35 are
+- Inlined functions count as never entered, because their body runs in the caller. 20 are
   marked `inline` in the list. `curry` is never entered because it has a compiler macro.
 - Readers and accessors from `defclass`, and functions that a macro writes, have no body of
   their own in the source. They are missing, or in the last column.
@@ -58,11 +59,10 @@ Never entered by tier: 266, 49, 24, 99, 311.
   `text-style-size` on any object.
 - "Mentioned by" and "examples" count names in the source, not calls. `event` is high up only
   because the word is common.
-- The replay `transformed-sheet` left no data on CLX: with SB-COVER its last step takes longer
-  than the 30 seconds that the driver allows. Without it the replay passes.
-- Of the processes that the replays start, 14 of 423 on CLX and 14 of 447 on SDL2 left no data,
-  the one above included. Which ones the others are was not looked up. What only they reach is
-  listed wrongly as never entered.
+- What a replay reaches is missing if its process left no data. In the first measurement that were 14 of
+  423 processes on CLX and 14 of 447 on SDL2; this time it was not counted.
+- Two laws ran into their limit of two seconds, as measuring makes them slow:
+  `commands.parser.line-round-trip` and `render.ellipse-outline-is-an-even-band`.
 - The replays use the SDL2 port with software drawing, so what the plain SDL2 port has instead,
   such as its `realize-mirror`, is in the list.
 
@@ -73,7 +73,32 @@ examples of SVG, `medium-gl`, `medium-hw` and `plain-sheet` of SDL2, `bidi` and
 `Toolkits/CLIM/utilities`, and `Silex/system/singleprocessing`, which is for a Lisp without
 processes. The first three are tests that exist and that no script ran.
 
-## Proposal: twenty to test first
+## The fifteen gaps after this measurement
+
+Besides whole functions, 904 branches never ran in functions that did. From both lists, by what a program
+or a user meets first:
+
+| | Gap | Now |
+|---|---|---|
+| 1 | `read-line` on a pane | It returned at once, and echo and erasing were unclear. Mended; `read-line.*`, replay `read-line-on-a-pane` |
+| 2 | Functions as spacings | Not called on the stream. Mended, with tests |
+| 3 | `read-command` with input that does not parse | No fault; `read-command.*` |
+| 4 | `request-selection`: refusal, timeout, `:errorp` | No fault; `selections` tests |
+| 5 | `with-input-editing` with `:initial-contents` as an object | No fault; `input-editing.*` |
+| 6 | A click on a possibility | No fault; replay `click-possibilities` |
+| 7 | `menu-choose-command-from-command-table` | Order, dividers, functions and the answer were wrong. Mended; replay `command-table-menu` |
+| 8 | Waiting for an argument without an interactor | No key left it, nor a dialog. Mended; replays `click-missing-arguments`, `abort-key-in-dialogs` |
+| 9 | Dialogs: resetting a field to an object with its type, a completion in a pop-up view | Open |
+| 10 | List panes: Shift, the right button, the list of an option pane | No fault; replay `list-pane-clicks` |
+| 11 | `draw-rectangles*` under a rotation | No fault; replay `rotated-rectangles` |
+| 12 | The extent of a parent whose child changed | No fault; `ledger.propagate-output-record-changes.extent` |
+| 13 | The extent of an outline with cut off corners | No fault; `ledger.extent-of-bevel-joints` |
+| 14 | `draw-pixmap*` with a part of a pixmap | An error for a part from the right when it is recorded. Mended; replay `part-of-a-pixmap` |
+| 15 | The wheel over a viewport, a press beside the thumb of a scroll bar | No fault; `ledger.wheel-over-a-viewport`, replay `scroll-places`. The wheel over an option pane has `option-pane-wheel` |
+
+The figures above are from before these tests.
+
+## The twenty after the first measurement
 
 1. Output destinations: `invoke-with-standard-output` and `accept` for a stream, a file, PDF,
    PostScript and an image. Only the method for no destination is entered. Tests exist in three backends; loading them is the
@@ -102,7 +127,7 @@ processes. The first three are tests that exist and that no script ran.
     module with the lowest share.
 16. `make-design-from-output-record`.
 17. `accept` and `present` of a command table, and `accept` of a completion in a pop-up view.
-18. The wheel over a viewport, `handle-event` of `viewport-pane`.
+18. The wheel over a viewport, `handle-event` of `viewport-pane`. Tested now.
 19. `make-device-font-text-style`, with the PostScript fonts.
 20. `frame-replay` and `reset-frame`.
 
