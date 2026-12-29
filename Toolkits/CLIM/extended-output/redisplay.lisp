@@ -996,6 +996,62 @@ somewhere else gets a new outline there."
           thereis (typep parent '(or table-output-record item-list-output-record
                                   graph-output-record text-displayed-output-record))))
 
+;;; A body that is redisplayed by itself changes the extents of the records around it while it
+;;; runs. When these hear of the change, only what was noted before tells the old extents.
+
+(defvar *extents-before-redisplay* nil
+  "NIL or a hash table from records to their extents before the current redisplay.")
+
+(defun note-extent-before (record)
+  (when (and *extents-before-redisplay*
+             (not (nth-value 1 (gethash record *extents-before-redisplay*))))
+    (setf (gethash record *extents-before-redisplay*) (copy-bounding-rectangle record))))
+
+(defun extent-before (record)
+  (or (and *extents-before-redisplay*
+           (gethash record *extents-before-redisplay*))
+      (copy-bounding-rectangle record)))
+
+(defun formatted-around-p (record)
+  "Whether a record around RECORD may move or draw something when RECORD changes."
+  (loop for parent = (output-record-parent record) then (output-record-parent parent)
+        while parent
+          thereis (typep parent '(or table-output-record item-list-output-record
+                                  bordered-output-record))))
+
+(defun extents-around (record)
+  (when (formatted-around-p record)
+    (let ((extents (make-hash-table :test #'eq)))
+      (loop for parent = (output-record-parent record) then (output-record-parent parent)
+            while parent
+            do (setf (gethash parent extents) (copy-bounding-rectangle parent)))
+      extents)))
+
+(defun note-cell-moves (cell)
+  "Note the extents of CELL and of the borders between it and its table before it moves."
+  (when *extents-before-redisplay*
+    (note-extent-before cell)
+    (loop for parent = (output-record-parent cell) then (output-record-parent parent)
+          until (typep parent '(or null table-output-record item-list-output-record))
+          when (typep parent 'bordered-output-record)
+            do (note-extent-before parent))))
+
+(defun paint-what-moved-around (record stream)
+  "Paint the cells and borders outside of RECORD that its redisplay has moved."
+  (when *extents-before-redisplay*
+    (maphash (lambda (moved extent)
+               (when (and (typep moved '(or cell-output-record bordered-output-record))
+                          (not (region-equal moved extent))
+                          (not (record-inside-p moved record)))
+                 (stream-add-dirty-region stream extent)
+                 (stream-add-dirty-region stream (copy-bounding-rectangle moved))))
+             *extents-before-redisplay*)))
+
+(defun record-inside-p (record around)
+  (loop for parent = record then (output-record-parent parent)
+        while parent
+          thereis (eq parent around)))
+
 (defun note-compared-sets (&rest sets)
   (when-let ((comparison *redisplay-comparison*))
     (let ((region (compared-region comparison)))
@@ -1056,7 +1112,8 @@ somewhere else gets a new outline there."
   (with-stream-page-layout (stream (record-text-cursor record)
                                    (record-page-layout record))
     (let ((*current-updating-output* record)
-          (stream-cursor (stream-text-cursor stream)))
+          (stream-cursor (stream-text-cursor stream))
+          (extents (unless (stream-redisplaying-p stream) (extents-around record))))
       (empty-stream-cursor stream stream-cursor)
       (setf (cursor-position stream-cursor)
             (redisplay-start-position record x y parent-x parent-y))
@@ -1077,11 +1134,13 @@ somewhere else gets a new outline there."
           (multiple-value-bind (erases moves draws erase-overlapping move-overlapping)
               (compute-difference-set record check-overlapping)
             (note-compared-sets erases moves draws erase-overlapping move-overlapping)
-            (let ((*stream-to-flush* stream))
+            (let ((*stream-to-flush* stream)
+                  (*extents-before-redisplay* extents))
               (note-output-record-child-changed
                (output-record-parent record) record :change
                nil (old-bounds record) stream
-               erases moves draws erase-overlapping move-overlapping)))))))
+               erases moves draws erase-overlapping move-overlapping)
+              (paint-what-moved-around record stream)))))))
   (force-output stream))
 
 (defmethod redisplay-output-record ((record output-record)
@@ -1232,6 +1291,17 @@ somewhere else gets a new outline there."
 ;;; Notification protocol for the record change propagation. The function
 ;;; NOTE-OUTPUT-RECORD-CHILD-CHANGED propagates changes upwards.
 
+(defun moves-cells-p (record)
+  "Whether RECORD is or holds cells of a table or an item list around it, whose places it cannot
+know. New cells are at 0, 0, and columns can change in a row that keeps its extent."
+  (loop for part = record then (output-record-parent part)
+        until (typep part '(or null cell-output-record))
+        do (typecase part
+             ((or row-output-record column-output-record)
+              (return t))
+             ((or table-output-record item-list-output-record)
+              (return (not (eq part record)))))))
+
 (defmethod propagate-output-record-changes-p
     (record child mode
      &optional old-position
@@ -1240,7 +1310,8 @@ somewhere else gets a new outline there."
   (declare (ignore mode old-position))
   (and record
        (or (null old-bounding-rectangle)
-           (not (region-equal child old-bounding-rectangle)))))
+           (not (region-equal child old-bounding-rectangle))
+           (moves-cells-p child))))
 
 (defmethod propagate-output-record-changes
     (record child mode &optional old-position old-bounding-rectangle
@@ -1266,7 +1337,7 @@ somewhere else gets a new outline there."
     (return-from note-output-record-child-changed))
   (if (propagate-output-record-changes-p
        record child mode old-position old-bounding-rectangle)
-      (let ((old-bbox (copy-bounding-rectangle record)))
+      (let ((old-bbox (extent-before record)))
         (multiple-value-bind (mode erases moves draws
                               erase-overlapping move-overlapping)
             (with-stream-history-locked (stream :propagate)

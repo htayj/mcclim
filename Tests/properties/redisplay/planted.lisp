@@ -374,3 +374,20 @@
 (define-planted-defect redisplay.tabs-in-tables-are-looked-for
     (:suite :mcclim.properties.redisplay :function table-output-record-p)
   (constantly nil))
+
+(define-planted-defect redisplay.old-extents-are-read-after-the-body
+    (:suite :mcclim.properties.redisplay :function climi::extent-before)
+  (lambda (record)
+    (climi::copy-bounding-rectangle record)))
+
+(define-planted-defect redisplay.a-row-of-the-same-extent-ends-the-report
+    (:suite :mcclim.properties.redisplay :function climi::moves-cells-p)
+  (constantly nil))
+
+(define-planted-defect redisplay.what-a-layout-moves-is-not-painted
+    (:suite :mcclim.properties.redisplay :function climi::paint-what-moved-around)
+  (constantly nil))
+
+(define-planted-defect redisplay.moved-cells-are-not-noted
+    (:suite :mcclim.properties.redisplay :function climi::note-cell-moves)
+  (constantly nil))

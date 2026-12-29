@@ -517,6 +517,10 @@ and raster images are for output.
   until it is shown.
 - What a display function draws without recording stays on an incremental pane until that place is
   painted. (G)
+- **A part of a table that you redisplay by itself moves what is around it.** `redisplay` of an
+  `updating-output` record inside a cell, or between a row and its cells, lays out every table and
+  item list around it and paints the cells and borders that move. New text could cover the next
+  cell, new cells of a row in a border landed at 0, 0, and old borders stayed on the screen. (own)
 
 ## Commands and dialogs
 
