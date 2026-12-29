@@ -135,7 +135,7 @@
   ;; Don't add this record repeatedly to a parent updating-output-record.
   (let ((old-parent (output-record-parent record))
         (new-parent (stream-current-output-record stream)))
-    (unless (eq old-parent new-parent)
+    (unless (or (null old-parent) (eq old-parent new-parent))
       (open-bodies-around old-parent)
       (delete-output-record record old-parent))
     ;; A record that has no parent moves without computing the extent of a parent.
@@ -149,25 +149,39 @@
               (output-record-unique-id record)
               (output-record-id-test record)))
 
+(defun discard-old-contents (record stream)
+  "Take the old contents out of RECORD, whose body runs next, when their place is remembered."
+  (note-body-runs record)
+  (unless (zerop (output-record-count record))
+    (unless (compared-by-redisplay-p stream record)
+      (stream-add-dirty-region stream record))
+    (let ((sub-record (sub-record record)))
+      (setf (rectangle-edges* (old-bounds record))
+            (rectangle-edges* sub-record))
+      (delete-output-record sub-record record)
+      (push sub-record *discarded-output-records*))))
+
+(defun leave-old-parent (record stream)
+  "Discard the old contents of RECORD while it has no parent, if it gets another one. In the new
+parent they would take part in its extent, and all children are read when they go."
+  (let ((old-parent (output-record-parent record)))
+    (unless (or (null old-parent)
+                (eq old-parent (stream-current-output-record stream)))
+      (open-bodies-around old-parent)
+      (delete-output-record record old-parent)
+      (discard-old-contents record stream))))
+
 (defun compute-new-output-records/invoke-displayer (record stream)
   "Like compute-new-output-records with an explicit displayer function."
   (check-type record standard-updating-output-record)
-  (note-body-runs record)
   (update-record-page-layout record stream)
-  (unless (compared-by-redisplay-p stream record)
-    (stream-add-dirty-region stream record))
   ;; We need to ensure that there is no open text line so that
   ;; WITH-NEW-OUTPUT-RECORD won't add the line as a SUB-RECORD when the line.
   (stream-close-text-output-record stream)
   (let ((cursor (stream-text-cursor stream))
         (*unnamed-output-count* 0)
         (*discarded-output-records* *discarded-output-records*))
-    (unless (zerop (output-record-count record))
-      (let ((sub-record (sub-record record)))
-        (setf (rectangle-edges* (old-bounds record))
-              (rectangle-edges* sub-record))
-        (delete-output-record sub-record record)
-        (push sub-record *discarded-output-records*)))
+    (discard-old-contents record stream)
     (setf (output-record-complete-p record) nil
           (output-record-start-line record) (line-state stream))
     (let ((placed-p (shiftf (cursor-placed-p cursor) nil))
@@ -547,8 +561,10 @@ besides its own texts, and the baseline of the first line that has ended."
            (and (not fixed-position)
                 (or (first-line-moves-sideways-p record stream)
                     (null (setf shift (first-line-shift record stream))))))
-       (let ((*current-updating-output* record))
+       (let ((*current-updating-output* record)
+             (*discarded-output-records* *discarded-output-records*))
          (setf (output-record-cache-value record) cache-value)
+         (leave-old-parent record stream)
          (compute-new-output-records/update-parent record stream)
          (compute-new-output-records/invoke-displayer record stream)
          (set-updating-output-status record :update)))
@@ -719,7 +735,7 @@ the UPDATING-OUTPUT records among them if RUNS-P."
          (new-p (not (gethash record (old-output-opened old))))
          (compare-p (and new-p (or entry (eq record root))))
          (index -1))
-    (setf (gethash record (old-output-opened old)) t)
+    (setf (gethash record (old-output-opened old)) (if runs-p :ran :looked-at))
     (when (or compare-p runs-p)
       (destructuring-bind (x1 y1 &rest corner) (record-place record)
         (declare (ignore corner))
@@ -765,8 +781,9 @@ the UPDATING-OUTPUT records among them if RUNS-P."
       (when (and (not (gethash record marked))
                  (or (eq record root) (gethash record (old-output-places old))))
         (setf (gethash record marked) t)
-        (mark-old-output record root)))
-    (open-body record comparison t)))
+        (mark-old-output record root))
+      (unless (eq :ran (gethash record (old-output-opened old)))
+        (open-body record comparison t)))))
 
 (defun open-bodies-around (record)
   "Something in RECORD changes by itself."

@@ -136,6 +136,10 @@
           unless (climi::same-place-p place (third (assoc record highlighted)))
             collect outline)))
 
+(define-planted-defect redisplay.old-contents-go-into-the-new-parent
+    (:suite :mcclim.properties.redisplay :function climi::leave-old-parent)
+  (constantly nil))
+
 (define-planted-defect redisplay.change-inside-a-kept-body-is-not-noticed
     (:suite :mcclim.properties.redisplay :function climi::open-bodies-around)
   (constantly nil))

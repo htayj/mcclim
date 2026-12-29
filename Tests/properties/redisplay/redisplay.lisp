@@ -469,17 +469,22 @@ to the right and lower side."
 (defmethod bounding-rectangle* :before ((record counted-row))
   (incf *extent-reads*))
 
-(defun count-extent-reads (row-count first-row)
-  "How often the extents of ROW-COUNT kept rows are read when a row is added at FIRST-ROW."
+(defun count-extent-reads (row-count first-row change)
+  "How often the extents of ROW-COUNT rows are read when one is added at FIRST-ROW or all change."
   (climi::with-port (port :raster :width 1 :height 1)
     (let* ((stream (make-redisplay-stream port (first *redisplay-sizes*)))
            (ids (alexandria:iota row-count))
+           (value 1)
            (record (updating-output (stream :unique-id :rows)
                      (dolist (id ids)
-                       (updating-output (stream :unique-id id :cache-value id
-                                                :record-type 'counted-row)
-                         (redisplay-draw-block stream 1))))))
-      (setf ids (append (subseq ids 0 first-row) (list :new) (nthcdr first-row ids)))
+                       (updating-output (stream :unique-id id :cache-value (list id value)
+                                                :cache-test #'equal :record-type 'counted-row)
+                         (redisplay-draw-block stream value))))))
+      (ecase change
+        (:one-new
+         (setf ids (append (subseq ids 0 first-row) (list :new) (nthcdr first-row ids))))
+        (:all-smaller (setf value 0))
+        (:all-larger (setf value 2)))
       (unwind-protect
            (let ((*extent-reads* 0))
              (redisplay record stream)
@@ -487,16 +492,59 @@ to the right and lower side."
         (destroy-redisplay-stream stream)))))
 
 (defproperty redisplay.extents-are-read-a-few-times-for-each-row
-    ((place (gen-member :first :middle :last)))
+    ((place (gen-member :first :middle :last))
+     (change (gen-member :one-new :all-smaller :all-larger)))
     (:suite :mcclim.properties.redisplay :cost :heavy)
   (flet ((reads (count)
-           (/ (count-extent-reads count (ecase place
-                                          (:first 0)
-                                          (:middle (floor count 2))
-                                          (:last count)))
+           (/ (count-extent-reads count
+                                  (ecase place
+                                    (:first 0)
+                                    (:middle (floor count 2))
+                                    (:last count))
+                                  change)
               count)))
     (let ((few (reads 40)) (many (reads 160)))
       (holds (< many (* 3/2 few)) "~S for each of 40 rows, ~S for each of 160" few many))))
+
+(defproperty redisplay.kept-body-in-a-changed-row-keeps-its-record
+    ((before (list (gen-integer-in 0 4) :min-length 1 :max-length 5))
+     (after (list (gen-integer-in 0 4) :min-length 1 :max-length 5)))
+    (:suite :mcclim.properties.redisplay)
+  "Rows get larger, smaller or empty around a body that stays. 0 is an empty row."
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let* ((stream (make-redisplay-stream port '(64 120)))
+           (full (make-redisplay-stream port '(64 120)))
+           (values before)
+           (runs 0))
+      (labels ((show (stream)
+                 (loop for value in values
+                       for id from 0
+                       do (updating-output (stream :unique-id id :cache-value value)
+                            (when (plusp value)
+                              (updating-output (stream :unique-id :kept :cache-value 0)
+                                (incf runs)
+                                (redisplay-draw-block stream 1))
+                              (redisplay-draw-block stream (1- value))))))
+               (kept (record)
+                 (let ((kept '()))
+                   (climi::map-over-updating-output
+                    (lambda (record)
+                      (when (eq :kept (output-record-unique-id record)) (push record kept)))
+                    record nil)
+                   kept)))
+        (unwind-protect
+             (let* ((record (updating-output (stream) (show stream)))
+                    (old (kept record))
+                    (staying (loop for a in before for b in after
+                                   count (and (plusp a) (plusp b)))))
+               (setf values after runs 0)
+               (redisplay record stream)
+               (holds (= staying (length (intersection old (kept record)))))
+               (holds (= runs (- (count-if #'plusp after) staying)))
+               (show full)
+               (holds (images-equal (redisplay-image full) (redisplay-image stream))))
+          (destroy-redisplay-stream full)
+          (destroy-redisplay-stream stream))))))
 
 ;;; Long sessions. An error of a few pixels in one redisplay adds up in the next ones.
 

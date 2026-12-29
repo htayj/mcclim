@@ -69,11 +69,19 @@
 
 (define-regression redisplay.extents-are-read-a-few-times-for-each-row.first
     redisplay.extents-are-read-a-few-times-for-each-row
-  :first)
+  :first :one-new)
 
 (define-regression redisplay.extents-are-read-a-few-times-for-each-row.last
     redisplay.extents-are-read-a-few-times-for-each-row
-  :last)
+  :last :one-new)
+
+(define-regression redisplay.extents-are-read-a-few-times-for-each-row.all-changed
+    redisplay.extents-are-read-a-few-times-for-each-row
+  :first :all-smaller)
+
+(define-regression redisplay.kept-body-in-a-changed-row-keeps-its-record.smaller-and-empty
+    redisplay.kept-body-in-a-changed-row-keeps-its-record
+  (4 2 3) (1 0 3))
 
 (define-regression redisplay.extents-cover-the-children.kept-moved-changed-removed
     redisplay.extents-cover-the-children
