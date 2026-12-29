@@ -494,15 +494,23 @@ has another history, for which that process may wait. This never signals a deadl
         *default-line-direction* *default-page-direction*
         +identity-transformation+ +everywhere+))
 
+(defgeneric plain-options-p (medium own-text-style)
+  (:documentation "Whether MEDIUM has the PLAIN-WINDOW-OPTIONS. Each unrecorded body asks this three
+times, so one method reads the slots, in place of a call of a reader for each.")
+  (:method ((medium complete-medium-state) own-text-style)
+    (with-slots (ink transformation clipping-region line-style text-style line-direction
+                 page-direction)
+        medium
+      (and (eq ink +foreground-ink+)
+           (eq transformation +identity-transformation+)
+           (eq clipping-region +everywhere+)
+           (eq line-style *default-line-style*)
+           (eq text-style own-text-style)
+           (eq line-direction *default-line-direction*)
+           (eq page-direction *default-page-direction*)))))
+
 (defun plain-window-options-p (medium stream)
-  "Whether MEDIUM has the PLAIN-WINDOW-OPTIONS. This allocates nothing."
-  (and (eq (medium-ink medium) +foreground-ink+)
-       (eq (medium-transformation medium) +identity-transformation+)
-       (eq (medium-region medium) +everywhere+)
-       (eq (medium-line-style medium) *default-line-style*)
-       (eq (medium-text-style medium) (stream-own-text-style stream))
-       (eq (medium-line-direction medium) *default-line-direction*)
-       (eq (medium-page-direction medium) *default-page-direction*)))
+  (plain-options-p medium (stream-own-text-style stream)))
 
 (defun set-window-options (medium stream options)
   "Only what differs is assigned, because that can be slow."
