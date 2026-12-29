@@ -33,7 +33,7 @@ picture with that of a full refresh. The frames ran on the null port and on the 
 | frames | An option pane without items could not be laid out | `ledger.option-pane-without-items` |
 | benchmarks | A redisplay left pixels of lines of thickness 0 | `ledger.extent-of-the-thinnest-line` |
 | PostScript | `draw-text*` refused a character | `ledger.text-of-one-character` |
-| PostScript | The last line of a page was lost or went to the next page, also in PDF | `ledger.last-line-of-a-page` |
+| PostScript | The last line of a page was lost or went to the next page, also in PDF | `ledger.documents.last-line-of-a-page` |
 
 The last fault signalled nothing, and Ghostscript drew the pages without a complaint. It showed only in
 the pictures.
