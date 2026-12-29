@@ -401,6 +401,41 @@ stream, took 1.05 ms and takes 0.12 ms on CLX, median of three times 500 in one 
 The replay `quiet-sheets` checks the highlighting after a redisplay. `ledger.frame-panes` checks
 methods of the program, also those defined after the frame was shown, and `:force-p`.
 
+#### The dispatch code is in our files now
+
+The section above asks whether the functions that SBCL generates can be saved. They can, if the SBCL
+that compiles McCLIM generates them itself. `Auxiliary/kept-dispatch.lisp` and
+`Backends/SDL2/kept-dispatch.lisp` hold lists of names: generic functions with the methods that apply
+together, and kinds of dispatch. `keep-dispatch-code` in `Toolkits/CLIM/frames/dispatch-code.lisp` has
+SBCL generate the code for them while it compiles the file, with its own functions and under its own
+keys. Loading the file enters it where SBCL looks before it compiles.
+
+- An entry that SBCL or McCLIM no longer knows is left out. So is everything if an internal function
+  of SBCL is missing. An error while loading is ignored: the code is then compiled when needed.
+- SBCL refuses a compiled file of another version.
+- With `:mcclim-without-kept-dispatch-code` in `*features*` before McCLIM is loaded, nothing is kept.
+- `scripts/keep-dispatch-code` writes the lists. It opens a window with streams, one of gadgets, a text
+  editor, a dialog and a menu, and types a command. With `--check`, as in the CI, it fails if a fifth
+  of what SBCL compiles is not in the lists. A list that lacks something costs time, nothing else.
+
+The two files have 144 and 146 kB and load in 0.7 ms or less each. Processor time of the first window
+without garbage collection, median of four fresh Lisps, all on one machine that also did other work:
+
+| Window | Backend | Compilations | Without the lists, ms | With them, ms |
+|---|---|---:|---:|---:|
+| Two application panes, an interactor and a menu bar | CLX | 139 to 87 | 348 | 240 |
+| The same | SDL2 | 162 to 103 | 452 | 322 |
+| A graph, a title, a radio box and pointer documentation | CLX | 152 to 100 | 415 | 291 |
+| The same | SDL2 | 170 to 111 | 507 | 417 |
+
+The lists were not made with the window in the last two rows. On SDL2 nearly every first window also
+has a garbage collection of 190 to 380 ms, with and without the lists. It is due then because loading
+has filled the memory. The lists do not change that.
+
+What is left are constructors, and checks of keywords. SBCL puts a new label into the key of such a
+check, so no other Lisp can find it. The systems `mcclim/light-clx` and `mcclim/light-sdl2` load no
+list for CLX; the one for SDL2 comes with its backend.
+
 ### Would one compiled file help?
 
 We recorded the ordered file names from ASDF and replayed them with `load`,
