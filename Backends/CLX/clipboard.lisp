@@ -43,7 +43,7 @@
    (target    :initform nil       :accessor %selection-token-target
               :documentation "The format of the pieces that are arriving, or NIL.")
    (pieces    :initform '()       :accessor %selection-token-pieces)
-   (deadline  :initform nil       :accessor %selection-token-deadline))
+   (deadline  :initform (selection-deadline) :accessor %selection-token-deadline))
   (:default-initargs :timestamp nil :remaining nil :property nil))
 
 (defun make-selection-token (timestamp window)
@@ -407,7 +407,6 @@
   t)
 
 (defun call-outstanding-request (port action)
-  (postpone-deadline action)
   (xlib:convert-selection (sel:selection-box action)
                           :targets
                           (selection-token-window action)
