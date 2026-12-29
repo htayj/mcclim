@@ -500,6 +500,8 @@ and raster images are for output.
   the fields of a dialog that you are not typing in. (G, S)
 - A pointer gesture of the type `:pointer-button` also matches a click and a hold.
 - During a drag the pointer has the cursor `:move`.
+- Bind or push accelerator gestures: a change in place (`nconc`, `(setf car)`) to the list in
+  `*accelerator-gestures*` is not seen before the next `with-accelerator-gestures`.
 
 ## Drawing and text
 
