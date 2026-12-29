@@ -510,6 +510,9 @@ and raster images are for output.
   does nothing. It closed the menu. (own)
 - `hierarchical-menu-choose` keeps a menu open while the menu of one of its items is, and opens that
   beside it. The title stays with the first menu. It was the same as `menu-choose`. (F)
+- `menu-choose` and `hierarchical-menu-choose` have keys: the arrow keys, Home, End and first letters go to an
+  item, Return and Space choose it. The event that is returned is a pointer event also then. A menu that opens
+  under the pointer highlights an item only when the pointer moves. (own)
 - `:n-rows`, `:max-width` and `:max-height` of `menu-choose` had no effect. Now `:n-rows` sets the number
   of rows, and the other two limit the whole window, which scrolls if need be. `:n-columns nil` is the same as no
   `:n-columns`: one column, unless `:n-rows` or `:max-height` is given. (S, G) Several columns are filled
@@ -558,6 +561,7 @@ and raster images are for output.
 - A text field keeps the newlines of its value and shows them as blanks. (G, F)
 - A text field shows its input cursor only if the keys go to it. Before, every field showed one,
   blue without the keyboard. Now a blue one means that another program has the keyboard. (own)
+- Escape closes the open list of an option pane and keeps the value. Before, no key closed it. (own)
 - A slider and an option pane count the small steps of the wheel. With `:number-of-quanta` a step goes
   to the next quantum; without, it is 1, or a tenth of the range if that is less.
 - The head of an unfilled arrow has the size of `:head-length` and `:head-width`. (S, F) It grew with the

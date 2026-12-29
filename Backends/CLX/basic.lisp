@@ -66,11 +66,15 @@
 (defclass clx-basic-pointer (standard-pointer)
   ())
 
+(defvar *window-may-be-gone* nil
+  "True while a request is made for a window that another process may destroy.")
+
 (defun clx-error-handler (display error-name
                           &rest args
                           &key major asynchronous &allow-other-keys)
-  (warn "Received CLX ~A (~A) in process ~W for display ~W."
-        error-name major (clim-sys:process-name (clim-sys:current-process)) display)
+  (unless (and *window-may-be-gone* (not asynchronous) (eq error-name 'xlib:window-error))
+    (warn "Received CLX ~A (~A) in process ~W for display ~W."
+          error-name major (clim-sys:process-name (clim-sys:current-process)) display))
   ;; We ignore all asynchronous errors to keep the connection.
   ;; 42 is SetInputFocus, we ignore match-errors from that.
   (unless (or asynchronous

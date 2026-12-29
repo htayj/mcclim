@@ -96,6 +96,8 @@
 (define-gesture-name :menu-right :keyboard (:right))
 (define-gesture-name :menu-up    :keyboard (:up))
 (define-gesture-name :menu-down  :keyboard (:down))
+(define-gesture-name :menu-first :keyboard (:home))
+(define-gesture-name :menu-last  :keyboard (:end))
 (define-gesture-name :menu-enter :keyboard (#\return))
 (define-gesture-name :menu-enter :keyboard (#\space) :unique nil)
 
