@@ -365,6 +365,10 @@
     layout.colors.a-body-has-a-medium-like-a-new-one
   ((:body nil) (:medium-foreground #.+red+) (:medium-background #.+blue+) (:body nil)))
 
+(define-regression layout.colors.a-body-has-a-medium-like-a-new-one.in-an-unrecorded-body
+    layout.colors.a-body-has-a-medium-like-a-new-one
+  ((:unrecorded t) (:default-style (:fix :bold 20)) (:ink #.+red+) (:body nil)))
+
 (define-regression layout.colors.a-body-has-a-medium-like-a-new-one.setter-in-a-body
     layout.colors.a-body-has-a-medium-like-a-new-one
   ((:body nil) (:pane-foreground #.+red+) (:body nil) (:frame-foreground #.+green+) (:body nil)))

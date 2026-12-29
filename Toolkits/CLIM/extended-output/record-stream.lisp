@@ -763,11 +763,13 @@ is still drawing. If that one ends meanwhile, it leaves the plain options to thi
                  (call-and-close-text stream continuation)
                  (funcall continuation stream))))
       (if save
-          (with-stream-context stream
-              ((draw-p draw)
-               (save-p save)
-               (medium (medium-for-body stream)))
-            (call-continuation))
+          ;; Once SAVE-P is bound, the medium of the window is no longer the one around the body.
+          (let ((medium (medium-for-body stream)))
+            (with-stream-context stream
+                ((draw-p draw)
+                 (save-p save)
+                 (medium medium))
+              (call-continuation)))
           (with-stream-context stream
               ((draw-p draw)
                (save-p save))

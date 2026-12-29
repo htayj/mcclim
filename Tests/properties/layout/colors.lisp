@@ -474,7 +474,8 @@
                        (tuple (gen-member :pane-foreground :frame-foreground :medium-foreground
                                           :medium-background :ink)
                               (gen-color-ink))
-                       (tuple (gen-member :pane-style :bound-style) (gen-color-style))
+                       (tuple (gen-member :pane-style :bound-style :default-style) (gen-color-style))
+                       (tuple (gen-member :unrecorded) (gen-member t))
                        (tuple (gen-member :move :clip :thickness) (gen-integer-in 1 9)))
                    :min-length 1 :max-length 8)))
 
@@ -498,6 +499,12 @@
           (:medium-background (when value (setf (medium-background stream) value)) (go-on))
           (:ink (with-drawing-options (stream :ink (or value +red+)) (go-on)))
           (:pane-style (setf (pane-text-style stream) (and value (parse-text-style value))) (go-on))
+          (:default-style
+           (when value
+             (setf (medium-default-text-style stream)
+                   (merge-text-styles (parse-text-style value) *default-text-style*)))
+           (go-on))
+          (:unrecorded (with-output-recording-options (stream :record nil :draw value) (go-on)))
           (:bound-style (with-text-style (stream (parse-text-style value)) (go-on)))
           (:move (with-translation (stream value value) (go-on)))
           (:clip (with-drawing-options (stream :clipping-region (make-rectangle* 0 0 value 9))
