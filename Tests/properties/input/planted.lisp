@@ -364,3 +364,17 @@
   (lambda (stream)
     (climi::scroll-extent* (climi::encapsulating-stream-stream* stream)
                            (climi::editing-cursor stream))))
+
+(define-planted-defect input.messages-are-as-wide-as-the-pane
+    (:suite :mcclim.properties.input :function climi::typeout-width)
+  (lambda (stream)
+    (+ (call-original stream) 20)))
+
+(define-planted-defect input.messages-break-within-words
+    (:suite :mcclim.properties.input :function climi::call-with-typeout-width)
+  (lambda (drawer stream width)
+    (call-original (lambda (stream)
+                     (climi::with-end-of-line-action (stream :wrap)
+                       (funcall drawer stream)
+                       (climi::stream-close-text-output-record stream)))
+                   stream width)))

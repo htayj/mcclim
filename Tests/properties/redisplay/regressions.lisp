@@ -689,6 +689,62 @@
     redisplay.layout.equals-a-plain-layout
   ((:word :shade)) ((:drop-cell 0)) :rows :slanted :cells (:right :top))
 
+(define-regression redisplay.only-what-draws-is-painted.group.written
+    redisplay.only-what-draws-is-painted
+  :group nil)
+
+(define-regression redisplay.only-what-draws-is-painted.group.erased
+    redisplay.only-what-draws-is-painted
+  :group t)
+
+(define-regression redisplay.only-what-draws-is-painted.nested.written
+    redisplay.only-what-draws-is-painted
+  :nested nil)
+
+(define-regression redisplay.only-what-draws-is-painted.nested.erased
+    redisplay.only-what-draws-is-painted
+  :nested t)
+
+(define-regression redisplay.only-what-draws-is-painted.clipping.written
+    redisplay.only-what-draws-is-painted
+  :clipping nil)
+
+(define-regression redisplay.only-what-draws-is-painted.clipping.erased
+    redisplay.only-what-draws-is-painted
+  :clipping t)
+
+(define-regression redisplay.only-what-draws-is-painted.kept.written
+    redisplay.only-what-draws-is-painted
+  :kept nil)
+
+(define-regression redisplay.only-what-draws-is-painted.kept.erased
+    redisplay.only-what-draws-is-painted
+  :kept t)
+
+(define-regression redisplay.only-what-draws-is-painted.invisible-inside.written
+    redisplay.only-what-draws-is-painted
+  :invisible-inside nil)
+
+(define-regression redisplay.only-what-draws-is-painted.invisible-inside.erased
+    redisplay.only-what-draws-is-painted
+  :invisible-inside t)
+
+(define-regression redisplay.only-what-draws-is-painted.point.written
+    redisplay.only-what-draws-is-painted
+  :point nil)
+
+(define-regression redisplay.only-what-draws-is-painted.point.erased
+    redisplay.only-what-draws-is-painted
+  :point t)
+
+(define-regression redisplay.only-what-draws-is-painted.point-inside.written
+    redisplay.only-what-draws-is-painted
+  :point-inside nil)
+
+(define-regression redisplay.only-what-draws-is-painted.point-inside.erased
+    redisplay.only-what-draws-is-painted
+  :point-inside t)
+
 (define-regression redisplay.text.a-tab-follows-the-text-before-it.text
   redisplay.text.a-tab-follows-the-text-before-it ("a" "abcd" "abcd" "a") :text)
 
@@ -781,6 +837,22 @@
     redisplay.layout.few-rectangles-cover-what-moved
   ((0 0 1 1) (300 0 1 1) (0 300 1 1) (300 300 1 1) (150 0 1 1) (0 150 1 1) (150 150 1 1)
    (300 150 1 1) (150 300 1 1) (75 75 1 1)))
+
+(define-regression redisplay.layout.an-empty-border-keeps-its-place.new-display
+    redisplay.layout.an-empty-border-keeps-its-place
+  :rectangle 0 nil (""))
+
+(define-regression redisplay.layout.an-empty-border-keeps-its-place.behind-text
+    redisplay.layout.an-empty-border-keeps-its-place
+  :rectangle 3 nil ("x" "" "xwww" ""))
+
+(define-regression redisplay.layout.an-empty-border-keeps-its-place.in-a-cell
+    redisplay.layout.an-empty-border-keeps-its-place
+  :drop-shadow 0 t ("" "x" ""))
+
+(define-regression redisplay.layout.an-empty-border-keeps-its-place.rounded
+    redisplay.layout.an-empty-border-keeps-its-place
+  :rounded 2 nil ("" "x" ""))
 
 (define-regression redisplay.gadget-in-a-kept-body.border-on-an-empty-line
     redisplay.gadget-in-a-kept-body

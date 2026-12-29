@@ -1,0 +1,13 @@
+(in-package "GUI-DRIVER")
+
+(defun exercise ()
+  (settle)
+  (enter "Find 12")
+  (wait-for-log "MESSAGE")
+  (settle)
+  (snap "message")
+  (assert (not (search "MESSAGE CUT" (app-log))) () "The message is wider than the pane")
+  (assert (not (search " SPLIT" (app-log))) () "A line of the message breaks within a word")
+  (key "ctrl+a")
+  (key "ctrl+k")
+  (enter "Leave"))

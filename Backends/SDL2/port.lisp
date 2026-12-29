@@ -25,14 +25,14 @@
     :initform nil
     :writer (setf last-modifier-state)
     :documentation "As of the last key event or change of the focus.")
-   (key-decisions
-    :initform (make-hash-table)
-    :reader key-decisions
-    :documentation "From the scan code of a held key to :EVENT or :TEXT, what its press became.")
    (command-characters
     :initform '()
     :accessor command-characters
-    :documentation "What SDL may send as text for the press before, which had a command modifier.")))
+    :documentation "What SDL may send as text for the press before, which had a command modifier.")
+   (composition-sheet
+    :initform nil
+    :accessor composition-sheet
+    :documentation "The sheet that was told of a text that the input method has not finished.")))
 
 (defmethod print-object ((port sdl2-port) stream)
   (print-unreadable-object (port stream :type t :identity t)
