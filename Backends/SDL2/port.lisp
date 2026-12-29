@@ -25,14 +25,14 @@
     :initform nil
     :writer (setf last-modifier-state)
     :documentation "As of the last key event or change of the focus.")
-   (key-decisions
-    :initform (make-hash-table)
-    :reader key-decisions
-    :documentation "From the scan code of a held key to :EVENT or :TEXT, what its press became.")
    (command-characters
     :initform '()
     :accessor command-characters
-    :documentation "What SDL may send as text for the press before, which had a command modifier.")))
+    :documentation "What SDL may send as text for the press before, which had a command modifier.")
+   (composition-sheet
+    :initform nil
+    :accessor composition-sheet
+    :documentation "The sheet that was told of a text that the input method has not finished.")))
 
 (defmethod print-object ((port sdl2-port) stream)
   (print-unreadable-object (port stream :type t :identity t)
@@ -93,14 +93,10 @@ the event processing. One port then stands for all, as in the loop."
 (defun maybe-funcall (fn)
   (and fn (funcall fn)))
 
-(defun seconds-now ()
-  (multiple-value-bind (seconds nanoseconds)
-      (sb-unix:clock-gettime sb-unix:clock-monotonic)
-    (+ seconds (/ nanoseconds 1000000000))))
-
 (defun milliseconds-until (deadline)
   "What SDL2 takes as a timeout, a non-negative int."
-  (alx:clamp (ceiling (* 1000 (- deadline (seconds-now)))) 0 (1- (expt 2 31))))
+  (alx:clamp (ceiling (- deadline (climi::clock-time)) (/ climi::+clock-units-per-second+ 1000))
+             0 (1- (expt 2 31))))
 
 (defmethod climi::port-processes ((port sdl2-port))
   (alx:when-let ((process (main-thread port)))
@@ -108,7 +104,7 @@ the event processing. One port then stands for all, as in the loop."
 
 (defun handle-next-sdl2-event (port &key wait-function timeout)
   (let ((*sdl2-port* port)
-        (deadline (and timeout (+ (seconds-now) (rational timeout)))))
+        (deadline (climi::clock-deadline timeout)))
     (loop (multiple-value-bind (result reason)
               (%next-sdl2 wait-function (and deadline (milliseconds-until deadline)))
             (cond ((eventp result)
@@ -118,7 +114,7 @@ the event processing. One port then stands for all, as in the loop."
                      (values t reason)))
                   ((or (eq reason :wait-function)
                        (and (eq reason :timeout)
-                            (or (null deadline) (>= (seconds-now) deadline))))
+                            (or (null deadline) (>= (climi::clock-time) deadline))))
                    (return-from handle-next-sdl2-event
                      (values result reason)))
                   ((member reason '(:clim-sdl2-exit-port :clim-sdl2-connection-lost))
@@ -131,6 +127,12 @@ the event processing. One port then stands for all, as in the loop."
 ;;; SDL is started either in a thread-safe loop or in a single thread. In the
 ;;; latter case it is the user responsibility to call PROCESS-NEXT-EVENT
 ;;; (indirectly handled by higher level interfaces).
+
+(define-sdl2-request ring-bell ()
+  "SDL2 has no bell of its own."
+  (when *x11-display*
+    (call-x11 "XBell" *x11-display*)
+    (call-x11 "XFlush" *x11-display*)))
 
 (defun %init-port (port)
   (log:info "Starting the port ~s." port)

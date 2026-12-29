@@ -2147,6 +2147,8 @@
    #:window-ime-commit-event
    #:ime-text
    #:keyboard-event-repeat-p
+   #:sheet-wants-key-events-p
+   #:port-discard-composition
    #:ime-cursor-start
    #:ime-cursor-end
    #:pointer-scroll-event
@@ -2328,6 +2330,8 @@
    #:window-inside-edges
    #:window-inside-size
    #:select-file
+   #:make-command-timer
+   #:delete-timer
    ;; drawing
    #:with-output-to-drawing-stream
    #:invoke-with-output-to-drawing-stream

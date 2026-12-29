@@ -292,7 +292,7 @@ panes. If there is no such pane, signals an error, or returns nil when
 ;;;; 28.4
 (define-keyword-generic default-frame-top-level
     (frame &key command-parser command-unparser partial-command-parser prompt))
-(define-keyword-generic read-frame-command (frame &key stream))
+(define-keyword-generic read-frame-command (frame &key))
 (defgeneric execute-frame-command (frame command))
 (defgeneric run-frame-top-level (frame &key &allow-other-keys))
 (defgeneric command-enabled (command-name frame &optional command-table))

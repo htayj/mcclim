@@ -126,6 +126,24 @@ scrolls. With copying switched off the same 90 trials pass too, so the property 
 a repaint does not give. In every second trial nothing covers the pane, so that 92 scrolls copied.
 With the covers in every trial it had been 16.
 
+The wheel did not take part in this until `w/wheel-whole-pixels`. A step is four lines, 94.92 pixels
+with the default font at 96 dpi, and a pane only copies if it moves by whole pixels, so each step painted
+the whole pane. Scroll bars round, and the speed tests scrolled by whole pixels. Now the wheel stops at
+whole pixels too, and the part of a pixel that is left goes to the next step in the same direction. It is
+dropped when something else scrolls the pane and at its ends. `scroll-extent` still goes exactly where it
+is told. If the contents begin or end at a part of a pixel, the wheel stops at the last whole pixel before
+that. A pane of 782 by 582 pixels, one step in the middle of its contents, 99bbd1a6 against 7f211b8f:
+
+| | Painted of the pane, pixels | Records visited | CLX, million instructions | SDL2 |
+|---|---|---|---|---|
+| 10,000 lines | 455,124 to 74,290 | 49 to 10 | 5.10 to 2.51 | 36.9 to 25.9 |
+| 10,000 presentations, one in a line | 455,124 to 74,290 | 97 to 19 | 5.85 to 2.66 | 37.7 to 26.0 |
+| 10,000 presentations, 100 in a row | 455,124 to 74,290 | 2,600 to 600 | 64.2 to 16.4 | 78.3 to 35.5 |
+
+`layout.scroller.wheel-goes-by-whole-pixels` compares the place after each step with a model,
+`layout.scroller.small-steps-of-the-wheel-go-as-far-as-a-large-one` goes the same way twice, and
+`repaint.the-wheel-moves-pixels` checks that a step copies.
+
 ## 3. The order of the locks
 
 The rule: **the lock of a mirror is taken before the lock of an output history.** Each repaint does

@@ -479,6 +479,74 @@ no place."
               (destroy-redisplay-stream plain)))
           (destroy-redisplay-stream stream))))))
 
+;;; A border around nothing stays at its place in the line. When only its body is redisplayed, the
+;;; line is not laid out again, so the law looks at the columns. An oval is left out: the higher it is,
+;;; the wider it gets, so it grows to the left around text that stays.
+
+(defun show-bordered-body (stream shape length text in-table-p)
+  (flet ((show ()
+           (write-string (make-string length :initial-element #\m) stream)
+           (surrounding-output-with-border (stream :shape shape)
+             (updating-output (stream :unique-id :kept :cache-value (funcall text)
+                                      :cache-test #'equal)
+               (write-string (funcall text) stream)))))
+    (if in-table-p
+        (formatting-table (stream)
+          (formatting-row (stream)
+            (formatting-cell (stream) (show))
+            (formatting-cell (stream) (write-string "beside" stream))))
+        (show))))
+
+(defun columns-of-borders-and-texts (stream)
+  "The left and right edges of the borders and of the texts that draw on STREAM."
+  (let ((borders '()) (texts '()))
+    (labels ((visit (record)
+               (with-bounding-rectangle* (left nil right nil) record
+                 (when (< left right)
+                   (typecase record
+                     (climi::bordered-output-record (push (list left right) borders))
+                     (climi::draw-text-output-record (push (list left right) texts)))))
+               (unless (typep record 'climi::draw-text-output-record)
+                 (map-over-output-records #'visit record))))
+      (visit (stream-output-history stream)))
+    (list borders texts)))
+
+(defproperty redisplay.layout.an-empty-border-keeps-its-place
+    ((shape (gen-member :rectangle :drop-shadow :underline :rounded))
+     (length (gen-integer-in 0 6))
+     (in-table-p (gen-member nil t))
+     (texts (list (gen-member "" "" "x" "xwww") :min-length 1 :max-length 4)))
+    (:suite :mcclim.properties.redisplay)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((text (first texts)))
+      (flet ((show ()
+               (let ((stream (make-redisplay-stream port '(400 200))))
+                 (setf (stream-cursor-position stream) (values 30 40))
+                 (updating-output (stream :unique-id :all)
+                   (show-bordered-body stream shape length (lambda () text) in-table-p))
+                 (finish-output stream)
+                 stream)))
+        (let ((stream (show)))
+          (loop for now in texts
+                do (setf text now)
+                   (redisplay (alone-body-in (stream-output-history stream)) stream)
+                   (finish-output stream)
+                   (let* ((plain (show))
+                          (columns (columns-of-borders-and-texts stream))
+                          (left (first (first (first columns)))))
+                     (holds (redisplay-equal columns (columns-of-borders-and-texts plain))
+                            "~S and not ~S with ~S" columns (columns-of-borders-and-texts plain) now)
+                     ;; The shadow of nothing is nothing.
+                     (when left
+                       (setf text "x")
+                       (let ((filled (show)))
+                         (holds (redisplay-equal
+                                 left (first (first (first (columns-of-borders-and-texts filled)))))
+                                "The border begins at ~S with ~S" left now)
+                         (destroy-redisplay-stream filled)))
+                     (destroy-redisplay-stream plain)))
+          (destroy-redisplay-stream stream))))))
+
 ;;; The places that a layout has moved are painted in few rectangles.
 
 (define-generator gen-alone-place () #'listp
@@ -702,4 +770,50 @@ no place."
           (setf text "Beside it" runs 0)
           (redisplay record stream)
           (holds (zerop runs) "The body ran though nothing before it in the cell has changed")
+          (destroy-redisplay-stream stream))))))
+
+;;; An inner body that is redisplayed by itself can get a tab or a line break, or another width, and
+;;; the body around it does not run then. At the next redisplay that one may not be kept as it was.
+
+(defun show-body-in-a-body (stream length text behind-p)
+  (write-string (make-string length :initial-element #\m) stream)
+  (updating-output (stream :unique-id :outer :cache-value t)
+    (write-string "in" stream)
+    (updating-output (stream :unique-id :kept :cache-value (funcall text) :cache-test #'equal)
+      (write-string (funcall text) stream))
+    (when behind-p
+      (write-string "behind" stream))))
+
+(defproperty redisplay.layout.an-inner-body-ends-elsewhere-by-itself
+    ((lengths (tuple (gen-integer-in 0 9) (gen-integer-in 0 9) (gen-integer-in 0 9)))
+     (new-text (gen-member (format nil "a~Cb" #\tab) (format nil "a~%b") "ab"))
+     (table-p (gen-member nil t))
+     (behind-p (gen-member nil t)))
+    (:suite :mcclim.properties.redisplay)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((length (first lengths)) (text "x"))
+      (flet ((show ()
+               (let ((stream (make-redisplay-stream port '(500 200))))
+                 (flet ((display ()
+                          (show-body-in-a-body stream length (lambda () text) behind-p)))
+                   (values stream
+                           (prog1 (updating-output (stream :unique-id :document)
+                                    (if table-p
+                                        (formatting-table (stream)
+                                          (formatting-row (stream)
+                                            (formatting-cell (stream) (write-string "Beside" stream))
+                                            (formatting-cell (stream) (display))))
+                                        (display)))
+                             (finish-output stream)))))))
+        (multiple-value-bind (stream record) (show)
+          (setf length (second lengths))
+          (redisplay record stream)
+          (setf text new-text)
+          (redisplay (alone-body-in (stream-output-history stream)) stream)
+          (setf length (third lengths))
+          (redisplay record stream)
+          (finish-output stream)
+          (let* ((plain (show)) (texts (alone-texts stream)) (plain-texts (alone-texts plain)))
+            (holds (redisplay-equal texts plain-texts) "~S" (first-difference texts plain-texts))
+            (destroy-redisplay-stream plain))
           (destroy-redisplay-stream stream))))))

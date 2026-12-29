@@ -1463,9 +1463,10 @@ and again for the release, from the modifiers of that moment. With Alt or Contro
 release of the key never came. A key that began as text could get a release without a press. Super and Hyper
 did not count as command modifiers, so Super+c typed a c.
 
-Now a release follows the decision for its press, and a press with Super or Hyper is a key event, as with
+Now a release comes only if a sheet got the press, and a press with Super or Hyper is a key event, as with
 Control and Meta. SDL sends the text of such a key too. It is dropped if it is the character of that press.
-The port forgets the held keys when the keyboard goes to another program.
+The core keeps the table of held keys. SDL sends the releases when the keyboard goes to another program.
+If the layout changes while a key is down, its release can have another code. Then it is dropped.
 
 A character typed with AltGr was not tried. By reading, it arrives once as text; where the system reports
 AltGr as Control and Alt, a press with Control comes as well, as before.
@@ -1537,9 +1538,6 @@ CLX library. A program that sends two presses of one key within a millisecond wo
 To see whether a repeat follows, the port waits for the event after each release. So on CLX a real release
 reaches the program up to 50 ms later than before, if no other event comes in the meantime.
 
-A plain letter comes only as text on SDL2 while text input is on, without a press or a mark. That is step 4 of
-[held-keys.md](../plans/held-keys.md).
-
 The limits of a window are also computed only once for each time they are told.
 
 ## The place of a window
@@ -1570,3 +1568,60 @@ The place of a new frame is still that of the whole window, which keeps the titl
 
 The replay `bury-window` cannot pass under i3. I3 ignores a request to lower or raise a window, for a floating
 window too. Requests of `xdotool` had no effect either, while openbox obeyed them.
+
+## Presses beside text, and keys that were down before
+
+A plain letter came only as text on SDL2 while text input is on. A pane for which `sheet-wants-key-events-p`
+is true now also gets its press and its release, with the text between them. Other panes get what they got.
+
+SDL2 forgets its keys when the keyboard leaves. So a key that was held when the keyboard came looked like one
+that is pressed. Its first press now has the mark of a repeat, as on CLX. The plan
+[held-keys.md](../plans/held-keys.md) says where the port knows it from.
+
+## A press lost after the window was hidden
+
+If another program hid the window while a button was held in it, SDL2 sometimes lost the next press. SDL took
+the button for held and ignored it. There were two ways to this.
+
+- A window manager takes a hidden window out of its frame. If that has happened before SDL reads that the
+  window is hidden, SDL says nothing of it. It happened each time when the program was stopped meanwhile.
+- I3 hides only the frame when the workspace changes. The window itself gets no word of that. It happened each
+  time.
+
+The port now looks at the X events itself. When the window is hidden, or when the pointer leaves it with a
+button held and X says that nobody can see it, the port sends SDL the release. A drag out of a visible window
+goes on as before. A pane does not always get this release, as on CLX.
+
+The question whether anybody can see the window is a precaution. In the replay the port got no word that the
+pointer left a visible window with a button held, so the replay also passes without the question.
+
+Held keys had no such gap: SDL sends the releases when the keyboard leaves.
+
+If the program reads nothing while the workspace goes away and comes back, the window is visible again when
+the port asks. Then the press can still be lost. That was not tried.
+
+## The bell
+
+`beep` did nothing on SDL2. Under X11 the port now rings the bell of the X server, as on CLX. Elsewhere it
+still does nothing.
+
+For a stream pane `beep` did nothing on CLX either. Such a pane records its output with a medium that knows no
+backend, and the bell went there. Now the pane asks the medium of its port, as it does to measure text.
+
+Nobody has heard the bell: the replay `beep` counts the requests to the X server.
+
+The other functions with a plain default that a stream sends to that medium: `medium-miter-limit`, mended too;
+`medium-native-transformation` and `medium-native-region`, which ask the sheet and give the same answer. The
+functions to finish, force, clear and copy output had methods for a stream already.
+
+The miter limit is the least angle that gets a pointed corner. The stream knew nearly none, but the ports cut
+corners below 11 degrees. The record of a sharp corner then reached far beyond what was drawn, and with it the
+scroll bars and the highlighting.
+
+`(medium-beep (sheet-medium pane))` still does nothing for a stream pane.
+
+## A full-screen window that keeps its size
+
+SDL2 gives a full-screen window no new size and says nothing of it. The panes then got the layout of the size
+that the program had asked for. The SDL2 port now reports the size that the window has, as it did for a
+maximized window. The replay `window-limits` checks it under i3 on both backends.
