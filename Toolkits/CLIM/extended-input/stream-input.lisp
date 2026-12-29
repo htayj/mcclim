@@ -221,8 +221,10 @@ offered to and the input context at that time."))
                        :pointer-button-press-handler pointer-button-press-handler))
 
 (defun waiting-gesture (stream)
-  "The next gesture of STREAM, which stays there, or NIL if there is none yet. A click is not handled."
-  (read-gesture :stream stream :peek-p t :timeout 0 :pointer-button-press-handler nil))
+  "The next gesture of STREAM, which stays there, or NIL if there is none yet or never will be. A click
+is not handled."
+  (handler-case (read-gesture :stream stream :peek-p t :timeout 0 :pointer-button-press-handler nil)
+    (sheet-is-mute-for-input () nil)))
 
 (defun unread-gesture (gesture &key (stream *standard-input*))
   (stream-unread-gesture stream gesture))
