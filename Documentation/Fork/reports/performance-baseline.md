@@ -157,7 +157,7 @@ do, two or three fresh Lisps each on a machine that also did other work, at `058
 | `(setf (sb-ext:bytes-consed-between-gcs) (* 200 1024 1024))` **before** it loads McCLIM | 53 to 62 | 353 to 371 | 297 MB in use, not 164 |
 | `(sb-ext:gc)` after loading | 0 | 333 to 399 | the collection takes 98 to 107 ms |
 | `(sb-ext:gc :full t)` after loading | 0 | 354 to 371 | the collection takes 225 to 263 ms |
-| The `setf` of the first row, but after loading | 202 to 284 | 383 to 498 | no use: the next collection is due already |
+| The same `setf`, but after loading | 202 to 284 | 383 to 498 | no use: the next collection is due already |
 
 - More memory between collections, set before loading, is the only one that saves time in all.
 - `(sb-ext:gc)` only moves the time. That helps if the program shows something else meanwhile.
