@@ -447,7 +447,7 @@
     redisplay.unrecorded-output.has-the-options-around-it
   (:clipping-region :text-style))
 
-(define-regression redisplay.unrecorded-output.allocates-little-without-options
+(define-regression redisplay.unrecorded-output.allocates-little-without-options.2000-bodies
     redisplay.unrecorded-output.allocates-little-without-options
   2000)
 
