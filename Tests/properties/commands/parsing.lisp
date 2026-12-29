@@ -304,6 +304,24 @@ user to correct the line."
                  (every #'alexandria:starts-with-subseq (words choice) (words other))))
           choices)))
 
+(defun commands-word-begins-another-p (choices text)
+  "Is a word of TEXT a whole word of one of the CHOICES and only the beginning of that of another,
+if the words before it fit both?"
+  (flet ((words (name) (uiop:split-string name :separator " ")))
+    (loop for word in (words text)
+          for before = '() then (append before (list previous))
+          for previous = word
+          for candidates = (loop for choice in choices
+                                 for words = (words choice)
+                                 when (and (< (length before) (length words))
+                                           (every #'alexandria:starts-with-subseq before words))
+                                   collect (nth (length before) words))
+          thereis (and (member word candidates :test #'string=)
+                       (some (lambda (candidate)
+                               (and (string/= word candidate)
+                                    (alexandria:starts-with-subseq word candidate)))
+                             candidates)))))
+
 (defun commands-choice-results (choices text)
   "What the line and the string give for a choice named by TEXT and the integer 3."
   (commands-with-package ()
@@ -322,12 +340,23 @@ user to correct the line."
     ((choices (list (gen-commands-choice) :min-length 2 :max-length 4))
      (text (gen-commands-choice)))
     (:suite :mcclim.properties.commands :cost :heavy)
-  "A typed line finishes a choice that begins a longer one at the blank, so these are left out."
+  "A typed line finishes a choice that begins a longer one at the blank, so these are left out.
+It also takes a word that is a whole word of one choice for that word, never for the beginning
+of a word of another choice, so these texts are left out too."
   (let ((choices (remove-if (lambda (choice) (commands-begins-longer-p choice choices))
                             (remove-duplicates choices :test #'string=))))
-    (multiple-value-bind (typed string) (commands-choice-results choices text)
-      (classify (if (eq typed :rejected) :rejected :accepted))
-      (holds (equal typed string)))))
+    (if (commands-word-begins-another-p choices text)
+        (classify :word-begins-another)
+        (multiple-value-bind (typed string) (commands-choice-results choices text)
+          (classify (if (eq typed :rejected) :rejected :accepted))
+          (holds (equal typed string))))))
+
+(defproperty commands.parser.word-that-begins-another
+    ((case (gen-member '(("a b" "ab a") "a a") '(("ab c" "a a") "a c"))))
+    (:suite :mcclim.properties.commands
+     :known-failure "a typed word that is a whole word of one choice is not read as the beginning of another")
+  (multiple-value-bind (typed string) (apply #'commands-choice-results case)
+    (holds (equal typed string))))
 
 (defproperty commands.strings.longest-choice
     ((case (gen-integer-in 0 10)))

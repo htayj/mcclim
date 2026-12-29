@@ -215,9 +215,59 @@
     (check-type string string)
     (apply #'call-original medium string arguments)))
 
+(define-planted-defect backend.tabs-are-too-close
+    (:suite :mcclim.properties.backend.scripted :function climi::tab-column-width)
+  (lambda (medium text-style)
+    (* 7/8 (call-original medium text-style))))
+
+(define-planted-defect backend.a-tab-at-a-stop-stays-there
+    (:suite :mcclim.properties.backend.scripted :function climi::tab-stop-after)
+  (lambda (distance column-width)
+    (if (and (plusp distance) (zerop (mod distance column-width)))
+        distance
+        (call-original distance column-width))))
+
+(define-planted-defect backend.a-tab-has-no-height
+    (:suite :mcclim.properties.backend.scripted
+     :method (climb:text-bounding-rectangle* :around (climi::multiline-medium-mixin t)))
+  (lambda (medium string &rest arguments)
+    (multiple-value-bind (left top right bottom x y)
+        (apply #'call-original medium string arguments)
+      (if (every (lambda (character) (char= character #\Tab)) (string string))
+          (values left 0 right 0 x y)
+          (values left top right bottom x y)))))
+
+(define-planted-defect backend.ink-after-a-tab-is-at-the-start
+    (:suite :mcclim.properties.backend.scripted
+     :method (climb:text-bounding-rectangle* :around (climi::multiline-medium-mixin t)))
+  (lambda (medium string &rest arguments)
+    (multiple-value-bind (left top right bottom x y)
+        (apply #'call-original medium string arguments)
+      (values left top (if (find #\Tab (string string)) 1 right) bottom x y))))
+
 (define-planted-defect backend.size-without-a-font
     (:suite :mcclim.properties.backend.raster
      :method (text-style-mapping :around (port text-style)))
   (lambda (port text-style &rest arguments)
     (unless (eql 17 (text-style-size text-style))
       (apply #'call-original port text-style arguments))))
+
+(define-planted-defect backend.rectangles-are-a-pixel-too-wide
+    (:suite :mcclim.properties.backend.raster
+     :method (medium-draw-rectangle* (mcclim-render:render-medium-mixin t t t t t)))
+  (lambda (medium x1 y1 x2 y2 filled)
+    (call-original medium x1 y1 (1+ x2) y2 filled)))
+
+(define-planted-defect backend.clearing-ignores-the-clip
+    (:suite :mcclim.properties.backend.raster
+     :method (medium-clear-area (mcclim-render:render-medium-mixin t t t t)))
+  (lambda (medium x1 y1 x2 y2)
+    (climi::letf (((medium-clipping-region medium) +everywhere+))
+      (call-original medium x1 y1 x2 y2))))
+
+(define-planted-defect backend.finishing-takes-a-pixmap-for-a-mirror
+    (:suite :mcclim.properties.backend.raster
+     :method (medium-finish-output (climi::basic-medium)))
+  (lambda (medium)
+    (check-type (medium-drawable medium) (not mcclim-render::image-pixmap-mixin))
+    (call-original medium)))

@@ -38,9 +38,9 @@ STREAM in the direction DIRECTION."
                                (:vertical height))))
     (function (let ((record
                       (invoke-with-output-to-output-record
-                       stream (lambda (s o)
-                                (declare (ignore s o))
-                                (funcall specification))
+                       stream (lambda (stream record)
+                                (declare (ignore record))
+                                (funcall specification stream))
                        'standard-sequence-output-record)))
                 (ecase direction
                   (:horizontal (bounding-rectangle-width record))

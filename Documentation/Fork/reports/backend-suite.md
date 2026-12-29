@@ -173,6 +173,47 @@ moved the pointer from one mark to empty ground where now the next mark is, and
 it has always stood at the top of the object, 24 and not 5, because the origin of the object is
 on the baseline. The test expects that now. Genera was not asked.
 
+## Step 4: reading pixels
+
+`Tests/properties/backend/pixels.lisp` reads what a backend has drawn in one of two ways: from the
+image of the renderer, or from the X server. It compares each of 40 by 30 pixels with a model.
+
+| Property | What it asks | Backends |
+|---|---|---|
+| `backend.pixels.rectangles-are-exact` | Rectangles and cleared areas at thirds of a pixel on a pixmap, with a clip, a translation and opaque colors | raster, clx, clx-fb, sdl2 |
+| `backend.pixels.halves-are-rounded-up` | The same with edges on the centers of pixels | the same |
+| `backend.pixmap.output-can-be-finished` | `medium-finish-output` and `medium-force-output` on the medium of a pixmap | the same |
+| `backend.window.starts-as-its-sheet` | The window of an enabled sheet is shown, that of a disabled one is not | clx, clx-fb, sdl2 |
+| `backend.window.pixels-reach-the-screen` | The X window has the pixels of the model, read over a connection of its own. On clx-fb and sdl2 the image of the mirror has them too | the same |
+
+What they found, listed as known failures:
+
+| Backends | Failure |
+|---|---|
+| raster, clx-fb, sdl2 | The renderer rounds an edge on the center of a pixel down. The rule is half up, as on CLX and on Genera, see section 2.6 of the contract |
+| clx, clx-fb, sdl2 | Finishing or forcing the output to a pixmap is an error. Each has a method that takes the pixmap for a window. Mended, see below |
+| sdl2 | A top-level sheet that is enabled when it gets its window is not shown. Frames do not meet this: they enable the sheet afterwards |
+
+Two planted defects on raster, a rectangle that is a pixel too wide and a clearing that ignores
+the clip, are caught by `backend.pixels.rectangles-are-exact`. The properties about windows have
+none, since planted defects are not checked on a display.
+
+## Finishing the output to a pixmap
+
+`medium-finish-output` and `medium-force-output` on the medium of `with-output-to-pixmap` were
+errors on CLX, CLX-fb and SDL2. On CLX, `with-output-buffered` asks the same question of the
+drawable. The methods took it for a window:
+
+| Backend | Error before |
+|---|---|
+| CLX | No method of `buffering-p` for a pixmap |
+| CLX-fb | The slot `change-count` is missing |
+| SDL2 | No method of `sdl2-resource-deallocated-p` for a pixmap |
+
+A pixmap has nothing to show, so CLX says that its output is not held back, and still waits for
+the server, and CLX-fb and SDL2 copy only a window to the screen. An application can now call
+these functions wherever it draws.
+
 ## Open
 
 - **SDL2 copies `clim-sys:*multiprocessing-p*` when it is loaded** (`Backends/SDL2/utilities.lisp`).

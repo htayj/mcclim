@@ -329,3 +329,111 @@ sent to the display, in order."
   (lambda (queue)
     (call-original queue)
     (setf (climi::queue-last-reader queue) (clim-sys:current-process))))
+
+;;; A newline gives the pane a new size, scrolls it and paints the scroll bar. The display gets
+;;; that once, and also when it is left early.
+
+(defun call-after-scrolling (hook function)
+  "Call FUNCTION. HOOK is called once, after the first scrolling of new output in it."
+  (let ((called-p nil))
+    (sb-int:encapsulate 'climi::seos-update-scroll 'call-after-scrolling
+                        (lambda (function stream)
+                          (multiple-value-prog1 (funcall function stream)
+                            (unless (shiftf called-p t)
+                              (funcall hook)))))
+    (unwind-protect (funcall function)
+      (sb-int:unencapsulate 'climi::seos-update-scroll 'call-after-scrolling))
+    (holds called-p "The pane was not scrolled")))
+
+(defun growth-write-line (session)
+  (format (find-pane-named (growth-session-frame session) 'scrolled) "line ~D~%"
+          (incf (growth-session-lines session))))
+
+(defproperty threads.repaint.newline-is-sent-once ((lines (gen-integer-in 1 40)))
+    (:suite :mcclim.properties.threads)
+  (growth-call-with-pane
+   :plain
+   (lambda (session)
+     (let ((sent 0))
+       (dotimes (index lines)
+         (let ((steps (repaint-steps (lambda () (growth-write-line session)))))
+           (incf sent (count :send steps))
+           (holds (not (member :paint (rest (member :send steps)))) "~S" steps))
+         (growth-check session))
+       (holds (<= sent (+ lines 2)) "~D sendings for ~D lines" sent lines)))))
+
+(define-regression threads.repaint.newline-is-sent-once.scrolling
+    threads.repaint.newline-is-sent-once
+  30)
+
+(defproperty threads.repaint.newline-with-something-inside-is-sent
+    ((inside (gen-member :error :abort :newline :another-process)))
+    (:suite :mcclim.properties.threads)
+  (classify inside)
+  (growth-call-with-pane
+   :plain
+   (lambda (session)
+     (let ((pane (growth-session-pane session))
+           (inner '()))
+       (dotimes (index 30)
+         (growth-write-line session))
+       (let ((steps
+               (repaint-steps
+                (lambda ()
+                  (call-after-scrolling
+                   (lambda ()
+                     (ecase inside
+                       (:error (error "Planned"))
+                       (:abort (abort))
+                       (:newline (format pane "inner~%"))
+                       (:another-process
+                        (setf inner (repaint-steps
+                                     (lambda ()
+                                       (threads-run
+                                        (lambda ()
+                                          (dispatch-repaint
+                                           pane (make-rectangle* 0 0 9 9))))))))))
+                   (lambda ()
+                     (with-simple-restart (abort "Leave the newline")
+                       (ignore-errors (growth-write-line session)))))))))
+         (holds (eq :send (first (last steps))) "~S" steps)
+         (if (eq inside :another-process)
+             (holds (eq :send (first (last inner))) "~S" inner)
+             (holds (= 1 (count :send steps)) "~S" steps)))
+       (when (eq inside :newline)
+         (growth-check session))))))
+
+(define-regression threads.repaint.newline-with-something-inside-is-sent.error
+    threads.repaint.newline-with-something-inside-is-sent
+  :error)
+
+(define-regression threads.repaint.newline-with-something-inside-is-sent.newline
+    threads.repaint.newline-with-something-inside-is-sent
+  :newline)
+
+(define-regression threads.repaint.newline-with-something-inside-is-sent.another-process
+    threads.repaint.newline-with-something-inside-is-sent
+  :another-process)
+
+(define-planted-defect threads.each-step-of-a-newline-is-sent
+    (:suite :mcclim.properties.threads :function climi::invoke-with-repaints-shown-once)
+  (lambda (sheet continuation)
+    (declare (ignore sheet))
+    (funcall continuation)))
+
+(define-planted-defect threads.newline-left-early-is-not-sent
+    (:suite :mcclim.properties.threads :function climi::invoke-with-repaints-shown-once)
+  (lambda (sheet continuation)
+    (let* ((window (sheet-mirrored-ancestor sheet))
+           (entry (cons window nil)))
+      (multiple-value-prog1
+          (let ((climi::*windows-shown-once* (list entry)))
+            (funcall continuation))
+        (when (cdr entry)
+          (climi::show-repaint window))))))
+
+(define-planted-defect threads.inner-newline-is-sent-by-itself
+    (:suite :mcclim.properties.threads :function climi::invoke-with-repaints-shown-once)
+  (lambda (sheet continuation)
+    (let ((climi::*windows-shown-once* '()))
+      (call-original sheet continuation))))

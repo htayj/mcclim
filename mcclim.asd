@@ -155,6 +155,7 @@ interface management system."
                              (:module "extended-streams"
                               :depends-on ("package")
                               :components ((:file "stream-input")
+                                           (:file "input-editing")
                                            (:file "gestures")
                                            (:file "recording")))
                              (:module "presentations"
@@ -396,6 +397,7 @@ interface management system."
                                            (:file "refusals")
                                            (:file "windows")
                                            (:file "text")
+                                           (:file "pixels")
                                            (:file "planted")
                                            (:file "regressions"))))))
   :perform (test-op (operation component)

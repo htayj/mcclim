@@ -77,23 +77,26 @@ allows."
     (values (space-requirement-min-width space) (space-requirement-min-height space)
             (space-requirement-max-width space) (space-requirement-max-height space))))
 
+(defun limits-with-size (width height min-width min-height max-width max-height)
+  (let ((largest 65535))
+    (values (min width min-width)
+            (min height min-height)
+            (min largest (max width max-width))
+            (min largest (max height max-height)))))
+
 (defun window-size-limits (pane width height)
   "The smallest width and height and the largest ones that the user can give to the window of
 the top-level sheet PANE. They include WIDTH and HEIGHT, the size that the program asks for,
 because a window manager may refuse any other size."
-  (let ((largest 65535))
-    (multiple-value-bind (min-width min-height max-width max-height)
-        (layout-size-limits pane width height)
-      (values (min width min-width)
-              (min height min-height)
-              (min largest (max width max-width))
-              (min largest (max height max-height))))))
+  (multiple-value-call #'limits-with-size width height (layout-size-limits pane width height)))
 
-(defun window-size-limits-to-tell (sheet width height)
+(defun window-size-limits-to-tell (sheet width height
+                                   &optional (asked-width width) (asked-height height))
   "The limits for the window manager when SHEET gets WIDTH and HEIGHT. A window manager can read
 them before it hears of the new size and force the window into them. So they include the size that
 the window still has, until the new one is reported. The window manager may report other sizes before
-or instead of it, and those count only as long as the window has them."
+or instead of it, and those count only as long as the window has them. ASKED-WIDTH and ASKED-HEIGHT
+were asked for before, and the window may get them on the way."
   (flet ((same-p (x y) (< (abs (- x y)) 1)))
     (destructuring-bind (&optional (old-width width) (old-height height)) (reported-size sheet)
       (multiple-value-bind (min-width min-height max-width max-height)
@@ -102,13 +105,14 @@ or instead of it, and those count only as long as the window has them."
                (setf (wider-limits-p sheet) t))
               ((and (< (1- min-width) width (1+ max-width))
                     (< (1- min-height) height (1+ max-height)))
-               (setf (wider-limits-p sheet) nil))))
-      (multiple-value-bind (min-width min-height max-width max-height)
-          (window-size-limits sheet width height)
-        (setf (told-limits sheet)
-              (list (min min-width old-width) (min min-height old-height)
-                    (max max-width old-width) (max max-height old-height)))
-        (values-list (told-limits sheet))))))
+               (setf (wider-limits-p sheet) nil)))
+        (values-list
+         (setf (told-limits sheet)
+               (multiple-value-list
+                (multiple-value-call #'limits-with-size old-width old-height
+                  (multiple-value-call #'limits-with-size asked-width asked-height
+                    (limits-with-size width height
+                                      min-width min-height max-width max-height))))))))))
 
 (defclass standard-application-frame (application-frame
                                       properties-mixin

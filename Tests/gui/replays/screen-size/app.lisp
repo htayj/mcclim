@@ -42,6 +42,30 @@
 (defun window-size (frame)
   (multiple-value-list (bounding-rectangle-size (frame-top-level-sheet frame))))
 
+(defvar *shift* '(0 0)
+  "How far from the place that a program sets the inside of a window comes to be. A window manager
+puts a title and a border around it.")
+
+(defun set-place (frame place)
+  (move-sheet (frame-top-level-sheet frame)
+              (- (first place) (first *shift*)) (- (second place) (second *shift*))))
+
+(defun fits-p (size width height)
+  "Whether a window of SIZE fills the screen, but for the frame of a window manager."
+  (let ((frame (if (equal *shift* '(0 0)) 0 50)))
+    (and (<= 0 (- width (first size)) frame)
+         (<= 0 (- height (second size)) frame))))
+
+(defun measure-shift (frame)
+  (let ((place (window-place frame)))
+    (move-sheet (frame-top-level-sheet frame) 100 200)
+    (sleep 1)
+    (setf *shift* (mapcar #'- (window-place frame) '(100 200)))
+    (gui-log:note "Shift ~S" *shift*)
+    (set-place frame place)
+    (sleep 1)
+    (check "The place that was set" (equal place (window-place frame)) (window-place frame))))
+
 (defun xrandr (&rest arguments)
   (uiop:run-program (cons "xrandr" arguments) :error-output t))
 
@@ -59,15 +83,15 @@
            (< (abs (- density (graft-pixels-per-inch graft))) 1/100)
            (graft-pixels-per-inch graft))
     (check (format nil "~A, a large window fits" name)
-           (equal (list width height) (window-size large))
+           (fits-p (window-size large) width height)
            (window-size large))
     (execute-frame-command large '(com-close))
     (climi::position-sheet-carefully (frame-top-level-sheet frame) 5000 5000)
-    (let ((corner (list (- width 200) (- height 100))))
+    (let ((corner (mapcar #'+ *shift* (list (- width 200) (- height 100)))))
       (wait-for (lambda () (equal corner (window-place frame))))
       (check (format nil "~A, the corner" name) (equal corner (window-place frame))
              (window-place frame)))
-    (move-sheet (frame-top-level-sheet frame) (first place) (second place))
+    (set-place frame place)
     (sleep 1)
     (assert (equal place (window-place frame)))))
 
@@ -101,7 +125,18 @@
                     (multiple-value-list (bounding-rectangle* (sheet-native-region window))))
       (gui-log:note "~A at ~S from its parent" kind
                     (multiple-value-list
-                     (transform-position (sheet-transformation window) 0 0))))
+                     (transform-position (sheet-transformation window) 0 0)))
+      (when (eq kind :menu)
+        (with-bounding-rectangle* (x1 y1 x2 y2) (sheet-native-region window)
+          (declare (ignore x1 y1))
+          (multiple-value-bind (left top)
+              (transform-position (sheet-transformation window) 0 0)
+            (let* ((graft (graft window))
+                   (width (graft-width graft))
+                   (height (graft-height graft)))
+              (check "MENU, on the smaller screen"
+                     (and (= 800 width) (= (+ left x2) width) (= (+ top y2) height))
+                     left top x2 y2))))))
     (check (format nil "~A, still open" kind) (eq result :open) result)
     (sb-thread:interrupt-thread process (lambda () (throw 'done :closed)))
     (sb-thread:join-thread process :timeout 10 :default nil)
@@ -115,6 +150,7 @@
 
 (let* ((frame (run (make-application-frame 'small-window)))
        (density (graft-pixels-per-inch (graft (frame-top-level-sheet frame)))))
+  (measure-shift frame)
   (check-screen "Large" frame 1280 900 density)
   (xrandr "--newmode" "small" "40" "800" "840" "900" "1000" "600" "601" "604" "628")
   (xrandr "--addmode" "screen" "small")

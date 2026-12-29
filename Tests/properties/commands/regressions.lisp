@@ -161,6 +161,18 @@
     commands.parser.string-gives-what-the-line-gives
   ("a b" "b") "a")
 
+(define-regression commands.parser.string-gives-what-the-line-gives.word-begins-another
+    commands.parser.string-gives-what-the-line-gives
+  ("ab c" "a a") "a c")
+
+(define-regression commands.parser.word-that-begins-another.a-a
+    commands.parser.word-that-begins-another
+  (("a b" "ab a") "a a"))
+
+(define-regression commands.parser.word-that-begins-another.a-c
+    commands.parser.word-that-begins-another
+  (("ab c" "a a") "a c"))
+
 (define-regression commands.strings.longest-choice.begins-a-longer-one
     commands.strings.longest-choice
   0)

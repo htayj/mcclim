@@ -79,7 +79,7 @@ processes. The first three are tests that exist and that no script ran.
    PostScript and an image. Only the method for no destination is entered. Tests exist in three backends; loading them is the
    first step.
 2. `stream-read-line` and `stream-peek-char` on input streams, that is `read-line` and
-   `peek-char` on a pane.
+   `peek-char` on a pane. Tested now, by `read-line.*` and the replay `read-line-on-a-pane`.
 3. `(setf radio-box-current-selection)`, which seven example files mention.
 4. Check boxes: `check-box-selections`, `check-box-current-selection` and its writer,
    `radio-box-selections`, and the change of the value by a click.

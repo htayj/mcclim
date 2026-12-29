@@ -203,6 +203,7 @@ is not empty or none of the above happened before a timeout.
 (pledge :class keyboard-event (device-event) nil (:default-initargs :key-name nil))
 (defgeneric keyboard-event-key-name (instance))
 (defgeneric keyboard-event-character (instance))
+(defgeneric keyboard-event-repeat-p (instance))
 (pledge :class key-press-event (keyboard-event))
 (pledge :class key-release-event (keyboard-event))
 (pledge :class pointer-event (device-event) nil (:default-initargs :pointer nil :x nil :y nil))
