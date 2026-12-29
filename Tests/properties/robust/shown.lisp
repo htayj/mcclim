@@ -169,3 +169,62 @@ In a :BARE trial nothing covers the pane, so that more of the scrolls copy."
 (define-planted-defect repaint.changed-children-are-taken-for-shown
     (:suite :mcclim.properties.repaint :function climi::note-children-not-shown)
   (constantly nil))
+
+;;; A pane that is smaller than the border around it
+
+(define-application-frame bordered-frame ()
+  ((border :initarg :border :reader bordered-frame-border))
+  (:menu-bar nil)
+  (:panes (box (funcall (bordered-frame-border *application-frame*)
+                        (make-pane 'climi::label-pane :label "" :background +orange+
+                                                      :width 60 :max-width 60
+                                                      :height 40 :max-height 40))))
+  (:layouts (default (vertically (:width 200 :height 120 :background +light-blue+)
+                       (120 box)))))
+
+(defun border-pane-in (kind pane)
+  (ecase kind
+    (:outlining (outlining (:thickness 4) pane))
+    (:colored (outlining (:thickness 4 :background +red+) pane))
+    (:nested (outlining (:thickness 4) (outlining (:thickness 4) pane)))
+    (:raising (raising (:border-width 4) pane))
+    (:lowering (lowering (:border-width 4) pane))))
+
+(defproperty repaint.border-leaves-the-ground
+    ((kind (gen-member :outlining :colored :nested :raising :lowering)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  "Between a border and a smaller pane in it is the background of what is around the border."
+  (robust-call-with-port
+   '(:robust-raster)
+   (lambda (port)
+     (let* ((manager (find-frame-manager :port port))
+            (frame (make-application-frame 'bordered-frame
+                                           :frame-manager manager
+                                           :border (lambda (pane) (border-pane-in kind pane))))
+            (*application-frame* frame))
+       (enable-frame frame)
+       (unwind-protect
+            (let ((window (sheet-mirror (frame-top-level-sheet frame))))
+              (robust-repaint-differences window)
+              (flet ((shown-p (ink x y)
+                       (= (ldb (byte 24 0) (climi::%rgba-value ink))
+                          (ldb (byte 24 0) (aref (climi::pattern-array (robust-window-image window))
+                                                 y x)))))
+                (holds (shown-p +orange+ 30 20) "the pane is not at its place")
+                (loop for (x y) in '((130 60) (100 20) (30 90) (190 110))
+                      do (holds (shown-p +light-blue+ x y) "~D ~D is not the ground" x y))
+                (case kind
+                  ((:outlining :nested) (holds (shown-p +black+ 1 60) "the outline is gone"))
+                  (:colored (holds (shown-p +red+ 1 60) "the outline is gone")))))
+         (disown-frame manager frame))))))
+
+(define-regression repaint.border-leaves-the-ground.outlining
+  repaint.border-leaves-the-ground :outlining)
+(define-regression repaint.border-leaves-the-ground.colored
+  repaint.border-leaves-the-ground :colored)
+(define-regression repaint.border-leaves-the-ground.nested
+  repaint.border-leaves-the-ground :nested)
+(define-regression repaint.border-leaves-the-ground.raising
+  repaint.border-leaves-the-ground :raising)
+(define-regression repaint.border-leaves-the-ground.lowering
+  repaint.border-leaves-the-ground :lowering)

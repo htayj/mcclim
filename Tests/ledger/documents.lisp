@@ -431,6 +431,21 @@ distance of at most 2, so that smooth and sharp edges agree."
                (subseq document start (position #\Newline document :start start)))))
       (is (string= (bounding-box #'closed-line) (bounding-box #'open-line))))))
 
+(test ledger.documents.faces
+  "The order of bold and italic is free. A face without a font is drawn as roman, with a warning."
+  (flet ((document (face)
+           (with-output-to-string (output)
+             (with-output-to-drawing-stream (stream :ps output :device-type :a4)
+               (draw-text* stream "ab" 50 50 :text-style (make-text-style :fix face 12))))))
+    (let ((bold-italic (document '(:bold :italic))))
+      (is (string= bold-italic (document '(:italic :bold))))
+      (is (string/= bold-italic (document :roman)))
+      (is (string/= bold-italic (document :bold))))
+    (signals warning (document :no-such-face))
+    (is (string= (document :roman)
+                 (handler-bind ((warning #'muffle-warning))
+                   (document :no-such-face))))))
+
 (test ledger.documents.landscape
   "A page in landscape orientation is as wide as the paper is high."
   (check-pages '((800 5 830 35))
