@@ -203,3 +203,21 @@
       (setf (climi::tree-output-record-entry-cached-rectangle
              (climi::%entry-in-children-cache record child))
             nil))))
+
+(define-planted-defect records.one-medium-for-all-records
+    (:suite :mcclim.properties.records :method (climi::make-context-medium (t)))
+  (let ((media (make-hash-table)))
+    (lambda (stream)
+      (alexandria:ensure-gethash stream media (call-original stream)))))
+
+(define-planted-defect records.medium-forgets-the-state-around-it
+    (:suite :mcclim.properties.records
+     :method (climi::invoke-with-output-recording-options
+              (climi::standard-output-recording-stream t t t)))
+  (lambda (stream continuation save draw)
+    (call-original stream
+                   (lambda (stream)
+                     (when save
+                       (setf (medium-line-style (sheet-medium stream)) (make-line-style)))
+                     (funcall continuation stream))
+                   save draw)))
