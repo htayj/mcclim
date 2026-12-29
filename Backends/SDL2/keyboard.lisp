@@ -73,6 +73,14 @@ modified key presses handled by SDL."
   (clrhash (key-decisions port))
   (setf (command-characters port) '()))
 
+;;; Commands are bound to #\_ with Control, not to #\_ with Control and Shift.
+(defun modifiers-beside-character (key-code modifier-state)
+  "MODIFIER-STATE without Shift, if Shift chooses the character of the key."
+  (let ((keysym (find-keysym key-code)))
+    (if (and keysym (not (eql (keysym-character keysym) (keysym-shift-character keysym))))
+        (logandc2 modifier-state +shift-key+)
+        modifier-state)))
+
 (defun process-keyboard-event (window-id keysym class &optional repeatp)
   (with-sdl2-window (mirror port) window-id
     (let ((sheet (sdl2-resource-clim-object mirror))
@@ -89,7 +97,7 @@ modified key presses handled by SDL."
             (climi::sheet-pointer-position sheet pointer)
           (make-instance class
                          :sheet sheet :x x :y y
-                         :modifier-state mod-state
+                         :modifier-state (modifiers-beside-character key-code mod-state)
                          ;; :scan-code scancode
                          ;; :scan-name scanname
                          :key-code key-code
