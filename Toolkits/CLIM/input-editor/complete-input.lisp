@@ -143,19 +143,9 @@ stream, it returns a function that makes this ACCEPT return the default.")
   (complete-input-by-character stream function allow-any-input))
 
 ;;; The stream is not interactive, but we still need to go by character to allow
-;;; completing input for substrings, for example "ye, 42". Furthermore we need to
-;;; call STREAM-READ-GESTURE to ensure that scan pointer is updated.
+;;; completing input for substrings, for example "ye, 42".
 (defun complete-input-by-character (stream function &optional allow-any-input)
-  (let ((so-far (create-string "" 0 0)))
-    (loop for ch = (read-gesture :stream stream)
-          do (cond ((null ch)
-                    (loop-finish))
-                   ((or (delimiter-gesture-p ch)
-                        (activation-gesture-p ch))
-                    (unread-gesture ch :stream stream)
-                    (loop-finish))
-                   (t
-                    (vector-push-extend ch so-far))))
+  (let ((so-far (read-token stream)))
     (multiple-value-bind (string successp object)
         (funcall function so-far :complete)
       (unless (or successp allow-any-input)
@@ -203,6 +193,7 @@ stream, it returns a function that makes this ACCEPT return the default.")
   (symbol-macrolet ((possibilities-displayed-p
                       (ref-property stream :show-possibilities)))
     (let ((activated nil)
+          (quotation nil)
           (so-far (create-string "" 0 0)))
       (loop
         (block process-gesture
@@ -216,10 +207,15 @@ stream, it returns a function that makes this ACCEPT return the default.")
                          (print-possibilities function so-far possibilities-displayed-p
                                               stream possibility-printer)
                          (redraw-input-buffer stream)))
-                   (replace-input-string (string)
+                   (replace-input-string (string action)
                      (adjust-array so-far (length string) :fill-pointer t)
                      (replace so-far string)
-                     (replace-input stream string))
+                     (replace-input stream
+                                    (if quotation
+                                        (quoted-token string
+                                                      :open (and (eq quotation :open)
+                                                                 (eq action :complete-maximal)))
+                                        string)))
                    (update-input-string (action)
                      (multiple-value-bind (string successp object nmatches)
                          (funcall function so-far action)
@@ -227,7 +223,7 @@ stream, it returns a function that makes this ACCEPT return the default.")
                            (when (and nmatches (> nmatches 1))
                              (unless possibilities-displayed-p
                                (toggle-possibilities)))
-                           (replace-input-string string))
+                           (replace-input-string string action))
                        (values string successp object)))
                    (finish-input-string (object success string)
                      (setf activated (list object success string)))
@@ -267,6 +263,10 @@ stream, it returns a function that makes this ACCEPT return the default.")
                          ((completion-gesture-p gesture)
                           (update-input-string :complete-maximal)
                           (immediate-rescan stream))
+                         ((and (eq quotation :open)
+                               (not (activation-gesture-p gesture))
+                               (or (delimiter-gesture-p gesture)
+                                   (partial-completion-gesture-p gesture))))
                          ((and (delimiter-gesture-p gesture)
                                (emptyp so-far)
                                (not (stream-rescanning-p stream))
@@ -316,7 +316,11 @@ stream, it returns a function that makes this ACCEPT return the default.")
                    (return-from complete-input
                      (apply #'values activated)))
                   ((characterp gesture)
-                   (vector-push-extend gesture so-far)))))))))))
+                   (multiple-value-bind (state part-of-token-p)
+                       (next-quotation quotation gesture so-far)
+                     (setf quotation state)
+                     (when part-of-token-p
+                       (vector-push-extend gesture so-far)))))))))))))
 
 ;;; Here we can decide whether we the character case matters.
 (defparameter *match-test* #'char-equal)
