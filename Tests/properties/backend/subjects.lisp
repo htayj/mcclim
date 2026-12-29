@@ -279,10 +279,11 @@ PROCESSES nothing but BODY reads events, so that is the default where it is poss
                           sheet-translation-mixin basic-sheet)
   ())
 
-(defun call-with-backend-window (port function &key icon)
+(defun call-with-backend-window (port function &key icon (enabled-p t))
   (let ((window (make-instance 'backend-window :name 'backend-window
                                                :pretty-name "Backend"
                                                :icon icon
+                                               :enabled-p enabled-p
                                                :region (make-rectangle* 0 0 120 80)))
         (graft (find-graft :port port)))
     (sheet-adopt-child graft window)

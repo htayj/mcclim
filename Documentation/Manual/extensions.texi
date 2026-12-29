@@ -70,12 +70,15 @@ on ASDF's search path, run:
 @end lisp
 
 For SDL2 use @code{"mcclim/light-sdl2"} and @code{(:sdl2)}.  With a
-server path, preparation opens a real window and runs its command loop
-before closing the port.  Start with no open ports.  The frame must work
-with default initargs and handle events.  Its display and startup code
-runs now, so use only frames whose side effects you want in the image.
+server path, preparation opens two small windows of its own and then
+your frames, each once.  It runs the command loop of each window and
+moves the pointer into it and back before closing the port.  Use a
+virtual X server such as Xvfb if that disturbs you.  Start with no open
+ports.  The frame must work with default initargs and handle events.
+Its display and startup code runs now, so use only frames whose side
+effects you want in the image.
 Pass a list of class names to exercise several frames.  Omit
-@code{:frame-class} to use a sample with text panes and an interactor,
+@code{:frame-class} to use only the samples with text panes and an interactor,
 or omit both arguments for a build without a display.  If a frame
 cannot handle an event within 30 seconds, preparation signals an error.
 Do not save after a failed preparation.

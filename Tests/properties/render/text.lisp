@@ -157,6 +157,102 @@
                "#x~8,'0X instead of #x~8,'0X at (~D ~D)" (row-major-aref actual index)
                (row-major-aref expected index) (mod index 48) (floor index 48))))))
 
+;;; Text with tabs is drawn as its pieces are at the stops.
+
+(defun render-tabbed-pieces (stream pieces)
+  "Each of PIECES with its distance from the start of the line."
+  (loop with text = ""
+        for (piece . more) on pieces
+        collect (list piece (nth-value 2 (text-size stream text)))
+        do (setf text (format nil "~A~A~:[~;~C~]" text piece more #\Tab))))
+
+(defun render-along-text (stream x y dx dy glyphs-turn)
+  "The place that is DX and DY away from X and Y, in the direction of the text drawn there and
+in the units of its letters."
+  (multiple-value-bind (dx dy)
+      (multiple-value-call #'untransform-distance (medium-transformation stream)
+        (transform-distance (climi::draw-text-transformation* stream x y (1+ x) y glyphs-turn)
+                            dx dy))
+    (values (+ x dx) (+ y dy))))
+
+(defun render-draw-piece (stream piece x y distance glyphs-turn)
+  "Draw PIECE of the line of text at X and Y at DISTANCE from its start."
+  (multiple-value-bind (piece-x piece-y)
+      (render-along-text stream x y distance 0 glyphs-turn)
+    (multiple-value-bind (toward-x toward-y)
+        (render-along-text stream x y (+ distance 1000) 0 glyphs-turn)
+      (draw-text* stream piece piece-x piece-y :toward-x toward-x :toward-y toward-y
+                                               :transform-glyphs glyphs-turn))))
+
+(defproperty render.text-with-tabs-is-its-pieces-at-the-stops
+    ((pieces (list (gen-member "" "W" "j," "AV") :min-length 2 :max-length 4))
+     (style (tuple (gen-member :fix :serif :sans-serif) (gen-member :roman :bold :italic)
+                   (gen-integer-in 6 12)))
+     (align-x (gen-member :baseline :left :center :right))
+     (align-y (gen-member :baseline :top :center :bottom))
+     (motion (gen-key *render-motions*)) (glyphs-turn (gen-boolean)))
+    (:suite :mcclim.properties.render)
+  (classify align-x) (classify align-y) (classify motion)
+  (let ((text (format nil (format nil "~~{~~A~~^~C~~}" #\Tab) pieces))
+        ;; Between two pixels the rounding errors of a rotation would decide.
+        (start-x 421/7) (start-y 211/7))
+    (flet ((image (function)
+             (with-raster-image (stream :width 240 :height 60)
+               (with-drawing-options (stream :transformation (getf *render-motions* motion)
+                                             :text-style (apply #'make-text-style style))
+                 (funcall function stream)))))
+      (holds (images-equal
+              (image (lambda (stream)
+                       (draw-text* stream text start-x start-y :align-x align-x :align-y align-y
+                                                     :transform-glyphs glyphs-turn)))
+              (image (lambda (stream)
+                       (multiple-value-bind (left top right bottom)
+                           (climb:text-bounding-rectangle* stream text)
+                         (let ((dx (ecase align-x
+                                     (:baseline 0) (:left (- left)) (:right (- right))
+                                     (:center (/ (+ left right) -2))))
+                               (dy (ecase align-y
+                                     (:baseline 0) (:top (- top)) (:bottom (- bottom))
+                                     (:center (/ (+ top bottom) -2)))))
+                           (multiple-value-bind (x y)
+                               (render-along-text stream start-x start-y dx dy glyphs-turn)
+                             (loop for (piece distance) in (render-tabbed-pieces stream pieces)
+                                   do (render-draw-piece stream piece x y distance
+                                                         glyphs-turn))))))))))))
+
+(defun render-document (type function)
+  "The lines of a document of TYPE on which FUNCTION draws, without its dates."
+  (uiop:with-temporary-file (:pathname file :type (string-downcase type))
+    (climb:with-output-to-drawing-stream (stream type file :device-type '(300 60))
+      (funcall function stream))
+    (with-open-file (input file :external-format :latin-1)
+      (loop for line = (read-line input nil)
+            while line
+            unless (search "Date" line)
+              collect line))))
+
+(defproperty render.documents-have-no-tabs
+    ((pieces (list (gen-member "" "W" "j," "AV") :min-length 2 :max-length 4))
+     (style (tuple (gen-member :fix :serif :sans-serif) (gen-member :roman :bold :italic)
+                   (gen-integer-in 6 12)))
+     (type (gen-member :ps :pdf)))
+    (:suite :mcclim.properties.render)
+  (classify type)
+  (let ((text (format nil (format nil "~~{~~A~~^~C~~}" #\Tab) (append '("x") pieces '("x"))))
+        (style (apply #'make-text-style style)))
+    (flet ((document (function)
+             (render-document type (lambda (stream)
+                                     (with-text-style (stream style)
+                                       (funcall function stream))))))
+      (holds (equal
+              (document (lambda (stream) (draw-text* stream text 10 30)))
+              (document (lambda (stream)
+                          (loop for (piece distance)
+                                  in (render-tabbed-pieces stream
+                                                         (append '("x") pieces '("x")))
+                                unless (string= piece "")
+                                  do (draw-text* stream piece (+ 10 distance) 30)))))))))
+
 ;;; What a window has to copy
 
 (defun gen-render-changes ()
