@@ -462,7 +462,8 @@ its record's rectangle does not touch."
 
 (defun gen-page-margins ()
   (generator (list (tuple (gen-member :left :top :right :bottom) (gen-member :absolute :relative)
-                          (one-of (gen-integer-in 0 6) (gen-member '(1 :character) '(1 :line)))))))
+                          (frequency (1 (gen-integer-in 0 6))
+                                     (1 (gen-member '(1 :character) '(1 :line))))))))
 
 (defun gen-page-steps ()
   "Margins to set, :AGAIN for those that are set, a text size, or a region of the sheet."
@@ -470,7 +471,8 @@ its record's rectangle does not touch."
                     (3 (tuple :margins (gen-page-margins)))
                     (3 (gen-member '(:again)))
                     (2 (tuple :size (gen-integer-in 6 20)))
-                    (2 (tuple :region (one-of (gen-integer-in 20 60) (gen-member :everywhere))))))))
+                    (2 (tuple :region (frequency (1 (gen-integer-in 20 60))
+                                                 (1 (gen-member :everywhere)))))))))
 
 (defun page-edges (stream)
   (multiple-value-list (bounding-rectangle* (climi::stream-page-region stream))))
