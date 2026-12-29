@@ -2,6 +2,9 @@
 
 Branch `w/fix-round`, with master `ce83e596` merged in as `a7867177`. Not pushed.
 
+The rule for an edge exactly on a pixel center has changed since: it goes up, as on CLX and on
+Genera. See `backend-suite.md`, "The renderer rounds halves up". The rest holds.
+
 ## Summary
 
 - The raster renderer rounded a filled rectangle outwards. It now fills the pixels whose
