@@ -294,7 +294,8 @@ the part of a pixel at which it stands, and is never further than that error fro
   (let* ((step (- to from))
          (whole (if (integerp step) step (round step))))
     (if (and (not (rationalp step))
-             (<= (abs (- step whole)) (max 1/1024 (* (max (abs from) (abs to)) (expt 2 -22)))))
+             (<= (abs (- step whole)) (max #.(expt 2f0 -10)
+                                           (* (max (abs from) (abs to)) #.(expt 2f0 -22)))))
         whole
         step)))
 
@@ -310,10 +311,10 @@ the part of a pixel at which it stands, and is never further than that error fro
         (region (sheet-region sheet)))
     (multiple-value-bind (old-x old-y)
         (bounding-rectangle-position (transform-region transf region))
-      (unless (and (coordinate= old-x x)
-                   (coordinate= old-y y))
-        (setf (sheet-transformation sheet)
-              (translate-exactly transf (whole-step old-x x) (whole-step old-y y)))))))
+      (let ((dx (whole-step old-x x))
+            (dy (whole-step old-y y)))
+        (unless (and (zerop dx) (zerop dy))
+          (setf (sheet-transformation sheet) (translate-exactly transf dx dy)))))))
 
 ;;; RESIZE-SHEET dimensions WIDTH and HEIGHT are expressed in the device
 ;;; coordinates, or in sheet coordinates if the sheet is not grafted. When we resize the sheet its region is scaled without changing
