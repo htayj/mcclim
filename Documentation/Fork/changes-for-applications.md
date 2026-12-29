@@ -880,6 +880,8 @@ All are in `CLIM` unless a package is named.
   button,** as in the specification, so a drawing or a text in it follows the fields. Only the field
   itself was displayed again. With `:resynchronize-every-pass`, and after a button with
   `:resynchronize`, it runs twice. A body must be able to run at any time. (S)
+  What is slow in the body is felt at every change, in a text gadget at every key: compute it
+  outside, or keep it from one run to the next.
 - **A dialog can end with a default that is not of the type of its field,** as long as the user leaves it
   alone, like `accept` outside of a dialog. That includes `:default nil`, as in Franz. The label turned
   red and the dialog could only be cancelled. A program that needs a value checks for `nil`, or leaves
