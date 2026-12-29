@@ -10,10 +10,11 @@ Items 7, 16 and 19 of `coverage.md` and the functions of `Silex/drawing` and `Si
 |---|---|
 | A PostScript document named the fonts of `make-device-font-text-style` but did not contain them. They were noted on the medium of the window, and the document is written from records. By the time they were noted the header was out. The function that writes them failed as well | `Backends/PostScript/sheet.lisp` |
 | Text in a font that has neither a character nor the question mark was an error. The character has no width now | `Backends/PostScript/font/font.lisp` |
+| The last line of a page of PDF or PostScript came on the next page, or was lost on the last one, when no newline ended it. An EPS document did not count it in its bounding box | `new-page` of both backends |
 | A Bezier curve whose points are on one line was drawn as the line from its start to its end, also when it goes beyond the end or comes back. Small loops could be drawn as a line too | `polygonalize-bezigon` |
 | `draw-design` of an output record replayed it only where the window shows the place of the record before the transformation. The design made from a record began at 0,0 | `output-record.lisp` |
 | `:smaller` made the least sizes larger, and `:larger` the greatest smaller. Without another size both gave no size | `text-style.lisp` |
-| Unions and rectangle sets could not be printed readably, and the printed form of any region could be read only in some packages | `regions.lisp`, `utilities.lisp` |
+| Unions and rectangle sets could not be printed readably, and the printed form of any region could be read only in some packages. An ellipse had no readable form | `regions.lisp`, `utilities.lisp` |
 | `equals` had no method for transformations. It was defined under another name | `transforms.lisp` |
 
 The curves of all backends except SVG go through `polygonalize-bezigon`. The tests use a raster image.

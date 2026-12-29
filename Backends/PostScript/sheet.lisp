@@ -72,8 +72,9 @@
              (with-graphics-state (stream)
                ;; we need at least one level of saving -- APD, 2002-02-11
                (funcall continuation stream)
-               (unless trim-page-to-output-size
-                 (new-page stream)))) ; Close final page.
+               (if trim-page-to-output-size
+                   (stream-close-text-output-record stream)
+                   (new-page stream)))) ; Close final page.
            (format file-stream "%!PS-Adobe-3.0~@[ EPSF-3.0~*~]~@
                                            %%Creator: McCLIM~@
                                            %%Title: ~A~@
@@ -148,6 +149,7 @@
       (format file-stream "~A begin~%" *dictionary-name*))))
 
 (defmethod new-page ((stream postscript-stream))
+  (stream-close-text-output-record stream)
   (push (stream-output-history stream) (postscript-pages stream))
   (let ((history (make-instance 'standard-tree-output-history :stream stream)))
     (setf (slot-value stream 'climi::output-history) history

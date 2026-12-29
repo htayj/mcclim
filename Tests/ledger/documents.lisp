@@ -393,6 +393,32 @@ distance of at most 2, so that smooth and sharp edges agree."
                  (draw-rectangle* stream 0 0 10 10))
                :device-type :a4))
 
+(test ledger.documents.last-line-of-a-page
+  "A line of text that no newline ends belongs to its page, also when it is the last one."
+  (flet ((open-line (stream)
+           (write-string "ab" stream))
+         (closed-line (stream)
+           (write-string "ab" stream)
+           (stream-close-text-output-record stream))
+         (nothing (stream)
+           (declare (ignore stream))))
+    (dolist (type '(:pdf :ps))
+      (if (document-program-p type)
+          (dolist (others (list '() (list #'nothing)))
+            (let ((expected (document-pictures type (list* #'closed-line others))))
+              (is (plusp (count-unlike-pixels (first expected) (raster-picture #'nothing))))
+              (is (equalp expected (document-pictures type (list* #'open-line others)))
+                  "~A, ~D pages" type (1+ (length others)))))
+          (skip "gs is not on PATH")))
+    (flet ((bounding-box (drawer)
+             (let* ((document (with-output-to-string (output)
+                                (with-output-to-drawing-stream
+                                    (stream :ps output :device-type :eps)
+                                  (funcall drawer stream))))
+                    (start (search "%%BoundingBox" document)))
+               (subseq document start (position #\Newline document :start start)))))
+      (is (string= (bounding-box #'closed-line) (bounding-box #'open-line))))))
+
 (test ledger.documents.landscape
   "A page in landscape orientation is as wide as the paper is high."
   (check-pages '((800 5 830 35))

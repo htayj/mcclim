@@ -473,6 +473,8 @@ and raster images are for output.
 - TrueType files are opened when they are needed, so the first window opens sooner.
 - The width of a character is its advance. In italic styles it was too small before.
 - A character without a glyph is a question mark and a warning in PDF and PostScript, not an error.
+- Text at the end of a page of PDF or PostScript stays on it without a newline. It came on the next page, or
+  was lost on the last one.
 - A PostScript document contains the fonts of `make-device-font-text-style` that its text uses. They were
   only named before, so the text came out in another font.
 
