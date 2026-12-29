@@ -247,6 +247,8 @@ jobs:
     - uses: cachix/install-nix-action@v31
     - name: Restart images saved before and after opening windows
       run: nix develop -c scripts/test-prepare-for-save --quick
+    - name: Check that the kept dispatch code still fits the first windows
+      run: nix develop -c scripts/keep-dispatch-code --check
     - name: Open a light window, save it and load the full system after restart
       run: nix develop -c scripts/test-light
     - name: Refuse a saved FreeType handle
