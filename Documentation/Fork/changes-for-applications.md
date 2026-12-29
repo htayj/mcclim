@@ -213,10 +213,13 @@ and raster images are for output.
     `accept-from-string` still leaves the rest and returns its position.
 - **The message about a wrong input is visible in a full pane, and there is a beep.** (F) So are the
   possibilities, the help and what a program writes in `with-input-editor-typeout`: the pane scrolls to
-  them, but the line with the cursor stays visible. They were below the visible part. SDL2 has no beep.
+  them, but the line with the cursor stays visible. They were below the visible part. SDL2 beeps under X11.
+  `beep` did nothing before for a stream pane, on CLX too.
 - **Messages in `with-input-editor-typeout` fit the visible width and break between words.** (own) In a
   narrow pane the last letters of each line were hidden, and words were split. Only a word that is longer
   than a line is still split. Do: give `with-end-of-line-action` in the body if lines shall not break.
+- **The record of a line with a sharp corner is not larger than what is drawn.** (own) It could reach far
+  beyond the corner, and the scroll bars and the highlighting with it.
 - **A typed blank does not finish a choice or a command name if a longer one begins with it.** (own)
   With `red` and `red wine`, `red wine` can be typed now. The next prompt comes when the next
   characters show that `red` was meant; Return, Tab and a click finish as before. Blanks behind `red`
