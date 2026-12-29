@@ -59,7 +59,7 @@
   (clim-sys:make-process
    (lambda ()
      (loop with last = nil
-           for pane = (find-pane-named frame 'interactor)
+           for pane = (find-pane-named frame 'interactor nil)
            for buttons = (ignore-errors
                           (let ((buttons '()))
                             (map-over-sheets (lambda (sheet)

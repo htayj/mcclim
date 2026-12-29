@@ -730,7 +730,9 @@ cursor and its selection. It was never taken off its pane, which would take the 
   (with-ledger-frame (frame 'ledger-dialog-table-frame)
     (with-look-and-feel-realization ((frame-manager frame) frame)
       (flet ((height (label)
-               (space-requirement-height (compose-space (make-pane 'toggle-button :label label)))))
+               (let ((button (make-pane 'toggle-button :label label)))
+                 (sheet-adopt-child (find-pane-named frame 'pane) button)
+                 (space-requirement-height (compose-space button)))))
         (is (= (height "Ada")
                (height (make-pattern (make-array '(2 40) :initial-element 0) (list +red+)))))))))
 
