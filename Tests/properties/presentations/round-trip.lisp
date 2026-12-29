@@ -130,7 +130,9 @@
 ;;; that some alternative took the text.
 
 (defun presentations-accepts-p (type string)
-  (handler-case (progn (accept-from-string type string) t)
+  "Whether TYPE reads all of STRING but blanks at its end."
+  (handler-case (let ((end (nth-value 2 (accept-from-string type string))))
+                  (every #'climi::whitespace-character-p (subseq string end)))
     (parse-error () nil)))
 
 (defun check-presentations-or (typed)

@@ -136,3 +136,8 @@
                          (remove (climi::presentation-box found) presentations
                                  :key #'climi::presentation-box :test-not #'climi::box-equal)
                          input-context arguments)))))))
+
+(define-planted-defect presentations.alternative-leaves-a-rest
+    (:suite :mcclim.properties.presentations :function climi::accept-all-of-string)
+  (lambda (type string &rest arguments)
+    (apply #'accept-from-string type string arguments)))
