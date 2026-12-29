@@ -11,14 +11,14 @@
 
 (define-application-frame wheel-moves-pixels () ()
   (:menu-bar nil)
-  (:panes (canvas :application :scroll-bars nil :display-time t
+  (:panes (canvas :application :scroll-bars nil :borders nil :display-time t
                                :display-function 'display-lines))
   (:layouts (default (scrolling (:scroll-bars :vertical) canvas)))
   (:geometry :left 0 :top 0 :width 300 :height 200))
 
 (defun display-lines (frame pane)
   (declare (ignore frame))
-  (loop for y from 2 below 2000 by 20
+  (loop for y from 0 below 2000 by 20
         do (draw-rectangle* pane 0 y (+ 20 (mod y 90)) (+ y 10) :ink +blue+)))
 
 (define-wheel-moves-pixels-command (com-place :keystroke #\p) ()

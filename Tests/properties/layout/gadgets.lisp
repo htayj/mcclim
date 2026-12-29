@@ -192,14 +192,14 @@
              (rational (bounding-rectangle-height (climi::pane-viewport-region pane)))))))
 
 (defun call-with-wheel-scrolled-pane (function top width height lines)
-  "Call FUNCTION with a pane, whose contents go from TOP to HEIGHT, and the distance of one step."
+  "Call FUNCTION with a pane, whose region goes from TOP to HEIGHT, and the distance of one step.
+A stream pane rounds the edges of its output, but other panes and programs do not."
   (layout-with-wrapped (frame :application :width 200 :height 200 :scroll-bars t)
     (layout-frame frame 240 240)
     (let ((pane (layout-wrapped-pane frame 'clim-stream-pane))
           (climi::*mouse-scroll-distance* lines))
-      (draw-rectangle* pane 0 top width height)
-      (finish-output pane)
-      (change-space-requirements pane)
+      (setf (sheet-region pane) (make-rectangle* 0 top width height))
+      (holds (region-equal (sheet-region pane) (make-rectangle* 0 top width height)))
       (funcall function pane (* lines (rational (climi::scroll-quantum pane)))))))
 
 (defun wheel-model (place rest distance ends)
@@ -247,7 +247,7 @@ something else scrolls the pane."
                   (:bar (climi::scroll-line-callback bar amount)))
                 (unless (or (eq kind :wheel) (= before (second (wheel-scrolled-place pane))))
                   (setf rest 0)))))
-   (- (/ above 4)) 100 (+ 1000 (/ quarters 4)) lines))
+   (- (/ above 4)) 300 (+ 1000 (/ quarters 4)) lines))
 
 (defproperty layout.scroller.small-steps-of-the-wheel-go-as-far-as-a-large-one
     ((lines (gen-wheel-lines)) (start (gen-integer-in 300 700))

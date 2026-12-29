@@ -382,6 +382,12 @@
     (declare (ignore rest))
     (values (call-original place 0 distance first last) 0)))
 
+(define-planted-defect layout.wheel-over-a-pane-ends-within-a-pixel
+    (:suite :mcclim.properties.layout :function climi::wheel-place)
+  (lambda (place rest distance first last)
+    (multiple-value-bind (whole rest) (call-original place rest distance first last)
+      (values (if (= whole (floor last)) last whole) rest))))
+
 (define-planted-defect layout.wheel-over-a-pane-keeps-the-rest-when-it-turns
     (:suite :mcclim.properties.layout :function climi::wheel-place)
   (lambda (place rest distance first last)
