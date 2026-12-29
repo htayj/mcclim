@@ -208,10 +208,6 @@ height. Another list makes the widths of the lines out of date.")
         (input-items-from-kill items)
         (beep editor)))))
 
-(defun edward-insert-input (editor string cursor)
-  (declare (ignore editor))
-  (smooth-insert-input cursor string))
-
 ;;; A gadget without line breaks can have newlines inside its line. They are shown as
 ;;; blanks and end a word.
 (defun shown-line-string (line)

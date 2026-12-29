@@ -86,7 +86,36 @@
   :call-with-port (lambda (function)
                     (climb:with-output-to-drawing-stream (stream :svg nil :width 100 :height 80)
                       (funcall function (port stream))))
-  :lacks *backend-lacks-of-files*
-  :known-failures
-  '((backend.port.found-again "each server path gets an id, so no port is found again"
-     (:find :find))))
+  :lacks *backend-lacks-of-files*)
+
+(defun backend-svg-text (width &optional (during (constantly nil)))
+  "The SVG text of a rectangle of WIDTH. DURING is called while the output is open."
+  (climb:with-output-to-drawing-stream (stream :svg nil :width 100 :height 80)
+    (draw-rectangle* stream 0 0 width 10 :ink +red+)
+    (funcall during)))
+
+(defproperty backend.svg.outputs-do-not-mix
+    ((outer (gen-integer-in 1 40)) (inner (gen-integer-in 41 80))
+     (place (gen-member :same-process :other-process)))
+    (:suite :mcclim.properties.backend.svg)
+  (classify place)
+  (let* ((inner-text nil)
+         (outer-text (backend-svg-text
+                      outer
+                      (lambda ()
+                        (setf inner-text
+                              (ecase place
+                                (:same-process (backend-svg-text inner))
+                                (:other-process
+                                 (clim-test-util:join-own-process
+                                  (clim-test-util:start-own-process
+                                   (lambda () (backend-svg-text inner)))
+                                  :timeout 10))))))))
+    (holds (equal outer-text (backend-svg-text outer)))
+    (holds (equal inner-text (backend-svg-text inner)))))
+
+(define-regression backend.svg.outputs-do-not-mix.nested
+  backend.svg.outputs-do-not-mix 10 50 :same-process)
+
+(define-regression backend.svg.outputs-do-not-mix.at-the-same-time
+  backend.svg.outputs-do-not-mix 10 50 :other-process)

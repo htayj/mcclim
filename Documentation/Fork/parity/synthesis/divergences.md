@@ -76,6 +76,10 @@ notes for applications are in `../../reports/missing-names.md`.
 - **A word of two text sizes stays whole in `filling-output`.** Genera breaks it where the size
   changes. Franz keeps it whole too. See `mixed-sizes.lisp` in
   `Tests/properties/formatting/genera/`.
+- **A word wider than the line does not end the line in `filling-output`.** On Genera the cursor is
+  at the start of the next line behind such a word, so what follows the body begins there. Here it
+  stays behind the word, as in the source of Franz. Do: call `fresh-line` after the body if what
+  follows shall begin on a new line. See `filled-tabs.lisp` in `Tests/properties/render/genera/`.
 - **`command-callback` waits** until the frame reads its next command. In Franz the gadget beeps
   when the frame is busy.
 - **`display-invalid-queries` shows a line in the dialog by default,** above the buttons, with the first

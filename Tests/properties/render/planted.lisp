@@ -149,3 +149,22 @@
     (:suite :mcclim.properties.render :function climi::one-piece-of-text-p)
   (lambda (string start end)
     (and end (call-original string start end))))
+
+(define-planted-defect render.upright-strokes-are-smooth
+    (:suite :mcclim.properties.render :function mcclim-render::upright-path-p)
+  (constantly nil))
+
+(define-planted-defect render.ends-of-cut-lines-stay
+    (:suite :mcclim.properties.render :function mcclim-render::draw-back-ends)
+  (lambda (path distance)
+    (declare (ignore distance))
+    path))
+
+(define-planted-defect render.each-line-finds-its-own-direction
+    (:suite :mcclim.properties.render :function climi::draw-multiline-text)
+  (lambda (draw &rest arguments)
+    (apply #'call-original
+           (lambda (string x y start end align-x align-y toward-x toward-y)
+             (funcall draw string x y start end align-x align-y
+                      (+ x (/ (- toward-x x) 1000)) (+ y (/ (- toward-y y) 1000))))
+           arguments)))

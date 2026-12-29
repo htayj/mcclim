@@ -617,7 +617,8 @@ in it."
 (defmethod replay-output-record :after ((record basic-output-record) stream
                                          &optional region x-offset y-offset)
   (declare (ignore region x-offset y-offset))
-  (when (get-property record :highlight)
+  (when (and (get-property record :highlight)
+             (null (get-property record :highlight-record)))
     (highlight-output-record record stream :highlight)))
 
 ;;; Default OUTPUT-RECORD

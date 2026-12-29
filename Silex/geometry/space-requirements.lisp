@@ -63,28 +63,10 @@
               (funcall function (bound-min b1) (bound-min b2))
               (funcall function (bound-max b1) (bound-max b2))))
 
-(defun bound-combine* (function b1 b2)
-  (funcall function b1 b2))
-
 (defun bound-equal (b1 b2)
   (and (= (bound-val b1) (bound-val b2))
        (= (bound-min b1) (bound-min b2))
        (= (bound-max b1) (bound-max b2))))
-
-(defun maximize-bound (b1 b2)
-  (let ((min (min (bound-min b1) (bound-min b2)))
-        (max (max (bound-max b1) (bound-max b2)))
-        (val (amb (bound-val b1) (bound-val b2))))
-    (make-bound val min max)))
-
-(defun minimize-bound (b1 b2)
-  (let ((min (max (bound-min b1) (bound-min b2)))
-        (max (min (bound-max b1) (bound-max b2)))
-        (val (amb (bound-val b1) (bound-val b2))))
-    (maxf max min)
-    (minf min max)
-    (clampf val min max)
-    (make-bound val min max)))
 
 
 ;;; The size requirement has horizontal bound and vertical bound. It may be used
@@ -127,12 +109,6 @@
   (setf b2 (ensure-size-req b2))
   (make-size-req (bound-combine fun (size-ws b1) (size-ws b2))
                  (bound-combine fun (size-hs b1) (size-hs b2))))
-
-(defun size-req-combine* (fun b1 b2)
-  (setf b1 (ensure-size-req b1))
-  (setf b2 (ensure-size-req b2))
-  (make-size-req (bound-combine* fun (size-ws b1) (size-ws b2))
-                 (bound-combine* fun (size-hs b1) (size-hs b2))))
 
 (defun size-equal (b1 b2)
   (setf b1 (ensure-size-req b1))
@@ -194,14 +170,6 @@
                  (bound-combine fun (fill-y1 b1) (fill-y1 b2))
                  (bound-combine fun (fill-x2 b1) (fill-x2 b2))
                  (bound-combine fun (fill-y2 b1) (fill-y2 b2))))
-
-(defun fill-req-combine* (fun b1 b2)
-  (setf b1 (ensure-fill-req b1))
-  (setf b2 (ensure-fill-req b2))
-  (make-fill-req (bound-combine* fun (fill-x1 b1) (fill-x1 b2))
-                 (bound-combine* fun (fill-y1 b1) (fill-y1 b2))
-                 (bound-combine* fun (fill-x2 b1) (fill-x2 b2))
-                 (bound-combine* fun (fill-y2 b1) (fill-y2 b2))))
 
 (defun fill-equal (b1 b2)
   (setf b1 (ensure-fill-req b1))
@@ -321,9 +289,6 @@
 (defvar +null-space-req+
   (make-instance 'standard-space-requirement))
 
-(defun null-space-req-p (sr)
-  (eql sr +null-space-req+))
-
 (defmethod print-object ((object standard-space-requirement) stream)
   (print-unreadable-object (object stream :type t :identity nil)
     (format stream "~%  measure: ~s~%  padding: ~s~%  margins: ~s"
@@ -343,24 +308,6 @@
                                                  :padding padding
                                                  :margins margins)))
 
-(defun ensure-space-requirements (space)
-  (typecase space
-    (space-requirement space)
-    (null +null-space-req+)
-    (list (apply #'make-space-requirements space))
-    (real (make-space-requirements space))
-    (otherwise
-     (with-bounding-rectangle* (x1 y1 :width w :height h) space
-       (make-space-requirements (make-size-req w h)
-                                +null-fill-req+
-                                (make-fill-req x1 y1))))))
-
-(defun fuse-space-requirements (default
-                                &key (measure (space-requirement-measure default))
-                                     (padding (space-requirement-padding default))
-                                     (margins (space-requirement-margins default)))
-  (make-space-requirements measure padding margins))
-
 (defun space-requirement-combine (function sr1 sr2)
   (make-space-requirements (size-req-combine function
                                              (space-requirement-measure sr1)
@@ -371,19 +318,6 @@
                            (fill-req-combine function
                                              (space-requirement-margins sr1)
                                              (space-requirement-margins sr2))))
-
-;;; The started variant of space-requirement-combine* combines requirements on
-;;; per-bound basis. That allows us to "maximize" boxes.
-(defun space-requirement-combine* (function sr1 sr2)
-  (make-space-requirements (size-req-combine* function
-                                              (space-requirement-measure sr1)
-                                              (space-requirement-measure sr2))
-                           (fill-req-combine* function
-                                              (space-requirement-padding sr1)
-                                              (space-requirement-padding sr2))
-                           (fill-req-combine* function
-                                              (space-requirement-margins sr1)
-                                              (space-requirement-margins sr2))))
 
 (defun space-requirement+ (sr1 sr2)
   (space-requirement-combine #'+ sr1 sr2))
@@ -428,33 +362,6 @@
           (new (make-space-requirements measure padding margins)))
       (assert (space-requirement-equal old new))
       new)
-    (make-space-requirements measure padding margins)))
-
-;;; The almighty constructor.
-(defun make-space-requirement*
-    (&key
-       (measure-ws 0) (min-measure-ws measure-ws) (max-measure-ws measure-ws)
-       (measure-hs 0) (min-measure-hs measure-hs) (max-measure-hs measure-hs)
-       ;;
-       (padding-x1 0) (min-padding-x1 padding-x1) (max-padding-x1 padding-x1)
-       (padding-y1 0) (min-padding-y1 padding-y1) (max-padding-y1 padding-y1)
-       (padding-x2 0) (min-padding-x2 padding-x2) (max-padding-x2 padding-x2)
-       (padding-y2 0) (min-padding-y2 padding-y2) (max-padding-y2 padding-y2)
-       ;;
-       (margins-x1 0) (min-margins-x1 margins-x1) (max-margins-x1 margins-x1)
-       (margins-y1 0) (min-margins-y1 margins-y1) (max-margins-y1 margins-y1)
-       (margins-x2 0) (min-margins-x2 margins-x2) (max-margins-x2 margins-x2)
-       (margins-y2 0) (min-margins-y2 margins-y2) (max-margins-y2 margins-y2))
-  (let ((measure (make-size-req (make-bound measure-ws min-measure-ws max-measure-ws)
-                                (make-bound measure-hs min-measure-hs max-measure-hs)))
-        (padding (make-fill-req (make-bound padding-x1 min-padding-x1 max-padding-x1)
-                                (make-bound padding-y1 min-padding-y1 max-padding-y1)
-                                (make-bound padding-x2 min-padding-x2 max-padding-x2)
-                                (make-bound padding-y2 min-padding-y2 max-padding-y2)))
-        (margins (make-fill-req (make-bound margins-x1 min-margins-x1 max-margins-x1)
-                                (make-bound margins-y1 min-margins-y1 max-margins-y1)
-                                (make-bound margins-x2 min-margins-x2 max-margins-x2)
-                                (make-bound margins-y2 min-margins-y2 max-margins-y2))))
     (make-space-requirements measure padding margins)))
 
 ;;; This function is a bit goofy, but the reason for it is to be able to say:
@@ -540,17 +447,6 @@
                  :height height
                  :max-height max-height
                  :min-height min-height))
-
-(defun make-legacy-space-requirement* (sr &key
-                                            (width (space-requirement-width sr))
-                                            (min-width (space-requirement-min-width sr))
-                                            (max-width (space-requirement-max-width sr))
-                                            (height (space-requirement-height sr))
-                                            (min-height (space-requirement-min-height sr))
-                                            (max-height (space-requirement-max-height sr)))
-  (make-legacy-space-requirement
-   :width width :min-width min-width :max-width max-width
-   :height height :min-height min-height :max-height max-height))
 
 (defmethod space-requirement-components ((space-req legacy-space-requirement))
   (with-slots (width min-width max-width height min-height max-height) space-req

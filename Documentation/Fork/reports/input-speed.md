@@ -144,3 +144,34 @@ is in, not in all of the text.
 | `input.editor.finds-the-cursor-in-its-chunk` | `input.editor.counts-from-the-wrong-line` |
 | `input.editor.chunks-hold-all-lines` | `input.editor.never-divides-a-chunk` |
 | `input.editor.shows-what-it-would-show-anew` | `input.editor.shows-old-lines` |
+
+## One long line
+
+The tables above have short lines. In one line of many characters the time of a key grew with the
+square of the length. The editor wrote the line again one character at a time, and all of the text was
+measured for each. It now writes characters that follow each other as one string. The search for the end
+of a line looks at 128 characters first, and guesses from the widths that it has found.
+
+`7844996378b2` against `d26d201ca` on CLX, on a quiet machine: median of the time until the key is shown,
+3 calls before and 20 after. For 2,000 characters before, only the range is known.
+
+| Second and later keys at a place | Before | After | Calls above 16 ms |
+|---|---:|---:|---:|
+| 2,000 characters, at the start | 155 to 160 ms | 5.0 ms | none |
+| 2,000 characters, in the middle | 155 to 160 | 5.1 | none |
+| 2,000 characters, at the end | 155 to 160 | 5.3 | none |
+| 10,000 characters, at the start | 3305 | 13.7 | 1 of 20 |
+| 10,000 characters, in the middle | 3353 | 15.2 | 5 of 20 |
+| 10,000 characters, at the end | 3291 | 16.7 | 16 of 20 |
+
+**The limit of 16 ms is not kept everywhere.** At 10,000 characters it is missed at the end, and the
+first key at a new place is slower:
+
+| First key at a new place, after | At the start | In the middle | At the end |
+|---|---:|---:|---:|
+| 2,000 characters | 19.0 ms | 7.5 ms | 7.4 ms |
+| 10,000 characters | 27.6 | 17.1 | 18.2 |
+
+Other keys at 10,000 characters: the whole text at once takes 45.6 ms, 3348 before. `Left` takes 4.1 ms
+in the middle and 5.7 at the end, 4.3 and 6.4 before. At the start it may be slower than before, 10.9 ms
+against 9.2, with 4.0 MB allocated against 2.9. With 3 calls before, this is a hint and no proof.

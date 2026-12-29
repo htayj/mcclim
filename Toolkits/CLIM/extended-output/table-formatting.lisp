@@ -218,6 +218,7 @@ which RECORD is a part of. The corner lies at whole pixels, so the height is tha
   (if (null move-cursor)
       (cond
         ((stream-recording-p stream)
+         (stream-close-text-output-record stream)
          (stream-add-output-record stream record))
         ((stream-drawing-p stream)
          ;; See #1423. --jd 2025-02-07
@@ -292,6 +293,12 @@ which RECORD is a part of. The corner lies at whole pixels, so the height is tha
           (with-output-to-output-record (stream nil nil :parent cell)
             (ensure-gutter stream left top width height))))))
 
+(defun add-table-part (stream record)
+  "Add RECORD, a row, a column or a cell, behind what was written before it. One line in a border
+is a word of the text line around it, which is not in the table until it is closed."
+  (stream-close-text-output-record stream)
+  (stream-add-output-record stream record))
+
 (define-formatting-macro (formatting-cell standard-cell-output-record)
     ((align-x :default :left)
      (align-y :default :top)
@@ -301,7 +308,7 @@ which RECORD is a part of. The corner lies at whole pixels, so the height is tha
                  :transform (parse-space stream (or min-height 0) :vertical)))
   ((stream record)
    (add-gutter stream record)
-   (stream-add-output-record stream record)
+   (add-table-part stream record)
    record))
 
 (defmethod note-output-record-child-changed :before
@@ -369,7 +376,7 @@ which RECORD is a part of. The corner lies at whole pixels, so the height is tha
 (define-formatting-macro (formatting-row standard-row-output-record)
     ()
   ((stream record)
-   (stream-add-output-record stream record)
+   (add-table-part stream record)
    record))
 
 
@@ -387,7 +394,7 @@ which RECORD is a part of. The corner lies at whole pixels, so the height is tha
 (define-formatting-macro (formatting-column standard-column-output-record)
     ()
   ((stream record)
-   (stream-add-output-record stream record)
+   (add-table-part stream record)
    record))
 
 
@@ -917,6 +924,10 @@ across the slices or along them."
       (map-over-output-records #'visit cell))
     nil))
 
+(defun nearly-same-place-p (a b)
+  "Whether two coordinates are the same but for the last digits, which a layout may change."
+  (< (abs (- a b)) 1/1000))
+
 (defun move-cell (cell x y moved)
   "Move CELL without a word to the records around it, but put them into MOVED, a hash table.
 Each move could take CELL off an edge of its row and that row off an edge of the table, which
@@ -924,7 +935,8 @@ then reads the extents of all rows. Whoever moves cells calls FINISH-MOVING-CELL
   (multiple-value-bind (old-x old-y) (output-record-position cell)
     (unless (and (= x old-x) (= y old-y))
       (let ((parent (output-record-parent cell)))
-        (unless (or (null-bounding-rectangle-p cell) (cell-at-p cell x y))
+        (unless (or (null-bounding-rectangle-p cell)
+                    (and (nearly-same-place-p x old-x) (nearly-same-place-p y old-y)))
           (note-moved-inside parent)
           (note-cell-moves cell))
         (loop for around = parent then (output-record-parent around)
@@ -942,12 +954,6 @@ in MOVED, and draw the borders in it and around it again."
     (tree-recompute-extent record))
   (renew-borders-around record)
   record)
-
-(defun cell-at-p (cell x y)
-  "Whether CELL is at X, Y but for the last digits, which a layout may change each time."
-  (multiple-value-bind (old-x old-y) (output-record-position cell)
-    (and (< (abs (- x old-x)) 1/1000)
-         (< (abs (- y old-y)) 1/1000))))
 
 (defun adjust-cell* (cell x y w h ascent moved)
   (move-cell cell

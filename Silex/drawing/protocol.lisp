@@ -54,7 +54,6 @@
 (defgeneric graphics-state-clip (instance))
 (defgeneric graphics-state-line-style (instance))
 (defgeneric graphics-state-text-style (instance))
-(defgeneric graphics-state-line-style-border (record medium))
 (defgeneric (setf graphics-state) (new-value graphics-state))
 
 ;;; 10.2 Drawing Option Binding Forms

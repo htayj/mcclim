@@ -211,6 +211,9 @@ and raster images are for output.
   - One blank behind the comma of a list may be typed now, as it may stand in a string: `red, blue`.
   - Do: accept what may follow with another argument, or give `accept` a delimiter.
     `accept-from-string` still leaves the rest and returns its position.
+- **The message about a wrong input is visible in a full pane, and there is a beep.** (F) So are the
+  possibilities, the help and what a program writes in `with-input-editor-typeout`: the pane scrolls to
+  them, but the line with the cursor stays visible. They were below the visible part. SDL2 has no beep.
 - **A typed blank does not finish a choice or a command name if a longer one begins with it.** (own)
   With `red` and `red wine`, `red wine` can be typed now. The next prompt comes when the next
   characters show that `red` was meant; Return, Tab and a click finish as before. Blanks behind `red`
@@ -385,6 +388,11 @@ and raster images are for output.
   stream, no transformation, and the region of the repaint as its clipping region. Nothing it draws
   is recorded, also if you call `handle-repaint` yourself. Do: set the options that it needs in the
   method.
+- **The highlighting of a presentation moves and goes with it.** It stayed where it was when the
+  presentation moved or was deleted, by a redisplay or by the program. What your own
+  `highlight-presentation` method draws for a presentation with `:single-box` now moves as a whole,
+  also a part that points somewhere else, and is taken out with the presentation. Do: remove code
+  that ends the highlighting before a move, or that erases it afterwards.
 - **What the body of `with-drawing-options` sets on the medium is undone at its end.** Do: set it
   outside if it shall last.
 - **`draw-design` applies `:transformation` after the design's own transformation.** (S)
@@ -436,6 +444,21 @@ and raster images are for output.
 
 ## Ports
 
+- **`move-sheet` puts the inside of an open window at the place,** also under a window manager. (own)
+  - Before: on CLX the place was that of the whole window, while the sheet reported that of its inside.
+  - Now: moving a window to the place that it reports changes nothing. `:left` and `:top` of a new frame
+    are still for the whole window with its title.
+  - Do: take out what you subtracted for the title. A program that saves the place of its window opens
+    the frame first and then moves it there. As `:left` and `:top` the saved place would be off by the
+    title each time.
+- **A key goes to the window that has the keyboard, not to another program in the same Lisp.** Before, a
+  program that opened a window and chose the keyboard for one of its panes got the keys, even if the window
+  system had left the keyboard with another program.
+  - Now: `(setf port-keyboard-input-focus)` and `stream-set-input-focus` choose among the windows of the
+    program, with its menus and dialogs. Windows that share an event queue count as one program. The
+    release of a key goes to the pane that got its press.
+  - Do: nothing, if the window manager gives a new window the keyboard. Without a window manager, a new
+    independent frame gets keys only when the user goes to it.
 - **`destroy-port` ends the frames of the port.** (F)
   - Before: they stayed on the dead port with their frame manager, and a running one waited for ever.
   - Now: every frame ends `:disowned`, without a frame manager. `run-frame-top-level` returns in the
@@ -451,6 +474,9 @@ and raster images are for output.
 - **The frame manager of an ended port takes no frames.** (own) `adopt-frame`, and
   `make-application-frame` with this `:frame-manager`, signal `climi::port-is-terminated`. Do: ask
   `find-frame-manager` again, and do not keep a frame manager longer than its port.
+- **`find-port` with an SVG server path that is in use gives the same port.** (own) It made a new one
+  each time. `with-output-to-drawing-stream` has a port of its own for each output, as before. Do:
+  nothing, unless you drew several outputs at once on ports from `find-port`.
 
 ## Threads
 
@@ -538,6 +564,9 @@ and raster images are for output.
   `updating-output` record inside a cell, or between a row and its cells, lays out every table and
   item list around it and paints the cells and borders that move. New text could cover the next
   cell, new cells of a row in a border landed at 0, 0, and old borders stayed on the screen. (own)
+- **A row, column or cell in a border stays where it was written.** With one line of text in the
+  border it came after the next row, column or cell that had none. The same held for a border with
+  `:move-cursor nil`, which came before text and borders written earlier on its line. (own)
 
 ## Commands and dialogs
 
@@ -666,6 +695,14 @@ and raster images are for output.
 - An edge exactly on the center of a pixel goes to the next pixel to the right or below on SDL2 and in
   raster images, as on CLX. This holds for filled shapes, cleared areas, clipping regions, patterns and the
   origin of a text. So a rectangle from 0.5 to 8.5 has pixels 1 to 8. (G)
+- Level and upright lines and the outlines of upright rectangles have whole pixels on SDL2 and in raster
+  images, as on CLX. (G)
+  - Before: a line of thickness 1 at a whole place was two gray rows, and one of thickness 3 had a gray
+    row on each side.
+  - Now: it is one black row. The place is rounded, a half goes up, and a thickness that is not whole is
+    rounded too, to 1 at least. So are the lengths of dashes.
+  - A path with a slanted segment is smooth as before, and so is all in a pane with a scaling.
+  - A line that is drawn over in the color of the background is gone. It left a gray trace.
 - A pattern scaled to half its size shows the first of each two columns and rows on SDL2 and in raster
   images, as on CLX, not the second. (own)
 - `medium-finish-output`, `medium-force-output` and `with-output-buffered` work on the medium of a pixmap.
@@ -683,10 +720,13 @@ and raster images are for output.
     drew it as a letter of the font: a box or nothing.
   - Now: `text-size` and `draw-text*` count from the start of the string. Text on a stream counts from its
     left margin, so from the indentation in `indenting-output` and from the edge of the cell in a table.
-    The tab is one character in the text record, and copied text has a tab in it.
+    The tab is one character in the text record, and copied text has a tab in it. Drei has the same
+    stops, unless its view was given others.
   - `filling-output` breaks lines only after spaces. Do: give `:break-characters '(#\space #\tab)` if it
     shall also break them after tabs. Text that wraps by itself with `:wrap*` breaks after both.
   - Do: remove what you did to line up columns after a tab, or to turn eight copied spaces into a tab.
+- **All lines of a turned text run in the same direction,** that of the first one. (own) Before, each line
+  rounded its own direction, so they could cross.
 - `filling-output` fills to 80 characters by default and does not split long words. (G)
 - The `:fill-width` of `filling-output` is the width of the lines. (G, S, F)
   - Before: it was the place of the right edge. Lines in an indentation were narrower by it, and all lines
@@ -805,6 +845,8 @@ and raster images are for output.
   the window changed its size.
 - Pixmaps of patterns that are collected are freed.
 - Clipping to a rectangle covers the same pixels as filling it.
+- A line whose first pixel inside of a clipping region lies just behind its bounds is shown at once, for
+  example one of thickness 1 at 20.5 with a clip from 21. It appeared only when the whole pane was painted.
 - A program can give its window any size, also under a window manager that keeps to limits.
 - Text can have any size. A character with more than about 256,000 pixels was an error, for example at
   a size of 430. The same holds for `mcclim-freetype` from about 64,000 pixels.

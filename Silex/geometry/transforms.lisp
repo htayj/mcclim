@@ -654,48 +654,6 @@ real numbers, and default to 0."
 (defmethod untransform-rectangle* ((transformation transformation) x1 y1 x2 y2)
   (transform-rectangle* (invert-transformation transformation) x1 y1 x2 y2))
 
-;;; The generic function TRANSFORMATION-TRANSFORMATOR is not part of
-;;; the CLIM II specification.  It appears to be used nowhere and the
-;;; only methods defined on it are the two methods below.
-;;;
-;;; In order to avoid a style warning by some Common Lisp compilers,
-;;; we include an explicit DEFGENERIC form here.
-(defgeneric transformation-transformator (transformation &optional input-type))
-
-(defmethod transformation-transformator ((transformation standard-transformation)
-                                         &optional (input-type 'real))
-  ;; Return a function that transforms its arguments.
-  (multiple-value-bind (mxx mxy myx myy tx ty) (get-transformation transformation)
-    (labels ((s* (x y)
-               (cond ((coordinate= 0 x) nil)
-                     ((coordinate= 1 x) (list y))
-                     ((coordinate= -1 x) (list `(- ,y)))
-                     ((list `(* ,x ,y)))))
-             (s+ (args)
-               (cond ((null args)
-                      (coerce 0 'coordinate))
-                     ((null (cdr args))
-                      (car args))
-                     (t
-                      `(+ .,args)))))
-      (compile nil
-               `(lambda (x y)
-                  (declare (ignorable x y)
-                           (type ,input-type x y)
-                           (optimize (speed 3) (space 0) (safety 0)))
-                  (values
-                   ,(s+ (nconc (s* mxx 'x)
-                               (s* mxy 'y)
-                               (if (coordinate/= 0 tx) (list tx) nil)))
-                   ,(s+ (nconc (s* myx 'x)
-                               (s* myy 'y)
-                               (if (coordinate/= 0 ty) (list ty) nil)))))))))
-
-(defmethod transformation-transformator ((transformation transformation) &optional (input-type 'real))
-  (declare (ignore input-type))
-  #'(lambda (x y)
-      (transform-position transformation x y)))
-
 (defun atan* (x y)
   ;; atan like we need it.
   ;; For us, phi=0 along the x axis and angles are always between 0 and 2pi.
