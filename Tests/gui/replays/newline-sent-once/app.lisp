@@ -20,7 +20,11 @@
     (count-sendings (symbol-of "MCCLIM-SDL2" "UPDATE-SURFACE") "SURFACES" (constantly t))
     (dolist (function '(xlib:display-force-output xlib:display-finish-output))
       (count-sendings function "REQUESTS"
-                      (lambda (display) (plusp (xlib::buffer-boffset display))))))
+                      (let ((writer (clim-sys:current-process)))
+                        ;; CLX sends too, whenever its process that reads events has none left.
+                        (lambda (display)
+                          (and (eq (clim-sys:current-process) writer)
+                               (plusp (xlib::buffer-boffset display))))))))
 
 (defun unsent-p (sheet)
   (if (eq (server-kind) :sdl2)
