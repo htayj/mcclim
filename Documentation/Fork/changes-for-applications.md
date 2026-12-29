@@ -716,6 +716,9 @@ All are in `CLIM` unless a package is named.
   button, not while the body runs. It was evaluated at once, and its value had to be a string or a
   function; a form that returns one of these and draws nothing works as before. (S, F)
 - **A dialog within a pane whose first display fails** leaves no gadgets on the pane.
+- **A menu shows all output of its drawer** in `menu-choose-from-drawer`, also a last line without an
+  end. That line was missing and did not count for the size, and `with-room-for-graphics` writes in
+  such a line. (F)
 - **An option pane without `:items`** can be laid out. It was an error. (F)
 - **`:label` of an option pane** is taken and is its `gadget-label`. It is not shown. (G, F)
 - **A graft makes pixmaps and menus:** `with-output-to-pixmap`, `allocate-pixmap` and

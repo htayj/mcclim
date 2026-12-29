@@ -521,6 +521,8 @@ maximum size according to `frame')."
                    id-test cache-value cache-test menu-type))
   (with-identity-transformation (menu)
     (funcall drawer menu presentation-type))
+  (when (output-recording-stream-p menu)
+    (stream-close-text-output-record menu))
   (adjust-menu-size-and-position menu :x-position x-position
                                       :y-position y-position)
   ;; The menu is enabled (make visible) after the size is adjusted.
