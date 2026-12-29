@@ -586,7 +586,8 @@ and raster images are for output.
   difference between the ascent of the font and the height of their letters. The same holds for a string of several lines
   that `draw-text*` aligns at its top, center or bottom, and the output records of text are as high as the
   font. A border around text is larger for that reason, and a line under it (`:shape :underline`) is at
-  the baseline and no longer below it.
+  the baseline and no longer below it. The same goes for windows that draw with the fonts of the X
+  server (`:clx`) or with `mcclim-fonts/clx-freetype` (`:clx-ff`).
 
 ## SDL2
 

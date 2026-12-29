@@ -93,7 +93,8 @@
          (ascent (text-style-ascent style medium))
          (descent (text-style-descent style medium)))
     (multiple-value-bind (left top right bottom)
-        (climb:text-bounding-rectangle* medium string :text-style style)
+        (uiop:symbol-call "CLIM-FREETYPE" "FONT-TEXT-EXTENTS"
+                          (text-style-mapping (port *stream*) style) string)
       (let ((dx (ecase align-x (:left 0) (:center (- (/ width 2))) (:right (- width))))
             (dy (ecase align-y
                   (:baseline 0)
@@ -109,6 +110,25 @@
         (make-text-style :fix :bold 14)
         (make-text-style :serif :italic 40)))
 
+(defun check-line-bounds (window)
+  "The bounds of a string hold the space of its line, however low its letters are."
+  (let ((medium (climb:make-medium (port window) window)))
+    (dolist (style *styles*)
+      (check ("the bounds of a line hold its font, ~A ~S" (type-of medium)
+                                                          (multiple-value-list
+                                                           (text-style-components style)))
+        (multiple-value-bind (left top right bottom x)
+            (climb:text-bounding-rectangle* medium "one" :text-style style)
+          (let ((ascent (text-style-ascent style medium))
+                (descent (text-style-descent style medium)))
+            (unless (and (<= left 0) (<= top (- ascent)) (<= x right) (<= descent bottom))
+              (format nil "~A for an ascent of ~A, a descent of ~A and a width of ~A"
+                      (list left top right bottom) ascent descent x))))))))
+
+(check ("a window with the core fonts of the X server measures the whole line")
+  (check-line-bounds (open-test-window :clx))
+  nil)
+
 (check ("a :CLX-TTF window opens before the FreeType system is loaded")
   (open-test-window :clx-ttf)
   nil)
@@ -121,6 +141,8 @@
   (let ((medium (climb:make-medium (port *stream*) *stream*)))
     (unless (typep medium (find-symbol "CLX-FREETYPE-MEDIUM" "CLIM-FREETYPE"))
       (format nil "the medium is ~A" medium))))
+
+(check-line-bounds *stream*)
 
 (dolist (style *styles*)
   (dolist (align-x '(:left :center :right))

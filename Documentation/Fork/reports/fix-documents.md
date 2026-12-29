@@ -81,7 +81,8 @@ of the line and the ink together, and the core relies on that in three places:
 PDF and PostScript now give the same as the TrueType fonts. Tests: `ledger.device-fonts.postscript-text`,
 `drawing.document-text.*`, and `backend.text.bounds-hold-the-line` for every backend.
 
-By reading, the core fonts of CLX and the freetype extension give the ink alone too. That is not mended.
+The core fonts of CLX and the freetype extension gave the ink alone too and now follow the same rule;
+`scripts/test-freetype` checks both.
 
 ## Known deviations
 
