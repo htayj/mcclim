@@ -247,13 +247,14 @@ time, since most menus never need it."))
                                           :button-state (pointer-button-state
                                                          (pointer-event-pointer event))))))))
 
-;;; An inactive gadget ignores its events, but the menu around it scrolls.
+;;; An inactive gadget ignores its events, but the menu around it scrolls. The wheel can turn just
+;;; before the menu closes, and then its event comes when the menu has no port any more.
 (defmethod handle-event :around ((gadget basic-gadget) (event pointer-scroll-event))
   (let ((pane (menu-scroll-pane-of gadget))
         (delta (pointer-event-delta-y event)))
     (cond ((null pane)
            (call-next-method))
-          ((not (zerop delta))
+          ((and (port pane) (not (zerop delta)))
            (scroll-menu pane (if (plusp delta) :down :up)
                         (max 1 (round (* 3 (abs delta)))))
            (point-at-moved-items pane)))))

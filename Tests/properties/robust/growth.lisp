@@ -415,6 +415,18 @@ and near zero rounding decides whether they meet."
   (loop for position from 0 below 24 by 8
         maximize (abs (- (ldb (byte 8 position) a) (ldb (byte 8 position) b)))))
 
+;;; The renderer asks for a point next to the center of a pixel whether it is in the clip. If the turned
+;;; edge of the clip runs through that point, rounding decides, and both answers are right.
+(defun growth-clip-tie-p (kind clip x y)
+  "Whether an edge of CLIP runs through the point of the pixel at X and Y that decides."
+  (when (and clip (eq kind :rotation))
+    (let ((center (+ 1/2 (- (expt 2 -10)))))
+      (multiple-value-bind (u v)
+          (untransform-position (growth-transformation kind) (+ x center) (+ y center))
+        (with-bounding-rectangle* (x1 y1 x2 y2) (realize clip)
+          (flet ((near-p (a b) (< (abs (- a b)) 1/10000)))
+            (or (near-p u x1) (near-p u x2) (near-p v y1) (near-p v y2))))))))
+
 (defun growth-operations-differences (kind operations clip)
   "Pixels inside the transformed sheet that differ by more than the rounding of a blend."
   (let ((sheet (growth-operations-pixels kind operations clip t))
@@ -426,7 +438,8 @@ and near zero rounding decides whether they meet."
                                    (untransform-position transformation (+ x 1/2) (+ y 1/2)))
                       when (and (< -7 u 72) (< -7 v 72)
                                 (< 2 (growth-pixel-distance (aref sheet y x)
-                                                            (aref medium y x))))
+                                                            (aref medium y x)))
+                                (not (growth-clip-tie-p kind clip x y)))
                         collect (list x y (aref sheet y x) (aref medium y x))))))
 
 (defun growth-stroke-p (operation)
@@ -453,6 +466,12 @@ and near zero rounding decides whether they meet."
                       clip)))
     (holds (null differences) "~D pixels differ, the first ones ~S" (length differences)
            (subseq differences 0 (min 4 (length differences))))))
+
+(define-regression repaint.transformed-sheet-equals-transformed-medium.tie-at-the-clip
+  repaint.transformed-sheet-equals-transformed-medium
+  :rotation ((:draw-polygon (:polygon (0 25) (4 0) (39 2)) nil (:rgb 0 0 0)
+              (:line-style 5 :butt :round nil)))
+  (:rect 10 3 62 36))
 
 (defproperty repaint.dashes-of-an-upright-rectangle-start-at-the-same-place
     ((kind (gen-member :flip :quarter)) (width (gen-integer-in 10 60))
@@ -864,6 +883,9 @@ and near zero rounding decides whether they meet."
 (define-regression repaint.shape-beside-its-clip-keeps-its-shade.moved
   repaint.shape-beside-its-clip-keeps-its-shade :fraction :draw-polygon :below (20 20) (15 2))
 
+(define-regression repaint.shape-beside-its-clip-keeps-its-shade.left
+  repaint.shape-beside-its-clip-keeps-its-shade :fraction :draw-polygon :left (20 20) (1 1))
+
 (defproperty repaint.shape-beside-its-clip-has-no-extent-on-whole-pixels
     ((kind (gen-member :move :flip :left)) (side (gen-member :left :right :above :below))
      (size (tuple (gen-integer-in 1 30) (gen-integer-in 1 30))))
@@ -964,11 +986,24 @@ and near zero rounding decides whether they meet."
 (define-regression repaint.clip-edge-on-a-center-is-replayed.across
   repaint.clip-edge-on-a-center-is-replayed :rectangle (20 20) (11 11) :below 2)
 
+(define-regression repaint.clip-edge-on-a-center-is-replayed.ink-below-the-bounds
+  repaint.clip-edge-on-a-center-is-replayed :row (20 20) (20 2) :below 0)
+
+(define-regression repaint.clip-edge-on-a-center-is-replayed.ink-right-of-the-bounds
+  repaint.clip-edge-on-a-center-is-replayed :column (20 20) (2 20) :right 0)
+
+(define-regression repaint.clip-edge-on-a-center-is-replayed.thick-ink-below-the-bounds
+  repaint.clip-edge-on-a-center-is-replayed :row (20 20) (20 6) :below 0)
+
 (define-planted-defect repaint.clips-of-records-round-down
     (:suite :mcclim.properties.repaint :function climi::shows-pixels-of-p)
-  (lambda (clip shape native)
+  (lambda (clip shape native &optional strokes-p)
     (let ((step (make-translation-transformation -1/1024 -1/1024)))
-      (call-original (transform-region step clip) shape native))))
+      (call-original (transform-region step clip) shape native strokes-p))))
+
+(define-planted-defect repaint.lines-keep-to-their-bounds
+    (:suite :mcclim.properties.repaint :function climi::strokes-p)
+  (constantly nil))
 
 (define-planted-defect repaint.records-beside-their-clip-are-empty
     (:suite :mcclim.properties.repaint :function climi::shade-in-clip)
@@ -977,6 +1012,71 @@ and near zero rounding decides whether they meet."
 (define-planted-defect repaint.records-beside-their-clip-have-an-extent
     (:suite :mcclim.properties.repaint :function climi::shows-pixels-of-p)
   (constantly t))
+
+;;; The ink of a stroke at a half can lie a pixel outside of the bounds of its record
+
+(defun growth-draw-stroke (pane stroke)
+  "Draw STROKE as a record of its own. It has a kind, a place in quarters of a unit, a length
+and a thickness."
+  (destructuring-bind (kind quarters-x quarters-y length thickness) stroke
+    (let ((x (/ quarters-x 4)) (y (/ quarters-y 4)))
+      (with-new-output-record (pane)
+        (with-drawing-options (pane :line-thickness thickness)
+          (ecase kind
+            (:row (draw-line* pane x y (+ x length) y))
+            (:column (draw-line* pane x y x (+ y length)))
+            (:outline (draw-rectangle* pane x y (+ x length) (+ y length) :filled nil))))))))
+
+(defproperty repaint.strokes-leave-no-trace
+    ((strokes (list (tuple (gen-member :row :column :outline)
+                           (gen-integer-in 20 160)
+                           (gen-integer-in 20 120)
+                           (gen-integer-in 3 14) (gen-integer-in 1 4))
+                    :min-length 1 :max-length 5))
+     (beside (tuple (gen-integer-in -2 2) (gen-integer-in -2 2)))
+     (order (gen-member :neighbour-first :strokes-first)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  "Strokes stay whole when a square beside them comes and goes, and are gone when erased."
+  (classify order)
+  (growth-call-with-pane
+   :plain
+   (lambda (session)
+     (let* ((pane (growth-session-pane session))
+            (records (loop for stroke in strokes
+                           collect (growth-draw-stroke pane stroke)))
+            (square (destructuring-bind (kind x y length thickness) (first strokes)
+                      (declare (ignore kind length thickness))
+                      (let ((left (+ (floor x 4) (first beside)))
+                            (top (+ (floor y 4) (second beside))))
+                        (with-new-output-record (pane)
+                          (draw-rectangle* pane left top (+ left 6) (+ top 6) :ink +red+))))))
+       (flet ((check ()
+                (finish-output pane)
+                (growth-check session)))
+         (check)
+         (dolist (record (if (eq order :neighbour-first)
+                             (list* square records)
+                             (append records (list square))))
+           (erase-output-record record pane)
+           (check)))))))
+
+(define-regression repaint.strokes-leave-no-trace.row
+  repaint.strokes-leave-no-trace ((:row 40 58 12 1)) (0 1) :neighbour-first)
+
+(define-regression repaint.strokes-leave-no-trace.column
+  repaint.strokes-leave-no-trace ((:column 58 40 12 1)) (1 0) :neighbour-first)
+
+(define-regression repaint.strokes-leave-no-trace.outline
+  repaint.strokes-leave-no-trace ((:outline 42 42 8 3)) (-1 -1) :strokes-first)
+
+(define-planted-defect repaint.repaints-keep-to-the-extents
+    (:suite :mcclim.properties.repaint :function climi::region-of-whole-pixels)
+  (lambda (sheet region)
+    (declare (ignore sheet))
+    (if (typep region '(or climi::everywhere-region climi::nowhere-region))
+        region
+        (with-bounding-rectangle* (x1 y1 x2 y2) region
+          (make-rectangle* (floor x1) (floor y1) (ceiling x2) (ceiling y2))))))
 
 (defun draw-beside-its-clip (stream)
   "A line that ends at 25.25. The bounds of a filled shape would be rounded to whole units."

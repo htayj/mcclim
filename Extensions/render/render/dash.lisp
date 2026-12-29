@@ -37,8 +37,13 @@
       (finish-dash))
     (nreverse dashes)))
 
-(defun dash-paths (paths line-style medium)
+(defun dash-paths (paths line-style medium &optional whole-lengths-p)
+  "The dashes of PATHS. WHOLE-LENGTHS-P rounds the lengths, but no dash or gap away."
   (let ((lengths (dash-pattern line-style medium)))
+    (when (and lengths whole-lengths-p)
+      (setf lengths (map 'vector (lambda (length)
+                                   (if (plusp length) (max 1 (round length)) 0))
+                         lengths)))
     (if lengths
         (loop for path in paths
               nconc (dash-path path lengths))

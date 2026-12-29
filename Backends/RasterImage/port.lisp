@@ -44,7 +44,7 @@
 (defclass raster-image-medium (render-medium-mixin basic-medium)
   ())
 
-(defmethod make-medium ((port raster-image-port) (sheet basic-sheet))
+(defmethod make-medium ((port raster-image-port) sheet)
   (make-instance 'raster-image-medium :port port :sheet sheet))
 
 ;;; mirror

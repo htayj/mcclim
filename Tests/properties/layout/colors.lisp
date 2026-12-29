@@ -621,6 +621,58 @@
                  (holds seen "The inactive text ~A of ~S cannot be seen" (second key) (first key)))
                visible))))
 
+;;; Pictures as labels
+
+(defun picture-label (kind width height)
+  "A red picture of WIDTH by HEIGHT."
+  (ecase kind
+    (:pattern (make-pattern (make-array (list height width) :initial-element 0) (list +red+)))
+    (:record
+     (let ((label nil))
+       (clime:with-output-to-drawing-stream (stream :raster :pattern :width 10 :height 10)
+         (setf label (with-output-to-output-record (stream)
+                       (draw-rectangle* stream 7 9 (+ 7 width) (+ 9 height) :ink +red+))))
+       label))))
+
+(defun fades-to-p (ink color)
+  "Whether INK is COLOR with half of its opacity."
+  (and (typep ink 'climi::uniform-compositum)
+       (climi::design-equalp color (climi::compositum-ink ink))
+       (= 1/2 (opacity-value (climi::compositum-mask ink)))))
+
+(defproperty layout.colors.inactive-pictures-are-faded
+    ((class (gen-member 'toggle-button 'push-button)) (kind (gen-member :pattern :record))
+     (width (gen-integer-in 1 40)) (height (gen-integer-in 1 40)) (active (gen-boolean)))
+    (:suite :mcclim.properties.layout)
+  (let ((panes `(((,class :label ,(picture-label kind width height)) nil nil nil)
+                 ((push-button :label "abc") nil nil nil)
+                 ((push-button :label "abc") nil nil nil))))
+    (with-color-frame (frame panes (list nil nil nil))
+      (unless active
+        (deactivate-panes frame))
+      (let* ((button (color-frame-pane frame 0))
+             (covers (loop for (sheet drawn ink nil . geometry) in (color-picture frame)
+                           when (and (eq sheet button) (eq drawn :ground)
+                                     (fades-to-p ink (pane-background button)))
+                             collect geometry)))
+        (holds (eq active (null covers)) "~S" covers)
+        (loop for (left top right bottom) in covers
+              do (holds (<= width (- right left)))
+                 (holds (<= height (- bottom top))))))))
+
+(defproperty layout.gadget.room-for-an-indicator
+    ((kind (gen-member :pattern :record)) (width (gen-integer-in 1 40))
+     (height (gen-integer-in 1 40)))
+    (:suite :mcclim.properties.layout)
+  (let ((panes `(((toggle-button :label ,(picture-label kind width height)) nil nil nil)
+                 ((toggle-button :label "abc") nil nil nil)
+                 ((push-button :label "abc") nil nil nil))))
+    (with-color-frame (frame panes (list nil nil nil))
+      (flet ((height-of (index)
+               (space-requirement-height (compose-space (color-frame-pane frame index)))))
+        (holds (<= (height-of 1) (height-of 0)))
+        (holds (< height (height-of 0)))))))
+
 (defproperty layout.colors.edges-are-shades-of-the-background
     ((panes (tuple (gen-grey-pane) (gen-grey-pane) (gen-grey-pane)))
      (foreground (gen-strong-ink)) (background (gen-strong-ink)) (active (gen-boolean)))

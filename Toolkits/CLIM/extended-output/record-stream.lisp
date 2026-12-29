@@ -329,10 +329,18 @@ add output recording facilities. It is not instantiable."))
         (if (eq record (stream-output-history stream)) nil record))
   record)
 
+(defun make-stream-output-history (stream history)
+  "The output history that the option :OUTPUT-RECORD of STREAM stands for: a class or a record."
+  (let ((record (if (output-record-p history)
+                    history
+                    (make-instance-for-setup history))))
+    (when (typep record 'stream-output-history-mixin)
+      (setf (slot-value record 'stream) stream))
+    record))
+
 (defmethod initialize-instance :after
     ((stream standard-output-recording-stream) &rest args
-     &key ((:output-record history)
-           (make-instance-for-setup 'standard-tree-output-history :stream stream))
+     &key ((:output-record history) 'standard-tree-output-history)
           (draw t)
           (record t)
      &allow-other-keys)
@@ -342,7 +350,7 @@ add output recording facilities. It is not instantiable."))
                                            :stream stream :draw draw :record record
                                            :text-cursor tcursor)))
     (setf (slot-value stream 'record-context) context
-          (slot-value stream 'output-history) history
+          (slot-value stream 'output-history) (make-stream-output-history stream history)
           (stream-own-text-style stream) (graphics-state-text-style stream))))
 
 (defmacro with-stream-context (stream-and-options bindings &body body)
@@ -678,12 +686,24 @@ is still drawing. If that one ends meanwhile, it leaves the plain options to thi
             (set-window-options medium stream found)))
         (funcall function)))))
 
+(defun draws-nothing-p (record)
+  "Whether RECORD has no place and holds nothing that is drawn, not even at a point."
+  (and (null-bounding-rectangle-p record)
+       (if (typep record 'compound-output-record)
+           (block nil
+             (map-over-output-records (lambda (child)
+                                        (unless (draws-nothing-p child)
+                                          (return nil)))
+                                      record)
+             t)
+           (invisible-record-p record))))
+
 (defun stream-add-dirty-region (self dirty-region)
-  (with-stream-history-locked (self :dirty-region)
-    (region-union-f (stream-dirty-region self)
-                    (if (output-record-p dirty-region)
-                        (copy-bounding-rectangle dirty-region)
-                        dirty-region))))
+  (cond ((not (output-record-p dirty-region))
+         (with-stream-history-locked (self :dirty-region)
+           (region-union-f (stream-dirty-region self) dirty-region)))
+        ((not (draws-nothing-p dirty-region))
+         (stream-add-dirty-region self (copy-bounding-rectangle dirty-region)))))
 
 (defvar *stream-keeping-place* nil
   "The stream that this process does not scroll to its text cursor.")
@@ -840,10 +860,11 @@ is still drawing. If that one ends meanwhile, it leaves the plain options to thi
          (delete-output-record record parent))
         (errorp
          (error "~S is not contained in ~S." record stream))))
-    (stream-add-dirty-region
-     stream (with-bounding-rectangle* (x1 y1 x2 y2) record
-              (make-bounding-rectangle (+ x1 x-offset) (+ y1 y-offset)
-                                       (+ x2 x-offset) (+ y2 y-offset))))))
+    (unless (draws-nothing-p record)
+      (stream-add-dirty-region
+       stream (with-bounding-rectangle* (x1 y1 x2 y2) record
+                (make-bounding-rectangle (+ x1 x-offset) (+ y1 y-offset)
+                                         (+ x2 x-offset) (+ y2 y-offset)))))))
 
 ;;; 16.4.3. Text Output Recording
 (defun text-output-record-switches-current-p (stream record)

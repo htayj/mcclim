@@ -39,7 +39,9 @@
 
 ;;; Hack fixed function OpenGL renderer
 (defsystem "mcclim-sdl2/opengl"
-  :depends-on ("mcclim-sdl2/base" "cl-opengl")
+  :depends-on ("mcclim-sdl2/base"
+               "mcclim-fonts/truetype"
+               "cl-opengl")
   :components ((:file "medium-gl")))
 
 (defsystem "mcclim-sdl2/full"
