@@ -547,7 +547,8 @@ and raster images are for output.
 - `hierarchical-menu-choose` keeps a menu open while the menu of one of its items is, and opens that
   beside it. The title stays with the first menu. It was the same as `menu-choose`. (F)
 - `menu-choose` and `hierarchical-menu-choose` have keys: the arrow keys, Home, End and first letters go to an
-  item, Return and Space choose it. The event that is returned is a pointer event also then. A menu that opens
+  item, Return and Space choose it. In `hierarchical-menu-choose` Right opens and Left closes the menu of an
+  item. The event that is returned is a pointer event also then. A menu that opens
   under the pointer highlights an item only when the pointer moves. (own)
 - In a frame without an interactor the abort gesture, Control-c, leaves a command that waits for a click on
   an argument. There was no key for it. (F)
