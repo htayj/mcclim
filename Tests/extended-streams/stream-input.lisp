@@ -95,6 +95,17 @@
            (type-into typed (string #\Newline))
            (is (equal '("hird" nil) (multiple-value-list (read-line read))))))
 
+(test read-line.backspace
+  "Backspace takes the last character away. Other keys without a text leave the line alone."
+  (loop for (typed read) in (typed-line-streams)
+        do (flet ((line (&rest parts)
+                    (type-into typed (format nil "~{~A~}~%" parts))
+                    (read-line read)))
+             (is (equal "two" (line "twp" #\Backspace "o")))
+             (is (equal "x" (line #\Backspace "ab" #\Backspace #\Backspace #\Backspace "x")))
+             (is (equal "" (line "a" #\Backspace)))
+             (is (equal (format nil "a~Cbé" #\Tab) (line "a" #\Tab "b" #\Escape #\Rubout "é"))))))
+
 (test read-line.skips-other-gestures
   (let ((stream (make-instance 'standard-extended-input-stream)))
     (type-into stream "a")

@@ -149,6 +149,12 @@ and raster images are for output.
   class keeps its children itself and is no `compound-output-record`, the cell around it does not hear of
   that, and the text after the table can stand too high or too low. Do: inherit from
   `standard-sequence-output-record`, or display the table again.
+- **A table does not move a cell that is at its place.** (own) This holds for item lists too.
+  - Before: each layout, also in a redisplay without a change, called `(setf output-record-position)`
+    for each cell, with the place that the cell had.
+  - Now: it calls it only for a cell whose place changes.
+  - Do: nothing, unless your method on `(setf output-record-position)` for a class of cells counts on
+    being called each time. Do that work where the contents are drawn.
 - **`cache-output-record` signals a continuable error** if the cache has another record with that
   `:unique-id`. (G)
 
@@ -280,10 +286,11 @@ and raster images are for output.
     way round, true for a line that ended with a newline, and an empty line was an end of file.
   - Now: it waits until the user presses Return or Enter. The second value is true only if the input
     ended before that. An empty line gives `""`. The same holds for `stream-read-line` and for streams
-    around a pane.
+    around a pane. Backspace takes the last character away; the pane shows nothing of the typed text.
   - Do: if you worked round this, take that out, above all a `not` round the second value, a handler for
     the end of file after an empty line, and a loop that calls `read-line` until it has a text. To read
     only what is there, use `read-char-no-hang`.
+    For a line that the user sees and edits, use `(accept 'string :stream pane)`.
 - **Keys have the same names on CLX and SDL2.** (own)
 
   | Key | Before, CLX and SDL2 | Now |
@@ -298,6 +305,11 @@ and raster images are for output.
 - **Control-V scrolls in the input editor and in text gadgets.** (G) Control-Y pastes. Meta-T,
   Meta-U, Meta-L, Meta-C, Meta-( and digits with Control or Meta are taken too, while an editor
   reads. Do: choose other keystrokes for your commands.
+- **Shift+Return and Shift+Enter do what Return does.** (own) They make a new line in a text editor, activate a
+  text field and end an input line. Before, they inserted a carriage return. The gesture `:newline` matches
+  them too. Do: give a command that you put on Shift+Return another key, if it is read on an input line.
+- **An open menu comes back onto a screen that gets smaller.** (own) It stayed where it was, which could be
+  outside. Windows and dialogs stay where they are; the window manager can move them.
 - **A field loses the keyboard when the user goes to another program,** and gets it back on return. (F)
   - Before: nothing in the program heard of it, and the cursor stayed red.
   - Now: the cursor is blue meanwhile. `note-input-focus-changed` and `:focus-out-callback` are called
@@ -322,8 +334,7 @@ and raster images are for output.
   plain Escape and not the event. Gestures on `:escape` or `#\Escape`, `#\a` or `:a` match as before. A
   method that compares the key name with `:|a|` has to compare with `:a`.
 - **A key puts no control character into a text field or an input line,** apart from a newline. (own)
-  Shift+Tab inserted a tab, Shift+Return and Shift+Enter a carriage return, and on SDL2 Escape inserted its
-  character. They insert nothing now. Text that is pasted or set by the program may still have them.
+  Shift+Tab inserted a tab, and on SDL2 Escape inserted its character. They insert nothing now. Text that is pasted or set by the program may still have them.
 
 ## Drawing and text
 
@@ -346,6 +357,17 @@ and raster images are for output.
     the cache value of `updating-output`.
 - **Stream text ignores the transformation.** (G, F) `write-string` and `format` inside
   `with-translation` or `with-scaling` write at the cursor. Do: use `draw-text*`, or move the cursor.
+- **Output with `:record nil` follows the drawing options around it.** (G) Inside
+  `with-output-recording-options` with `:record nil`, ink, line style, text style, transformation and
+  clipping region of an outer `with-drawing-options` were lost, so text also moved the cursor by
+  another size. Do: remove options that you repeat inside for this reason; a repeated translation or
+  scaling now counts twice. If a body needs the plain options in spite of those around it, set them
+  inside. What such a body sets on the medium is undone at its end, as with `:record t`.
+- **A repaint does not take over the drawing options of the program.** A `handle-repaint` method of
+  your own for a recording stream starts with the default ink and line style, the text style of the
+  stream, no transformation, and the region of the repaint as its clipping region. Nothing it draws
+  is recorded, also if you call `handle-repaint` yourself. Do: set the options that it needs in the
+  method.
 - **What the body of `with-drawing-options` sets on the medium is undone at its end.** Do: set it
   outside if it shall last.
 - **`draw-design` applies `:transformation` after the design's own transformation.** (S)
