@@ -69,6 +69,18 @@ gone there. The replay `hidden-geometry` changes a window right after opening it
 while it is hidden, and right after showing it again. Its place, its size and its limits have to be
 right each time, without a window manager, with openbox and with i3.
 
+The whole of it for a user, measured later on a quiet machine: 20 rounds of each side in turn on one
+processor, without a window manager. Elapsed time in ms; the waiting is not processor time.
+
+| Action | Before | After |
+|---|---:|---:|
+| Open and close a window | 99.1 | 46.2 |
+| Open and close a window of gadgets | 72.2 | 20.0 |
+| Open a menu of 40 items | 47.2 | 15.2 |
+
+Resizing a window takes 16.2 ms, and is no slower. No action needs more processor time; the window
+of gadgets needs 7 % less, the menu 10 % less.
+
 ## Left out
 
 **Sending the position once, just before a hidden window is shown**, gains nothing. A position
