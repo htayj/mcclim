@@ -434,8 +434,9 @@ it. The bodies that run inside another one take their records out and put them b
   "Whether a tab in RECORD counts from the margin of the page. Tables and graphs lay out their
 parts by themselves."
   (labels ((visit (record)
-             (cond ((tab-output-record-p record)
-                    (return-from text-with-tab-p t))
+             (cond ((typep record 'draw-text-output-record)
+                    (when (tab-output-record-p record)
+                      (return-from text-with-tab-p t)))
                    ((not (or (table-output-record-p record)
                              (item-list-output-record-p record)
                              (graph-output-record-p record)))
