@@ -246,6 +246,14 @@
   (:difference (:ellipse 32 32 20 0 0 20 nil nil) (:polygon (30 30) (64 30) (64 64) (30 64)))
   (:rect 10 10 20 20) (:rgb 1 0 0))
 
+(define-regression drawing.design.curves-in-plain-numbers.integers
+  drawing.design.curves-in-plain-numbers
+  (0 30) ((0 0 60 0 60 30) (90 0 0 0 0 0)) :as-they-are list 1/8)
+
+(define-regression drawing.design.curves-in-plain-numbers.mixed
+  drawing.design.curves-in-plain-numbers
+  (0 30) ((1/3 0 60d0 0 60 30.5)) :as-they-are vector 1)
+
 (define-regression drawing.design.lines-stay-near-the-curve.arch
   drawing.design.lines-stay-near-the-curve ((0 30) (0 0) (60 0) (60 30)))
 

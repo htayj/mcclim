@@ -28,16 +28,19 @@ A curve has more lines now, on average over 400 random ones:
 | 256 pixels | 15.2 | 28.4 |
 | 1024 pixels | 37.3 | 54.6 |
 
-A replay of 400 curves with control points within 64 pixels, on CLX with TrueType, counted, the same for a
-second pass but for 0.3 million instructions:
+A replay of 400 curves with control points within 64 pixels, on CLX with TrueType, counted. A second pass
+differs by at most 0.3 million instructions. The number of requests is always 401.
 
-| | Instructions, before → now | Bytes sent, before → now |
-| --- | --- | --- |
-| Open curves | 35.4 → 84.1 million | 15,980 → 29,172 |
-| Filled areas | 35.6 → 84.4 million | 19,180 → 32,372 |
+| | Lines | Instructions, open curves | filled areas | Bytes sent, open | filled |
+| --- | --- | --- | --- | --- | --- |
+| Before | 2394 | 35.4 to 35.7 million | 35.6 to 35.9 million | 15,980 | 19,180 |
+| Flat within 1/8 pixel, with points | 5692 | 84.1 million | 84.4 million | 29,172 | 32,372 |
+| The same with plain numbers | 5692 | 23.9 million | 24.4 million | 29,172 | 32,372 |
 
-So a curve takes about 122,000 instructions more. The number of requests is the same, 401. What that costs in
-time was not measured.
+`polygonalize-bezigon` makes no point objects any more. It has a function for single floats, one for double
+floats and one for a mixture. The coordinates are the same numbers as before of the same types: halving makes
+single floats of integers and ratios, the first look at a curve takes them as they are, and its ends stay. What
+that means in time was not measured.
 
 PostScript and PDF write the curves themselves, as SVG does, so there the number of lines does not matter.
 
@@ -62,6 +65,9 @@ laws are in `paths.lisp`.
 `drawing.design.lines-stay-near-the-curve` and
 `drawing.design.composed-region-keeps-the-clip-of-the-caller`, with the planted defects
 `drawing.curves-are-as-flat-as-an-area` and `drawing.composed-regions-forget-the-clip`.
+
+`drawing.design.curves-in-plain-numbers` compares the coordinates and their types with a simple halving of lists,
+for integers, ratios, both kinds of floats and mixtures, with the planted defect `drawing.curves-in-double-floats`.
 
 `drawing.design.curve-stays-a-curve-in-a-document` counts the operators in a PostScript or PDF file, with the
 planted defects `drawing.curves-are-lines-in-postscript` and `drawing.curves-are-lines-in-pdf`. Curves, crossing,

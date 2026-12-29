@@ -72,20 +72,6 @@
   "Returns the number X squared."
   (* x x))
 
-(defun near-segment-p (point start end distance)
-  "Whether POINT is no further than DISTANCE from the line that begins at START and stops at END."
-  (multiple-value-bind (x y) (point-position point)
-    (multiple-value-bind (x1 y1) (point-position start)
-      (multiple-value-bind (x2 y2) (point-position end)
-        (let* ((dx (- x2 x1))
-               (dy (- y2 y1))
-               (length (+ (square dx) (square dy)))
-               (along (if (zerop length)
-                          0
-                          (clamp (/ (+ (* (- x x1) dx) (* (- y y1) dy)) length) 0 1))))
-          (<= (+ (square (- x (+ x1 (* along dx)))) (square (- y (+ y1 (* along dy)))))
-              (square distance)))))))
-
 ;;; Return the Euclidean distance between two points.
 (declaim (inline distance*))
 (defun distance* (x0 y0 x1 y1)
@@ -97,19 +83,6 @@
   (multiple-value-bind (x0 y0) (point-position p0)
     (multiple-value-bind (x1 y1) (point-position p1)
       (distance* x0 y0 x1 y1))))
-
-(declaim (inline part-way*))
-(defun part-way* (x0 y0 x1 y1 alpha)
-  (values (lerp alpha x0 x1)
-          (lerp alpha y0 y1)))
-
-;;; Return a point that is part way between two other points.
-(declaim (inline part-way))
-(defun part-way (p0 p1 alpha)
-  (multiple-value-bind (x0 y0) (point-position p0)
-    (multiple-value-bind (x1 y1) (point-position p1)
-      (multiple-value-bind (rx ry) (part-way* x0 y0 x1 y1 alpha)
-        (make-point rx ry)))))
 
 (declaim (inline point-lessp*))
 (defun point-lessp* (x1 y1 x2 y2)
@@ -1729,30 +1702,97 @@ and RADIUS2-DY"
             cx2 cy2
             qx2 qy2)))
 
+;;; Curves are halved until they are flat. FLAT-CURVE-P compares squares, and LIMIT is the square
+;;; of the distance of the control points at which the curve itself is within the tolerance.
+
+(declaim (inline near-segment-p))
+(defun near-segment-p (x y x1 y1 x2 y2 limit)
+  "Whether the square of the distance of X and Y from a line with two ends is at most LIMIT."
+  (let* ((dx (- x2 x1))
+         (dy (- y2 y1))
+         (length (+ (* dx dx) (* dy dy)))
+         (along (if (zerop length)
+                    0
+                    (/ (+ (* (- x x1) dx) (* (- y y1) dy)) length)))
+         (off-x (- x (cond ((<= along 0) x1) ((>= along 1) (+ x1 dx)) (t (+ x1 (* along dx))))))
+         (off-y (- y (cond ((<= along 0) y1) ((>= along 1) (+ y1 dy)) (t (+ y1 (* along dy)))))))
+    (<= (+ (* off-x off-x) (* off-y off-y)) limit)))
+
+(declaim (inline flat-curve-p))
+(defun flat-curve-p (x0 y0 x1 y1 x2 y2 x3 y3 limit)
+  (and (near-segment-p x1 y1 x0 y0 x3 y3 limit)
+       (near-segment-p x2 y2 x0 y0 x3 y3 limit)))
+
+(defmacro define-curve-division (name type)
+  "Define a function that halves a curve and puts the places between its lines in front of LINES."
+  `(defun ,name (x0 y0 x1 y1 x2 y2 x3 y3 limit lines)
+     (declare (type ,type x0 y0 x1 y1 x2 y2 x3 y3 limit))
+     (labels ((middle (a b)
+                (+ (* 0.5 a) (* 0.5 b)))
+              (divide (x0 y0 x1 y1 x2 y2 x3 y3 depth lines)
+                (declare (type ,type x0 y0 x1 y1 x2 y2 x3 y3) (type (integer 0 12) depth))
+                (let* ((x01 (middle x0 x1)) (y01 (middle y0 y1))
+                       (x12 (middle x1 x2)) (y12 (middle y1 y2))
+                       (x23 (middle x2 x3)) (y23 (middle y2 y3))
+                       (x012 (middle x01 x12)) (y012 (middle y01 y12))
+                       (x123 (middle x12 x23)) (y123 (middle y12 y23))
+                       (x (middle x012 x123)) (y (middle y012 y123)))
+                  (walk x0 y0 x01 y01 x012 y012 x y depth
+                        (list* x y (walk x y x123 y123 x23 y23 x3 y3 depth lines)))))
+              (walk (x0 y0 x1 y1 x2 y2 x3 y3 depth lines)
+                (declare (type ,type x0 y0 x1 y1 x2 y2 x3 y3) (type (integer 0 12) depth))
+                (if (or (= depth 0) (flat-curve-p x0 y0 x1 y1 x2 y2 x3 y3 limit))
+                    lines
+                    (divide x0 y0 x1 y1 x2 y2 x3 y3 (1- depth) lines))))
+       (declare (inline middle))
+       (divide x0 y0 x1 y1 x2 y2 x3 y3 11 lines))))
+
+(define-curve-division divide-single-curve single-float)
+(define-curve-division divide-double-curve double-float)
+(define-curve-division divide-mixed-curve real)
+
+(defun float-at-most (number negative-epsilon)
+  "The largest float that is not above NUMBER. NEGATIVE-EPSILON tells its type."
+  (loop for float = (float (rational number) negative-epsilon)
+          then (* float (- 1 negative-epsilon))
+        when (<= (rational float) (rational number))
+          return float))
+
 (defvar *curve-tolerance* 1/8)
+
+(defun curve-places (x0 y0 x1 y1 x2 y2 x3 y3 limit single-limit double-limit lines)
+  "Put the places between the lines of a curve in front of LINES. Halving makes single floats of
+exact numbers, but the curve itself is looked at with the numbers as they are."
+  (macrolet ((every-type-p (type)
+               `(and ,@(loop for name in '(x0 y0 x1 y1 x2 y2 x3 y3)
+                             collect `(typep ,name ',type))))
+             (divide-floats (name type limit)
+               `(,name ,@(loop for name in '(x0 y0 x1 y1 x2 y2 x3 y3)
+                               collect `(coerce ,name ',type))
+                       ,limit lines)))
+    (cond ((flat-curve-p x0 y0 x1 y1 x2 y2 x3 y3 limit) lines)
+          ((every-type-p double-float)
+           (divide-floats divide-double-curve double-float double-limit))
+          ((every-type-p (or rational single-float))
+           (divide-floats divide-single-curve single-float single-limit))
+          (t (divide-mixed-curve x0 y0 x1 y1 x2 y2 x3 y3 limit lines)))))
 
 (defun polygonalize-bezigon (coords &key (tolerance *curve-tolerance*))
   "The coordinates of lines that are nowhere further than TOLERANCE from the curves."
-  (labels ((%polygonalize (p0 p1 p2 p3 depth)
-             "Convert a cubic bezier segment to a list of line segments."
-             (if (or (= depth 12)
-                     (and (near-segment-p p1 p0 p3 (* 4/3 tolerance))
-                          (near-segment-p p2 p0 p3 (* 4/3 tolerance))))
-                 (list p3)
-                 (let* ((p01 (part-way p0 p1 0.5))
-                        (p12 (part-way p1 p2 0.5))
-                        (p23 (part-way p2 p3 0.5))
-                        (p012 (part-way p01 p12 0.5))
-                        (p123 (part-way p12 p23 0.5))
-                        (p0123 (part-way p012 p123 0.5)))
-                   (nconc (%polygonalize p0 p01 p012 p0123 (1+ depth))
-                          (%polygonalize p0123 p123 p23 p3 (1+ depth)))))))
-    (loop with points = (coord-seq->point-seq coords)
-          with start = (first points)
-          for (p0 p1 p2 p3) on points by #'cdddr
-          while p3
-          appending (%polygonalize p0 p1 p2 p3 0) into result
-          finally (return (expand-point-seq (list* start result))))))
+  (let* ((coords (coerce coords 'list))
+         (limit (square (* 4/3 tolerance)))
+         (single-limit (float-at-most limit single-float-negative-epsilon))
+         (double-limit (float-at-most limit double-float-negative-epsilon))
+         (curves (loop for curve on coords by (lambda (coords) (nthcdr 6 coords))
+                       while (nthcdr 7 curve)
+                       collect curve))
+         (lines '()))
+    (dolist (curve (nreverse curves))
+      (destructuring-bind (x0 y0 x1 y1 x2 y2 x3 y3 &rest others) curve
+        (declare (ignore others))
+        (setf lines (curve-places x0 y0 x1 y1 x2 y2 x3 y3 limit single-limit double-limit
+                                  (list* x3 y3 lines)))))
+    (list* (first coords) (second coords) lines)))
 
 (defmacro define-commutative-method (name (region-a region-b) &body body)
   `(progn (defmethod ,name (,region-a ,region-b) ,@body)
