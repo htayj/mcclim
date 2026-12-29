@@ -28,16 +28,14 @@ top-left. Useful when we iterate over the same array and mutate its state."
     (loop for ,src-i fixnum from ,x1 below ,x2 do
       (progn ,@body))))
 
-;;; The rendering conventions give a pixel to a shape if its center is inside, and
-;;; a center on an edge to the shape to its right or below it. The offset is a
-;;; little more than one half to decide such ties.
-(defconstant +pixel-center+ (+ 1/2 (expt 2 -10)))
+;;; A pixel belongs to a shape if its center is inside. A center on an edge belongs to the shape
+;;; to its left or above it, as on Genera and CLX; the specification has it the other way round.
+;;; The offset is a little less than one half to decide such ties.
+(defconstant +pixel-center+ (- 1/2 (expt 2 -10)))
 
 (defun first-pixel (edge)
-  "The first column or row with its center on EDGE or after it."
-  (if (integerp edge)
-      edge
-      (values (ceiling (- edge 1/2)))))
+  "The first column or row with its center after EDGE."
+  (climi::round-coordinate edge))
 
 (defun rectangle-pixels (x1 y1 x2 y2)
   "The first column and row with their center in a rectangle, and those after the last."

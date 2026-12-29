@@ -269,6 +269,10 @@ notes for applications are in `../../reports/missing-names.md`.
   `:cache-value` is the same. The specification says that all of the output is new, and in the
   source of Franz the bodies inside run. To have them run, give them a new `:cache-value`.
   Measured with `Tests/properties/redisplay/genera/when-bodies-run.lisp`.
+- **An edge of a filled shape on the center of a pixel goes to the next pixel,** on all four sides:
+  from 0.5 to 8.5 are pixels 1 to 8. The specification has the center inside if the shape is to the
+  right of it or below it, which gives 0 to 7. Clipping regions, cleared areas and the origin of a
+  text follow the same rule. Measured with `Tests/properties/render/genera/half-edges.lisp`.
 """
 
 

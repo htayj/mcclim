@@ -366,3 +366,11 @@
     (multiple-value-bind (old-x old-y) (output-record-position cell)
       (unless (and (< (abs (- x old-x)) 3) (< (abs (- y old-y)) 3))
         (call-original cell x y moved)))))
+
+(define-planted-defect redisplay.tabs-are-not-looked-for
+    (:suite :mcclim.properties.redisplay :function climi::text-with-tab-p)
+  (constantly nil))
+
+(define-planted-defect redisplay.tabs-in-tables-are-looked-for
+    (:suite :mcclim.properties.redisplay :function table-output-record-p)
+  (constantly nil))

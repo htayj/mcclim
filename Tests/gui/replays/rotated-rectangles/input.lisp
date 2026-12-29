@@ -1,0 +1,35 @@
+(in-package "GUI-DRIVER")
+
+(defun magick (&rest arguments)
+  (string-trim '(#\Space #\Newline)
+               (uiop:run-program (cons "magick" arguments)
+                                 :output :string :error-output :output :ignore-error-status t)))
+
+(defun check-halves (name)
+  "Both halves are the same picture, with blue rectangles in it."
+  (settle)
+  (snap name)
+  (flet ((half (x)
+           (let ((file (path (format nil "~A-~D" name x))))
+             (magick (path name) "-crop" (format nil "300x310+~D+5" (+ x 5)) "+repage" file)
+             file)))
+    (let* ((left (half 0))
+           (right (half 320))
+           (unlike (magick "compare" "-metric" "AE" "-fuzz" "2%" left right "null:"))
+           (blue (magick left "-fuzz" "2%" "-fill" "black" "+opaque" "blue"
+                         "-fill" "white" "-opaque" "blue"
+                         "-format" "%[fx:round(mean*w*h)]" "info:")))
+      (unless (and (eql 0 (read-from-string unlike))
+                   (< 7000 (read-from-string blue) 9500))
+        (error "~A: ~A pixels differ, ~A are blue" name unlike blue)))))
+
+(defun exercise ()
+  (settle)
+  (xd "windowfocus" *win*)
+  (away)
+  (check-halves "displayed")
+  (key "r")
+  (wait-for-log "REFRESHED")
+  (check-halves "refreshed")
+  (key "q")
+  (wait-for-log "LEFT"))

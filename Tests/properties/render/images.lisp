@@ -11,7 +11,7 @@
 (defproperty render.opaque-rectangle-rows
     ((left (gen-integer-in -5 12)) (width (gen-member 1 15 16 17 32 55))
      (top (gen-integer-in -4 21)) (height (gen-integer-in 1 24))
-     (edge (gen-member -1 0 1/2 3/2 3073/2048 2.25 9))
+     (edge (gen-member -1 0 1/2 3/2 3071/2048 3073/2048 2.25 9))
      (right (gen-member 11 23/2 26 42 43 47)))
     (:suite :mcclim.properties.render)
   (let* ((pixels (pattern-array (render-numbered-image 43 19)))
@@ -22,8 +22,8 @@
     (dotimes (y 19)
       (dotimes (x 43)
         (when (and (<= left x) (< x (+ left width)) (<= top y) (< y (+ top height))
-                   (<= edge (+ x 1/2)) (< (+ x 1/2) right)
-                   (<= edge (+ y 1/2)) (< (+ y 1/2) 35/2))
+                   (< edge (+ x 1/2)) (<= (+ x 1/2) right)
+                   (< edge (+ y 1/2)) (<= (+ y 1/2) 35/2))
           (setf (aref expected y x) (climi::%rgba-value +blue+)
                 x1 (min x1 x) y1 (min y1 y) x2 (1+ x) y2 (1+ y)))))
     (holds (equalp expected pixels))
@@ -32,7 +32,7 @@
 (define-regression render.opaque-rectangle-rows.offset
   render.opaque-rectangle-rows 3 16 2 9 3/2 26)
 (define-regression render.opaque-rectangle-rows.clipped
-  render.opaque-rectangle-rows -2 55 -1 24 3073/2048 47)
+  render.opaque-rectangle-rows -2 55 -1 24 3071/2048 47)
 
 (define-planted-defect render.opaque-rows-stop-short
     (:suite :mcclim.properties.render :function mcclim-render:fill-image)
@@ -52,7 +52,7 @@
     clip))
 
 (defproperty render.fill-through-strips
-    ((edge (gen-member 1 3/2 5/4 3073/2048 1537/1024 2.25))
+    ((edge (gen-member 1 3/2 5/4 3071/2048 1535/1024 3073/2048 1537/1024 2.25))
      (rectangles (list (tuple (gen-integer-in 32 192) (gen-integer-in 32 160)
                               (gen-integer-in 1 64) (gen-integer-in 1 80))
                        :max-length 8))
@@ -82,9 +82,9 @@
 (define-regression render.fill-through-strips.overlap
   render.fill-through-strips 3/2 ((90 75 33 37) (122 78 38 40)) :flip -1 21)
 (define-regression render.fill-through-strips.near-center
-  render.fill-through-strips 3073/2048 nil :glass 0 20)
+  render.fill-through-strips 3071/2048 nil :glass 0 20)
 (define-regression render.fill-through-strips.on-center
-  render.fill-through-strips 1537/1024 nil :opaque 0 20)
+  render.fill-through-strips 1535/1024 nil :opaque 0 20)
 
 (define-planted-defect render.strips-painted-twice
     (:suite :mcclim.properties.render :function mcclim-render:fill-image)
