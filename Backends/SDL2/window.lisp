@@ -316,6 +316,11 @@ window belongs until then."
         (list (cffi:mem-ref left :int) (cffi:mem-ref top :int))
         (list 0 0))))
 
+(defun window-position (window)
+  (cffi:with-foreign-objects ((x :int) (y :int))
+    (sdl2-ffi.functions:sdl-get-window-position window x y)
+    (list (cffi:mem-ref x :int) (cffi:mem-ref y :int))))
+
 (define-sdl2-request get-window-margins (mirror)
   (or (with-existing-window (window mirror)
         (if (sdl2-mirror-show-order mirror)
@@ -345,8 +350,10 @@ window belongs until then."
 
 (define-sdl2-request hide-window (mirror)
   (with-existing-window (window mirror)
+    ;; Nobody asked for a place that the window manager or the user has chosen.
     (when (sdl2-mirror-show-order mirror)
-      (setf (sdl2-mirror-margins mirror) (window-margins window)))
+      (setf (sdl2-mirror-margins mirror) (window-margins window)
+            (sdl2-mirror-position mirror) (window-position window)))
     (setf (sdl2-mirror-show-order mirror) nil)
     (release-held-buttons mirror)
     (pass-keyboard-on mirror)
