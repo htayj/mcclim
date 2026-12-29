@@ -197,11 +197,15 @@
 
 (defvar *when-menu-shown* nil)
 
-(defmethod climi::enable-menu :after ((pane climi::menu-pane))
-  "Nobody is there to close the menu."
+(defmethod handle-event :after ((sheet climi::menu-unmanaged-top-level-sheet-pane)
+                                (event window-repaint-event))
+  "Nobody is there to close the menu. It counts only when the window system has shown it."
   (when *when-menu-shown*
     (funcall *when-menu-shown*))
-  (queue-event pane (make-key-press pane :escape #\Escape)))
+  (climi::map-over-sheets (lambda (pane)
+                            (when (typep pane 'climi::menu-pane)
+                              (queue-event pane (make-key-press pane :escape #\Escape))))
+                          sheet))
 
 (defun make-key-press (sheet name character)
   (make-instance 'key-press-event :sheet sheet :key-name name :key-character character

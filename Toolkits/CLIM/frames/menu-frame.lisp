@@ -35,6 +35,16 @@
 (defclass menu-unmanaged-top-level-sheet-pane (unmanaged-top-level-sheet-pane)
   ())
 
+;;; The window system reports the whole window as exposed when it is shown.
+(defmethod repaint-after-visibility-change ((sheet menu-unmanaged-top-level-sheet-pane))
+  nil)
+
+(defun place-menu-window (window x y)
+  "Move WINDOW to whole pixels and give it a size of whole pixels. The window system reports such a
+geometry as it is, and no other one leads to a new layout."
+  (multiple-value-bind (width height) (bounding-rectangle-size window)
+    (move-and-resize-sheet window (floor x) (floor y) (ceiling width) (ceiling height))))
+
 (defmethod frame-name ((frame menu-frame))
   'menu-frame)
 
