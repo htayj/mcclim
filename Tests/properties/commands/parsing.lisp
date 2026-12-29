@@ -418,7 +418,7 @@ deletes the rest of the line deletes it. Press Return again."
     ((member :small :large) "small") ((member :small :large) "sm")
     ((member :small :large) "\"small\"")
     ((completion ("red" "red wine")) "red") ((completion ("red" "red wine")) "red wine")
-    ((subset :small :large) "small, large") ((sequence integer) "1,2")
+    ((subset :small :large) "small,large") ((sequence integer) "1,2")
     ((or integer (member :small :large)) "small"))
   "Types that do not count blanks, and a text of each.")
 

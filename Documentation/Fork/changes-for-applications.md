@@ -201,7 +201,8 @@ and raster images are for output.
     `accept-from-string` still leaves the rest and returns its position.
 - **A typed blank does not finish a choice or a command name if a longer one begins with it.** (own)
   With `red` and `red wine`, `red wine` can be typed now. The next prompt comes when the next
-  characters show that `red` was meant; Return, Tab and a click finish as before.
+  characters show that `red` was meant; Return, Tab and a click finish as before. Blanks behind `red`
+  at the end of the input no longer make it `red wine`, and a blank behind a blank completes nothing.
 - **`accept` on a string stream stops at the end of the line** and leaves the newline or the delimiter
   in the stream. (G) Do: read that character before you read on with other functions.
 - **Types of what is presented without a type.** (G) Lists and vectors have the type `expression`, not
