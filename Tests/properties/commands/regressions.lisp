@@ -256,3 +256,15 @@
 (define-regression commands.parser.trailing-delimiter.no-more-keywords
     commands.parser.trailing-delimiter
   (:command-call (:required) (:keywords ((:boolean nil) nil) ((:string "") t)) nil))
+
+(define-regression commands.accept.blank-behind-a-separator.window
+    commands.accept.blank-behind-a-separator
+  4 t nil nil)
+
+(define-regression commands.accept.blank-behind-a-separator.argument
+    commands.accept.blank-behind-a-separator
+  5 t t t)
+
+(define-regression commands.accept.blank-behind-a-separator.integer-argument
+    commands.accept.blank-behind-a-separator
+  0 t t nil)

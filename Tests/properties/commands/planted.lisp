@@ -102,3 +102,7 @@
   (lambda (function text)
     (declare (ignore function))
     text))
+
+(define-planted-defect commands.blank-behind-a-separator-is-read
+    (:suite :mcclim.properties.commands :function climi::blank-behind-separator-p)
+  (constantly nil))

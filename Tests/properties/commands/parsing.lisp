@@ -437,6 +437,46 @@ deletes the rest of the line deletes it. Press Return again."
                           (commands-line-result type whole))
                       expected))))))
 
+;;; Lists
+
+(defparameter *commands-lists*
+  '(((sequence integer) "1" "2") ((sequence string) "a" "b")
+    ((sequence boolean) "yes" "no") ((sequence expression) "(a b)" "c")
+    ((subset :small :large) "small" "large")
+    ((sequence (completion ("red" "red wine"))) "red" "red wine")
+    ((sequence (completion ("red" "red wine"))) "red wine" "red")
+    ((sequence-enumerated integer (member :small)) "1" "small"))
+  "Types of lists, and the texts of two elements.")
+
+(defproperty commands.accept.blank-behind-a-separator
+    ((index (gen-integer-in 0 7)) (blank (gen-boolean)) (argument (gen-boolean))
+     (end (gen-boolean)))
+    (:suite :mcclim.properties.commands)
+  "ARGUMENT is a list as the argument of a command, where a blank is a delimiter too."
+  (destructuring-bind (type first second) (nth index *commands-lists*)
+    (commands-with-package ()
+      (let* ((*package* *commands-package*)
+             (text (format nil "~A,~:[~; ~]~A~:[~; ~]" first blank second
+                           (and end (not (equal type '(sequence string))))))
+             (value (values (accept-from-string type (format nil "~A,~A" first second)))))
+        (holds (= (length value) 2))
+        (if argument
+            (let* ((table (make-command-table (commands-symbol "TABLE")))
+                   (command-type `(command :command-table ,table))
+                   (line (format nil "Do Thing ~A" text)))
+              (eval `(define-command (,(commands-command 0)
+                                      :command-table ,(command-table-name table)
+                                      :name "Do Thing")
+                         ((items ',type))
+                       (list items)))
+              (holds (equal (commands-line-result command-type line)
+                            (list (commands-command 0) value)))
+              (holds (equal (values (accept-from-string command-type line))
+                            (list (commands-command 0) value))))
+            (progn
+              (holds (equal (commands-line-result type text) value))
+              (holds (equal (values (climi::accept-all-of-string type text)) value))))))))
+
 (defproperty commands.accept.declared-delimiter-ends-the-value
     ((index (gen-integer-in 0 6)))
     (:suite :mcclim.properties.commands)

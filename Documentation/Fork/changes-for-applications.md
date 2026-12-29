@@ -202,6 +202,7 @@ and raster images are for output.
   - Now: the error names the rest, the line stays, and the cursor stands at the rest. This holds for
     commands and for a single `accept` on a window; a field of a dialog turns red. Blanks at the end
     are fine. A delimiter that the program declared still ends the value.
+  - One blank behind the comma of a list may be typed now, as it may stand in a string: `red, blue`.
   - Do: accept what may follow with another argument, or give `accept` a delimiter.
     `accept-from-string` still leaves the rest and returns its position.
 - **A typed blank does not finish a choice or a command name if a longer one begins with it.** (own)
