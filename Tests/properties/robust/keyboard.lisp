@@ -61,29 +61,19 @@
 
 (defun send-key (world index class code &rest options)
   "Report a key for a window. Return the kind and the sheet of each event that comes of it, in
-order, and check that they are in the queue of the same program."
+order, first for the program of the window and then for the other one."
   (let ((window (keyboard-world-window world index)))
     (distribute-event (keyboard-world-port world)
                       (apply #'make-instance class
                              :sheet window :key-code code :key-name :|a| :key-character #\a
                              :modifier-state 0 options))
-    (loop for other below 3
-          for other-window = (keyboard-world-window world other)
-          for keys = (when other-window (keys-in-queue other-window))
-          unless (= other 2)
-            collect keys into queues
-          finally (return
-                    (destructuring-bind (first second) queues
-                      (values (loop for event in (if (= index 1) second first)
-                                    collect (list (if (typep event 'key-press-event) :press :release)
-                                                  (event-sheet event)))
-                              (if (= index 1) first second)))))))
-
-(defun holder-event (world code target)
-  "The release that the pane of the last press gets first if a repeat goes to TARGET."
-  (let ((holder (gethash code (keyboard-world-holders world))))
-    (when (and holder (not (eq holder target)))
-      (list (list :release holder)))))
+    (flet ((program-keys (other)
+             (alexandria:when-let ((other-window (keyboard-world-window world other)))
+               (loop for event in (keys-in-queue other-window)
+                     collect (list (if (typep event 'key-press-event) :press :release)
+                                   (event-sheet event))))))
+      (let ((other (if (= index 1) 0 1)))
+        (values (program-keys index) (program-keys other))))))
 
 (defun pane-of-program-p (world index sheet)
   (loop for other below 3
@@ -120,13 +110,15 @@ order, and check that they are in the queue of the same program."
            (chosen (keyboard-world-chosen world))
            (expected (when (and chosen (pane-of-program-p world index chosen))
                        chosen)))
-      (multiple-value-bind (events strays)
+      (multiple-value-bind (events others)
           (send-key world index 'key-press-event code :repeat-p (and held t))
-        (let ((target (second (alexandria:lastcar events))))
-          (classify (if held :repeat :press))
-          (holds (null strays) "~S got the key of another program" strays)
-          (holds (equal events (append (holder-event world code target)
-                                       (list (list :press target)))))
+        (let* ((target (second (alexandria:lastcar events)))
+               (old (when (and held (not (eq held target)))
+                      (list (list :release held))))
+               (old-here-p (and old (pane-of-program-p world index held))))
+          (classify (cond (old :moved-repeat) (held :repeat) (t :press)))
+          (holds (equal events (append (when old-here-p old) (list (list :press target)))))
+          (holds (equal others (unless old-here-p old)))
           (holds (pane-of-program-p world index target))
           (when expected
             (holds (eq target expected) "~S was chosen, and ~S got the key" expected target))
@@ -139,8 +131,8 @@ order, and check that they are in the queue of the same program."
     (alexandria:when-let ((holder (gethash code (keyboard-world-holders world))))
       (let ((index (position (pane-frame holder) (keyboard-world-frames world))))
         (remhash code (keyboard-world-holders world))
-        (multiple-value-bind (events strays) (send-key world index 'key-release-event code)
-          (holds (null strays))
+        (multiple-value-bind (events others) (send-key world index 'key-release-event code)
+          (holds (null others))
           (holds (equal events (list (list :release holder)))))))
     index))
 
