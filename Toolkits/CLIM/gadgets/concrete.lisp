@@ -120,9 +120,17 @@
   (check-type type (member :one-of :some-of))
   (call-changing-gadget pane (gadget-indicator-type pane) type #'call-next-method))
 
+(defun toggle-button-indicator-size (pane)
+  (let ((text-style (pane-text-style pane)))
+    (+ (text-style-ascent text-style pane) (text-style-descent text-style pane))))
+
 (defmethod compose-space ((pane toggle-button-pane) &key width height)
   (declare (ignore width height))
-  (let ((sr (compose-label-space pane)))
+  (let* ((indicator (toggle-button-indicator-size pane))
+         (sr (space-requirement-combine
+              #'max (compose-label-space pane)
+              (make-space-requirement :width 0 :min-width 0 :max-width 0 :height indicator
+                                      :min-height indicator :max-height indicator))))
     (space-requirement+*
      (space-requirement+* sr
                           :min-width  (* 3 (pane-x-spacing pane))
@@ -131,8 +139,8 @@
                           :min-height (* 2 (pane-y-spacing pane))
                           :height     (* 2 (pane-y-spacing pane))
                           :max-height +fill+)
-     :min-width (space-requirement-height sr)
-     :width     (space-requirement-height sr)
+     :min-width indicator
+     :width     indicator
      :min-height 0
      :height 0)))
 
@@ -170,13 +178,12 @@
   (when (sheet-grafted-p pane)
     (with-bounding-rectangle* (x1 y1 x2 y2 :center-y cy) (sheet-region pane)
       (draw-rectangle* pane x1 y1 x2 y2 :ink (effective-gadget-background pane))
-      (let* ((as (text-style-ascent (pane-text-style pane) pane))
-             (ds (text-style-descent (pane-text-style pane) pane)) )
+      (let ((size (toggle-button-indicator-size pane)))
         (multiple-value-bind (tx1 ty1 tx2 ty2)
             (values (+ x1 (pane-x-spacing pane))
-                    (- cy (/ (+ as ds) 2))
-                    (+ x1 (pane-x-spacing pane) (+ as ds))
-                    (+ cy (/ (+ as ds) 2)))
+                    (- cy (/ size 2))
+                    (+ x1 (pane-x-spacing pane) size)
+                    (+ cy (/ size 2)))
           (draw-toggle-button-indicator pane (toggle-button-indicator-type pane) (gadget-value pane)
                                         tx1 ty1 tx2 ty2)
           (if (gadget-active-p pane)
