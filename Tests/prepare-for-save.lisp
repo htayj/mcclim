@@ -9,20 +9,21 @@
         *default-text-style* *undefined-text-style*
         (alexandria:hash-table-alist climi::*command-tables*)))
 
-(let ((samples 0))
-  (sb-int:encapsulate 'climi::display-sample-frame 'count
-                      (lambda (function frame)
-                        (funcall function frame)
-                        (incf samples)))
-  (unwind-protect
-       (let ((before (image-state)))
-         (dotimes (i 2)
-           (clime:prepare-for-save)
-           (assert (= samples (* 2 (1+ i))))
-           (assert (equal before (image-state)))))
-    (sb-int:unencapsulate 'climi::display-sample-frame 'count))
-  (assert (sb-mop:class-finalized-p (find-class 'application-pane)))
-  (assert (sb-mop:class-finalized-p (find-class 'text-field-pane))))
+(defun check-null-preparation ()
+  (let ((samples 0))
+    (sb-int:encapsulate 'climi::display-sample-frame 'count
+                        (lambda (function frame)
+                          (funcall function frame)
+                          (incf samples)))
+    (unwind-protect
+         (let ((before (image-state)))
+           (dotimes (i 2)
+             (clime:prepare-for-save)
+             (assert (= samples (* 2 (1+ i))))
+             (assert (equal before (image-state)))))
+      (sb-int:unencapsulate 'climi::display-sample-frame 'count))
+    (assert (sb-mop:class-finalized-p (find-class 'application-pane)))
+    (assert (sb-mop:class-finalized-p (find-class 'text-field-pane)))))
 
 (defun display-ready-window (frame pane)
   (declare (ignore frame))
@@ -187,16 +188,23 @@
     (assert (null compiled) ()
             "The first window with ~A compiled ~D functions" backend (length compiled))))
 
+(defun check-program-restart (backend)
+  (assert (equal *painted-classes* '(program-window)))
+  (setf *after-restart* t *painted-classes* nil)
+  (check-nothing-compiled backend)
+  (assert (equal *painted-classes* '(program-window)))
+  (assert (null climi::*all-ports*)))
+
 (defun check-restart (backend)
+  (let ((hook (uiop:getenvp "MCCLIM_TEST_HOOK")))
+    (assert (equal hook *opened-in-hook*))
+    (unless hook (check-window backend)))
   (when *painted-classes*
     (assert (member 'program-window *painted-classes*))
     (setf *after-restart* t *painted-classes* nil)
-    (check-nothing-compiled backend)
+    (open-program-window backend)
     (assert (equal *painted-classes* '(program-window)))
-    (assert (null climi::*all-ports*)))
-  (let ((hook (uiop:getenvp "MCCLIM_TEST_HOOK")))
-    (assert (equal hook *opened-in-hook*))
-    (unless hook (check-window backend))))
+    (assert (null climi::*all-ports*))))
 
 (defun class-walks ()
   "How many times CLIME:PREPARE-CLASSES looks at every class."
@@ -221,8 +229,6 @@
   (assert (plusp (class-walks)))
   (assert (sb-mop:class-finalized-p (find-class 'pane-after-restart)))
   (assert (= 0 (class-walks))))
-
-(clime:prepare-classes)
 
 (defun check-headless ()
   (assert (null climi::*all-ports*))

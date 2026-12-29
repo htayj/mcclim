@@ -937,8 +937,8 @@ A prepared image still compiled when it opened the window that it had prepared, 
 
 | Pointer | CLX-TTF | SDL2 |
 |---|---:|---:|
-| Inside of the window | 6 | 10 |
-| Not there | 0 | 3 |
+| Inside of the window | 7 | 11 |
+| Outside | 0 | 1 |
 
 - `make-graft` meets the null port and then the native one. A generic function that meets a second
   class makes a cache for several classes then, but fills it at the next call, which was the one after
@@ -950,9 +950,11 @@ A prepared image still compiled when it opened the window that it had prepared, 
   it starts to wait, and moves the pointer back. Where the window system does not let a program move
   the pointer, it goes on after a second.
 
-Now nothing is compiled in any of these cases. `scripts/test-prepare-for-save` counts what SBCL
-compiles while the first window opens after a restart, and fails with a list if that is not zero. The
-pointer is inside of the window in every other restart.
+Now nothing is compiled in any of these cases. `scripts/test-prepare-for-save program` makes an image
+with only the call that the manual shows, for each backend, and counts what SBCL compiles while the
+first window opens after a restart. It fails with a list if that is not zero. More calls before
+saving would hide what one call leaves out: after two more on the null port, `make-graft` was not on
+the list.
 
 ### What survives a save
 
