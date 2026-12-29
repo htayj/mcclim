@@ -48,7 +48,8 @@
 
 (defun page-kept-p (layout)
   "Whether the page of LAYOUT stays when the same margins are set again. A space in characters and
-the width of a page without end depend on the text style of the moment."
+the width of a page without end depend on the text style of the moment, a space in lines on the
+page before."
   (and (not (eq (layout-last-viewport layout) +everywhere+))
        (loop for (nil (nil space)) on (layout-text-margins layout) by #'cddr
              always (numberp space))))

@@ -461,9 +461,10 @@ its record's rectangle does not touch."
 ;;; The page of a stream
 
 (defun gen-page-margins ()
+  "Margins for some edges. None is in lines: a line is as long as the page that is computed."
   (generator (list (tuple (gen-member :left :top :right :bottom) (gen-member :absolute :relative)
                           (frequency (1 (gen-integer-in 0 6))
-                                     (1 (gen-member '(1 :character) '(1 :line))))))))
+                                     (1 (gen-member '(1 :character) '(2 :character))))))))
 
 (defun gen-page-steps ()
   "Margins to set, :AGAIN for those that are set, a text size, or a region of the sheet."
