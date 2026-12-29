@@ -413,12 +413,14 @@ the square of their number."
                          (gen-integer-in 0 12))
                   :max-length 4)))
     (:suite :mcclim.properties.input)
-  "After an edit the next line is the one that has the next number then."
+  "After an edit the next line is the one that has the next number then. A text that got shorter
+ends with its last line."
   (holds (equal (input-map-while-edited count edits #'climi::map-over-lines)
                 (input-map-while-edited
                  count edits
                  (lambda (function buffer)
                    (loop for number below (cluffer:line-count buffer)
+                         while (< number (cluffer:line-count buffer))
                          do (funcall function (cluffer:find-line buffer number))))))))
 
 (define-regression input.buffer.lines-are-mapped-in-one-walk.buffer
@@ -436,6 +438,10 @@ the square of their number."
 (define-regression input.buffer.lines-are-mapped-while-they-change.lines-are-added
     input.buffer.lines-are-mapped-while-they-change
   8 ((2 :newline 0) (4 :newline 6)))
+
+(define-regression input.buffer.lines-are-mapped-while-they-change.lines-are-deleted
+    input.buffer.lines-are-mapped-while-they-change
+  7 ((0 :delete-line 5) (0 :delete-line 5)))
 
 (define-planted-defect input.buffer.looks-up-each-line
     (:suite :mcclim.properties.input :function climi::map-over-numbered-lines)

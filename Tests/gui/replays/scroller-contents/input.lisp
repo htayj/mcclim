@@ -1,0 +1,42 @@
+(in-package "GUI-DRIVER")
+
+(defun ink-pixels (name color)
+  (parse-integer
+   (uiop:run-program (list "magick" (path name) "-colorspace" "sRGB" "-type" "TrueColor"
+                           "-fuzz" "5%" "-fill" "black" "+opaque" color
+                           "-fuzz" "0" "-fill" "white" "+opaque" "black"
+                           "-format" "%[fx:round(mean*w*h)]" "info:")
+                     :output :string)
+   :junk-allowed t))
+
+(defun step-to (event name)
+  (click 100 360)
+  (wait-for-log event)
+  (settle)
+  (away)
+  (settle)
+  (snap name))
+
+(defun exercise ()
+  (settle)
+  (away)
+  (snap "short")
+  (assert (plusp (ink-pixels "short" "blue")) () "The first contents are not visible")
+  (step-to "EXCHANGED" "tall")
+  (assert (zerop (ink-pixels "tall" "blue"))  () "The old contents are still visible")
+  (assert (plusp (ink-pixels "tall" "red")) () "The new contents are not visible")
+  (step-to "LABELLED" "labelled")
+  (assert (plusp (diff "tall" "labelled")) () "The new label is not visible")
+  (click 300 360)
+  (wait-for-log "FIRST ENDED")
+  (assert (wait-until (lambda () (and (visible-windows)
+                                      (not (equal *win* (first (visible-windows))))
+                                      (setf *win* (first (visible-windows))))))
+          () "No second window")
+  (settle)
+  (away)
+  (settle)
+  (snap "made-so")
+  (let ((difference (diff "labelled" "made-so")))
+    (click 300 360)
+    (assert (zerop difference) () "~D pixels differ from a frame made so" difference)))

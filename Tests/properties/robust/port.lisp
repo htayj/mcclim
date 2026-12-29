@@ -91,6 +91,11 @@ finds them for every scripted one.")
                                      &optional character-set window)
   (climb:text-style-mapping (robust-font-port) text-style character-set window))
 
+(defmethod (setf climb:text-style-mapping) (mapping (port robust-raster-port) (text-style text-style)
+                                            &optional character-set window)
+  (declare (ignore character-set window))
+  (climi::set-shared-entry (climi::port-text-style-mappings port) text-style mapping))
+
 (defmethod realize-mirror ((port robust-raster-port) (sheet mirrored-sheet-mixin))
   (let ((parent (sheet-mirror (sheet-parent sheet))))
     (with-bounding-rectangle* (x y :width width :height height)

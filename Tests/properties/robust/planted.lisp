@@ -121,3 +121,15 @@
   (lambda (medium)
     (or (port medium)
         (error 'climi::sheet-is-not-grafted :sheet nil))))
+
+(define-planted-defect robust.vertical-thumb-keeps-the-exact-value
+    (:suite :mcclim.properties.robust :function climi::scroller-pane/vertical-drag-callback)
+  (lambda (pane new-value)
+    (call-original pane new-value)
+    (setf (gadget-value (climi::scroller-pane-vertical-scroll-bar pane)) new-value)))
+
+(define-planted-defect robust.horizontal-thumb-keeps-the-exact-value
+    (:suite :mcclim.properties.robust :function climi::scroller-pane/horizontal-drag-callback)
+  (lambda (pane new-value)
+    (call-original pane new-value)
+    (setf (gadget-value (climi::scroller-pane-horizontal-scroll-bar pane)) new-value)))

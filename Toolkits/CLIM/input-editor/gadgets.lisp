@@ -127,10 +127,12 @@ first line of the buffer: those after the last event and those painted since."))
         (setf (cursor-visibility cursor) editable)))))
 
 (defmethod forget-text-measures ((gadget text-editing-gadget))
+  (setf (measured-style gadget) nil)
   (when (sheet-grafted-p gadget)
     (fix-cursors gadget)))
 
 (defmethod note-sheet-grafted :after ((gadget text-editing-gadget))
+  (setf (measured-style gadget) nil)
   (fix-cursors gadget))
 
 (defmethod initialize-instance :after ((gadget text-editing-gadget) &key value)
