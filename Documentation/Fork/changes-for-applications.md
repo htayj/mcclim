@@ -925,6 +925,20 @@ All are in `CLIM` unless a package is named.
   `(setf pane-text-style)`, `(setf stream-output-history)`, `(setf gadget-active-p)`,
   `(setf gadget-orientation)`, `(setf displayed-output-record-ink)`, `(setf clim-silica:gadget-editable-p)`,
   `(setf clim-silica:gadget-columns)`, `(setf clim-silica:gadget-lines)`. (own; Genera stores the value)
+- **A text editor can wrap its lines:** give the gadget `:end-of-line-action :wrap*`. It is off by default. (own)
+  - A line that is wider than the view is shown in several rows. They end behind spaces and tabs, and inside
+    a word only if the word is wider than the view. The text gets no line ends from it: `gadget-value` and
+    copied text are without them.
+  - The keys for up and down go by rows and keep the column. The keys for the start and the end of a line
+    and for deleting its rest go by the line of the text.
+  - `:row-count-changed-callback` is called with the gadget and the new number whenever the text is shown in
+    another number of rows: after a key, a paste, a new value, width or text style. As for the other
+    callbacks, a method on the generic function `clim-extensions:row-count-changed-callback` also gets the
+    client and the id. `(clim-extensions:gadget-row-count gadget)` returns the number.
+  - A gadget with this callback does not ask for more space by itself. The program sets the height, also
+    in the callback, and the cursor stays in view. Do: set the first height yourself, because an empty text
+    has one row and nothing is told for it, and set it again when you change the text style, because the
+    rows are higher then even if their number is the same.
 - **The first window opens sooner on SBCL,** because McCLIM keeps the dispatch code that SBCL would
   compile then. It uses internal functions of SBCL. Do, if you do not want that:
   `(pushnew :mcclim-without-kept-dispatch-code *features*)` before you load McCLIM. (own)

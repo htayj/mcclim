@@ -1271,7 +1271,9 @@ application since the last such change that a map or unmap event confirmed.")
 ;;; VIEWPORT
 
 (defclass viewport-pane (single-child-composite-pane)
-  ((wheel-rests :initform nil :accessor viewport-wheel-rests
+  ((laid-out-size :initform nil
+                  :documentation "The width and the height at the last layout.")
+   (wheel-rests :initform nil :accessor viewport-wheel-rests
                 :documentation "The sheet that the wheel scrolled last, and the parts of a pixel
 that it still has to go to the right and down.")))
 
@@ -1296,6 +1298,19 @@ that it still has to go to the right and down.")))
             (setf (viewport-wheel-rests viewport) nil))
           (note-viewport-position-changed (pane-frame child) child new-x new-y))))))
 
+(defgeneric note-view-size (pane width height)
+  (:documentation "Called before PANE is laid out in a viewport of this size.")
+  (:method (pane width height)
+    (declare (ignore pane width height))
+    nil))
+
+(defgeneric note-view-laid-out (pane new-size-p)
+  (:documentation "Called after PANE was laid out in its viewport. NEW-SIZE-P tells whether the
+viewport had another size before.")
+  (:method (pane new-size-p)
+    (declare (ignore pane new-size-p))
+    nil))
+
 (defmethod allocate-space ((pane viewport-pane) width height)
   (let ((parent       (sheet-parent pane))
         (child        (sheet-child pane)))
@@ -1304,6 +1319,7 @@ that it still has to go to the right and down.")))
     ;;
     ;; Step 1: Allocate space of CHILD. This will resize but not move CHILD.
     (forget-space-requirements child)
+    (note-view-size child width height)
     (let* ((child-space (compose-space child :width width :height height))
            ;;      brutal vvv
            (child-width  (max (space-requirement-width  child-space) width))
@@ -1315,7 +1331,11 @@ that it still has to go to the right and down.")))
         (scroller-pane/update-scroll-bars parent)
       ;; Step 3: move CHILD to the position corresponding to the updated
       ;; values of the scroll bars.
-      (move-viewport-child child (- scroll-x) (- scroll-y)))))
+      (move-viewport-child child (- scroll-x) (- scroll-y)))
+    (let ((new-size (list width height))
+          (old-size (slot-value pane 'laid-out-size)))
+      (setf (slot-value pane 'laid-out-size) new-size)
+      (note-view-laid-out child (not (equal new-size old-size))))))
 
 (defmethod note-input-focus-changed ((pane viewport-pane) state)
   (note-input-focus-changed (sheet-child pane) state))
