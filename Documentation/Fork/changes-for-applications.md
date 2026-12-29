@@ -666,6 +666,11 @@ All are in `CLIM` unless a package is named.
 - **Sizes for one layout:** an element of `:layouts` can end with lists such as `(a :height 40)`. The
   pane `a` has that size in this layout and its own again in the next. (F)
 - **A pattern or a pixmap as a label** is drawn by the buttons and by label panes. (F)
+- **The last line of a page** in PostScript and PDF is printed also if no end of line follows it. It
+  went to the next page, and that of the last page was lost. (F)
+- **`draw-text` and `draw-text*` take a character**, as the specification says. It was an error. (F)
+- **Lines thinner than one device unit** are drawn one unit wide. Their output records are now as
+  large, so that redisplay leaves nothing of them behind. (F)
 - **An option pane without `:items`** can be laid out. It was an error. (F)
 - **`:label` of an option pane** is taken and is its `gadget-label`. It is not shown. (G, F)
 - **A graft makes pixmaps and menus:** `with-output-to-pixmap`, `allocate-pixmap` and

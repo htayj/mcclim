@@ -732,6 +732,7 @@ not return, nobody gets the pixmap, and it is deallocated."
                                       start end
                                       align-x align-y toward-x toward-y
                                       transform-glyphs)
+  (setf string (string string))
   (let (text-transf dx dy)
     (labels ((text-transf ()
                (or text-transf

@@ -1388,11 +1388,12 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
                        (,method-name stream ,@arg-names)))))))))))
 
 (defun fix-line-style-unit (graphic medium)
+  "Return the thickness that GRAPHIC is drawn with. No line is thinner than a device unit."
   (let ((line-style (graphics-state-line-style graphic)))
     (unless (member (line-style-unit line-style) '(:normal :device))
       (setf (graphics-state-line-style graphic)
             (line-style-in-device-units line-style medium)))
-    (line-style-effective-thickness line-style medium)))
+    (max 1 (line-style-effective-thickness line-style medium))))
 
 ;;; Helper function
 (defun normalize-coords (dx dy &optional unit)
