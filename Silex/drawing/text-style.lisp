@@ -86,8 +86,7 @@
       ((eql :roman) 1)
       ((eql :bold) 2)
       ((eql :italic) 3)
-      ((cons (eql :bold) (cons (eql :italic))) 4)
-      ((cons (eql :italic) (cons (eql :bold))) 4)))
+      ((cons (eql :bold) (cons (eql :italic) null)) 4)))
 
   (defun size-key (size)
     (if (numberp size)
@@ -116,7 +115,13 @@
     (defvar *portable-text-styles* (make-shared-table #'eql #'identity))
     (defvar *extended-text-styles* (make-shared-table #'equal #'sxhash)))
 
+  (defun canonical-text-face (face)
+    (if (member face '(:bold-italic (:bold-italic) (:italic :bold)) :test #'equal)
+        '(:bold :italic)
+        face))
+
   (defun make-text-style (family face size)
+    (setf face (canonical-text-face face))
     (if-let ((key (text-style-key family face size)))
       ;; Portable text styles have always been cached in McCLIM like
       ;; this: (as permitted by the CLIM spec for immutable objects,
