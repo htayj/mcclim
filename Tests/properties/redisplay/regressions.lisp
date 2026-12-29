@@ -284,6 +284,26 @@
     redisplay.line.parts-stand-on-its-baseline
   ((:border 34 nil)) ((:box 8 nil) (:text 13 :presentation)))
 
+(define-regression redisplay.line.parts-stand-on-its-baseline.before-a-higher-border
+    redisplay.line.parts-stand-on-its-baseline
+  ((:border 34 nil)) ((:text 8 nil) (:border 8 :presentation)))
+
+(define-regression redisplay.line.parts-stand-on-its-baseline.before-larger-letters
+    redisplay.line.parts-stand-on-its-baseline
+  ((:text 34 :presentation)) ((:text 8 :presentation) (:text 10 :updating)))
+
+(define-regression redisplay.line.kept-text-moves-for-a-part-after-it.grows-and-shrinks
+    redisplay.line.kept-text-moves-for-a-part-after-it
+  (4 30 10) :box ("ag" :presentation) "ag" t)
+
+(define-regression redisplay.line.kept-text-moves-for-a-part-after-it.last-line
+    redisplay.line.kept-text-moves-for-a-part-after-it
+  (4 30 10) :text ("ag" :presentation) nil nil)
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.two-low-boxes
+    redisplay.line.kept-layout-keeps-its-place
+  :records nil (5 4))
+
 (define-regression redisplay.line.kept-layout-keeps-its-place.table
     redisplay.line.kept-layout-keeps-its-place
   :table nil (30 40 34))
@@ -363,3 +383,23 @@
 (define-regression redisplay.line.kept-layout-keeps-its-place.far-below
     redisplay.line.kept-layout-keeps-its-place
   :far-below nil (10 40 25 40))
+
+(define-regression redisplay.line.kept-text-moves-for-a-part-after-it.body-left-by-a-throw
+    redisplay.line.kept-text-moves-for-a-part-after-it
+  (10 40) :text ("ag" :left) nil nil)
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.left-far-below
+    redisplay.line.kept-layout-keeps-its-place
+  :left-far-below nil (10 40 25 40))
+
+(define-regression redisplay.line.looks-at-every-text-equally-often.written
+    redisplay.line.looks-at-every-text-equally-often
+  :written 5)
+
+(define-regression redisplay.line.looks-at-every-text-equally-often.redisplayed
+    redisplay.line.looks-at-every-text-equally-often
+  :redisplayed 5)
+
+(define-regression redisplay.shows-what-a-repaint-shows.other-record-erased-with-a-change
+    redisplay.shows-what-a-repaint-shows
+  ((:piece 1 :solid 1 5 5)) ((:piece-edit :stray-and-value 0 1 0)) 5 t)

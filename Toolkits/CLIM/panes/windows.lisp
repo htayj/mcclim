@@ -34,6 +34,12 @@
   "The part of the child of VIEWPORT that shows, in the coordinates of the child."
   (pane-viewport-region (sheet-child viewport)))
 
+(defun (setf viewport-viewport-region) (region viewport)
+  "Scroll to the upper left corner of REGION. The layout gives VIEWPORT its size."
+  (multiple-value-call #'scroll-extent
+    (sheet-child viewport) (bounding-rectangle-position region))
+  region)
+
 (defgeneric window-inside-edges (window)
   (:documentation "The edges of the visible part of WINDOW, which do not change
 when it is scrolled.")

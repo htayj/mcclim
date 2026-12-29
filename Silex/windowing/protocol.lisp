@@ -21,6 +21,7 @@
 (define-accessor sheet-pretty-name (new-value instance))
 (define-accessor sheet-icon (new-value instance))
 (define-accessor sheet-pointer-cursor (new-value instance))
+(define-accessor sheet-grabbed-pointer-cursor (new-value instance))
 
 ;;; 7.2 Relationships Between Classes
 

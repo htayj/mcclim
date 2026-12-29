@@ -20,9 +20,6 @@ those that are scrolled out of the window.
 | Processor time, ms | 41.1 | 22.1 |
 | Elapsed time, ms | 42.5 | 24.1 |
 
-The size of the text is still measured line by line after each key, so the rest still grows with its
-length.
-
 ## One walk over the lines
 
 Each function that goes over the lines of a buffer looked up every line by its number. The lines are in
@@ -35,12 +32,25 @@ function that is called with a line edits the buffer, the next one is looked up 
 | Processor time, ms | 19.6 | 4.2 |
 | Elapsed time, ms | 20.3 | 4.4 |
 
-Typing in the input editor with 1000 lines takes as long as before (23.3 and 35.4 ms).
+Typing in the input editor with 1000 lines took as long as before; see `input-speed.md`.
 
 | Property | Planted defect |
 |---|---|
 | `input.buffer.lines-are-mapped-in-one-walk` | `input.buffer.looks-up-each-line` |
 | `input.buffer.lines-are-mapped-while-they-change` | `input.buffer.walks-on-after-an-edit` |
+
+## The width of a line
+
+After each key the editor measured all lines to know how wide the text is. Now a line keeps its width
+until its items change or the editor gets another text style or fonts. The string of the buffer is
+written without a string for each line. Median of 10 keys, in ms of processor time, profiled here with
+`:clx-ttf` at a load of 1.6 to 3: 0.3 with 100 lines and 0.7 to 0.9 with 1000.
+
+| Property | Planted defect |
+|---|---|
+| `input.gadget.a-key-measures-the-lines-that-change` | `input.gadget.measures-all-lines` |
+| `input.gadget.extent-follows-the-text-and-its-style` | `input.gadget.keeps-the-first-width-of-a-line` |
+| `input.gadget.extent-follows-the-font` | `input.gadget.keeps-the-widths-of-the-old-font` |
 
 ## Repaints
 

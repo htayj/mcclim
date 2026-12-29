@@ -136,7 +136,9 @@
                ((cursor-offset cursor) (values 0 0))
                ((cursor-extent cursor) (values 0 0))
                ((cursor-line-size cursor) 0)
-               ((cursor-used-line cursor) nil))
+               ((cursor-used-line cursor) nil)
+               ((cursor-line-texts cursor) '())
+               ((cursor-first-baseline cursor) nil))
           (multiple-value-prog1 (funcall cont sheet)
             (stream-close-text-output-record sheet)))))))
 
@@ -549,6 +551,9 @@
        (go :start-line)
      :break-line
        (stream-advance-one-line stream cursor t place-p)
+       (when place-p
+         (setf (text-output-record-last-line record)
+               (length (output-record-children record))))
        (setf start split split nil)
        (setf fresh-line-p t)
        (go :start-line)

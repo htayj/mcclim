@@ -46,7 +46,9 @@
         (letf (((cursor-position cursor) (cursor-position cursor))
                ((cursor-offset cursor) (cursor-offset cursor))
                ((cursor-extent cursor) (cursor-extent cursor))
-               ((cursor-line-size cursor) (cursor-line-size cursor)))
+               ((cursor-line-size cursor) (cursor-line-size cursor))
+               ((cursor-line-texts cursor) (cursor-line-texts cursor))
+               ((cursor-first-baseline cursor) (cursor-first-baseline cursor)))
           (call-next-method)))
       (call-next-method)))
 

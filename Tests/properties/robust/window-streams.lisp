@@ -3,8 +3,8 @@
 ;;; Window streams that take the input buffer of a frame, whose process then reads their events
 
 (defun window-stream-loops ()
-  (count "Window Stream event loop" (clim-sys:all-processes)
-         :key #'clim-sys:process-name :test #'equal))
+  (remove "Window Stream event loop" (clim-sys:all-processes)
+          :key #'clim-sys:process-name :test-not #'equal))
 
 (defproperty robust.window-stream.its-caller-reads-its-events
     ((steps (list (gen-member :caller :window :close) :max-length 8)))
@@ -21,7 +21,7 @@ when the caller reads the request to close it, and the caller reads on."
                                   :port port :input-buffer (climi::frame-input-buffer caller))))
              (sheets (list :caller (frame-top-level-sheet caller)
                            :window (frame-top-level-sheet window))))
-        (holds (= loops (window-stream-loops)) "the window has a process of its own")
+        (holds (subsetp (window-stream-loops) loops) "the window has a process of its own")
         (flet ((read-events ()
                  (loop for event = (event-read-no-hang (getf sheets :caller))
                        while event

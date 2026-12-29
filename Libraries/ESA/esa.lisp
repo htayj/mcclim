@@ -302,7 +302,7 @@ current message was set."))
   (setf (message minibuffer)
         (with-new-output-record (minibuffer)
           (setf (message-time minibuffer) (get-universal-time))
-          (filling-output (minibuffer :fill-width (bounding-rectangle-width minibuffer))
+          (filling-output (minibuffer :fill-width (stream-line-width minibuffer))
             (funcall continuation minibuffer)))))
 
 (defmethod invoke-with-minibuffer-stream ((minibuffer pointer-documentation-pane) continuation)

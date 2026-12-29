@@ -15,8 +15,11 @@
   (:use "COMMON-LISP")
   (:export
    "LINE"
+   "LINE-MEASURE"
    "CURSOR"
-   "CURSOR-STICKINESS"))
+   "CURSOR-STICKINESS"
+   "NEXT-ITEM"
+   "PASS-ITEM"))
 (in-package "CLUFFER-CLIM")
 
 (defclass line (cluffer:line)
@@ -46,7 +49,11 @@
    (%open-line-p :initform nil
                  :initarg :open-line-p
                  :reader open-line-p
-                 :accessor %open-line-p))
+                 :accessor %open-line-p)
+   (%measure     :initform nil
+                 :accessor line-measure
+                 :documentation "What a client computed from the items of the line, or NIL
+since they changed."))
   (:default-initargs :contents (vector)))
 
 (defun ensure-opened-line (line)
@@ -123,6 +130,7 @@
       (subseq (contents line) start end)))
 
 (defmethod cluffer:insert-item-at-position ((line line) item position)
+  (setf (line-measure line) nil)
   (ensure-opened-line line)
   (let ((contents (contents line)))
     (cond ((= (gap-start line) (gap-end line))
@@ -158,6 +166,7 @@
   nil)
 
 (defmethod cluffer:delete-item-at-position ((line line) position)
+  (setf (line-measure line) nil)
   (ensure-opened-line line)
   (let ((contents (contents line)))
     (cond ((< position (gap-start line))
@@ -201,7 +210,25 @@
                 (+ position (- (gap-end line) (gap-start line)))))
       (aref (contents line) position)))
 
+;;; Reading goes over all items after each key, so it does without the checks of Cluffer.
+(defgeneric next-item (cursor)
+  (:documentation "The item after CURSOR, or NIL at the end of the line.")
+  (:method ((cursor cursor))
+    (with-slots ((line %line) (position %cursor-position)) cursor
+      (let* ((contents (contents line))
+             (index (if (and (open-line-p line) (>= position (gap-start line)))
+                        (+ position (- (gap-end line) (gap-start line)))
+                        position)))
+        (and (< index (length contents))
+             (aref contents index))))))
+
+(defgeneric pass-item (cursor)
+  (:documentation "Move CURSOR over the item after it, which must be there.")
+  (:method ((cursor cursor))
+    (incf (slot-value cursor '%cursor-position))))
+
 (defmethod cluffer-internal:line-split-line ((line line) position)
+  (setf (line-measure line) nil)
   (ensure-closed-line line)
   (let* ((contents (contents line))
          (new-contents (subseq contents position))
@@ -231,6 +258,7 @@
     new-line))
 
 (defmethod cluffer-internal:line-join-line ((line1 line) (line2 line))
+  (setf (line-measure line1) nil)
   (ensure-closed-line line1)
   (ensure-closed-line line2)
   (loop with length = (length (contents line1))
