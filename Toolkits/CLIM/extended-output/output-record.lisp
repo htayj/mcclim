@@ -2572,17 +2572,20 @@ less than a pixel apart, and NATIVE takes them to the window. STROKES-P says tha
                            (ceiling (+ shape-end (if strokes-p 1/256 -1/256)))))))
             (and (common-p cx1 cx2 sx1 sx2) (common-p cy1 cy2 sy1 sy2)))))))
 
-(defun shade-in-clip (clip shape native &optional strokes-p)
-  "The part of CLIP where pixels of SHAPE may show, which lies outside of CLIP. A pixel shows a
+(defun shade-in-clip (clip record native)
+  "The part of CLIP where pixels of RECORD may show, which lies outside of CLIP. A pixel shows a
 shape that covers it in part if the center of the pixel is in the clipping region."
   (multiple-value-bind (mxx mxy myx myy) (get-transformation (invert-transformation native))
     (let* ((dx (/ (+ (abs mxx) (abs mxy)) 2))
            (dy (/ (+ (abs myx) (abs myy)) 2))
+           (shape (bounding-rectangle record))
            (shade (with-bounding-rectangle* (x1 y1 x2 y2) shape
                     (region-intersection clip (make-bounding-rectangle
                                                (- x1 dx) (- y1 dy) (+ x2 dx) (+ y2 dy))))))
       (if (and (not (region-equal shade +nowhere+))
-               (shows-pixels-of-p clip (bounding-rectangle shape) native strokes-p))
+               (or (shows-pixels-of-p clip shape native)
+                   (and (shows-pixels-of-p clip shape native t)
+                        (strokes-p record))))
           shade
           +nowhere+))))
 
@@ -2595,7 +2598,7 @@ shape that covers it in part if the center of the pixel is in the clipping regio
           (when-let ((native (if-let ((sheet (find-output-record-sheet self)))
                                (pixel-transformation sheet)
                                (recorded-native self))))
-            (setf visible (shade-in-clip clip self native (strokes-p self)))))
+            (setf visible (shade-in-clip clip self native))))
         (setf (rectangle-edges* self) (bounding-rectangle* visible))))))
 
 (defmethod recompute-extent-for-new-child :after
