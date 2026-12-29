@@ -650,7 +650,8 @@ cursor and its selection. It was never taken off its pane, which would take the 
 (defun state-of-accept ()
   "What the questions of a dialog must not take over from an ACCEPT around it."
   (list climi::*recursive-accept-1-p* climi::*accept-help* climi::*active-type-history*
-        (funcall climi::*default-for-empty-input* nil) *delimiter-gestures*))
+        (funcall climi::*default-for-empty-input* nil) *delimiter-gestures*
+        (plusp climi::*rescan-loop-start-position*)))
 
 (defun display-states-of-accept (frame stream)
   (declare (ignore frame))
@@ -692,6 +693,7 @@ answered. It reads the next command of the frame."
         (let ((climi::*recursive-accept-p* t) (climi::*recursive-accept-1-p* t)
               (climi::*accept-help* (list "help")) (climi::*active-type-history* t)
               (climi::*default-for-empty-input* (constantly t))
+              (climi::*rescan-loop-start-position* 6)
               (*activation-gestures* '(:newline)) (*delimiter-gestures* '(#\Space)))
           (loop for (how . function) in
                 (list (cons :forced (lambda () (redisplay-frame-pane frame pane :force-p t)))
@@ -748,7 +750,8 @@ as a field of a dialog pane."
                  (queue-event pane (make-instance 'climi::lambda-event
                                                   :sheet pane :thunk function))))
           (run-in-reader (lambda ()
-                           (let ((climi::*input-editing-stream* pane))
+                           (let ((climi::*input-editing-stream* pane)
+                                 (climi::*default-for-empty-input* (constantly nil)))
                              (with-activation-gestures (#\Newline)
                                (signal 'accelerator-gesture :event gesture)))))
           (run-in-reader (lambda () (throw 'reader :reading)))

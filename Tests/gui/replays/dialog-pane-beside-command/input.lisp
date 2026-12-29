@@ -1,19 +1,19 @@
 (in-package "GUI-DRIVER")
 
-(defun answer (text answer)
-  "Open the field of the dialog pane, which is on its first line, and type TEXT at its end."
+(defun answer (text)
+  "Open the field of the dialog pane, which is on its first line, and type TEXT. The first letter
+replaces the default, which is the last answer."
   (click 65 14 .3)
   (settle)
   (pause .3)
-  (key "End")
   (enter text)
-  (wait-for-log (format nil "TITLE ~A~%" answer))
+  (wait-for-log (format nil "TITLE ~A~%" text))
   (settle)
-  (snap (substitute #\- #\Space answer)))
+  (snap (substitute #\- #\Space text)))
 
 (defun exercise ()
   (settle)
-  (answer "Two words" "Two words")
+  (answer "Two words")
   (wait-for-log "PROMPT")
   (click 250 350 .3)
   (enter "Mark first 1")
@@ -21,7 +21,7 @@
   (settle)
   (run-xdotool '("type" "--delay" "30" "Mark second "))
   (settle)
-  (answer " and more" "Two words and more")
+  (answer "Three more words")
   (when (search "PROMPT changed" (app-log))
     (error "The prompt of the dialog has changed"))
   ;; The half command is still there.
