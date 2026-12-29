@@ -25,9 +25,11 @@
     ("Super_L" ":LSUPER NIL 2048") ("Super_R" ":RSUPER NIL 2048" ":RSUPER NIL 6144")
     ("ctrl+F1" ":F1 NIL 512") ("shift+F1" ":F1 NIL 256")
     ("space" ":SPACE #\\  0" :text) ("a" ":|a| #\\a 0" :text)
-    ("ctrl+a" ":|a| #\\a 512" ":A #\\a 512") ("ctrl+shift+a" ":A #\\A 512")
-    ("ctrl+underscore" ":_ #\\_ 512" ":- #\\_ 512")
-    ("alt+less" ":< #\\< 1024" ":|,| #\\< 1024") ("ctrl+shift+Right" ":RIGHT NIL 768")))
+    ("ctrl+a" ":|a| #\\a 512" ":A #\\a 512") ("ctrl+shift+a" ":A #\\A 768")
+    ("ctrl+underscore" ":_ #\\_ 768" ":- #\\_ 768")
+    ("alt+less" ":< #\\< 1280" ":|,| #\\< 1280") ("ctrl+shift+Right" ":RIGHT NIL 768")
+    ;; On SDL2 the letter comes as text, after the event of the Shift key.
+    ("shift+a" ":A #\\A 256" ":LSHIFT NIL 256")))
 
 (defparameter *keypad*
   '((79 ":KP-HOME NIL 0" ":KP-7 #\\7 0") (80 ":KP-UP NIL 0" ":KP-8 #\\8 0")
