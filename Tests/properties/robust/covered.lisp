@@ -119,6 +119,9 @@
   (let ((child (with-look-and-feel-realization ((frame-manager (pane-frame parent))
                                                 (pane-frame parent))
                  (make-pane class :background +green+))))
+    ;; Only a change of the geometry paints a sheet that is adopted in a window that is shown.
+    ;; No place has this size.
+    (setf (sheet-region child) (make-rectangle* 0 0 2 2))
     (sheet-adopt-child parent child)
     (apply #'move-and-resize-sheet child place)
     child))
@@ -396,6 +399,10 @@ leaves another transformation."
 (define-regression repaint.covered-panes-equal-repaint.disabled-with-own-repaint
     repaint.covered-panes-equal-repaint
   :skipping-around 1 ((:toggle) (:transform :move)))
+
+(define-regression repaint.covered-panes-equal-repaint.a-sibling-in-the-first-region-of-a-sheet
+    repaint.covered-panes-equal-repaint
+  :plain 1 ((:sibling 0 0 100 100)))
 
 (define-regression repaint.covered-panes-equal-repaint.non-local-exit
     repaint.covered-panes-equal-repaint

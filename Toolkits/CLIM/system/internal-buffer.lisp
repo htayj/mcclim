@@ -692,11 +692,12 @@ times as it finds something."
 
 (defun map-over-numbered-lines (function buffer start end)
   "Call FUNCTION with each line from number START to below END, and its number. When FUNCTION
-edits the buffer, the next line is the one that has the next number then."
+edits the buffer, the next line is the one that has the next number then, if there still is one."
   (loop with line = nil
         with time = nil
         for number from start below end
         for now = (cluffer-standard-buffer::current-time buffer)
+        while (< number (cluffer:line-count buffer))
         do (setf line (if (eql now time)
                           (cluffer-internal:line (next-line-node (cluffer-internal:dock line)))
                           (cluffer:find-line buffer number))
