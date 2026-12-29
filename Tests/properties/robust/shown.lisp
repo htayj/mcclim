@@ -169,3 +169,81 @@ In a :BARE trial nothing covers the pane, so that more of the scrolls copy."
 (define-planted-defect repaint.changed-children-are-taken-for-shown
     (:suite :mcclim.properties.repaint :function climi::note-children-not-shown)
   (constantly nil))
+
+;;; A pane that is smaller than the border around it
+
+(defun make-border-around (kind pane)
+  (ecase kind
+    (:outlining (outlining (:thickness 4) pane))
+    (:colored (outlining (:thickness 4 :background +red+) pane))
+    (:nested (outlining (:thickness 4) (outlining (:thickness 4) pane)))
+    (:raising (raising (:border-width 4) pane))
+    (:lowering (lowering (:border-width 4) pane))))
+
+(defun check-ground (frame border inner)
+  "The points of a grid within BORDER show INNER or the background around the border.
+A second border around INNER is left out."
+  (let* ((top (frame-top-level-sheet frame))
+         (window (sheet-mirror top))
+         (place (transform-region (sheet-delta-transformation inner top) (sheet-region inner)))
+         (line (if (eq (sheet-parent inner) border) 0 4))
+         (in-pane 0)
+         (beside 0))
+    (robust-repaint-differences window)
+    (with-bounding-rectangle* (x1 y1 x2 y2) place
+      (loop for y from 12 to 108 by 8
+            do (loop for x from 12 to 188 by 8
+                     for in-pane-p = (and (<= x1 x) (< x x2) (<= y1 y) (< y y2))
+                     for in-line-p = (and (not in-pane-p)
+                                          (<= (- x1 line) x) (< x (+ x2 line))
+                                          (<= (- y1 line) y) (< y (+ y2 line)))
+                     unless in-line-p
+                       do (if in-pane-p (incf in-pane) (incf beside))
+                          (holds (= (ldb (byte 24 0)
+                                         (climi::%rgba-value (if in-pane-p
+                                                                 +orange+
+                                                                 +light-blue+)))
+                                    (ldb (byte 24 0)
+                                         (aref (climi::pattern-array
+                                                (robust-window-image window))
+                                               y x)))
+                                 "~D ~D does not show the ~:[ground~;pane~]" x y in-pane-p))))
+    (holds (plusp in-pane) "the pane is not in the window")
+    (holds (plusp beside) "the pane fills the border")))
+
+(defproperty repaint.border-leaves-the-ground
+    ((kind (gen-member :outlining :colored :nested :raising :lowering)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  "Between a border and a smaller pane in it is the background of what is around the border."
+  (robust-call-with-port
+   '(:robust-raster)
+   (lambda (port)
+     (let* ((manager (find-frame-manager :port port))
+            (frame (make-application-frame 'shown-frame :frame-manager manager))
+            (*application-frame* frame))
+       (enable-frame frame)
+       (unwind-protect
+            (let (inner border)
+              (with-look-and-feel-realization (manager frame)
+                (setf inner (make-pane 'climi::label-pane :label "" :background +orange+
+                                                          :max-width 60 :max-height 40)
+                      border (make-border-around kind inner)))
+              (sheet-adopt-child (find-pane-named frame 'board) border)
+              (move-and-resize-sheet border 0 0 200 120)
+              (check-ground frame border inner))
+         (disown-frame manager frame))))))
+
+(define-regression repaint.border-leaves-the-ground.outlining
+  repaint.border-leaves-the-ground :outlining)
+(define-regression repaint.border-leaves-the-ground.colored
+  repaint.border-leaves-the-ground :colored)
+(define-regression repaint.border-leaves-the-ground.nested
+  repaint.border-leaves-the-ground :nested)
+(define-regression repaint.border-leaves-the-ground.raising
+  repaint.border-leaves-the-ground :raising)
+(define-regression repaint.border-leaves-the-ground.lowering
+  repaint.border-leaves-the-ground :lowering)
+
+(define-planted-defect repaint.ground-takes-the-color-of-the-border
+    (:suite :mcclim.properties.repaint :function climi::surrounding-background)
+  #'pane-background)

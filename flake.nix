@@ -128,6 +128,7 @@
             pkgs.imagemagick
             pkgs.librsvg
             pkgs.openbox
+            pkgs.xclip
             pkgs.xdotool
             pkgs.xmessage
             pkgs.xprop

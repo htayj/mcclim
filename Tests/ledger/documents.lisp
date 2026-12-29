@@ -459,6 +459,45 @@ distance of at most 2, so that smooth and sharp edges agree."
                (subseq document start (position #\Newline document :start start)))))
       (is (string= (bounding-box #'closed-line) (bounding-box #'open-line))))))
 
+(defun document-in-style (type family face)
+  (with-output-to-string (output)
+    (with-output-to-drawing-stream (stream type output :device-type :a4)
+      (draw-text* stream "ab" 50 50 :text-style (make-text-style family face 12)))))
+
+(test ledger.documents.faces
+  "A text style without a font is drawn in another one, with a warning."
+  (let ((bold-italic (document-in-style :ps :fix '(:bold :italic))))
+    (dolist (face '((:italic :bold) :bold-italic (:bold-italic)))
+      (is (string= bold-italic (document-in-style :ps :fix face))))
+    (dolist (face '(:roman :bold :italic))
+      (is (string/= bold-italic (document-in-style :ps :fix face)))))
+  (loop for (family face . other) in '((:fix :no-such-face :fix :roman)
+                                       (:no-such-family :bold :fix :bold)
+                                       ("No Such Family" "Book" :fix :roman))
+        do (dolist (type '(:pdf :ps))
+             (is (= 1 (length (document-warnings
+                               type
+                               (lambda (stream)
+                                 (draw-text* stream "ab" 50 50
+                                             :text-style (make-text-style family face 12))))))))
+           (is (string= (apply #'document-in-style :ps other)
+                        (handler-bind ((warning #'muffle-warning))
+                          (document-in-style :ps family face)))))
+  (signals warning (document-in-style :svg :fix :no-such-face)))
+
+(test ledger.documents.text-style-mapping-exists-p
+  "A font that stands in for a missing one does not count, also after it was used."
+  (with-output-to-string (output)
+    (with-output-to-drawing-stream (stream :ps output :device-type :a4)
+      (flet ((exists (face)
+               (clim:text-style-mapping-exists-p (port stream) (make-text-style :fix face 12))))
+        (is (eq t (exists :bold-italic)))
+        (is (null (exists :no-such-face)))
+        (signals warning (text-style-mapping (port stream) (make-text-style :fix :no-such-face 12)))
+        (handler-bind ((warning #'muffle-warning))
+          (text-style-mapping (port stream) (make-text-style :fix :no-such-face 12)))
+        (is (null (exists :no-such-face)))))))
+
 (test ledger.documents.landscape
   "A page in landscape orientation is as wide as the paper is high."
   (check-pages '((800 5 830 35))
