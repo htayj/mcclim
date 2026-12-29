@@ -382,3 +382,34 @@ a record that ends before that leaves pixels behind when it is erased."
         (is (= 1 (output-record-count record)))
         (window-clear pane)
         (is (= 0 (output-record-count record)))))))
+
+(define-application-frame drawn-menu-frame () ()
+  (:menu-bar nil)
+  (:pane (make-pane 'application-pane :name 'pane)))
+
+(defun drawn-menu-extent (pane drawer)
+  "The right and the lower edge of what a menu with the output of DRAWER contains when it opens."
+  (block opened
+    (with-menu (menu pane :scroll-bars nil)
+      (let ((*genera-menu* menu))
+        (menu-choose-from-drawer menu 'menu-item
+                                 (lambda (menu type)
+                                   (declare (ignore type))
+                                   (funcall drawer menu))
+                                 :default-presentation
+                                 (lambda ()
+                                   (with-bounding-rectangle* (:x2 x2 :y2 y2)
+                                       (stream-output-history menu)
+                                     (return-from opened (list x2 y2)))))))))
+
+(test ledger.menu-choose-from-drawer.unfinished-line
+  "A menu has the output that does not end its line, as Franz's menu of the compass."
+  (with-ledger-frame (frame 'drawn-menu-frame)
+    (let ((pane (find-pane-named frame 'pane)))
+      (is (< 0 (first (drawn-menu-extent pane (lambda (menu) (write-string "a menu" menu))))))
+      (destructuring-bind (right bottom)
+          (drawn-menu-extent pane (lambda (menu)
+                                    (with-room-for-graphics (menu :first-quadrant nil)
+                                      (draw-rectangle* menu -30 -40 30 40))))
+        (is (<= 60 right))
+        (is (<= 80 bottom))))))
