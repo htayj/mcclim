@@ -186,6 +186,7 @@ next one. A presentation that was clicked on ends only its own ACCEPT."
                  (return-from handle-parse-error))
                ;; FIXME color theme integration?
                ;; FIXME eat activator gestures from the inner stream?
+               (beep editing-stream)
                (with-input-editor-typeout (editing-stream :erase t)
                  (with-drawing-options (editing-stream :ink +light-pink+
                                                        :text-size :smaller)
