@@ -104,7 +104,8 @@ that waits meanwhile, such as the one that reads the next command of the frame."
 
 (defmethod accept-values-resynchronize ((stream accept-values-mixin))
   (when-let ((query (selected-query stream)))
-    (av-accept-query query))
+    (when (av-query-executed-p query)
+      (av-accept-query query)))
   (when (and (av-record stream) (sheet-grafted-p stream))
     (fresh-queries stream)
     (outside-of-accept ()
@@ -577,7 +578,9 @@ now, nor does its layout. What is asked of the dialog of that one is done after 
                  (appendf (rest waiting) (list action)))
                 (t
                  (appendf *av-queued-actions* (list action))
-                 (when (and exit-fn (typep *av-active-query* 'accept-values-query))
+                 (when (and exit-fn
+                            (typep *av-active-query* 'accept-values-query)
+                            (av-query-executed-p *av-active-query*))
                    (funcall exit-fn *av-active-query*)))))
         ;; FIXME when cells are redisplayed, then we try to change space
         ;; requirements to contain the pristine viewport. -- jd 2026-03-20
