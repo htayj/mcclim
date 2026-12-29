@@ -140,7 +140,7 @@ sheet with the mirror; the core finds the inner sheet. `:x :y` are in the mirror
 
 | Class | Initargs the core reads | When |
 |---|---|---|
-| `key-press-event`, `key-release-event` | `:key-name` (a name of `Silex/windowing/standard-keys.lisp`), `:key-character`, `:modifier-state`, `:x :y`, `:sheet` | a key |
+| `key-press-event`, `key-release-event` | `:key-name` (a name of `Silex/windowing/standard-keys.lisp`), `:key-character`, `:modifier-state`, `:x :y`, `:sheet`; `:repeat-p` true if the server repeats a press | a key. A held key gives one press, then presses with `:repeat-p`, and one release at the end. A modifier key is not repeated. No release is promised once the keyboard has gone to another window |
 | `pointer-button-press-event`, `pointer-button-release-event` | `:pointer`, `:button`, `:button-state` (after the event), `:modifier-state`, `:x :y`, `:sheet` | a button |
 | `pointer-scroll-event` | the same and `:delta-x :delta-y` | the wheel |
 | `pointer-motion-event` | `:pointer`, `:button-state`, `:modifier-state`, `:x :y`, `:sheet` | motion |
@@ -374,7 +374,7 @@ All [read].
 | `Silex/silex.asd`, `Libraries/Drei/drei-mcclim.asd` | their tests need `mcclim-null` |
 | `Extensions/fonts/freetype.lisp` | a second CLX port class, in an extension, built on internals of `clim-clx` and `xlib` |
 | `Toolkits/CLIM/frames/frames.lisp`, documentation of the frame types | `:override-redirect`, `:dialog`, `:dock` are described as what CLX supports; only CLX reads them |
-| `Toolkits/CLIM/extended-input/gestures.lisp`, `gesture-key-name-designator` | compares keys by a designator because CLX sends no character for Escape |
+| `Toolkits/CLIM/extended-input/gestures.lisp`, `gesture-key-name-designator` | compares keys by a designator, so that `:escape` and `#\Escape` are the same key |
 | `Silex/drawing/pattern.lisp` | the bitmap format `:x11` is the default of `make-pattern-from-bitmap-file` |
 | `Silex/windowing/selections.lisp`, `request-selection` | takes a `nil` `port-event-process` to mean that no process reads events, and then calls `process-next-event` itself. True for Null, false for SDL2 |
 | `Silex/windowing/sheets.lisp`, `+mirror-requests-limit+` | remembers 32 unanswered geometry requests, for "a server that reports no geometry of inner windows" |
@@ -428,7 +428,6 @@ geometry and design helpers (`pattern-array`, `%rgba-value`, `uniform-compositum
 | A menu | an override-redirect window | a borderless window, which a window manager may place | `fix-sdl2.md` |
 | A letter typed without Control or Meta | a key event | text of the input method while one is enabled | `fix-port.md` |
 | Name of a letter key | `:\|a\|` | `:a` | `fix-port.md` |
-| Escape | no character | `#\Escape` | `fix-port.md` |
 | Right Super | Super | Super and Hyper | `fix-port.md` |
 | Wheel | one event of delta 1 per notch, horizontal too | precise deltas of SDL | [read] |
 | Inner windows | optional, `:mirroring :full` | never | [read] |

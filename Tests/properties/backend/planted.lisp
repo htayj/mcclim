@@ -215,6 +215,36 @@
     (check-type string string)
     (apply #'call-original medium string arguments)))
 
+(define-planted-defect backend.tabs-are-too-close
+    (:suite :mcclim.properties.backend.scripted :function climi::tab-column-width)
+  (lambda (medium text-style)
+    (* 7/8 (call-original medium text-style))))
+
+(define-planted-defect backend.a-tab-at-a-stop-stays-there
+    (:suite :mcclim.properties.backend.scripted :function climi::tab-stop-after)
+  (lambda (distance column-width)
+    (if (and (plusp distance) (zerop (mod distance column-width)))
+        distance
+        (call-original distance column-width))))
+
+(define-planted-defect backend.a-tab-has-no-height
+    (:suite :mcclim.properties.backend.scripted
+     :method (climb:text-bounding-rectangle* :around (climi::multiline-medium-mixin t)))
+  (lambda (medium string &rest arguments)
+    (multiple-value-bind (left top right bottom x y)
+        (apply #'call-original medium string arguments)
+      (if (every (lambda (character) (char= character #\Tab)) (string string))
+          (values left 0 right 0 x y)
+          (values left top right bottom x y)))))
+
+(define-planted-defect backend.ink-after-a-tab-is-at-the-start
+    (:suite :mcclim.properties.backend.scripted
+     :method (climb:text-bounding-rectangle* :around (climi::multiline-medium-mixin t)))
+  (lambda (medium string &rest arguments)
+    (multiple-value-bind (left top right bottom x y)
+        (apply #'call-original medium string arguments)
+      (values left top (if (find #\Tab (string string)) 1 right) bottom x y))))
+
 (define-planted-defect backend.size-without-a-font
     (:suite :mcclim.properties.backend.raster
      :method (text-style-mapping :around (port text-style)))

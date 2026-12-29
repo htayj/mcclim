@@ -442,3 +442,53 @@
 (define-regression redisplay.shows-what-a-repaint-shows.other-record-erased-with-a-change
     redisplay.shows-what-a-repaint-shows
   ((:piece 1 :solid 1 5 5)) ((:piece-edit :stray-and-value 0 1 0)) 5 t)
+
+(define-regression redisplay.layout.leaves-every-extent-right.cells-with-records-of-their-own
+    redisplay.layout.leaves-every-extent-right
+  ((:clipped :bordered) (:table :items) (:shade :word))
+  ((:set 2 1 :long) (:nothing)) :rows :border :rows (:center :center))
+
+(define-regression redisplay.layout.leaves-every-extent-right.one-cell-of-the-same-size
+    redisplay.layout.leaves-every-extent-right
+  ((:word :box) (:word :table) (:word :bordered))
+  ((:set 1 0 :other-word)) :rows :plain :rows (:left :top))
+
+(define-regression redisplay.layout.leaves-every-extent-right.halves-of-a-pixel
+    redisplay.layout.leaves-every-extent-right
+  ((:shade) (:long) (:shade)) ((:set 1 0 :word) (:style)) :rows :scaled :cells (:center :center))
+
+(define-regression redisplay.layout.leaves-every-extent-right.item-list
+    redisplay.layout.leaves-every-extent-right
+  ((:word :clipped :shade) (:bordered :table)) ((:set 0 0 :long) (:drop-row 0))
+  :items :presentation :cells (:right :bottom))
+
+(define-regression redisplay.layout.leaves-every-extent-right.emptied-row
+    redisplay.layout.leaves-every-extent-right
+  ((:word)) ((:drop-cell 0) (:move-cell 0 0 0)) :rows :border :rows (:left :top))
+
+(define-regression redisplay.layout.equals-a-plain-layout.cells-with-records-of-their-own
+    redisplay.layout.equals-a-plain-layout
+  ((:clipped :bordered) (:table :items) (:shade :word))
+  ((:set 2 1 :long) (:nothing)) :rows :border :rows (:center :center))
+
+(define-regression redisplay.layout.equals-a-plain-layout.one-cell-of-the-same-size
+    redisplay.layout.equals-a-plain-layout
+  ((:word :box) (:word :table) (:word :bordered))
+  ((:set 1 0 :other-word)) :rows :plain :rows (:left :top))
+
+(define-regression redisplay.layout.equals-a-plain-layout.halves-of-a-pixel
+    redisplay.layout.equals-a-plain-layout
+  ((:shade) (:long) (:shade)) ((:set 1 0 :word) (:style)) :rows :scaled :cells (:center :center))
+
+(define-regression redisplay.layout.equals-a-plain-layout.item-list
+    redisplay.layout.equals-a-plain-layout
+  ((:word :clipped :shade) (:bordered :table)) ((:set 0 0 :long) (:drop-row 0))
+  :items :presentation :cells (:right :bottom))
+
+(define-regression redisplay.layout.equals-a-plain-layout.emptied-row
+    redisplay.layout.equals-a-plain-layout
+  ((:word)) ((:drop-cell 0) (:move-cell 0 0 0)) :rows :border :rows (:left :top))
+
+(define-regression redisplay.layout.equals-a-plain-layout.painted-in-other-pieces
+    redisplay.layout.equals-a-plain-layout
+  ((:word :shade)) ((:drop-cell 0)) :rows :slanted :cells (:right :top))

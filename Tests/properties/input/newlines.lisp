@@ -108,3 +108,43 @@
     (holds (equal (gadget-value gadget)
                   (concatenate 'string (subseq text 0 position)
                                (subseq text (1+ position)))))))
+
+;;; Keys
+
+(defun input-key-names ()
+  (sort (loop for name being the hash-keys of climi::*keysym-from-name* collect name)
+        #'string<))
+
+(define-generator gen-input-key () #'keywordp
+  (apply #'gen-member (input-key-names)))
+
+(defun input-text-after-key (key modifiers)
+  (input-call-with-editor
+   (lambda (editor)
+     (input-send-text editor "ab")
+     (climi::handle-input-editor-event
+      editor (input-press editor key (climi::find-keysym-character key modifiers) modifiers))
+     (input-editor-text editor))))
+
+(defproperty input.editor.no-key-inserts-a-control-character
+    ((key (gen-input-key))
+     (modifiers (gen-member 0 +shift-key+ +control-key+ +meta-key+)))
+    (:suite :mcclim.properties.input :cost :stateful)
+  (let ((text (input-text-after-key key modifiers)))
+    (classify (if (> (length text) 2) :inserted :not-inserted))
+    (holds (every (lambda (character)
+                    (or (graphic-char-p character) (char= character #\Newline)))
+                  text)
+           "~S with modifiers ~D gives ~S" key modifiers text)))
+
+(define-regression input.editor.no-key-inserts-a-control-character.escape
+    input.editor.no-key-inserts-a-control-character
+  :escape 0)
+
+(define-regression input.editor.no-key-inserts-a-control-character.shift-tab
+    input.editor.no-key-inserts-a-control-character
+  :tab #.+shift-key+)
+
+(define-regression input.editor.no-key-inserts-a-control-character.shift-return
+    input.editor.no-key-inserts-a-control-character
+  :return #.+shift-key+)
