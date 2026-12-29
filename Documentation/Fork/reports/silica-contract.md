@@ -142,7 +142,7 @@ A layer with blinkers of its own has no place to hang them in the fork.
 
 | | Today | Lacking |
 |---|---|---|
-| Names of keys | `standard-keys.lisp`; each backend has a table to them | CLX and SDL2 disagree: a letter is `:\|a\|` or `:a`, Escape has a character or not, Right Super is Super or Super and Hyper (section 4 of the contract). A third port would add a third reading. Franz's Genera port names both cases of a letter `:a` and gives the character with the event [read] |
+| Names of keys | `standard-keys.lisp`; each backend has a table to them | CLX and SDL2 agree on letters and Escape; Right Super is Super or Super and Hyper (section 4 of the contract). A third port would add a third reading. Franz's Genera port names both cases of a letter `:a` and gives the character with the event [read] |
 | Shifted keys in gestures | the core compares the name and the modifiers of the event with the gesture [read: `extended-input/gestures.lisp`, not followed to the end] | Franz asks the port (`port-canonicalize-gesture-spec`) which key and shifts make a character on its keyboard. The fork has no such question, so every port has to deliver the same name and modifiers for the same key. No test holds that the standard gestures can be typed on each backend |
 | A held key | the server repeats it. The port sends one press, presses with `:repeat-p`, and one release at the end; modifier keys do not repeat (`backend-contract.md`) | a port that owns the keyboard must repeat by itself, by this rule |
 | Modifier keys | events with the names of `standard-keys.lisp`; `port-modifier-state` | nothing. Genera's port makes them from the change of the shift state |
@@ -157,7 +157,7 @@ A layer with blinkers of its own has no place to hang them in the fork.
 | A screen | the graft; one port has grafts that differ in orientation and units only | the rule is not written down: one port for each screen, with the screen in the server path. CLX has it (`:screen-id`) [read]. SDL2 always takes the first display [read: `Backends/SDL2/screen.lisp`]. Franz's Genera port takes `:screen` in the server path, and a program with a second, color screen makes a port for it |
 | The pointer | `pointer-screen-position` is `nil` when the pointer is on another screen (section 2.5) | two ports then share one mouse. No test has two ports of one backend: that exactly one answers, and that the windows of the screen it leaves get an exit event |
 | A frame that moves to another screen | `(setf frame-manager)` [read: `frames/frames.lisp`] | no test that the mirrors go and come and the picture is the same |
-| A screen that changes its size | `note-graft-region`, which CLX and SDL2 call [run: `screen-size` replay]; no event | SDL2 looks at the first display only |
+| A screen that changes its size | `note-graft-region`, which CLX and SDL2 call [run: `screen-size` replay]; an open menu comes back onto the screen, other windows stay | SDL2 looks at the first display only |
 | A screen without colors | `make-palette (port &key color-p dynamic-p)`, `port-default-palette`, `color-stream-p` | the default colors of panes are constants. A port for a screen in black and white cannot say that the background is white and the foreground black for all its panes |
 | Which port is the default | the loaded one with the lowest rank, `note-default-port-type` | nothing |
 
@@ -235,14 +235,14 @@ By reading, unless a run is named. "Waits" is for a decision.
 |---|---|
 | 1, 2, 6, 8, 12 | open, for later |
 | 3 | done but for the tests on a port of its own (needs 1). `*pointer-cursor-names*` and `known-pointer-cursor` are exported from `CLIM-BACKEND`: 31 names on both backends; any other gives the arrow and one warning. A port without cursors does nothing and does not warn. `cursor-names` replay |
-| 4 | in part. Decided: CLX names a letter with Control `:a`, as SDL2 does, and gives Escape the character `#\Escape`. Not confirmed on Genera itself |
+| 4 | done on CLX and SDL2: a letter is `:a` in both cases and the character has the case, and Escape has the character `#\Escape` (`key-names` replay). As both ports of Franz, not confirmed on Genera itself. Right Super stays Super and Hyper on SDL2. The property `keys.gestures-can-be-typed` is not written |
 | 5 | open, with the work on the ports |
 | 7 | waits |
 | 9 | done, without the event that the table proposes: a port calls `note-graft-region`. `screen-size` replay on both backends; the property `graft.follows-its-screen` is not written |
 | 10 | no fault found: 1,200 pastes on each backend, none lost or read by the asking process [run: a probe; `many-pastes` is its small form, with two processes that ask at once]. `request-selection` still tests `port-event-process` |
 | 11 | done. A backend calls `note-default-port-type` with a rank when it is loaded, so the order of loading does not matter. CLX stays in front of SDL2; a port of somebody else comes behind both and before Null. Unit tests `ports.default-order` and `ports.default-port` |
 | 13 | in part, for later |
-| 14 | open. A face in use goes on without its file, also in a new size; one not used before signals `file-does-not-exist` on both backends [run]. Decided: another font in its place and one warning |
+| 14 | done. A face in use goes on without its file. One whose file cannot be opened is replaced: another face of the same family, then the default family, then any font. One warning per file names it and the face used instead. Without any font the error names the file. `drawing.gone-font.*`, replay `gone-fonts`. Not for the FreeType port, which takes its fonts from Fontconfig |
 | 15 | in part, for later. A change of the cursor is noted when it becomes active, changes its state or gets the keyboard, not when it moves |
 
 Not a piece: the names of the appendix that the fork has only as internal names

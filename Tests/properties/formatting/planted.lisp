@@ -102,14 +102,14 @@
 
 (define-planted-defect formatting.item-list-slices-too-long
     (:suite :mcclim.properties.formatting :function climi::adjust-item-list-1)
-  (lambda (record cells columns rows)
-    (call-original record cells (1+ columns) rows)))
+  (lambda (record cells columns rows moved)
+    (call-original record cells (1+ columns) rows moved)))
 
 (define-planted-defect formatting.equal-column-widths-ignored
     (:suite :mcclim.properties.formatting :function climi::adjust-item-list-1)
-  (lambda (record cells columns rows)
+  (lambda (record cells columns rows moved)
     (setf (slot-value record 'climi::equalize-column-widths) nil)
-    (call-original record cells columns rows)))
+    (call-original record cells columns rows moved)))
 
 (define-planted-defect formatting.border-padding-dropped
     (:suite :mcclim.properties.formatting
@@ -203,9 +203,16 @@
            (climi::*arc-to-node* (if (eq from to) climi::*arc-from-node* t)))
       (apply #'call-original stream from to arguments))))
 
+(define-planted-defect formatting.unrecorded-output-loses-the-options-around-it
+    (:suite :mcclim.properties.formatting :function climi::call-with-window-options)
+  (lambda (function stream options)
+    (declare (ignore stream options))
+    (funcall function)))
+
 (define-planted-defect formatting.cells-tell-the-table-when-they-move
     (:suite :mcclim.properties.formatting :function climi::move-cell)
-  (lambda (cell x y)
+  (lambda (cell x y moved)
+    (declare (ignore moved))
     (setf (output-record-position cell) (values x y))))
 
 (define-planted-defect formatting.table-keeps-its-first-extent
@@ -232,8 +239,10 @@
 
 (define-planted-defect formatting.every-row-is-a-compound-record
     (:suite :mcclim.properties.formatting :function climi::move-cell)
-  (lambda (cell x y)
+  (lambda (cell x y moved)
     (let ((row (output-record-parent cell)))
+      (loop for around = row then (output-record-parent around)
+            while around do (setf (gethash around moved) t))
       (setf (slot-value row 'climi::in-moving-p) t)
       (unwind-protect (setf (output-record-position cell) (values x y))
         (setf (slot-value row 'climi::in-moving-p) nil)))))

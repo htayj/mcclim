@@ -144,3 +144,8 @@
      :method (climb:medium-draw-text* :around (climi::multiline-medium-mixin t t t t t t t t t t)))
   (lambda (medium string &rest arguments)
     (apply #'call-original medium (substitute #\Space #\Tab (string string)) arguments)))
+
+(define-planted-defect render.all-text-takes-the-detour
+    (:suite :mcclim.properties.render :function climi::one-piece-of-text-p)
+  (lambda (string start end)
+    (and end (call-original string start end))))
