@@ -109,7 +109,7 @@ forms."
     (or (freetype-font-face/face f)
         (setf (freetype-font-face/face f) (freetype2:new-face (freetype-font-face/file f))))))
 
-(defstruct glyph-attributes x-origin y-origin width height)
+(defstruct glyph-attributes ids x-origin y-origin width height)
 
 (defclass freetype-font ()
   ((face           :initarg :face
@@ -213,6 +213,11 @@ forms."
                 (mcclim-harfbuzz:hb-ft-font-set-load-flags font (if *enable-autohint* 32 0))
                 font)))))
 
+(defun glyph-id-generator (glyph-index)
+  "A function that returns the ids of the parts of a glyph. An index in a font has 16 bits."
+  (let ((id (- glyph-index #x10000)))
+    (lambda () (incf id #x10000))))
+
 (defun render-char-to-glyphset (glyphset face glyph-index)
   (ft-library-set-lcd-filter freetype2:*library* 1)
   (freetype2:load-glyph face glyph-index (if *enable-autohint* '(:force-autohint) nil))
@@ -221,13 +226,11 @@ forms."
          (x-origin (- (freetype2-types:ft-glyphslot-bitmap-left glyph)))
          (y-origin (freetype2-types:ft-glyphslot-bitmap-top glyph))
          (bitmap-array (bitmap->array bitmap)))
-    (xlib:render-add-glyph glyphset glyph-index
+    (make-glyph-attributes :ids (coerce (clim-clx::add-glyph
+                                         glyphset (glyph-id-generator glyph-index)
+                                         bitmap-array 4 x-origin y-origin 0 0)
+                                        'vector)
                            :x-origin x-origin
-                           :y-origin y-origin
-                           :x-advance 0 ; (/ (freetype2-types:ft-vector-x advance) 64)
-                           :y-advance 0 ; (/ (freetype2-types:ft-vector-y advance) 64)
-                           :data bitmap-array)
-    (make-glyph-attributes :x-origin x-origin
                            :y-origin y-origin
                            :width (/ (freetype2-types:ft-bitmap-width bitmap) 3)
                            :height (freetype2-types:ft-bitmap-rows bitmap))))
@@ -265,7 +268,7 @@ rendering, otherwise the identity matrix will be used instead."
       unless (gethash glyph-index cached-glyphs)
         do (let ((attrs (render-char-to-glyphset glyphset face glyph-index)))
              (setf (gethash glyph-index cached-glyphs) attrs))))
-  glyphset)
+  (values glyphset cached-glyphs))
 
 (defun load-cached-glyphset (font index-list)
   (let ((glyphset (find-or-create-cached-glyphset font))
@@ -439,38 +442,40 @@ or NIL if the current transformation is the identity transformation."
     (let ((transform-matrix (convert-transformation-to-matrix transformation)))
       (freetype2-ffi:ft-set-transform face (cffi:null-pointer) (cffi:null-pointer))
       (let* ((index-list (make-glyph-list font (subseq string start end) direction))
-             (codepoints (mapcar #'glyph-entry-codepoint index-list))
-             (glyphset (if transform-matrix
-                           ;; We have a transformation matrix, so let's load the glyphset without caching
-                           (load-standalone-glyphset font codepoints transform-matrix)
-                           ;; ELSE: No transformation, make sure the glyphs are cached
-                           (load-cached-glyphset font codepoints))))
-        (unwind-protect
-             (let ((source (create-pen mirror gc))
-                   (dest (create-dest-picture mirror))
-                   (vec (make-array 1 :element-type 'integer :initial-element 0)))
-               (unless  (eq (xlib:picture-clip-mask dest)
-                            (xlib:gcontext-clip-mask gc))
-                 (setf (xlib:picture-clip-mask dest)
-                       (xlib:gcontext-clip-mask gc)))
-               (loop
-                 with rx = 0
-                 with ry = 0
-                 for current-index in index-list
-                 do (let ((x-pos (+ x rx #+(or) (glyph-entry-x-offset current-index)))
-                          (y-pos (+ y ry #+(or) (glyph-entry-y-offset current-index))))
-                      (setf (aref vec 0) (glyph-entry-codepoint current-index))
-                      (multiple-value-bind (transformed-x transformed-y)
-                          (clim:transform-position transformation x-pos y-pos)
-                        (let ((sx (climi::round-coordinate transformed-x))
-                              (sy (climi::round-coordinate transformed-y)))
-                          (unless (or (> sx #x7fff)
-                                      (> sy #x7fff))
-                            (xlib:render-composite-glyphs dest glyphset source sx sy vec))))
-                      (incf rx (/ (glyph-entry-x-advance current-index) 64))
-                      (incf ry (/ (glyph-entry-y-advance current-index) 64)))))
-          (when transform-matrix
-            (free-glyphset glyphset)))))))
+             (codepoints (mapcar #'glyph-entry-codepoint index-list)))
+        (multiple-value-bind (glyphset glyphs)
+            (if transform-matrix
+                ;; We have a transformation matrix, so let's load the glyphset without caching
+                (load-standalone-glyphset font codepoints transform-matrix)
+                ;; ELSE: No transformation, make sure the glyphs are cached
+                (load-cached-glyphset font codepoints))
+          (unwind-protect
+               (let ((source (create-pen mirror gc))
+                     (dest (create-dest-picture mirror)))
+                 (unless  (eq (xlib:picture-clip-mask dest)
+                              (xlib:gcontext-clip-mask gc))
+                   (setf (xlib:picture-clip-mask dest)
+                         (xlib:gcontext-clip-mask gc)))
+                 (loop
+                   with rx = 0
+                   with ry = 0
+                   for current-index in index-list
+                   do (let ((x-pos (+ x rx #+(or) (glyph-entry-x-offset current-index)))
+                            (y-pos (+ y ry #+(or) (glyph-entry-y-offset current-index))))
+                        (multiple-value-bind (transformed-x transformed-y)
+                            (clim:transform-position transformation x-pos y-pos)
+                          (let ((sx (climi::round-coordinate transformed-x))
+                                (sy (climi::round-coordinate transformed-y)))
+                            (unless (or (> sx #x7fff)
+                                        (> sy #x7fff))
+                              (xlib:render-composite-glyphs
+                               dest glyphset source sx sy
+                               (glyph-attributes-ids
+                                (gethash (glyph-entry-codepoint current-index) glyphs))))))
+                        (incf rx (/ (glyph-entry-x-advance current-index) 64))
+                        (incf ry (/ (glyph-entry-y-advance current-index) 64)))))
+            (when transform-matrix
+              (free-glyphset glyphset))))))))
 
 (defun font-text-extents (font string &key (start 0) (end (length string)) (direction :ltr))
   ;; Values to return:

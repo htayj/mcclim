@@ -23,9 +23,9 @@ the most serious of its findings. The ledger keeps every finding.
 | `exported-elsewhere` | 0 | 10 | matches, but is exported from another package than the spec's |
 | `keywords-unnamed` | 3 | 20 | accepts the spec's keywords without naming them in an argument list |
 | `genera-agrees` | 54 | 0 | differs from the spec, or takes more than it, as CLIM 2 on Genera does, which decides |
-| `extended` | 36 | 51 | accepts every call the spec allows, and more |
+| `extended` | 38 | 51 | accepts every call the spec allows, and more |
 | `optional-absent` | 3 | 0 | the spec recommends it and does not require it |
-| `conforms` | 1391 | 1234 | present, exported and matching in every measured respect |
+| `conforms` | 1389 | 1234 | present, exported and matching in every measured respect |
 | Total | 1512 | 1512 |  |
 
 ## By kind
@@ -202,9 +202,9 @@ McCLIM is compared with them instead.
 
 ## What loading McCLIM settled
 
-- Argument lists `gap.py` could not find: 172. Now: 154 `conforms`, 4 `extended`, 14 `not-in-published-text`.
-- Exported names without a definition form: 73. Now: 70 `conforms`, 3 `extended`.
-- Argument lists `gap.py` called different: 54. Now: 16 `conforms`, 6 `extended`, 29 `genera-agrees`, 3 `keywords-unnamed`.
+- Argument lists `gap.py` could not find: 172. Now: 153 `conforms`, 5 `extended`, 14 `not-in-published-text`.
+- Exported names without a definition form: 73. Now: 69 `conforms`, 4 `extended`.
+- Argument lists `gap.py` called different: 54. Now: 15 `conforms`, 7 `extended`, 29 `genera-agrees`, 3 `keywords-unnamed`.
 
 ## Stub markers on spec names
 
@@ -214,28 +214,27 @@ Counted as stubs:
 
 Marked in the source and not stubs:
 
-- `accept`: the marker is a comment about default views.
 - `note-gadget-deactivated`: the marker is a comment about re-arming.
 
 ## Exports
 
 | Package | McCLIM | Franz |
 |---|---|---|
-| clim | 2139 | 1437 |
+| clim | 2161 | 1437 |
 | clim-sys | 47 | 32 |
 | clim-lisp | 1010 | 1008 |
-| clim-extensions | 182 | - |
-| clim-backend | 113 | - |
-| clim-silica | - | 235 |
+| clim-extensions | 186 | - |
+| clim-backend | 118 | - |
+| clim-silica | 49 | 235 |
 | clim-utils | - | 232 |
 
-Of the 2481 exports of `clim`, `clim-sys`, `clim-extensions` and
-`clim-backend`, 2454 are defined, 2 are stubs and
+Of the 2561 exports of `clim`, `clim-sys`, `clim-extensions`,
+`clim-backend` and `clim-silica`, 2534 are defined, 2 are stubs and
 25 name nothing in the image (some are only parameter or option names):
 `documentation-key` `echo-space` `element-type` `highlighter` `name-key` `part-type` `partial-completers` `printer` `separator` `test` `value-key` `bitmap-format` `compose-space-aux` `draw-image` `draw-label` `image-pane` `rgb-image` `selection-convert-error` `align-bounding-rectangle` `selection-object` `selection-object-content` `selection-object-owner` `selection-object-type` `text-input-event` `text-input-event-string`
 
 - Franz `clim` exports outside the spec: 296;
-  absent from every McCLIM package: 84.
+  absent from every McCLIM package: 62.
 - Genera `clim` and `clim-sys` exports outside the spec that McCLIM answers as Genera does:
   182; listed and absent:
   0.
@@ -394,7 +393,7 @@ Rejects a call the spec allows.
 | silica.tex:1528 | server-path | `:openlook` | lambda-list: options not accepted: host display-id screen-id | optional-absent |
 | silica.tex:1581 | generic | `port-properties` | lambda-list: accepts at most 1 positional arguments, spec 2 | genera-agrees |
 | silica.tex:1582 | generic | `(setf port-properties)` | lambda-list: accepts at most 2 positional arguments, spec 3 | genera-agrees |
-| table-formatting.tex:340 | function | `format-items` | lambda-list: keywords not accepted: move-cursor | conforms |
+| table-formatting.tex:340 | function | `format-items` | lambda-list: keywords not accepted: move-cursor | extended |
 | text-styles.tex:220 | generic | `invoke-with-text-style` | lambda-list: requires 4 arguments, spec 3 | conforms |
 | transforms.tex:81 | function | `make-rotation-transformation*` | lambda-list: requires 3 arguments, spec 1 | conforms |
 | transforms.tex:94 | function | `make-scaling-transformation*` | lambda-list: requires 4 arguments, spec 2 | conforms |

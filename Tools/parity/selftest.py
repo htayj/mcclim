@@ -157,7 +157,7 @@ class Ledger(unittest.TestCase):
         counts = self.ledger["export_counts"]["mcclim"]
         self.assertEqual(len(self.ledger["mcclim_exports"]),
                          sum(counts[p] for p in ("clim", "clim-sys", "clim-extensions",
-                                                 "clim-backend")))
+                                                 "clim-backend", "clim-silica")))
 
     def test_reviewed_stubs_are_still_marked(self):
         marked = self.ledger["text_pass"]["counts"]["mcclim_stub_marker_on_spec_symbol"]

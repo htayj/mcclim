@@ -175,13 +175,12 @@
                   (cffi:mem-aref hint :pointer 1) class)
             (call-x11 "XSetClassHint" display x11-window hint))))
       (alx:when-let* ((frame (sheet-frame sheet))
-                      (calling-frame (climi::frame-calling-frame frame))
-                      (top-level-sheet (frame-top-level-sheet calling-frame))
-                      (mirror (sheet-direct-mirror top-level-sheet)))
+                      (owner (climi::frame-owner-window frame))
+                      (mirror (sheet-direct-mirror owner)))
         (when (typep mirror 'sdl2-mirror)
-          (with-existing-window (calling-window mirror)
+          (with-existing-window (owner-window mirror)
             (call-x11 "XSetTransientForHint" display x11-window
-                      (nth-value 1 (find-x11-window calling-window)))))))))
+                      (nth-value 1 (find-x11-window owner-window)))))))))
 
 (defconstant +substructure-redirect-mask+ (ash 1 20))
 

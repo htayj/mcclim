@@ -1406,6 +1406,10 @@ Nothing about `notify-user` was found in the documentation of Genera. Genera its
 - A box that is only a name gets the label of `frame-manager-exit-box-labels`, or its name. It was an
   error. `:help` is left out, as in `frame-manager-select-file`, because a notice has no help.
 - A window on another display is not used for the place.
+- A window manager puts a dialog over the window that it belongs to, whatever place it asks for. The
+  window that holds `:associated-window` is named as the owner now, on CLX and SDL2; it was the calling
+  frame. With the screen as `:associated-window`, or without a frame, there is no owner, and a window
+  manager puts the notice where it likes.
 - `:documentation` and `:style` still have no effect.
 
 Open: without a window manager, a program that opens a notice before its frame has handled the report
@@ -1415,8 +1419,35 @@ the first notice by itself. It starts them with a key now.
 ### What was run
 
 - The properties `robust.raster.keys-answer-a-notice` and `robust.raster.notice-lies-over-its-window` with
-  their pins and 4 planted defects, and the properties of the other dialogs.
+  their pins and 5 planted defects, and the properties of the other dialogs.
 - The replay `notice-answers` on CLX and SDL2, three times each: Return, Escape, End and keys without a
-  box, and the place over the frame and over a window of another frame. No window manager ran.
+  box, and the place over the frame and over a window of another frame. The same with openbox, where the
+  owner of each notice is checked too, and `window-kinds` with openbox.
 - The replays `frame-colors`, `keyboard-after-dialog` and `dialogs-leave-no-window` on both backends.
 - Not run: the whole suites, the unit tests and the other replays.
+
+## A repaint that another process asks for
+
+`dispatch-repaint` of most panes paints in the process of the caller, as the specification says of
+`immediate-repainting-mixin`. The port sends its output to the display before a process looks for an event,
+and here the process of the frame was asleep and looked for none. On SDL2 the change stayed invisible until
+other output came, in frames with and without an interactor. CLX showed it.
+
+Now a queue knows the process whose look for an event returned last. A repaint in any other process calls
+`port-force-output` itself when it has released the window. So does a repaint in the wait function of a
+reader. A repaint in the process that reads the events is sent before its next look, together with others.
+A wrong guess can send once too often and never too rarely.
+
+A program that draws from another process without `dispatch-repaint` still has to call `force-output`.
+
+`port-force-output` of SDL2 asks only for windows that have changed. 1000 repaints of 10 by 10 pixels from
+another process, in a program with two windows, made 969 requests and 399 copies; the same in both windows
+at once made 2082 requests and 1074 copies. Before, there were none, and nothing was shown.
+
+### What was run
+
+- The replay `repaint-is-shown` on CLX and SDL2, and on SDL2 with openbox. Without the mend none of the 10
+  repaints is shown on SDL2. The replay `transformed-sheet` on both.
+- The property `threads.repaint.repaint-is-sent-unless-the-reader-does` with its pins and 3 planted defects,
+  and the properties of the queues and of repaints by several processes, with 3 seeds.
+- Two processes that repaint two windows at once, 1000 times each, came to their end on both.

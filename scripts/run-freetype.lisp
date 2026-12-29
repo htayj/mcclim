@@ -154,6 +154,17 @@
         (unless (every (lambda (a b) (<= (abs (- a b)) 3)) (reverse upright) turned)
           (format nil "upright ~A, turned ~A" upright turned))))))
 
+(check ("a glyph that is larger than a request to the server is whole")
+  (window-clear *stream*)
+  (draw-text* *stream* (string (code-char #x2588)) 0 290
+              :text-style (make-text-style :fix :roman 700))
+  (let* ((pixels (pixels))
+         (white (loop for y from 10 below 280
+                      sum (loop for x from 20 below 380
+                                count (= +white-pixel+ (ldb (byte 24 0) (aref pixels y x)))))))
+    (unless (zerop white)
+      (format nil "~D pixels are white" white))))
+
 (check ("DRAW-TEXT* with the default alignment")
   (window-clear *stream*)
   (draw-text* *stream* "Hamburg" 200 150 :text-style (first *styles*))

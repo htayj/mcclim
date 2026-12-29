@@ -76,6 +76,10 @@
    (pointer-cursor :accessor sheet-pointer-cursor
                    :initarg  :pointer-cursor
                    :initform nil)
+   (grabbed-pointer-cursor :accessor sheet-grabbed-pointer-cursor
+                           :initform nil
+                           :documentation "The cursor while the sheet has grabbed the pointer,
+or NIL if that is the usual one.")
    (enabled-p :type boolean
               :initarg :enabled-p
               :initform t
@@ -256,6 +260,11 @@ to ANCESTOR, which is one of them."
     (if enabled-p
         (note-sheet-enabled sheet)
         (note-sheet-disabled sheet))
+    (repaint-after-visibility-change sheet)))
+
+(defgeneric repaint-after-visibility-change (sheet)
+  (:documentation "Ask for a repaint of the place of SHEET, which was enabled or disabled.")
+  (:method ((sheet basic-sheet))
     (when-let ((mirrored-ancestor (sheet-mirrored-ancestor sheet)))
       (dispatch-repaint mirrored-ancestor
                         (transform-region (sheet-native-transformation sheet)
@@ -609,9 +618,13 @@ infinite recursion on (setf sheet-*).")
 
 (defmethod (setf sheet-pointer-cursor) :after (cursor (sheet basic-sheet))
   (declare (ignore cursor))
-  (let* ((port (port sheet))
-         (pointer (port-pointer port)))
-    (port-refresh-current-pointer-cursor port pointer)))
+  (when-let ((port (port sheet)))
+    (port-refresh-current-pointer-cursor port (port-pointer port))))
+
+(defmethod (setf sheet-grabbed-pointer-cursor) :after (cursor (sheet basic-sheet))
+  (declare (ignore cursor))
+  (when-let ((port (port sheet)))
+    (port-refresh-current-pointer-cursor port (port-pointer port))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;
@@ -850,7 +863,10 @@ mirror and not reported yet, the oldest first.")
     :documentation "Changes when a repaint starts, when it ends and when pixels are moved.")
    (repaint-depth
     :initform 0
-    :type fixnum)))
+    :type fixnum)
+   (left-mirrors
+    :initform '()
+    :documentation "Functions that destroy the mirrors the sheet left while a process used them.")))
 
 (defmethod sheet-mirrored-ancestor ((sheet mirrored-sheet-mixin))
   sheet)
@@ -861,10 +877,24 @@ mirror and not reported yet, the oldest first.")
 (defvar *holding-mirror* nil)
 
 (defmacro with-mirror-locked ((sheet state) &body body)
-  `(with-recursive-lock-held
-       ((mirrored-sheet-lock (sheet-mirrored-ancestor ,sheet)) ,state)
-     (let ((*holding-mirror* t))
-       ,@body)))
+  (with-gensyms (mirrored)
+    `(let ((,mirrored (sheet-mirrored-ancestor ,sheet)))
+       (unwind-protect
+            (with-recursive-lock-held ((mirrored-sheet-lock ,mirrored) ,state)
+              (let ((*holding-mirror* t))
+                ,@body))
+         (destroy-left-mirrors ,mirrored)))))
+
+;;; Who leaves a mirror adds to the list first and tries the lock afterwards. Who uses the mirror
+;;; releases the lock first and looks at the list afterwards. So one of them destroys it.
+(defun destroy-left-mirrors (sheet)
+  (let ((lock (slot-value sheet 'lock)))
+    (when (and (slot-value sheet 'left-mirrors)
+               (not (sb-thread:holding-mutex-p lock)))
+      (sb-thread:with-recursive-lock (lock :wait-p nil)
+        (let ((*holding-mirror* t))
+          (loop while (slot-value sheet 'left-mirrors)
+                do (funcall (sb-ext:atomic-pop (slot-value sheet 'left-mirrors)))))))))
 
 (defmethod repaint-sheet :around ((self mirrored-sheet-mixin) region)
   (declare (ignore region))
@@ -949,10 +979,17 @@ that its mirror was mapped or unmapped.")
   (when (and (sheet-direct-mirror sheet)
              (not (eq sheet *visibility-event-sheet*)))
     (when-let ((port (port sheet)))
-      (cond ((%sheet-mirror-enabled-p sheet)
-             (enable-mirror port sheet))
-            ((not new-value)
-             (disable-mirror port sheet))))))
+      (let ((done nil))
+        (unwind-protect
+             (progn
+               (cond ((%sheet-mirror-enabled-p sheet)
+                      (enable-mirror port sheet))
+                     ((not new-value)
+                      (disable-mirror port sheet)))
+               (setf done t))
+          ;; The window is as before, and the next request must not count as fulfilled.
+          (unless done
+            (setf (slot-value sheet 'enabled-p) (not new-value))))))))
 
 (defmethod (setf sheet-pretty-name) :after (new-name (sheet mirrored-sheet-mixin))
   (when-let ((port (port sheet)))
@@ -994,6 +1031,12 @@ that its mirror was mapped or unmapped.")
        (make-bounding-rectangle 0 0 width height)
        (make-translation-transformation x y)))))
 
+(defun window-manager-moves-p (sheet)
+  "Whether the window of SHEET can get a geometry that nobody here asked for in place of the one
+that was asked for."
+  (and (typep sheet 'top-level-sheet-mixin)
+       (not (typep sheet 'unmanaged-sheet-mixin))))
+
 ;;; A server that reports no geometry of inner windows never answers.
 (defconstant +mirror-requests-limit+ 32)
 
@@ -1008,15 +1051,14 @@ that its mirror was mapped or unmapped.")
   "True if a later request is still to be reported. Forget what REGION answers."
   (when-let ((answered (member (multiple-value-list (bounding-rectangle* region))
                                (%sheet-mirror-requests sheet)
-                               :test (lambda (x y) (every #'= x y)))))
+                               :test (lambda (x y)
+                                       (every (lambda (x y) (< (abs (- x y)) 1)) x y)))))
     (setf (%sheet-mirror-requests sheet) (rest answered))
     (not (null (rest answered)))))
 
 ;;; The mirror may show only the part of the sheet that is inside its parent. So
 ;;; the sheet is changed by the difference from the geometry known before.
 (defun %configure-inner-sheet (sheet event)
-  (when (%report-of-older-request-p sheet (window-event-native-region event))
-    (return-from %configure-inner-sheet))
   (let ((parent-transformation (if-let ((parent (sheet-parent sheet)))
                                  (sheet-native-transformation parent)
                                  +identity-transformation+))
@@ -1041,9 +1083,13 @@ that its mirror was mapped or unmapped.")
 
 (defmethod handle-event
     ((sheet mirrored-sheet-mixin) (event window-configuration-event))
-  (if (typep sheet 'top-level-sheet-mixin)
-      (%configure-top-level-sheet sheet event)
-      (%configure-inner-sheet sheet event)))
+  (cond ((window-manager-moves-p sheet)
+         (%configure-top-level-sheet sheet event))
+        ((%report-of-older-request-p sheet (window-event-native-region event)))
+        ((typep sheet 'top-level-sheet-mixin)
+         (%configure-top-level-sheet sheet event))
+        (t
+         (%configure-inner-sheet sheet event))))
 
 ;;; Top-level sheets
 
@@ -1066,6 +1112,13 @@ that its mirror was mapped or unmapped.")
   (if (typep sheet '(or top-level-sheet-mixin null))
       sheet
       (get-top-level-sheet (sheet-parent sheet))))
+
+(defun sheet-cursor (sheet)
+  "The pointer cursor over SHEET, or NIL if that of its parent counts."
+  (sheet-pointer-cursor sheet))
+
+(defun (setf sheet-cursor) (cursor sheet)
+  (setf (sheet-pointer-cursor sheet) cursor))
 
 (defun sheet-top-level-sheet (sheet)
   "The window that SHEET is in, or NIL."
