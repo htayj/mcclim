@@ -338,7 +338,7 @@
 (defun accept-from-string (type string
                            &rest args
                            &key view
-                                default
+                                (default nil defaultp)
                                 default-type
                                 activation-gestures
                                 additional-activation-gestures
@@ -346,7 +346,7 @@
                                 additional-delimiter-gestures
                                 (start 0)
                                 (end (length string)))
-  (declare (ignore view default default-type
+  (declare (ignore view default-type
                    activation-gestures additional-activation-gestures
                    delimiter-gestures additional-delimiter-gestures))
   (let ((stream (make-instance 'string-input-stream :string (subseq string 0 end)
@@ -355,8 +355,13 @@
         (with-keywords-removed (args (:start :end))
           (apply #'accept type :stream stream args))
       ;; The activation gesture that ends the string is not part of it.
-      (values object type (min (stream-scan-pointer stream)
-                               (length (stream-input-buffer stream)))))))
+      (let ((position (min (stream-scan-pointer stream) (length (stream-input-buffer stream)))))
+        (values object type
+                (if (and defaultp
+                         (eql object default)
+                         (every #'whitespace-character-p (subseq string start position)))
+                    start
+                    position))))))
 
 (defun check-for-empty-input (type stream)
   "Make ACCEPT return its default when STREAM reads a string and is at its end or at a

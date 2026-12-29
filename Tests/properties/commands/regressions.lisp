@@ -132,3 +132,7 @@
 (define-regression commands.parser.argument-without-default-is-required.member
     commands.parser.argument-without-default-is-required
   2 "  :Style List")
+
+(define-regression commands.strings.default-at-a-delimiter.position
+    commands.strings.default-at-a-delimiter
+  0 " ")

@@ -256,7 +256,7 @@ user to correct the line."
     (multiple-value-bind (object returned-type position)
         (accept-from-string type rest :default default :delimiter-gestures '(#\Space))
       (holds (equal object default))
-      (holds (presentation-subtypep returned-type type))
+      (holds (presentation-typep object returned-type))
       (holds (eql position 0)))))
 
 (defproperty commands.parser.argument-without-default-is-required
