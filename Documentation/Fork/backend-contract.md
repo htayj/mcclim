@@ -365,7 +365,7 @@ All [read].
 
 | Place | What it knows |
 |---|---|
-| `Silex/windowing/ports.lisp`, `*server-path-search-order*` | the default port is a CLX flavour chosen by features, then `:null`. SDL2 is never the default |
+| `Silex/windowing/ports.lisp`, `note-default-port-type (type &optional rank)` | a backend calls it when it is loaded. `find-port` without a path takes the loaded type with the lowest rank: CLX 10, SDL2 20, another backend 50 if it says nothing, Null 100. The order of loading does not matter |
 | `mcclim.asd` | the system `mcclim` loads CLX, CLX-fb, Null, PDF, PostScript and RasterImage. SDL2 and SVG are loaded by hand |
 | `Silex/silex.asd`, `Libraries/Drei/drei-mcclim.asd` | their tests need `mcclim-null` |
 | `Extensions/fonts/freetype.lisp` | a second CLX port class, in an extension, built on internals of `clim-clx` and `xlib` |
@@ -607,8 +607,7 @@ All [plan]. In the order in which the suite of section 7 needs them.
    lists that as a lack.
 10. **Out of the backend:** the test of the frame's state in `Backends/CLX/input.lisp`
     (the core can tell a deiconify from a map), the ranking of menus in SDL2 (a flag
-    of the mirror), and the default server path (a variable that a backend pushes
-    itself on when it is loaded).
+    of the mirror), and the default server path (done: `note-default-port-type`).
 11. **`unshrink-mirror`** is called by `note-frame-deiconified`, or removed.
 12. **`text-input-event`** is removed from the package or defined; today the one
     class for text of an input method is `window-ime-commit-event`.

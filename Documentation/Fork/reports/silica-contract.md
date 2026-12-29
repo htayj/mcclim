@@ -159,7 +159,7 @@ A layer with blinkers of its own has no place to hang them in the fork.
 | A frame that moves to another screen | `(setf frame-manager)` [read: `frames/frames.lisp`] | no test that the mirrors go and come and the picture is the same |
 | A screen that changes its size | `note-graft-region`, which CLX and SDL2 call [run: `screen-size` replay]; no event | SDL2 looks at the first display only |
 | A screen without colors | `make-palette (port &key color-p dynamic-p)`, `port-default-palette`, `color-stream-p` | the default colors of panes are constants. A port for a screen in black and white cannot say that the background is white and the foreground black for all its panes |
-| Which port is the default | fixed to CLX | section 6.10 |
+| Which port is the default | the loaded one with the lowest rank, `note-default-port-type` | nothing |
 
 ### 3.5 Fonts
 
@@ -240,7 +240,7 @@ By reading, unless a run is named. "Waits" is for a decision.
 | 7 | waits |
 | 9 | done, without the event that the table proposes: a port calls `note-graft-region`. `screen-size` replay on both backends; the property `graft.follows-its-screen` is not written |
 | 10 | no fault found: 1,200 pastes on each backend, none lost or read by the asking process [run: a probe; `many-pastes` is its small form, with two processes that ask at once]. `request-selection` still tests `port-event-process` |
-| 11 | open, next. The search order still holds CLX and Null only |
+| 11 | done. A backend calls `note-default-port-type` with a rank when it is loaded, so the order of loading does not matter. CLX stays in front of SDL2; a port of somebody else comes behind both and before Null. Unit tests `ports.default-order` and `ports.default-port` |
 | 13 | in part, for later |
 | 14 | open. A face in use goes on without its file, also in a new size; one not used before signals `file-does-not-exist` on both backends [run]. Decided: another font in its place and one warning |
 | 15 | in part, for later. A change of the cursor is noted when it becomes active, changes its state or gets the keyboard, not when it moves |
