@@ -227,18 +227,30 @@
         (highlight-presentation record (presentation-type record) stream state))
       (highlight-output-record-tree record stream state)))
 
+(defun quoted-token (token &key open)
+  "TOKEN in quotation marks, with each mark in it doubled. If OPEN, the last one is left out."
+  (with-output-to-string (stream)
+    (write-char #\" stream)
+    (loop for character across token
+          do (when (eql character #\")
+               (write-char character stream))
+             (write-char character stream))
+    (unless open
+      (write-char #\" stream))))
+
 (defun write-token (token stream &key acceptably)
   "This function is the opposite of `read-token' given the string
 token, it writes it to the interactive stream stream. If `acceptably'
 is true and there are any characters in the token that are delimiter
 gestures (see the macro `with-delimiter-gestures'), then `write-token'
-will surround the token with quotation marks (#\").
+will surround the token with quotation marks (#\"). It does so too if the
+token starts with one. A quotation mark between these is written twice.
 
 Typically, `present' methods will use `write-token' instead of
 `write-string'."
-  (let ((put-in-quotes (and acceptably (some #'delimiter-gesture-p token))))
-    (when put-in-quotes
-      (write-char #\" stream))
-    (write-string token stream)
-    (when put-in-quotes
-      (write-char #\" stream))))
+  (write-string (if (and acceptably
+                         (or (some #'delimiter-gesture-p token)
+                             (starts-with #\" token)))
+                    (quoted-token token)
+                    token)
+                stream))

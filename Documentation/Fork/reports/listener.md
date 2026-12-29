@@ -29,8 +29,6 @@ The replay `listener-commands` types these commands and compares what the pane s
 
 ## In the library
 
-- A pathname with a blank cannot be typed as an argument. With `"sub dir"` the argument is
-  `"sub`, with the quotation mark.
 - The readers of `mcclim-bitmaps` turn every error into `unsupported-bitmap-format` without a
   text. `(make-pattern-from-bitmap-file "broken.png" :format :png)` says that the format is not
   supported, though the file is broken.

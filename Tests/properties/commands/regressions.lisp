@@ -136,3 +136,19 @@
 (define-regression commands.strings.default-at-a-delimiter.position
     commands.strings.default-at-a-delimiter
   0 " ")
+
+(define-regression commands.parser.presented-name-is-read-back.typed-pathname
+    commands.parser.presented-name-is-read-back
+  (#\a #\Space #\a) :pathname t)
+
+(define-regression commands.parser.presented-name-is-read-back.typed-choice
+    commands.parser.presented-name-is-read-back
+  (#\a #\" #\a #\Space #\a) :choice t)
+
+(define-regression commands.parser.presented-name-is-read-back.string
+    commands.parser.presented-name-is-read-back
+  (#\a #\" #\\) :string nil)
+
+(define-regression commands.strings.quoted-words-as-on-genera.choice
+    commands.strings.quoted-words-as-on-genera
+  1 (#\Space))

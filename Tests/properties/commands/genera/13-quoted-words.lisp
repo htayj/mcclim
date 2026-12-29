@@ -1,9 +1,6 @@
 (take-results)
 
 (define-command-table fc2-quoted)
-(define-command (com-fc2-file :command-table fc2-quoted :name "File")
-    ((file 'pathname) (count 'integer))
-  (list file count))
 (define-command (com-fc2-item :command-table fc2-quoted :name "Item")
     ((item '(member-alist (("red wine" . :red) ("water" . :water)))) (count 'integer))
   (list item count))
@@ -11,24 +8,19 @@
     ((words 'string) (count 'integer))
   (list words count))
 
-(defun fc2-file-name (object)
-  (if (pathnamep object) (pathname-name object) object))
-
 (dolist (text '("subdir" "sub dir" "\"sub dir\"" "\"subdir\"" "\"sub dir" "sub\"dir" "\"sub dir\"x"))
-  (dolist (type '(pathname string (member-alist (("sub dir" . :found) ("subdir" . :joined)))))
+  (dolist (type '(string (member-alist (("sub dir" . :found) ("subdir" . :joined)))))
     (dolist (delimiters '(() (#\Space)))
       (probe (name-of "accept" (list (if (consp type) (first type) type) text (length delimiters)))
         (multiple-value-bind (object returned-type position)
             (accept-from-string type text :delimiter-gestures delimiters)
           (declare (ignore returned-type))
-          (list (fc2-file-name object) position))))))
+          (list object position))))))
 
-(dolist (text '("file \"sub dir\" 3" "file sub dir 3" "file subdir 3"
-                "item \"red wine\" 3" "item red wine 3" "item \"water\" 3"
+(dolist (text '("item \"red wine\" 3" "item red wine 3" "item \"water\" 3"
                 "words \"sub dir\" 3" "words sub dir 3"))
   (probe (name-of "parse" text)
-    (mapcar #'fc2-file-name
-            (rest (nth-value 0 (accept-from-string '(command :command-table fc2-quoted) text))))))
+    (rest (nth-value 0 (accept-from-string '(command :command-table fc2-quoted) text)))))
 
 (dolist (acceptably '(nil t))
   (dolist (delimiters '(() (#\Space)))

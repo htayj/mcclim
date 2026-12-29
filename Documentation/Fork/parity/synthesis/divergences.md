@@ -118,6 +118,11 @@ notes for applications are in `../../reports/missing-names.md`.
   it at a delimiter too. An argument without a default is an error everywhere.
 - **`accept-from-string` of a `string` with a default gives the default for no input.** On Genera it
   is the empty string. Both measured with `Tests/properties/commands/genera/12-defaults.lisp`.
+- **A pathname with a delimiter in it is presented in quotation marks if `:acceptably` is true,** as
+  the specification says for `write-token` and as in Franz, so that it can be read again. On Genera
+  it has no marks when nothing is a delimiter, as here; with a delimiter it was not measured. A quotation mark inside such a word is written twice, also in strings and
+  choices, and two of them between quotation marks are read as one. The specification has no way
+  to write one there. Measured with `Tests/properties/commands/genera/13-quoted-words.lisp`.
 
 ## As on Genera, unlike the specification and Franz
 

@@ -211,6 +211,62 @@ user to correct the line."
                            (climi::sheet-is-mute-for-input () :still-waiting))
                          (if another (list command -1) (list command))))))))))
 
+;;; Words in quotation marks
+
+(defproperty commands.parser.presented-name-is-read-back
+    ((characters (list (gen-member #\a #\Space #\" #\\) :min-length 1 :max-length 5))
+     (kind (gen-member :string :pathname :choice)) (typed (gen-boolean)))
+    (:suite :mcclim.properties.commands :cost :heavy)
+  (commands-with-package ()
+    (let* ((table (make-command-table (commands-symbol "TABLE")))
+           (name (commands-command 0))
+           (type `(command :command-table ,table))
+           (word (coerce (if (eq kind :pathname) (substitute #\b #\\ characters) characters)
+                         'string)))
+      (multiple-value-bind (argument-type object)
+          (ecase kind
+            (:string (values 'string word))
+            (:pathname (values '((pathname) :merge-default nil)
+                               (make-pathname :directory '(:absolute "none-here") :name word)))
+            (:choice (values `(member-alist ((,word . :found) ("other" . :other))) :found)))
+        (eval `(define-command (,name :command-table ,(command-table-name table)
+                                      :name "Do Thing")
+                   ((value ',argument-type) (count 'integer))
+                 (list value count)))
+        (let ((text (let ((*delimiter-gestures* '(#\Space)))
+                      (format nil "Do Thing ~A 3"
+                              (present-to-string object argument-type :acceptably t)))))
+          (holds (equal (if typed
+                            (commands-line-result type text)
+                            (handler-case (values (accept-from-string type text))
+                              (parse-error () :rejected)))
+                        (list name object 3))
+                 "text ~S" text))))))
+
+(defparameter *commands-quoted-words*
+  '(("subdir" ("subdir" 6) (:joined 6))
+    ("\"sub dir\"" ("sub dir" 9) (:found 9))
+    ("\"subdir\"" ("subdir" 8) (:joined 8))
+    ("\"sub dir" ("sub dir" 8) (:found 8))
+    ("sub\"dir" ("sub\"dir" 7) :rejected)
+    ("\"sub dir\"x" ("sub dirx" 10) :rejected))
+  "Texts, and the object and the position that Genera returns for a string and a choice.")
+
+(defproperty commands.strings.quoted-words-as-on-genera
+    ((index (gen-integer-in 0 5)) (delimiters (gen-member () (#\Space))))
+    (:suite :mcclim.properties.commands)
+  (destructuring-bind (text . expected) (nth index *commands-quoted-words*)
+    (loop for type in '(string (member-alist (("sub dir" . :found) ("subdir" . :joined))))
+          for answer in expected
+          do (holds (equal answer
+                           (handler-case
+                               (multiple-value-bind (object returned-type position)
+                                   (accept-from-string type text :delimiter-gestures delimiters)
+                                 (declare (ignore returned-type))
+                                 (list object position))
+                             (parse-error () :rejected)))
+                    "type ~S" type))))
+
 ;;; An argument that has its delimiter and nothing else gets its default
 
 (defparameter *commands-argument-defaults*
