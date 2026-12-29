@@ -155,6 +155,7 @@ interface management system."
                              (:module "extended-streams"
                               :depends-on ("package")
                               :components ((:file "stream-input")
+                                           (:file "input-editing")
                                            (:file "gestures")
                                            (:file "recording")))
                              (:module "presentations"
