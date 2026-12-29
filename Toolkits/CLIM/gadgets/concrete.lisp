@@ -1756,6 +1756,9 @@ if INVOKE-CALLBACK is given."))
 (defmethod initialize-instance :after ((record gadget-output-record) &key x y)
   (setf (output-record-position record) (values x y)))
 
+(defmethod shown-gadget-record ((record gadget-output-record))
+  record)
+
 (defmethod note-output-record-got-sheet ((record gadget-output-record) sheet)
   ;; The sheet may be already adopted by INVOKE-WITH-OUTPUT-AS-GADGET, but it
   ;; may also be disowned during redisplay.

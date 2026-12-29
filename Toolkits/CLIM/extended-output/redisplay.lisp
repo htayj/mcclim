@@ -444,12 +444,48 @@ parts by themselves."
     (visit record)
     nil))
 
+(defgeneric shown-gadget-record (record)
+  (:documentation "The record of the gadget that RECORD shows, maybe in borders, or NIL if RECORD
+shows something else or something besides.")
+  (:method ((record output-record))
+    (let ((shown nil))
+      (map-over-output-records
+       (lambda (child)
+         (unless (null-bounding-rectangle-p child)
+           (when shown
+             (return-from shown-gadget-record nil))
+           (setf shown (or (shown-gadget-record child)
+                           (return-from shown-gadget-record nil)))))
+       record)
+      shown)))
+
+(defun one-gadget-p (record)
+  "Whether the body of RECORD wrote one gadget from the cursor on and left the cursor at its right
+edge. Nothing in it starts at the margin, so it can move as a whole."
+  (let ((shown (sub-record record))
+        (baseline (second (output-record-start-line record))))
+    (when (shown-gadget-record shown)
+      (multiple-value-bind (start-x start-y) (output-record-start-cursor-position record)
+        (with-bounding-rectangle* (left top right nil) shown
+          (and (<= (abs (- left start-x)) 1)
+               (<= (- top start-y) (+ baseline 1/100))
+               (<= (abs (- right (output-record-end-cursor-position record))) 1)))))))
+
+(defun gadget-at-cursor-p (record)
+  "Whether the body of RECORD put a gadget at the cursor, and not on the baseline of the line."
+  (when-let ((shown (and (one-gadget-p record)
+                         (shown-gadget-record (sub-record record)))))
+    (multiple-value-bind (start-x start-y) (output-record-start-cursor-position record)
+      (with-bounding-rectangle* (left top nil nil) shown
+        (and (= left start-x) (= top start-y))))))
+
 (defun line-break-or-tab-moves-sideways-p (record stream)
   "Whether the first line of RECORD starts at another column than before and RECORD has a line
 break or a tab. Its other lines start at the margin and its tabs count from there, so it can
 not move as a whole."
   (and (< 1/100 (abs (- (stream-cursor-position stream)
                         (output-record-start-cursor-position record))))
+       (not (one-gadget-p record))
        (or (line-break-p record)
            (text-with-tab-p record))))
 
@@ -513,6 +549,9 @@ its lines do not move by the same distance."
        0)
       ((not (eq (stream-page-direction stream) :top-to-bottom))
        nil)
+      ((gadget-at-cursor-p record)
+       (setf (output-record-start-line record) new)
+       0)
       (t
        (multiple-value-bind (ascent descent) (first-line-metrics record stream)
          (when ascent
