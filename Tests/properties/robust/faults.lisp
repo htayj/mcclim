@@ -404,8 +404,9 @@
               (eq (if (consp type) (first (alexandria:ensure-list (first type))) type)
                   'climi::accept-values-command-button)))))
         (:press (sheets-server-press port (getf *robust-buttons* (first arguments))))
-        (:release (when (sheets-port-button-window port)
-                    (sheets-server-release port (getf *robust-buttons* (first arguments)))))
+        (:release (let ((button (getf *robust-buttons* (first arguments))))
+                    (when (logtest button (sheets-port-held-buttons port))
+                      (sheets-server-release port button))))
         (:key (robust-send-key port window (first arguments)))
         (:type (loop for character across (first arguments)
                      do (robust-send-character port window character)))
@@ -1065,11 +1066,23 @@ queue has no port, and only a scheduled event can reach it."
       (fault-run '(:robust-null) nil (append (choose item) (choose again))
                  :debugged 0))))
 
-(defproperty robust.null.release-ends-press ((gesture (gen-member :drag :option)))
+(defun fault-check-pressed (pane)
+  "A check that the port waits for the release of a press in the pane named PANE, or in none."
+  (list :call (lambda (session)
+                (holds (eq (climi::port-pressed-sheet (robust-port session))
+                           (and pane (find-pane-named (robust-frame session) pane)))))))
+
+(defproperty robust.null.release-ends-press
+    ((gesture (gen-member :drag :aborted-drag :option)))
     (:suite :mcclim.properties.robust :cost :stateful)
   (fault-run '(:robust-null) nil
              (ecase gesture
                (:drag '((:row 1) (:press :middle) (:row 2) (:release :middle)))
+               (:aborted-drag `((:row 1) (:press :middle) (:row 2)
+                                (:do ,(fault-leave :abort))
+                                ,(fault-check-pressed 'document)
+                                (:release :middle)
+                                ,(fault-check-pressed nil)))
                (:option '((:pane option) (:press :left) (:release :left)
                           (:pane document) (:press :left) (:release :left))))
              :debugged 0))

@@ -59,6 +59,9 @@
 
 (define-regression robust.null.release-ends-press.drag
   robust.null.release-ends-press :drag)
+
+(define-regression robust.null.release-ends-press.aborted-drag
+  robust.null.release-ends-press :aborted-drag)
 (define-regression robust.null.release-ends-press.option
   robust.null.release-ends-press :option)
 (define-regression robust.null.continued-error-keeps-grab.pin-1
