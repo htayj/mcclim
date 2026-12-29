@@ -1333,11 +1333,11 @@ several pages long and shows its start."
 ;;; Messages below the input
 
 (eval-when (:compile-toplevel :load-toplevel :execute)
-  (define-presentation-type input-refused (lines)))
+  (define-presentation-type input-refused (text)))
 
 (define-presentation-method accept ((type input-refused) stream (view textual-view) &key)
   (read-token stream)
-  (simple-parse-error "~{~A~^~%~}" (loop repeat lines collect "refused")))
+  (simple-parse-error "~A" text))
 
 (defvar *input-beeps* 0)
 
@@ -1407,7 +1407,8 @@ how the pane looks after each of them."
              (declare (ignore message beeps))
              (<= top cursor-top cursor-bottom bottom))))
     (destructuring-bind (typed shown gone again shown-again)
-        (input-looks `(input-refused ,lines) lines-before #\a :activate :erase #\a :activate)
+        (input-looks `(input-refused ,(format nil "~V@{~A~:*~^~%~}" lines "refused"))
+                     lines-before #\a :activate :erase #\a :activate)
       (dolist (look (list typed shown gone again shown-again))
         (holds (visible-p look)))
       (dolist (look (list typed gone again))
@@ -1427,6 +1428,58 @@ how the pane looks after each of them."
                     '(0 1 1 1 2))
              "beeps")
       (holds (equal (first again) (first gone)) "the pane keeps its place"))))
+
+(defun input-message-rows (text width)
+  "The rows of the message TEXT in a pane of WIDTH, lists of their text and right edge."
+  (let ((rows '()))
+    (labels ((visit (record)
+               (if (typep record 'climi::draw-text-output-record)
+                   (with-bounding-rectangle* (left top right bottom) record
+                     (declare (ignore left bottom))
+                     (push (list (slot-value record 'climi::string) right top) rows))
+                   (map-over-output-records #'visit record))))
+      (with-raster-image (pane :width width :height 400)
+        (input-type-text pane "a")
+        (block typing
+          (handler-bind ((climi::sheet-is-mute-for-input
+                           (lambda (condition)
+                             (declare (ignore condition))
+                             (visit (climi::stream-typeout-record climi::*input-editing-stream*))
+                             (return-from typing))))
+            (accept `(input-refused ,text) :stream pane :prompt nil)))))
+    (mapcar (lambda (row) (subseq row 0 2)) (sort (nreverse rows) #'< :key #'third))))
+
+(defproperty input.editor.a-message-fits-the-pane
+    ((lengths (list (gen-integer-in 1 40) :min-length 1 :max-length 20))
+     (width (gen-integer-in 120 500)))
+    (:suite :mcclim.properties.input)
+  "Lines are broken between words. Only a word that is too long for a line is split."
+  (let ((words (loop for length in lengths
+                     for index from 0
+                     collect (make-string length :initial-element (code-char (+ 65 index))))))
+    (let ((rows (input-message-rows (format nil "~{~A~^ ~}" words) width)))
+      (holds (not (null rows)))
+      (loop for (nil right) in rows
+            do (holds (<= right width)))
+      (let ((shown (loop for (text) in rows
+                         append (uiop:split-string text :separator " "))))
+        (dolist (word words)
+          (cond ((find word shown :test #'string=)
+                 (classify :whole))
+                (t
+                 (classify :split)
+                 (let ((pieces (remove-if-not (lambda (text)
+                                                (and (plusp (length text))
+                                                     (every (lambda (character)
+                                                              (char= character (char word 0)))
+                                                            text)))
+                                              shown)))
+                   (holds (string= word (apply #'concatenate 'string pieces)))
+                   (holds (< (- width 40)
+                             (loop for (text right) in rows
+                                   when (string= text (first pieces))
+                                     maximize right))
+                          "~S was split though there was room" word)))))))))
 
 ;;; Help
 
