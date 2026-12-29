@@ -149,6 +149,12 @@ and raster images are for output.
   class keeps its children itself and is no `compound-output-record`, the cell around it does not hear of
   that, and the text after the table can stand too high or too low. Do: inherit from
   `standard-sequence-output-record`, or display the table again.
+- **A table does not move a cell that is at its place.** (own) This holds for item lists too.
+  - Before: each layout, also in a redisplay without a change, called `(setf output-record-position)`
+    for each cell, with the place that the cell had.
+  - Now: it calls it only for a cell whose place changes.
+  - Do: nothing, unless your method on `(setf output-record-position)` for a class of cells counts on
+    being called each time. Do that work where the contents are drawn.
 - **`cache-output-record` signals a continuable error** if the cache has another record with that
   `:unique-id`. (G)
 
