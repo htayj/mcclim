@@ -1421,9 +1421,13 @@ choice, so that a notice does not take the keyboard from a window to which the u
 ### What was run
 
 - The properties `robust.raster.keys-answer-a-notice`, `robust.raster.notice-gets-the-keyboard` and
-  `robust.raster.notice-lies-over-its-window` with their pins and 7 planted defects, and the properties of the other dialogs.
+  `robust.raster.notice-lies-over-its-window` with their pins and 7 planted defects, and the properties
+  of the other dialogs.
 - The replay `notice-answers` on CLX and SDL2, three times each: Return, Escape, End and keys without a
   box, and the place over the frame and over a window of another frame. The same with openbox, where the
-  owner of each notice is checked too, and `window-kinds` with openbox.
-- The replays `frame-colors`, `keyboard-after-dialog` and `dialogs-leave-no-window` on both backends.
+  owner of each notice is checked too, and `window-kinds` with openbox. Its step for a notice before the
+  report of the keyboard was run three times in each of the four combinations.
+- The replays `keyboard-between-frames` and `keyboard-after-dialog` on both, also with openbox, and
+  `keyboard-away` without.
+- The replays `frame-colors` and `dialogs-leave-no-window` on both backends.
 - Not run: the whole suites, the unit tests and the other replays.
