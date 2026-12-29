@@ -34,9 +34,6 @@ The curves of all backends except SVG go through `polygonalize-bezigon`. The tes
 
 - `draw-rounded-rectangle*` ignores `:filled nil` if the rectangle is smaller than its corners.
 - What a device font does in PDF was not tried.
-- Stream output in PDF and PostScript puts the baseline of a line below the top of its tallest letter and not
-  below the ascent of the font, because `text-bounding-rectangle*` gives the ink there. In a font with an ascent
-  of 32 the letters "ab", 28 high, stood 4 too high. By reading it concerns every font.
 - Readable printing needs `*print-pretty*`; without it there is a `print-not-readable`.
 
 ## No caller in the repository

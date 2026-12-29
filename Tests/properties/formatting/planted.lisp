@@ -294,6 +294,32 @@
     (:suite :mcclim.properties.formatting :function climi::last-line-height)
   (lambda (record) (max (call-original record) (bounding-rectangle-height record))))
 
+(define-planted-defect formatting.a-line-ends-after-a-whole-step
+    (:suite :mcclim.properties.formatting :function climi::search-line-end)
+  (lambda (start end step advance limit)
+    (let ((result (call-original start end step advance limit)))
+      (if (< (+ start step) end)
+          (max start (min result (+ start step)))
+          result))))
+
+(define-planted-defect formatting.the-end-of-a-line-is-looked-for-in-all-text
+    (:suite :mcclim.properties.formatting :function climi::search-line-end)
+  (lambda (start end step advance limit)
+    (declare (ignore step))
+    (climi::bisect start end (lambda (index) (<= (funcall advance index) limit)))))
+
+(define-planted-defect formatting.all-text-is-measured-for-each-line
+    (:suite :mcclim.properties.formatting :function climi::text-exceeds-line-p)
+  (lambda (stream cursor record start)
+    (nth-value 8 (climi::stream-cursor-motion stream cursor record :start start :end nil))))
+
+(define-planted-defect formatting.a-piece-moves-back
+    (:suite :mcclim.properties.formatting :method (climi::text-metrics (t output-record)))
+  (lambda (sheet record &rest options)
+    (declare (ignore sheet options))
+    (with-bounding-rectangle* (:x2 x2 :y2 y2 :width width :height height) record
+      (values width height x2 y2 x2 y2))))
+
 (define-planted-defect formatting.cells-keep-an-old-height
     (:suite :mcclim.properties.formatting :function climi::note-contents-changed)
   (constantly nil))

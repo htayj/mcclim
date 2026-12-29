@@ -559,8 +559,9 @@ or NIL if the current transformation is the identity transformation."
                           ascent descent linegap
                           cursor-dx cursor-dy)
         (font-text-extents font text :start start :end end)
-      (declare (ignore left top width height ascent descent linegap))
-      (values xmin ymin xmax ymax cursor-dx cursor-dy))))
+      (declare (ignore left top height linegap))
+      (values (min 0 xmin) (min (- ascent) ymin) (max width xmax) (max descent ymax)
+              cursor-dx cursor-dy))))
 
 (defmethod climb:text-size ((medium clx-freetype-medium) string &key text-style (start 0) end)
   (let* ((string (ensure-string-value string))

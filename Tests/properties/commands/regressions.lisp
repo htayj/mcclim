@@ -136,3 +136,39 @@
 (define-regression commands.strings.default-at-a-delimiter.position
     commands.strings.default-at-a-delimiter
   0 " ")
+
+(define-regression commands.parser.presented-name-is-read-back.typed-pathname
+    commands.parser.presented-name-is-read-back
+  (#\a #\Space #\a) :pathname t)
+
+(define-regression commands.parser.presented-name-is-read-back.typed-choice
+    commands.parser.presented-name-is-read-back
+  (#\a #\" #\a #\Space #\a) :choice t)
+
+(define-regression commands.parser.presented-name-is-read-back.string
+    commands.parser.presented-name-is-read-back
+  (#\a #\" #\\) :string nil)
+
+(define-regression commands.strings.quoted-words-as-on-genera.choice
+    commands.strings.quoted-words-as-on-genera
+  1 (#\Space))
+
+(define-regression commands.parser.string-gives-what-the-line-gives.blank
+    commands.parser.string-gives-what-the-line-gives
+  ("a b" "b") "a b")
+
+(define-regression commands.parser.string-gives-what-the-line-gives.first-word-only
+    commands.parser.string-gives-what-the-line-gives
+  ("a b" "b") "a")
+
+(define-regression commands.strings.longest-choice.begins-a-longer-one
+    commands.strings.longest-choice
+  0)
+
+(define-regression commands.parser.tab-completes-in-an-open-mark.mark-inside
+    commands.parser.tab-completes-in-an-open-mark
+  (#\a #\Space #\" #\a #\") 2)
+
+(define-regression commands.parser.tab-completes-in-an-open-mark.behind-a-mark
+    commands.parser.tab-completes-in-an-open-mark
+  (#\a #\" #\Space #\a) 2)

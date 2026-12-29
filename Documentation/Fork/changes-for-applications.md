@@ -185,6 +185,17 @@ and raster images are for output.
   - Now: text after the object is a `parse-error`.
   - Do: cut the text yourself, or handle `parse-error`. Empty text now takes the `:default`, also
     before a delimiter; it was an error. So does an argument of a command that is read from a string.
+- **Names with blanks can be given in quotation marks.** (S, F)
+  - Before: `"sub dir"` was read as `"sub` by types that complete, such as `pathname` and `member`.
+  - Now: the word ends at the closing mark, typed and in a string. `present` with `:acceptably`
+    writes pathnames with a delimiter in marks.
+  - A quotation mark in such a word is written twice, and two are read as one. `present` of a string
+    with `:acceptably` no longer writes backslashes. (own) Do: use `prin1` if Lisp has to read it.
+- **A choice with blanks is read from a string without quotation marks.** (G, own)
+  - Before: with the choices `red wine` and `water`, `red wine 3` was a `parse-error` in a command
+    from a string, and `red 3` gave `red wine`.
+  - Now: the longest choice counts, and each of its words may be abbreviated. `red 3` is an error, as
+    when it is typed. Do: write all the words of the choice.
 - **`accept` on a string stream stops at the end of the line** and leaves the newline or the delimiter
   in the stream. (G) Do: read that character before you read on with other functions.
 - **Types of what is presented without a type.** (G) Lists and vectors have the type `expression`, not
@@ -602,9 +613,17 @@ and raster images are for output.
   was lost on the last one.
 - A PostScript document contains the fonts of `make-device-font-text-style` that its text uses. They were
   only named before, so the text came out in another font.
+- A line of stream output in PDF and PostScript is as high as its font, as on the screen. Its baseline was
+  below its tallest letter, so "one" stood higher than "One". Such lines now stand lower, by up to the
+  difference between the ascent of the font and the height of their letters. The same holds for a string of several lines
+  that `draw-text*` aligns at its top, center or bottom, and the output records of text are as high as the
+  font. A border around text is larger for that reason, and a line under it (`:shape :underline`) is at
+  the baseline and no longer below it. The same goes for windows that draw with the fonts of the X
+  server (`:clx`) or with `mcclim-fonts/clx-freetype` (`:clx-ff`).
 
 ## SDL2
 
+- `pointer-button-state` of an event has all held buttons, as on CLX. It had only one of them.
 - A character with Super or Hyper is a press and a release and no longer text, as with Control and Meta.
   Super+c in a text field does not type a c.
 - A release always follows its press, also when Alt or Control is released before the key.

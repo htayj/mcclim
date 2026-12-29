@@ -344,3 +344,9 @@
         (and (characterp device)
              (climi::shift-chose-character-p device modifiers)
              (call-original type device (logandc2 modifiers +shift-key+) gestures)))))
+
+(define-planted-defect input.characters-are-written-one-by-one
+    (:suite :mcclim.properties.input :function climi::replay-input-line)
+  (lambda (stream line)
+    (loop for item across (cluffer:items line)
+          do (stream-write-char (climi::encapsulating-stream-stream stream) item))))
