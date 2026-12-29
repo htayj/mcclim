@@ -844,22 +844,21 @@ and the bounds of the ink."
 a font implementing the protocol defined below."))
 
 (defun text-transformation (medium x0 y0 x1 y1 line-direction transform-glyphs)
-  (labels ((draw-text-rotation (fx fy tx ty)
-             ;; Rounding here is important to ensure a numerical stability of rotation.
-             (let* ((dx (- (round-coordinate tx) (round-coordinate fx)))
-                    (dy (- (round-coordinate ty) (round-coordinate fy)))
-                    (angle (ecase line-direction
-                             ((:left-to-right :right-to-left) (find-angle 1 0 dx dy))
-                             ((:top-to-bottom :bottom-to-top) (find-angle 0 1 dx dy)))))
-               (make-rotation-transformation* angle 0 0)))
+  (labels ((draw-text-rotation (dx dy)
+             (make-rotation-transformation*
+              (ecase line-direction
+                ((:left-to-right :right-to-left) (find-angle 1 0 dx dy))
+                ((:top-to-bottom :bottom-to-top) (find-angle 0 1 dx dy)))
+              0 0))
            (text-transformation (fx fy tx ty)
-             (if (ecase line-direction
-                   ((:left-to-right :right-to-left) (and (= fy ty) (< fx tx)))
-                   ((:top-to-bottom :bottom-to-top) (and (< fy ty) (= fx tx))))
-                 (make-translation-transformation fx fy)
-                 (compose-transformations
-                  (make-translation-transformation fx fy)
-                  (draw-text-rotation fx fy tx ty)))))
+             (multiple-value-bind (dx dy) (climi::text-direction fx fy tx ty)
+               (if (ecase line-direction
+                     ((:left-to-right :right-to-left) (and (zerop dy) (plusp dx)))
+                     ((:top-to-bottom :bottom-to-top) (and (plusp dy) (zerop dx))))
+                   (make-translation-transformation fx fy)
+                   (compose-transformations
+                    (make-translation-transformation fx fy)
+                    (draw-text-rotation dx dy))))))
     (if transform-glyphs
         (compose-transformations (medium-device-transformation medium)
                                  (text-transformation x0 y0 x1 y1))
