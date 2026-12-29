@@ -553,8 +553,7 @@ and raster images are for output.
 - In a frame without an interactor the abort gesture, Control-c, leaves a command that waits for a click on
   an argument. There was no key for it. (F)
 - The abort gesture leaves only the field while one is edited, and a second press leaves the dialog, as Cancel
-  does. It had no effect outside of a field. The keys of the buttons OK and Cancel act on the whole dialog at
-  once, also while a field is edited. (S, F)
+  does. It had no effect outside of a field. (S, F)
 - `menu-choose-command-from-command-table` shows the menu in the order of the table, with its dividers and
   its `:function` items. All submenus came last, below headings that could be chosen. A disabled command is
   inactive. The answer is always a command, `(com-plain)` and no longer `com-plain`, and arguments that are
@@ -658,7 +657,8 @@ and raster images are for output.
   - Now: `text-size` and `draw-text*` count from the start of the string. Text on a stream counts from its
     left margin, so from the indentation in `indenting-output` and from the edge of the cell in a table.
     The tab is one character in the text record, and copied text has a tab in it.
-  - Now: `filling-output` may break a line after a tab. Do: give `:break-characters '(#\space)` if it shall not.
+  - `filling-output` breaks lines only after spaces. Do: give `:break-characters '(#\space #\tab)` if it
+    shall also break them after tabs. Text that wraps by itself with `:wrap*` breaks after both.
   - Do: remove what you did to line up columns after a tab, or to turn eight copied spaces into a tab.
 - `filling-output` fills to 80 characters by default and does not split long words. (G)
 - The `:fill-width` of `filling-output` is the width of the lines. (G, S, F)

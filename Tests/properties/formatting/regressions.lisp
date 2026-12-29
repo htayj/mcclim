@@ -588,3 +588,6 @@
 
 (define-regression formatting.text.copied-text-keeps-its-tabs.pin
   formatting.text.copied-text-keeps-its-tabs ("abcd" "" "WWW"))
+
+(define-regression formatting.text.a-line-may-end-after-a-tab.pin
+  formatting.text.a-line-may-end-after-a-tab "abc" "abcdefgh")

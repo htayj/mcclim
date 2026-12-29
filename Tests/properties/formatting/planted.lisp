@@ -234,8 +234,10 @@
   (lambda (record) (declare (ignore record))))
 
 (define-planted-defect formatting.every-layout-draws-the-borders
-    (:suite :mcclim.properties.formatting :function climi::cell-at-p)
-  (constantly nil))
+    (:suite :mcclim.properties.formatting :function climi::move-cell)
+  (lambda (cell x y moved)
+    (climi::note-moved-inside (output-record-parent cell))
+    (call-original cell x y moved)))
 
 (define-planted-defect formatting.every-row-is-a-compound-record
     (:suite :mcclim.properties.formatting :function climi::move-cell)
@@ -362,3 +364,15 @@
      stream (make-array 8 :element-type 'character :adjustable t :fill-pointer t
                           :initial-element #\Space)
      0 0 text-style ink)))
+
+(define-planted-defect formatting.lines-end-after-spaces-only
+    (:suite :mcclim.properties.formatting :function climi::stream-text-break)
+  (lambda (stream &rest arguments)
+    (climi::letf (((climi::line-break-strategy stream) '(#\Space)))
+      (apply #'call-original stream arguments))))
+
+(define-planted-defect formatting.filled-lines-end-after-tabs
+    (:suite :mcclim.properties.formatting :function climi::call-with-filled-output)
+  (lambda (stream continuation &rest options)
+    (apply #'call-original stream continuation
+           (append options '(:break-characters (#\Space #\Tab))))))
