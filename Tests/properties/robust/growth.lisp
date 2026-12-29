@@ -978,6 +978,62 @@ and near zero rounding decides whether they meet."
     (:suite :mcclim.properties.repaint :function climi::shows-pixels-of-p)
   (constantly t))
 
+;;; The ink of a stroke at a half can lie a pixel outside of the bounds of its record
+
+(defun growth-draw-stroke (pane stroke)
+  "Draw STROKE as a record of its own. It has a kind, a place in quarters of a unit, a length
+and a thickness."
+  (destructuring-bind (kind quarters-x quarters-y length thickness) stroke
+    (let ((x (/ quarters-x 4)) (y (/ quarters-y 4)))
+      (with-new-output-record (pane)
+        (with-drawing-options (pane :line-thickness thickness)
+          (ecase kind
+            (:row (draw-line* pane x y (+ x length) y))
+            (:column (draw-line* pane x y x (+ y length)))
+            (:outline (draw-rectangle* pane x y (+ x length) (+ y length) :filled nil))))))))
+
+(defproperty repaint.strokes-leave-no-trace
+    ((strokes (list (tuple (gen-member :row :column :outline)
+                           (gen-integer-in 20 160)
+                           (gen-integer-in 20 120)
+                           (gen-integer-in 3 14) (gen-integer-in 1 4))
+                    :min-length 1 :max-length 5))
+     (beside (tuple (gen-integer-in -2 2) (gen-integer-in -2 2)))
+     (order (gen-member :neighbour-first :strokes-first)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  "Strokes stay whole when a square beside them comes and goes, and are gone when erased."
+  (classify order)
+  (growth-call-with-pane
+   :plain
+   (lambda (session)
+     (let* ((pane (growth-session-pane session))
+            (records (loop for stroke in strokes
+                           collect (growth-draw-stroke pane stroke)))
+            (square (destructuring-bind (kind x y length thickness) (first strokes)
+                      (declare (ignore kind length thickness))
+                      (let ((left (+ (floor x 4) (first beside)))
+                            (top (+ (floor y 4) (second beside))))
+                        (with-new-output-record (pane)
+                          (draw-rectangle* pane left top (+ left 6) (+ top 6) :ink +red+))))))
+       (flet ((check ()
+                (finish-output pane)
+                (growth-check session)))
+         (check)
+         (dolist (record (if (eq order :neighbour-first)
+                             (list* square records)
+                             (append records (list square))))
+           (erase-output-record record pane)
+           (check)))))))
+
+(define-regression repaint.strokes-leave-no-trace.row
+  repaint.strokes-leave-no-trace ((:row 40 58 12 1)) (0 1) :neighbour-first)
+
+(define-regression repaint.strokes-leave-no-trace.column
+  repaint.strokes-leave-no-trace ((:column 58 40 12 1)) (1 0) :neighbour-first)
+
+(define-regression repaint.strokes-leave-no-trace.outline
+  repaint.strokes-leave-no-trace ((:outline 42 42 8 3)) (-1 -1) :strokes-first)
+
 (defun draw-beside-its-clip (stream)
   "A line that ends at 25.25. The bounds of a filled shape would be rounded to whole units."
   (with-new-output-record (stream)
