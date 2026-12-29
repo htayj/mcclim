@@ -261,7 +261,8 @@
 
 ;;; This never invokes accepting-values because there is no need for that,
 ;;; there is no linear order for command arguments when there is no cli. The user can
-;;; only click on an object, so an argument that has a default is not asked for.
+;;; only click on an object, so an argument that has a default is not asked for. The abort
+;;; gesture leaves the command.
 (defun menu-read-remaining-arguments-for-partial-command
     (command-table stream partial-command start-position &key for-accelerator)
   (declare (ignore command-table start-position for-accelerator))
@@ -280,7 +281,8 @@
                            (t object))))
                  (prog1 arg
                    (command arg)))))
-        (parse-command command-name #'arg-parser (constantly nil) stream)
+        (handler-bind ((abort-gesture #'abort))
+          (parse-command command-name #'arg-parser (constantly nil) stream))
         (command)))))
 
 (defvar *command-parser* #'command-line-command-parser)

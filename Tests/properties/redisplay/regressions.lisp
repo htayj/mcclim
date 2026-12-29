@@ -620,3 +620,15 @@
 (define-regression redisplay.only-what-draws-is-painted.point-inside.erased
     redisplay.only-what-draws-is-painted
   :point-inside t)
+
+(define-regression redisplay.text.a-tab-follows-the-text-before-it.text
+  redisplay.text.a-tab-follows-the-text-before-it ("a" "abcd" "abcd" "a") :text)
+
+(define-regression redisplay.text.a-tab-follows-the-text-before-it.nested
+  redisplay.text.a-tab-follows-the-text-before-it ("a" "abcd" "abcd" "a") :nested)
+
+(define-regression redisplay.text.a-tab-follows-the-text-before-it.presentation
+  redisplay.text.a-tab-follows-the-text-before-it ("a" "abcd" "abcd" "a") :presentation)
+
+(define-regression redisplay.text.a-tab-follows-the-text-before-it.table
+  redisplay.text.a-tab-follows-the-text-before-it ("a" "abcd" "abcd" "a") :table)
