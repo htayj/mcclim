@@ -269,7 +269,7 @@ user to correct the line."
 
 ;;; Choices with blanks
 
-(define-generator gen-commands-words () #'stringp
+(define-generator gen-commands-choice () #'stringp
   (map (lambda (words) (format nil "~{~A~^ ~}" words))
        (list (gen-member "a" "ab" "b" "c") :min-length 1 :max-length 3)))
 
@@ -296,8 +296,8 @@ user to correct the line."
                 (parse-error () :rejected))))))
 
 (defproperty commands.parser.string-gives-what-the-line-gives
-    ((choices (list (gen-commands-words) :min-length 2 :max-length 4))
-     (text (gen-commands-words)))
+    ((choices (list (gen-commands-choice) :min-length 2 :max-length 4))
+     (text (gen-commands-choice)))
     (:suite :mcclim.properties.commands :cost :heavy)
   "A typed line finishes a choice that begins a longer one at the blank, so these are left out."
   (let ((choices (remove-if (lambda (choice) (commands-begins-longer-p choice choices))
