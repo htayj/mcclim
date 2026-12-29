@@ -18,7 +18,18 @@ not limited, and control points on one line, beyond the ends of the curve, did n
 Now a part of the curve becomes a line when both its control points are near enough to the line between
 its ends, with the ends as limits. The lines are at most 1/8 of a pixel beside the curve. The outlines of
 fonts are divided in the units of the font, about 2000 to the size of the text, where one unit is allowed.
-LINES
+
+A curve has more lines now, on average over 400 random ones:
+
+| Control points within | lines before | lines now |
+| --- | --- | --- |
+| 16 pixels | 2.5 | 7.4 |
+| 64 pixels | 6.1 | 14.6 |
+| 256 pixels | 15.2 | 28.4 |
+| 1024 pixels | 37.3 | 54.6 |
+
+What that costs in time was not measured.
+
 ## The clip of the caller
 
 `draw-design` of an intersection or a complement gave its own region as `:clipping-region` in front of the
@@ -37,3 +48,9 @@ laws are in `paths.lisp`.
 `drawing.design.lines-stay-near-the-curve` and
 `drawing.design.composed-region-keeps-the-clip-of-the-caller`, with the planted defects
 `drawing.curves-are-as-flat-as-an-area` and `drawing.composed-regions-forget-the-clip`.
+
+## Checks
+
+On a merge with the fifteenth collection: the drawing suite, seed 71, 180 of 180; the geometry suite, seed
+73, 198 of 198; the planted defects of the drawing suite, seed 72, all 35 caught, by pins and by random
+trials; `scripts/test`. The 120 cases with a clip that failed in 117 before all pass.
