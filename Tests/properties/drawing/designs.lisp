@@ -532,8 +532,8 @@
        (when (eq contents :text)
          (write-string "This is no picture." stream))))
     (:cut
-     (write-bitmap-file (make-pattern (make-array '(8 8) :initial-element 0) (list +red+))
-                        file :format :png)
+     (climi::write-bitmap-file (make-pattern (make-array '(8 8) :initial-element 0) (list +red+))
+                                file :format :png)
      (let ((bytes (alexandria:read-file-into-byte-vector file)))
        (alexandria:write-byte-vector-into-file (subseq bytes 0 (floor (length bytes) 2)) file
                                                :if-exists :supersede)))))
