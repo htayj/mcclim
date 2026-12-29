@@ -11,21 +11,15 @@
 
 ;;; Backends with windows
 
-(defparameter *clx-known-failures*
-  '((backend.window.starts-at-its-place
-     "the window of an enabled sheet is shown before it is moved to its place" 100 60)))
-
 (define-backend-subject :clx
   :server-path '(:clx-ttf)
   :display t
-  :lacks '(:inner-mirrors :geometry-is-final :text-input :pages)
-  :known-failures *clx-known-failures*)
+  :lacks '(:inner-mirrors :geometry-is-final :text-input :pages))
 
 (define-backend-subject :clx-fb
   :server-path '(:clx-fb)
   :display t
-  :lacks '(:inner-mirrors :geometry-is-final :text-input :buffering :pages)
-  :known-failures *clx-known-failures*)
+  :lacks '(:inner-mirrors :geometry-is-final :text-input :buffering :pages))
 
 (define-backend-subject :sdl2
   :server-path '(:sdl2)
