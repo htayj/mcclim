@@ -75,6 +75,22 @@ makes a window larger in one direction before it makes it smaller in the other o
   (resize width height .3)
   (expect-size (format nil "~Dx~D by the user" width height) size))
 
+(defun change-by-way-of-another-size ()
+  "On its way from 600x140 to 400x200 openbox may report 600x200, which must not stay in the limits.
+Events are combined, so the program does not see that size each time."
+  (loop with seen-p = nil
+        repeat 10 until seen-p
+        for before = 0
+        do (order "wide")
+           (order "fit")
+           (expect-size "The wide layout again" '(700 120))
+           (drag-to 100 700 '(600 140))
+           (setf before (length (layouts)))
+           (change-by-order "narrow and fit" '(400 200))
+           (setf seen-p (member '(600 200) (nthcdr before (layouts)) :test #'equal))
+           (expect-limits "The narrow layout" '(300 150) '(500 300))
+        finally (format t "~&600x200 on the way was ~:[not ~;~]seen~%" seen-p)))
+
 (defun expect-wide-limits (what)
   (destructuring-bind (width height) (window-size)
     (expect-limits what (list (min 600 width) (min 100 height))
@@ -134,7 +150,8 @@ has, and no longer than it has it."
     (expect-size "The wide layout again" '(700 120))
     (drag-to 100 700 '(600 140))
     (change-by-order "narrow and fit" '(400 200) #'order-while-manager-waits)
-    (expect-limits "The narrow layout again" '(300 150) '(500 300)))
+    (expect-limits "The narrow layout again" '(300 150) '(500 300))
+    (change-by-way-of-another-size))
   (when (window-manager)
     (refuse-size))
   (order "exit"))

@@ -1483,3 +1483,17 @@ AltGr as Control and Alt, a press with Control comes as well, as before.
   sequences are wrong on SDL2.
 - On SDL2 the replays `key-names`, `sdl2-text-focus-change`, `sdl2-text-ignored`, `app-text-field`,
   `escape-prefix`, `app-esa` and `keyboard-between-frames`. No input method was used.
+
+## The limits of a window while its size changes
+
+A new layout with a new size sent three requests: limits that hold both sizes, the size, and at once the
+final limits. A window manager reads the limits when it gets to them. When openbox was late, it saw the
+final ones while the window still had the old size, and forced it into them. A window of 600x140 on its way
+to 400x200 became 600x150 first, and the program was laid out for that size too.
+
+Now the limits include the size that the window server reported last, until it reports a size that the
+layout allows. If the window manager gives another size and keeps it, as i3 does with a tiled window, the
+limits are told again for that size.
+
+A window manager that never answers a request would leave the limits too wide. The X conventions ask for an
+answer also to a refusal, so nothing is done about that.
