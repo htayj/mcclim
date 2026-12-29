@@ -274,7 +274,9 @@
     (input-call-with-pane
      (lambda (pane)
        (input-type-text pane (coerce characters 'string))
-       (holds (eq (accept 'input-nothing :stream pane :prompt nil) :nothing))))))
+       (holds (eq (handler-case (values (accept 'input-nothing :stream pane :prompt nil))
+                    (climi::sheet-is-mute-for-input () :still-waiting))
+                  (if characters :still-waiting :nothing)))))))
 
 (defparameter *input-reader-texts*
   '(("(a b)" :at-once) ("((a) b)" :at-once) ("(a \")\" b)" :at-once) ("()" :at-once)

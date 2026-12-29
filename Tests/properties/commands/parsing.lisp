@@ -352,7 +352,8 @@ deletes the rest of the line deletes it. Press Return again."
     (input-type-text pane (concatenate 'string line rest))
     (climi::stream-append-gesture pane (input-command-event pane :kill-line))
     (input-type-text pane "")
-    (accept type :stream pane :prompt nil)))
+    (let ((climi::*killring-uses-clipboard* nil))
+      (accept type :stream pane :prompt nil))))
 
 (defproperty commands.parser.unread-rest-is-an-error
     ((index (gen-integer-in 0 6)) (rest (gen-member "" " " "   " " x" " 4" " :style list")))
