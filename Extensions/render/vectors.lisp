@@ -45,16 +45,36 @@
         collect (loop for (x . y) in contour
                       collect (cons (funcall function x) (funcall function y)))))
 
+(defun cut-corners-p (thickness joint cap)
+  "Whether a line has corners or ends that no whole pixels can show."
+  (or (and (< 1 thickness) (member joint '(:bevel :none)))
+      (and (< 3 thickness) (or (eq joint :round) (eq cap :round)))))
+
+(defun draw-back-ends (path distance)
+  "Move the ends of PATH back by DISTANCE to the left or up, along their segments."
+  (let ((points (path-distinct-points path)))
+    (flet ((moved (end next)
+             (if (= (cdr end) (cdr next))
+                 (cons (- (car end) distance) (cdr end))
+                 (cons (car end) (- (cdr end) distance)))))
+      (if (or (path-closed path) (null (rest points)))
+          path
+          (destructuring-bind (last before &rest others) (reverse points)
+            (declare (ignore others))
+            (%make-path (append (list (moved last before))
+                                (rest (reverse (rest points)))
+                                (list (moved (first points) (second points))))))))))
+
 (defun upright-stroke-contours (path thickness joint cap)
-  "The contours of a path from WHOLE-PATH. All edges are on whole pixels, apart from round corners
-and ends of a line that is thicker than three pixels."
-  (if (and (< 3 thickness) (or (eq joint :round) (eq cap :round)))
+  "The contours of a path from WHOLE-PATH. The edges are on whole pixels, apart from cut corners."
+  (if (cut-corners-p thickness joint cap)
       (let ((offset (if (oddp thickness) 1/2 0)))
-        (move-contours (stroke-contours path thickness joint cap)
+        (move-contours (stroke-contours (if (member cap '(:butt :no-end-point))
+                                            (draw-back-ends path offset)
+                                            path)
+                                        thickness joint cap)
                        (lambda (place) (+ place offset))))
-      (move-contours (stroke-contours path thickness
-                                      (if (eq joint :round) :miter joint)
-                                      (if (eq cap :round) :square cap))
+      (move-contours (stroke-contours path thickness :miter (if (eq cap :round) :square cap))
                      (lambda (place) (float (ceiling (- place 1d-6)) 1d0)))))
 
 (defun stroke-paths (medium image design paths line-style transformation clipping-region)

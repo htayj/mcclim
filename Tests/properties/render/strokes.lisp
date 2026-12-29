@@ -329,9 +329,10 @@ half of its thickness."
     ((kind (gen-member :level :upright :outline))
      (x (gen-integer-in 32 80)) (y (gen-integer-in 32 80))
      (width (gen-integer-in 8 100)) (height (gen-integer-in 8 100))
-     (thickness (gen-member 1 2 3 4 5 6 7 1/4 3/2 5/2 7/2)) (cap (gen-member :butt :square)))
+     (thickness (gen-member 1 2 3 4 5 6 7 1/4 3/2 5/2 7/2)) (cap (gen-member :butt :square))
+     (joint (gen-member :miter :round :bevel :none)))
     (:suite :mcclim.properties.render)
-  "Places and sizes are in quarters."
+  "Places and sizes are in quarters. The corners of an outline can be cut."
   (classify kind)
   (let* ((x (/ x 4)) (y (/ y 4)) (width (/ width 4)) (height (/ height 4))
          (whole (max 1 (round thickness)))
@@ -342,8 +343,11 @@ half of its thickness."
                      (:upright (draw-line* stream x y x (+ y height) :line-style line-style))
                      (:outline (draw-rectangle* stream x y (+ x width) (+ y height)
                                                 :filled nil :line-style line-style))))
-                 :thickness thickness :cap-shape cap))
+                 :thickness thickness :cap-shape cap :joint-shape joint))
          (longer (eq cap :square))
+         (cut (and (eq kind :outline)
+                   (or (and (eq joint :round) (< 3 whole))
+                       (and (member joint '(:bevel :none)) (< 1 whole)))))
          (pieces (ecase kind
                    (:level (list (render-upright-piece t x y width whole longer)))
                    (:upright (list (render-upright-piece nil y x height whole longer)))
@@ -351,15 +355,38 @@ half of its thickness."
                                    (render-upright-piece t x (+ y height) width whole t)
                                    (render-upright-piece nil y x height whole t)
                                    (render-upright-piece nil y (+ x width) height whole t))))))
-    (dotimes (row +canvas-size+)
-      (dotimes (column +canvas-size+)
-        (let ((wanted (if (loop for (x1 y1 x2 y2) in pieces
-                                  thereis (and (<= x1 column (1- x2)) (<= y1 row (1- y2))))
-                          #xFF000000
-                          #xFFFFFFFF))
-              (found (pixel image column row)))
-          (holds (= wanted found) "~8,'0X instead of ~8,'0X at (~D ~D)"
-                 found wanted column row))))))
+    (flet ((corner-p (column row)
+             (loop for (x1 y1 x2 y2) in pieces
+                   for level-p = (< (- y2 y1) (- x2 x1))
+                   for rows = (<= y1 row (1- y2))
+                   for columns = (<= x1 column (1- x2))
+                   count (and rows columns level-p) into level
+                   count (and rows columns (not level-p)) into upright
+                   finally (return (and (plusp level) (plusp upright))))))
+      (dotimes (row +canvas-size+)
+        (dotimes (column +canvas-size+)
+          (let ((wanted (if (loop for (x1 y1 x2 y2) in pieces
+                                    thereis (and (<= x1 column (1- x2)) (<= y1 row (1- y2))))
+                            #xFF000000
+                            #xFFFFFFFF))
+                (found (pixel image column row)))
+            (unless (and cut (= wanted #xFF000000) (corner-p column row))
+              (holds (= wanted found) "~8,'0X instead of ~8,'0X at (~D ~D)"
+                     found wanted column row))))))))
+
+(defproperty render.open-corners-end-on-whole-pixels
+    ((thickness (gen-integer-in 1 9)) (joint (gen-member :miter :round :bevel :none))
+     (cap (gen-member :butt :no-end-point)))
+    (:suite :mcclim.properties.render)
+  "The two ends of an angle are cut off between two pixels."
+  (let ((image (render-stroke-image
+                (lambda (stream line-style)
+                  (draw-polygon* stream '(12 12 40 12 40 40) :closed nil :filled nil
+                                                             :line-style line-style))
+                :thickness thickness :joint-shape joint :cap-shape cap)))
+    (holds (equal '(#xFFFFFFFF #xFF000000 #xFF000000 #xFFFFFFFF)
+                  (list (pixel image 11 12) (pixel image 12 12)
+                        (pixel image 40 39) (pixel image 40 40))))))
 
 (defproperty render.dashed-line-is-its-dashes
     ((pattern (list (tuple (gen-integer-in 1 8) (gen-integer-in 7 12))

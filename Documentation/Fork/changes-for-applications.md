@@ -639,6 +639,13 @@ and raster images are for output.
 - An edge exactly on the center of a pixel goes to the next pixel to the right or below on SDL2 and in
   raster images, as on CLX. This holds for filled shapes, cleared areas, clipping regions, patterns and the
   origin of a text. So a rectangle from 0.5 to 8.5 has pixels 1 to 8. (G)
+- Level and upright lines and the outlines of upright rectangles have whole pixels on SDL2 and in raster
+  images, as on CLX. (G)
+  - Before: a line of thickness 1 at a whole place was two gray rows, and one of thickness 3 had a gray
+    row on each side.
+  - Now: it is one black row. The place is rounded, a half goes up, and a thickness that is not whole is
+    rounded too, to 1 at least. So are the lengths of dashes.
+  - A path with a slanted segment is smooth as before, and so is all in a pane with a scaling.
 - A pattern scaled to half its size shows the first of each two columns and rows on SDL2 and in raster
   images, as on CLX, not the second. (own)
 - `medium-finish-output`, `medium-force-output` and `with-output-buffered` work on the medium of a pixmap.

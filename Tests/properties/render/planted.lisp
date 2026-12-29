@@ -153,3 +153,9 @@
 (define-planted-defect render.upright-strokes-are-smooth
     (:suite :mcclim.properties.render :function mcclim-render::upright-path-p)
   (constantly nil))
+
+(define-planted-defect render.ends-of-cut-lines-stay
+    (:suite :mcclim.properties.render :function mcclim-render::draw-back-ends)
+  (lambda (path distance)
+    (declare (ignore distance))
+    path))
