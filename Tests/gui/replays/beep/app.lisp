@@ -5,14 +5,16 @@
 (define-application-frame beeping () ()
   (:menu-bar nil)
   (:pane :application :scroll-bars nil :display-function nil)
-  (:geometry :left 0 :top 0 :width 200 :height 100))
+  (:geometry :left 0 :top 0 :width 200 :height 100)
+  (:top-level (climi::simple-event-loop)))
 
-(defmethod handle-event ((pane application-pane) (event key-press-event))
-  (case (keyboard-event-key-name event)
-    (:up (beep pane))
-    (:down (let ((*standard-output* pane))
-             (beep)))
-    (:f10 (frame-exit (pane-frame pane)))))
+(defmethod handle-event ((pane application-pane) (event pointer-button-press-event))
+  (gui-log:note "PRESS")
+  (case (pointer-event-button event)
+    (#.+pointer-left-button+ (beep pane))
+    (#.+pointer-right-button+ (let ((*standard-output* pane))
+                                (beep)))
+    (#.+pointer-middle-button+ (frame-exit (pane-frame pane)))))
 
 (if (find-package "MCCLIM-SDL2")
     (sb-int:encapsulate (find-symbol "CALL-X11" "MCCLIM-SDL2") 'watch
