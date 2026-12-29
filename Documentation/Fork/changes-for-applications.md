@@ -513,8 +513,9 @@ and raster images are for output.
   under the pointer highlights an item only when the pointer moves. (own)
 - In a frame without an interactor the abort gesture, Control-c, leaves a command that waits for a click on
   an argument. There was no key for it. (F)
-- The abort gesture leaves a dialog, as Cancel does. While a field is edited, the first press leaves the
-  field. It had no effect outside of a field. (S, F)
+- The abort gesture leaves only the field while one is edited, and a second press leaves the dialog, as Cancel
+  does. It had no effect outside of a field. The keys of the buttons OK and Cancel act on the whole dialog at
+  once, also while a field is edited. (S, F)
 - A dialog field with the view `pop-up-menu-view` took no completion with a `:value-key`. A field without a
   value, or with one that is no choice, is blank and no longer shows the first choice. Its menu can be closed
   without a choice, and the field keeps its value. (own)
