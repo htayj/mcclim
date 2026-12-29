@@ -91,20 +91,6 @@
       (holds (equal (merge-pathnames pathname *default-pathname-defaults*)
                     (accept-from-string 'pathname string))))))
 
-(defproperty presentations.round-trip.empty-sequence
-    ((typed (gen-presentations-range)))
-    (:suite :mcclim.properties.presentations
-     :known-failure "the empty text of an empty sequence is rejected, as on Genera")
-  (check-presentations-round-trip
-   `(:ptyped (:ptype-sequence ,(presentations-typed-type typed)) (:pvalue-list))))
-
-(defproperty presentations.round-trip.empty-subset
-    ((typed (gen-presentations-choice :names '(:subset :subset-sequence))))
-    (:suite :mcclim.properties.presentations
-     :known-failure "the empty text of an empty subset is rejected, as on Genera")
-  (check-presentations-round-trip
-   `(:ptyped ,(presentations-typed-type typed) (:pvalue-list))))
-
 (defproperty presentations.round-trip.nested-sequence
     ((outer (gen-presentations-sequence
              :element (lambda ()
@@ -181,16 +167,6 @@
    `(:ptyped (:ptype-or ,(presentations-typed-type typed) (:ptype :string))
              ,(prin1-to-string (presentations-first-value typed)))))
 
-(defproperty presentations.round-trip.names-with-separators
-    ((name (gen-member "a,b" "a,b c" ",")) (kind (gen-member :member-sequence :subset-sequence)))
-    (:suite :mcclim.properties.presentations
-     :known-failure "names that contain the separator are printed without quotes, as on Genera")
-  (let ((type `(:ptype-choice ,kind ,name "z")))
-    (check-presentations-round-trip
-     (if (eq kind :member-sequence)
-         `(:ptyped (:ptype-sequence ,type) (:pvalue-list ,name "z"))
-         `(:ptyped ,type (:pvalue-list ,name "z"))))))
-
 (defproperty presentations.round-trip.token-or-type
     ((typed (gen-presentations-range)))
     (:suite :mcclim.properties.presentations)
@@ -228,6 +204,21 @@
     ((value (gen-presentations-expression)) (name (gen-member :expression :form :t)))
     (:suite :mcclim.properties.presentations)
   (check-presentations-round-trip `(:ptyped (:ptype ,name) ,value) :test #'equalp))
+
+;;; Names are printed as they are, also with the separator in them, as on Genera
+
+(defproperty presentations.prints.names-with-separators
+    ((name (gen-member "a,b" "a,b c" ",")) (kind (gen-member :member-sequence :subset-sequence)))
+    (:suite :mcclim.properties.presentations)
+  (let ((type (realize `(:ptype-choice ,kind ,name "z"))))
+    (with-presentations-syntax ()
+      (holds (equal (format nil "~A,z" name)
+                    (remove #\Space
+                            (presentations-print (list name "z")
+                                                 (if (eq kind :member-sequence)
+                                                     `(sequence ,type)
+                                                     type))
+                            :start (length name)))))))
 
 ;;; Text that does not denote a value of the type
 
@@ -273,6 +264,22 @@
       (check-presentations-rejects
        `(sequence-enumerated ,type ,@(loop repeat missing collect type))
        (presentations-print value type)))))
+
+(defun check-presentations-rejects-empty (type)
+  "No elements are printed as the empty text, which is no input, as on Genera."
+  (with-presentations-syntax ()
+    (holds (equal "" (presentations-print '() type)))
+    (check-presentations-rejects type "")))
+
+(defproperty presentations.rejects.empty-sequences
+    ((typed (gen-presentations-range)))
+    (:suite :mcclim.properties.presentations)
+  (check-presentations-rejects-empty `(sequence ,(first (realize typed)))))
+
+(defproperty presentations.rejects.empty-subsets
+    ((typed (gen-presentations-choice :names '(:subset :subset-sequence))))
+    (:suite :mcclim.properties.presentations)
+  (check-presentations-rejects-empty (first (realize typed))))
 
 (defun check-presentations-any-text (type string)
   "ACCEPT either signals PARSE-ERROR or returns an object of TYPE."

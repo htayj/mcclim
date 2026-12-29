@@ -136,3 +136,41 @@
                          (remove (climi::presentation-box found) presentations
                                  :key #'climi::presentation-box :test-not #'climi::box-equal)
                          input-context arguments)))))))
+
+(define-planted-defect presentations.empty-text-is-an-empty-sequence
+    (:suite :mcclim.properties.presentations :function accept-from-string)
+  (lambda (type string &rest arguments)
+    (if (and (equal string "") (typep type '(cons (eql sequence))))
+        (values '() type 0)
+        (apply #'call-original type string arguments))))
+
+(define-planted-defect presentations.empty-text-is-an-empty-subset
+    (:suite :mcclim.properties.presentations :function accept-from-string)
+  (lambda (type string &rest arguments)
+    (if (and (equal string "")
+             (typep type '(cons (member subset subset-sequence subset-completion))))
+        (values '() type 0)
+        (apply #'call-original type string arguments))))
+
+(define-planted-defect presentations.names-with-separators-are-quoted
+    (:suite :mcclim.properties.presentations :function present-to-string)
+  (lambda (object &rest arguments)
+    (let ((string (apply #'call-original object arguments)))
+      (if (consp object)
+          (prin1-to-string string)
+          string))))
+
+(define-planted-defect presentations.bounds-of-integers-are-rounded
+    (:suite :mcclim.properties.presentations :function climi::number-subtypep)
+  (lambda (low high super-low super-high integerp)
+    (call-original low high super-low super-high
+                   (or integerp
+                       (every (lambda (bound)
+                                (or (eq bound '*) (integerp (alexandria:ensure-car bound))))
+                              (list low high super-low super-high))))))
+
+(define-planted-defect presentations.exclusive-bounds-are-inclusive
+    (:suite :mcclim.properties.presentations :function climi::number-subtypep)
+  (lambda (low high super-low super-high integerp)
+    (call-original low high (alexandria:ensure-car super-low)
+                   (alexandria:ensure-car super-high) integerp)))
