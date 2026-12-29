@@ -704,8 +704,23 @@ cursor motion of the whole line."
         do (setf distance (tab-stop-after distance column-width))
         finally (return (line-offset medium distance))))
 
+(defun one-piece-of-text-p (string start end)
+  "Whether STRING is a string that has neither a line break nor a tab between START and END."
+  (and start
+       (stringp string)
+       (not (find #\newline string :start start :end end))
+       (not (find #\tab string :start start :end end))))
+
+;;; These methods run for each text, so one that is a single piece costs no closure. The
+;;; pieces of any other text come here again one by one.
 (defmethod text-bounding-rectangle* :around ((medium multiline-medium-mixin) string
-                                             &key text-style start end)
+                                             &key text-style (start 0) end)
+  (if (one-piece-of-text-p string start end)
+      (multiple-value-bind (left top right bottom dx dy) (call-next-method)
+        (values (min 0 left) (min 0 top) (max 0 right) (max 0 bottom) dx dy))
+      (multiline-text-bounds medium string text-style start end)))
+
+(defun multiline-text-bounds (medium string text-style start end)
   (setf string (string string))
   (orf start 0)
   (orf end (length string))
@@ -722,8 +737,8 @@ cursor motion of the whole line."
                (maxf total-ymax (+ current-dy dy ymax)))
              (handle-piece (idx0 idx1 dx dy)
                (multiple-value-bind (xmin ymin xmax ymax cursor-dx cursor-dy)
-                   (call-next-method medium string :text-style text-style
-                                                   :start idx0 :end idx1)
+                   (text-bounding-rectangle* medium string :text-style text-style
+                                             :start idx0 :end idx1)
                  (extend dx dy xmin ymin xmax ymax)
                  (values cursor-dx cursor-dy)))
              (handle-line (idx0 idx1)
@@ -753,7 +768,14 @@ cursor motion of the whole line."
                                  cursor-dx cursor-dy)))))))
 
 (defmethod text-size :around ((medium multiline-medium-mixin) string
-                              &key text-style start end)
+                              &key text-style (start 0) end)
+  (if (one-piece-of-text-p string start end)
+      (multiple-value-bind (width height dx dy baseline) (call-next-method)
+        (declare (ignore dy))
+        (values width height dx 0 baseline))
+      (multiline-text-size medium string text-style start end)))
+
+(defun multiline-text-size (medium string text-style start end)
   (setf string (string string))
   (orf start 0)
   (orf end (length string))
@@ -769,16 +791,16 @@ cursor motion of the whole line."
                          (map-over-text-between-tabs
                           (lambda (idx0 idx1 offset-dx offset-dy)
                             (multiple-value-bind (ws hs dx dy piece-baseline)
-                                (call-next-method medium string :text-style text-style
-                                                                :start idx0 :end idx1)
+                                (text-size medium string :text-style text-style
+                                           :start idx0 :end idx1)
                               (maxf width (+ (abs offset-dx) ws))
                               (maxf height (+ (abs offset-dy) hs))
                               (maxf baseline piece-baseline)
                               (values dx dy)))
                           medium string text-style idx0 idx1)
                        (values (max width (abs dx)) (max height (abs dy)) dx dy baseline)))
-                   (call-next-method medium string :text-style text-style
-                                                   :start idx0 :end idx1)))
+                   (text-size medium string :text-style text-style
+                              :start idx0 :end idx1)))
              (handle-line (idx0 idx1)
                (multiple-value-bind (ws hs dx dy baseline)
                    (measure-line idx0 idx1)
@@ -811,6 +833,17 @@ cursor motion of the whole line."
                                       start end
                                       align-x align-y toward-x toward-y
                                       transform-glyphs)
+  (if (one-piece-of-text-p string start end)
+      (call-next-method)
+      (flet ((draw (string x y start end align-x align-y toward-x toward-y)
+               (call-next-method medium string x y start end align-x align-y toward-x toward-y
+                                 transform-glyphs)))
+        (declare (dynamic-extent #'draw))
+        (draw-multiline-text #'draw medium string x y start end align-x align-y
+                             toward-x toward-y transform-glyphs))))
+
+(defun draw-multiline-text (draw medium string x y start end align-x align-y
+                            toward-x toward-y transform-glyphs)
   (setf string (string string))
   (orf end (length string))
   (let (text-transf dx dy)
@@ -863,9 +896,8 @@ cursor motion of the whole line."
                      (let* ((offset (+ offset-dx offset-dy))
                             (x (+ x (* offset ux)))
                             (y (+ y (* offset uy))))
-                       (call-next-method medium string x y idx0 idx1 align-x align-y
-                                         (+ x (* 1000 ux)) (+ y (* 1000 uy))
-                                         transform-glyphs))
+                       (funcall draw string x y idx0 idx1 align-x align-y
+                                (+ x (* 1000 ux)) (+ y (* 1000 uy))))
                      (cursor-motion idx0 idx1))))
              (cursor-motion (idx0 idx1)
                (multiple-value-bind (xmin ymin xmax ymax dx dy)
@@ -882,8 +914,7 @@ cursor motion of the whole line."
             do (if (find #\tab string :start idx0 :end idx1)
                    (map-over-text-between-tabs #'draw-piece medium string nil
                                                idx0 (or idx1 end))
-                   (call-next-method medium string x y idx0 (or idx1 end)
-                                     align-x align-y toward-x toward-y
-                                     transform-glyphs))
+                   (funcall draw string x y idx0 (or idx1 end)
+                            align-x align-y toward-x toward-y))
             while idx1
             do (advance-line)))))
