@@ -194,6 +194,14 @@
         (apply #'call-original medium string arguments)
       (values left bottom right top x y))))
 
+(define-planted-defect backend.bounds-are-lower-than-the-line
+    (:suite :mcclim.properties.backend.scripted
+     :method (climb:text-bounding-rectangle* (clim-null:null-medium t)))
+  (lambda (medium string &rest arguments)
+    (multiple-value-bind (left top right bottom x y)
+        (apply #'call-original medium string arguments)
+      (values left (/ top 2) right bottom x y))))
+
 (define-planted-defect backend.ink-of-lines-is-too-close
     (:suite :mcclim.properties.backend.scripted :function climi::line-advance)
   (lambda (medium text-style)

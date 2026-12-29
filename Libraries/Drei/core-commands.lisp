@@ -145,7 +145,7 @@ Successive invocations extend the selection."))
          'marking-table
          '((#\h :meta)))
 
-(set-key 'com-mark-definition
+(set-key `(com-mark-definition ,*numeric-argument-marker*)
          'marking-table
          '((#\h :control :meta)))
 
@@ -713,7 +713,7 @@ The length of the string need not be equal to the width of the rectangle."
                        (point)
                        (mark)))
 
-(set-key 'com-string-rectangle
+(set-key `(com-string-rectangle ,*unsupplied-argument-marker*)
          'editing-table
          '((#\x :control) (#\r) (#\t)))
 

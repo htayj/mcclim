@@ -203,6 +203,13 @@ distance of at most 2, so that smooth and sharp edges agree."
   ("bezigon with a thick line style"
    (climi::draw-bezigon* stream '(50 100 60 40 140 40 150 100 140 160 60 160 50 100)
                          :ink +red+ :line-thickness 20))
+  ("crossing bezigon"
+   (climi::draw-bezigon* stream '(40 160 260 20 -60 20 160 160 120 190 80 190 40 160)
+                         :ink +red+))
+  ("bezigon scaled unevenly"
+   (with-scaling (stream 3 1)
+     (climi::draw-bezigon* stream '(10 100 15 0 50 0 55 100 50 200 15 200 10 100)
+                           :ink +red+)))
   ("points"
    (draw-point* stream 50 50 :line-thickness 30 :line-cap-shape :square)
    (draw-points* stream '(130 50 50 130) :line-thickness 30 :ink +red+)
@@ -258,7 +265,28 @@ distance of at most 2, so that smooth and sharp edges agree."
      (draw-line* stream 5 60 95 60 :line-thickness 5 :line-dashes '(10 5))))
   ("scaled unevenly"
    (with-scaling (stream 4 1)
-     (draw-line* stream 10 20 40 180 :line-thickness 8))))
+     (draw-line* stream 10 20 40 180 :line-thickness 8)))
+  ("curve"
+   (climi::draw-bezigon* stream '(20 150 60 -30 140 -30 180 150)
+                         :closed nil :filled nil :line-thickness 12))
+  ("closed curve"
+   (climi::draw-bezigon* stream '(30 150 60 -30 140 -30 170 150)
+                         :closed t :filled nil :line-thickness 12))
+  ("dashed curve"
+   (climi::draw-bezigon* stream '(20 150 60 -30 140 -30 180 150)
+                         :closed nil :filled nil :line-thickness 10 :line-dashes '(20 10)))
+  ("dashed curve scaled unevenly"
+   (with-scaling (stream 4 1)
+     (climi::draw-bezigon* stream '(5 150 15 -30 35 -30 45 150)
+                           :closed nil :filled nil :line-thickness 8 :line-dashes '(20 10)))))
+
+(define-drawings ledger.documents.curve-on-a-line (stream :types '(:pdf :ps))
+  ("out and back"
+   (climi::draw-bezigon* stream '(20 60 180 60 20 60 20 60)
+                         :closed nil :filled nil :line-thickness 10))
+  ("beyond its end"
+   (climi::draw-bezigon* stream '(20 120 140 120 140 120 40 120)
+                         :closed nil :filled nil :line-thickness 10)))
 
 (test ledger.documents.encapsulated-postscript
   "The bounding box begins at the origin and holds the drawing."

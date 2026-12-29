@@ -129,7 +129,7 @@ force the window into the new limits before it hears of the new size."
           (height (or height h))
           (window (window (sheet-direct-mirror pane))))
       (multiple-value-bind (min-width min-height max-width max-height)
-          (climi::window-size-limits pane width height)
+          (climi::window-size-limits-to-tell pane width height)
         (setf (xlib:wm-normal-hints window)
               (xlib:make-wm-size-hints
                :user-specified-position-p (and x y)

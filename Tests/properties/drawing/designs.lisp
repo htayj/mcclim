@@ -79,6 +79,61 @@
                                    (max 0 (min 1 (realpart (/ offset direction)))))))
                    (abs (- offset (* along direction))))))
 
+(defun drawing-curve-lines (coordinates flat-p)
+  "Halve the curves of COORDINATES until FLAT-P is true for both control points, given one of them
+and the ends."
+  (labels ((middle (a b)
+             (mapcar (lambda (a b) (+ (* 0.5 a) (* 0.5 b))) a b))
+           (walk (p0 p1 p2 p3 depth)
+             (if (or (= depth 12)
+                     (loop for (x y) in (list p1 p2)
+                           always (funcall flat-p x y (first p0) (second p0)
+                                           (first p3) (second p3))))
+                 p3
+                 (let* ((p01 (middle p0 p1)) (p12 (middle p1 p2)) (p23 (middle p2 p3))
+                        (p012 (middle p01 p12)) (p123 (middle p12 p23))
+                        (p0123 (middle p012 p123)))
+                   (append (walk p0 p01 p012 p0123 (1+ depth))
+                           (walk p0123 p123 p23 p3 (1+ depth)))))))
+    (loop with points = (loop for (x y) on (coerce coordinates 'list) by #'cddr
+                              collect (list x y))
+          for (p0 p1 p2 p3) on points by #'cdddr
+          while p3
+          append (walk p0 p1 p2 p3 0) into lines
+          finally (return (append (first points) lines)))))
+
+(defun gen-curve-number ()
+  (generator (frequency (3 (gen-integer-in -40 90))
+                        (1 (map #'/ (gen-integer-in -400 900) (gen-member 3 7 10)))
+                        (1 (map (lambda (number) (/ number 7f0)) (gen-integer-in -400 900)))
+                        (1 (map (lambda (number) (/ number 7d0)) (gen-integer-in -400 900))))))
+
+(defproperty drawing.design.curves-in-plain-numbers
+    ((start (tuple (gen-curve-number) (gen-curve-number)))
+     (curves (list (tuple (gen-curve-number) (gen-curve-number) (gen-curve-number)
+                          (gen-curve-number) (gen-curve-number) (gen-curve-number))
+                   :min-length 1 :max-length 3))
+     (kind (gen-member :as-they-are 'single-float 'double-float))
+     (sequence (gen-member 'list 'vector)) (tolerance (gen-member 1/8 1 1/10 0.3 0.01d0)))
+    (:suite :mcclim.properties.drawing)
+  (classify kind)
+  (let ((coordinates (map sequence (lambda (number)
+                                     (if (eq kind :as-they-are) number (coerce number kind)))
+                          (reduce #'append curves :initial-value start))))
+    (holds (equal (drawing-curve-lines
+                   coordinates
+                   (lambda (x y x1 y1 x2 y2)
+                     (let* ((dx (- x2 x1)) (dy (- y2 y1))
+                            (length (+ (* dx dx) (* dy dy)))
+                            (along (if (zerop length)
+                                       0
+                                       (max 0 (min 1 (/ (+ (* (- x x1) dx) (* (- y y1) dy))
+                                                        length))))))
+                       (<= (+ (expt (- x (+ x1 (* along dx))) 2)
+                              (expt (- y (+ y1 (* along dy))) 2))
+                           (expt (* 4/3 tolerance) 2)))))
+                  (climi::polygonalize-bezigon coordinates :tolerance tolerance)))))
+
 (defproperty drawing.design.lines-stay-near-the-curve
     ((points (gen-drawing-curve)))
     (:suite :mcclim.properties.drawing)
@@ -87,6 +142,35 @@
                      collect (list x y))))
     (dolist (place (drawing-curve-places points 100))
       (holds (<= (drawing-distance-to-lines place lines) 13/100) "at ~S" place))))
+
+(defun arc-places (a b theta start end steps)
+  "Places on the arc from its end to its start, as the lines go."
+  (loop for step from 0 to steps
+        for angle = (- (+ start (* (- end start) (/ step steps))))
+        collect (multiple-value-list (climi::ellipse-point (- angle theta) 5 7 a b theta))))
+
+(defproperty drawing.design.lines-stay-near-the-ellipse
+    ((a (gen-integer-in 1 60)) (b (gen-integer-in 1 60)) (theta (gen-integer-in -31 31))
+     (start (gen-integer-in 0 62)) (sweep (gen-integer-in 1 62)) (filled (gen-boolean)))
+    (:suite :mcclim.properties.drawing)
+  (let* ((theta (/ theta 10d0)) (start (/ start 10d0))
+         (end (+ start (if (= sweep 62) (* 2 pi) (/ sweep 10d0))))
+         (lines (loop for (x y) on (climi::polygonalize-ellipse* 5 7 a b theta start end filled)
+                        by #'cddr
+                      collect (list x y)))
+         (arc (if filled (rest lines) lines))
+         (places (arc-places a b theta start end 200)))
+    (when filled
+      (holds (equal '(5 7) (first lines))))
+    (loop for (x y) in (list (first arc) (first (last arc)))
+          for (expected-x expected-y) in (list (first (last places)) (first places))
+          do (holds (< (+ (abs (- x expected-x)) (abs (- y expected-y))) 1d-6)))
+    (dolist (place places)
+      (holds (<= (drawing-distance-to-lines place arc) 13/100) "at ~S" place))
+    (loop for (x y) in arc
+          for along = (+ (* (cos theta) (- x 5)) (* (sin theta) (- y 7)))
+          for across = (- (* (cos theta) (- y 7)) (* (sin theta) (- x 5)))
+          do (holds (< (abs (- 1 (expt (/ along a) 2) (expt (/ across b) 2))) 1d-9)))))
 
 (defproperty drawing.design.rectangle-set
     ((region (map (lambda (first others) (list* :rectangle-set first others))
