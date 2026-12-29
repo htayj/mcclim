@@ -242,7 +242,7 @@ By reading, unless a run is named. "Waits" is for a decision.
 | 10 | no fault found: 1,200 pastes on each backend, none lost or read by the asking process [run: a probe; `many-pastes` is its small form, with two processes that ask at once]. `request-selection` still tests `port-event-process` |
 | 11 | done. A backend calls `note-default-port-type` with a rank when it is loaded, so the order of loading does not matter. CLX stays in front of SDL2; a port of somebody else comes behind both and before Null. Unit tests `ports.default-order` and `ports.default-port` |
 | 13 | in part, for later |
-| 14 | open. A face in use goes on without its file, also in a new size; one not used before signals `file-does-not-exist` on both backends [run]. Decided: another font in its place and one warning |
+| 14 | done. A face in use goes on without its file. One whose file cannot be opened is replaced: another face of the same family, then the default family, then any font. One warning per file names it and the face used instead. Without any font the error names the file. `drawing.gone-font.*`, replay `gone-fonts`. Not for the FreeType port, which takes its fonts from Fontconfig |
 | 15 | in part, for later. A change of the cursor is noted when it becomes active, changes its state or gets the keyboard, not when it moves |
 
 Not a piece: the names of the appendix that the fork has only as internal names

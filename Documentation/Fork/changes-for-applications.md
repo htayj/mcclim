@@ -318,6 +318,13 @@ and raster images are for output.
 
 ## Drawing and text
 
+- **A font whose file cannot be opened is replaced.** (own)
+  - Before: drawing or measuring text in it signalled an error.
+  - Now: another face of the same family is used, then the default family, then any other font. One
+    warning for each file names the file and the face. `text-style-mapping-exists-p` returns `nil`. This also
+    holds for a font that a program names by its file.
+  - A text style keeps its replacement. When the file is back, a style or a size that was not used before gets
+    its own font. `port-all-font-families` with `:invalidate-cache t` looks again for all.
 - **`make-rgb-color` makes a new color each time.** (G)
   - Before: `(eq (make-rgb-color 1 0 0) +red+)` was true.
   - Now: it is false, also in `case`, `member` and `assoc`.
