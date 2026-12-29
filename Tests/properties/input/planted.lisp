@@ -392,3 +392,9 @@
     (declare (ignore frame-manager frame))
     (with-input-editor-typeout (stream :erase t)
       (princ condition stream))))
+
+(define-planted-defect input.messages-leave-the-margin-out-twice
+    (:suite :mcclim.properties.input :function climi::typeout-width)
+  (lambda (stream)
+    (max 1 (- (call-original stream)
+              (bounding-rectangle-min-x (stream-page-region stream))))))

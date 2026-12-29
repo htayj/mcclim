@@ -488,3 +488,7 @@ b" 1)
 (define-regression input.editor.a-message-names-the-key-that-leaves.control
     input.editor.a-message-names-the-key-that-leaves
   (:input-leave "Control-X"))
+
+(define-regression input.editor.a-message-uses-the-width-beside-a-margin.forty
+    input.editor.a-message-uses-the-width-beside-a-margin
+  (5 2 3 2 8 4 7 9 6 2 5) 200 40)

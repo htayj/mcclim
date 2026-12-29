@@ -1429,7 +1429,7 @@ how the pane looks after each of them."
              "beeps")
       (holds (equal (first again) (first gone)) "the pane keeps its place"))))
 
-(defun input-message-rows (type typed width)
+(defun input-message-rows (type typed width &optional (left-margin 0))
   "The rows of the message about the text TYPED for TYPE in a pane of WIDTH, lists of their text
 and right edge."
   (let ((rows '()))
@@ -1440,6 +1440,8 @@ and right edge."
                      (push (list (slot-value record 'climi::string) right top) rows))
                    (map-over-output-records #'visit record))))
       (with-raster-image (pane :width width :height 400)
+        (setf (climi::stream-text-margins pane) `(:left (:absolute ,left-margin)))
+        (setf (stream-cursor-position pane) (values left-margin 0))
         (input-type-text pane typed)
         (block typing
           (handler-bind ((climi::sheet-is-mute-for-input
@@ -1481,6 +1483,26 @@ and right edge."
                                    when (string= text (first pieces))
                                      maximize right))
                           "~S was split though there was room" word)))))))))
+
+(defproperty input.editor.a-message-uses-the-width-beside-a-margin
+    ((lengths (list (gen-integer-in 1 12) :min-length 1 :max-length 20))
+     (width (gen-integer-in 160 400)) (margin (gen-integer-in 1 100)))
+    (:suite :mcclim.properties.input)
+  "Lines are broken as in a pane without the margin that is narrower by it."
+  (let ((type `(input-refused ,(format nil "~{~A~^ ~}"
+                                       (loop for length in lengths
+                                             collect (make-string length :initial-element #\m))))))
+    (flet ((lines (rows)
+             (mapcar #'first rows))
+           (right-edges (rows)
+             (mapcar #'second rows)))
+      (let ((rows (input-message-rows type "a" (+ width margin) margin))
+            (narrower (input-message-rows type "a" width)))
+        (holds (not (null rows)))
+        (holds (equal (lines rows) (lines narrower)))
+        (holds (every (lambda (right other)
+                        (< (abs (- right margin other)) 1))
+                      (right-edges rows) (right-edges narrower)))))))
 
 (defun input-message (type typed)
   (format nil "~{~A~^ ~}" (mapcar #'first (input-message-rows type typed 3000))))
