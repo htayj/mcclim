@@ -613,8 +613,8 @@ cell or, if EQUALIZE, of the widest cell of the table."
            (when more (terpri stream))))
 
 (define-generator gen-formatting-sized-row () #'listp
-  (list (list (list (gen-member :small :large) :min-length 1 :max-length 2)
-              :min-length 1 :max-length 2)
+  (list (gen-member '((:small)) '((:large)) '((:small :large)) '((:large :small))
+                    '((:small) (:large)) '((:large) (:small)))
         :min-length 1 :max-length 3))
 
 (defproperty formatting.table.ends-above-the-largest-letters-of-the-line
