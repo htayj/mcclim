@@ -91,7 +91,7 @@
 (defproperty backend.svg.outputs-do-not-mix
     ((outer (gen-integer-in 1 40)) (inner (gen-integer-in 41 80))
      (place (gen-member :same-process :other-process)))
-    (:suite :mcclim.properties.backend.svg)
+    (:suite :mcclim.properties.backend)
   (classify place)
   (let* ((inner-text nil)
          (outer-text (backend-svg-text

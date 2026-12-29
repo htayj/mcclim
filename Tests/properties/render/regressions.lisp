@@ -201,3 +201,16 @@
 
 (define-regression render.a-single-piece-of-text-takes-no-detour.pin
   render.a-single-piece-of-text-takes-no-detour "abc 12" #\Tab)
+
+(define-regression render.lines-of-a-text-are-parallel.turned
+  render.lines-of-a-text-are-parallel
+  ("WWWWWWWW" "WWWWWWWW" "WWWWWWWW" "WWWWWWWW") (:sans-serif :roman 10) :baseline :baseline
+  :turned nil)
+
+(define-regression render.lines-of-a-text-are-parallel.aligned
+  render.lines-of-a-text-are-parallel
+  ("AV AV AV" "" "WWWWWWWW") (:serif :bold 12) :center :bottom :turned t)
+
+(define-regression render.lines-of-a-text-are-parallel.upright
+  render.lines-of-a-text-are-parallel
+  ("AV AV AV" "ijklmnop") (:fix :roman 9) :right :top :none t)

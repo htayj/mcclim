@@ -385,6 +385,11 @@ and raster images are for output.
   stream, no transformation, and the region of the repaint as its clipping region. Nothing it draws
   is recorded, also if you call `handle-repaint` yourself. Do: set the options that it needs in the
   method.
+- **The highlighting of a presentation moves and goes with it.** It stayed where it was when the
+  presentation moved or was deleted, by a redisplay or by the program. What your own
+  `highlight-presentation` method draws for a presentation with `:single-box` now moves as a whole,
+  also a part that points somewhere else, and is taken out with the presentation. Do: remove code
+  that ends the highlighting before a move, or that erases it afterwards.
 - **What the body of `with-drawing-options` sets on the medium is undone at its end.** Do: set it
   outside if it shall last.
 - **`draw-design` applies `:transformation` after the design's own transformation.** (S)
@@ -683,10 +688,13 @@ and raster images are for output.
     drew it as a letter of the font: a box or nothing.
   - Now: `text-size` and `draw-text*` count from the start of the string. Text on a stream counts from its
     left margin, so from the indentation in `indenting-output` and from the edge of the cell in a table.
-    The tab is one character in the text record, and copied text has a tab in it.
+    The tab is one character in the text record, and copied text has a tab in it. Drei has the same
+    stops, unless its view was given others.
   - `filling-output` breaks lines only after spaces. Do: give `:break-characters '(#\space #\tab)` if it
     shall also break them after tabs. Text that wraps by itself with `:wrap*` breaks after both.
   - Do: remove what you did to line up columns after a tab, or to turn eight copied spaces into a tab.
+- **All lines of a turned text run in the same direction,** that of the first one. (own) Before, each line
+  rounded its own direction, so they could cross.
 - `filling-output` fills to 80 characters by default and does not split long words. (G)
 - The `:fill-width` of `filling-output` is the width of the lines. (G, S, F)
   - Before: it was the place of the right edge. Lines in an indentation were narrower by it, and all lines

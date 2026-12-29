@@ -1,0 +1,4 @@
+(("filled-tabs.tab-default" (((:word 64 :start 64 :line 12 :cursor (0 28) :records ((0 14 128 26))))))
+ ("filled-tabs.tab-both-given" (((:word 64 :start 64 :line 12 :cursor (64 14) :records ((0 0 24 12) (0 14 64 26))))))
+ ("filled-tabs.space-default" (((:word 64 :start 32 :line 12 :cursor (64 14) :records ((0 0 24 12) (0 14 64 26))))))
+ ("filled-tabs.space-both-given" (((:word 64 :start 32 :line 12 :cursor (64 14) :records ((0 0 24 12) (0 14 64 26)))))))

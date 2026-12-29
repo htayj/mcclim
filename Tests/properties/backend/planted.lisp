@@ -280,6 +280,6 @@
     (call-original medium)))
 
 (define-planted-defect backend.svg-outputs-share-a-port
-    (:suite :mcclim.properties.backend.svg :function mcclim-svg::output-server-path)
+    (:suite :mcclim.properties.backend :function mcclim-svg::output-server-path)
   (lambda (type args)
     (list* type args)))
