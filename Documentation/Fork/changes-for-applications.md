@@ -502,6 +502,9 @@ and raster images are for output.
 
 ## SDL2
 
+- A character with Super or Hyper is a press and a release and no longer text, as with Control and Meta.
+  Super+c in a text field does not type a c.
+- A release always follows its press, also when Alt or Control is released before the key.
 - **Copy and paste now share text with other programs.** Control-C copies, Control-Y yanks,
   and the middle button pastes the primary selection (SDL 2.26 or later). This includes the
   Listener, text fields and text editors. SDL takes a copy at publication. Closing the pane or

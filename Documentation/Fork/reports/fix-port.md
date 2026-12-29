@@ -1425,3 +1425,29 @@ the first notice by itself. It starts them with a key now.
   owner of each notice is checked too, and `window-kinds` with openbox.
 - The replays `frame-colors`, `keyboard-after-dialog` and `dialogs-leave-no-window` on both backends.
 - Not run: the whole suites, the unit tests and the other replays.
+
+## Keys on SDL2 while text input is on
+
+A plain character comes as text and not as a key while text input is on. The port decided that for the press
+and again for the release, from the modifiers of that moment. With Alt or Control released first, the
+release of the key never came. A key that began as text could get a release without a press. Super and Hyper
+did not count as command modifiers, so Super+c typed a c.
+
+Now a release follows the decision for its press, and a press with Super or Hyper is a key event, as with
+Control and Meta. SDL sends the text of such a key too. It is dropped if it is the character of that press.
+The port forgets the held keys when the keyboard goes to another program.
+
+A character typed with AltGr was not tried. By reading, it arrives once as text; where the system reports
+AltGr as Control and Alt, a press with Control comes as well, as before.
+
+### Behaviour changes that applications will notice
+
+- Super and Hyper with a character give a press and a release on SDL2, and no text.
+- A pane may get releases that it did not get before.
+
+### What was run
+
+- The replay `keys-with-text-input` on CLX and SDL2, and on SDL2 with openbox. Without the mend 7 of its 13
+  sequences are wrong on SDL2.
+- On SDL2 the replays `key-names`, `sdl2-text-focus-change`, `sdl2-text-ignored`, `app-text-field`,
+  `escape-prefix`, `app-esa` and `keyboard-between-frames`. No input method was used.
