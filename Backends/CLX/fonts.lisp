@@ -11,19 +11,16 @@
     ((:fix :bold)                  . "bold-r")
     ((:fix :italic)                . "medium-o")
     ((:fix (:bold :italic))        . "bold-o")
-    ((:fix (:italic :bold))        . "bold-o")
     ;; "adome-times"
     ((:serif :roman)               . "medium-r")
     ((:serif :bold)                . "bold-r")
     ((:serif :italic)              . "medium-i")
     ((:serif (:bold :italic))      . "bold-i")
-    ((:serif (:italic :bold))      . "boid-i")
     ;; "adobe-helvetica"
     ((:sans-serif :roman)          . "medium-r")
     ((:sans-serif :bold)           . "bold-r")
     ((:sans-serif :italic)         . "medium-o")
-    ((:sans-serif (:bold :italic)) . "bold-o")
-    ((:sans-serif (:italic :bold)) . "bold-o")))
+    ((:sans-serif (:bold :italic)) . "bold-o")))
 
 (defun open-font (display font-name)
   (let ((fonts (xlib:list-font-names display font-name :max-fonts 1)))
@@ -41,8 +38,9 @@
                                  (getf *clx-families/names* family)))
                 (face-name (if (stringp face)
                                face
-                               (assoc-value *clx-families/faces*
-                                            (list family face) :test #'equal))))
+                               (or (assoc-value *clx-families/faces*
+                                                (list family face) :test #'equal)
+                                   (error "~s can't map the text style ~s." port text-style)))))
            (flet ((try (encoding)
                     (open-font display
                                (format nil "-~a-~a-*-*-~d-*-*-*-*-*-~a"

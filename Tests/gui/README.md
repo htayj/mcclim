@@ -37,7 +37,7 @@ Signal an error, for example with `assert`, to fail the replay.
 
 `smoke/` is a complete small example. The application sees no window manager
 unless one is asked for, no user configuration and no Quicklisp. The screen is
-1280x900x24.
+1280x900x24, or what the file `screen` of the case says.
 Nothing gives the keyboard back when a menu closes on SDL2, so call
 `(xd "windowfocus" *win*)` before typing after a menu.
 

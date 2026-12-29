@@ -454,7 +454,9 @@ no port for images."
 ;;; 16.2 Output Records: COMPOUND-OUTPUT-RECORD
 
 (defclass compound-output-record (basic-output-record)
-  ((in-moving-p :initform nil :documentation "Is set while changing the position."))
+  ((in-moving-p :initform nil :documentation "Is set while changing the position.")
+   (height-kept-p :initform nil :accessor output-record-height-kept-p
+                  :documentation "Whether a cell may keep a height that was found in this record."))
   (:documentation "Implementation class for output records with children."))
 
 (defmethod* (setf output-record-position)
@@ -573,6 +575,8 @@ sheet it is one rectangle of the mirror: uniting many slanted ones takes too lon
 
 (defmethod add-output-record :after (child (record compound-output-record))
   (recompute-extent-for-new-child record child)
+  (when (slot-value record 'height-kept-p)
+    (note-contents-changed record))
   (when (eq record (output-record-parent child))
     (when-let ((sheet (find-output-record-sheet record)))
       (note-output-record-got-sheet child sheet))))
@@ -594,6 +598,8 @@ sheet it is one rectangle of the mirror: uniting many slanted ones takes too lon
   (let ((childp (eq (output-record-parent child) record)))
     (multiple-value-prog1 (call-next-method)
       (when (and childp (not (discarded-output-record-p record)))
+        (when (slot-value record 'height-kept-p)
+          (note-contents-changed record))
         (with-bounding-rectangle* (x1 y1 x2 y2) child
           (recompute-extent-for-changed-child record child x1 y1 x2 y2))))))
 
@@ -604,6 +610,8 @@ sheet it is one rectangle of the mirror: uniting many slanted ones takes too lon
 (defmethod clear-output-record :around ((record compound-output-record))
   (multiple-value-bind (x1 y1 x2 y2) (bounding-rectangle* record)
     (call-next-method)
+    (when (slot-value record 'height-kept-p)
+      (note-contents-changed record))
     (when-let ((parent (output-record-parent record)))
       (recompute-extent-for-changed-child parent record x1 y1 x2 y2))))
 

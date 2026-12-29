@@ -144,6 +144,11 @@ and raster images are for output.
   its children. Now it may miss it. Do: call `recompute-extent-for-changed-child` or
   `tree-recompute-extent` afterwards. `(setf output-record-position)` and adding or deleting a
   record need nothing.
+- **A record class with its own `add-output-record`.** (own) A table cell keeps the height of its last
+  line, and `compound-output-record` tells it when a record in it is added, deleted or cleared. If your
+  class keeps its children itself and is no `compound-output-record`, the cell around it does not hear of
+  that, and the text after the table can stand too high or too low. Do: inherit from
+  `standard-sequence-output-record`, or display the table again.
 - **`cache-output-record` signals a continuable error** if the cache has another record with that
   `:unique-id`. (G)
 
@@ -496,6 +501,9 @@ and raster images are for output.
   is narrower by that. (own)
 - A menu is painted when the window system shows it, no longer already when it is enabled. A program that
   draws in a menu itself sees one repaint. A highlighted presentation is repainted once. (own)
+- A menu of a menu bar that is higher than its place on the screen scrolls: by the wheel, by staying on the
+  arrow at its edge, and by the arrow keys. The parent of the pane with the buttons is no longer the border
+  of the menu, and it is a viewport in a menu that has scrolled. (own)
 - A submenu of a menu bar opens on the other side of its item when the screen ends there. An item is
   highlighted only while a release or Return would choose it, and a key closes the menus before the
   command runs. (own)
@@ -616,6 +624,10 @@ and raster images are for output.
   font. A border around text is larger for that reason, and a line under it (`:shape :underline`) is at
   the baseline and no longer below it. The same goes for windows that draw with the fonts of the X
   server (`:clx`) or with `mcclim-fonts/clx-freetype` (`:clx-ff`).
+- With `mcclim-fonts/clx-freetype`, a text style of `make-font-replacement-text-style` takes only those
+  letters from another font that its own font does not have. It took all of them from another one.
+- With `mcclim-fonts/clx-freetype`, a string that takes letters from replacement fonts is as wide as all
+  its pieces. It had the width of the last piece, so the text after it was drawn over it.
 
 ## SDL2
 
@@ -656,6 +668,8 @@ and raster images are for output.
   frame whose panes give a fixed width can no longer be made wider by the user.
 - A program ends while frames still run in other processes. It could hang before.
 - A request after the last port is gone signals `mcclim-sdl2::sdl2-loop-ended`. It was a plain error.
+- An object that is no text replaces a text that the program had put on the clipboard or the primary
+  selection before. The older text came back when somebody asked for text. (X11)
 
 ## CLX
 
@@ -683,6 +697,11 @@ and raster images are for output.
 - Text can have any size. A character with more than about 256,000 pixels was an error, for example at
   a size of 430. The same holds for `mcclim-freetype` from about 64,000 pixels.
 - A frame can have a calling frame on another port, for example one of SDL2. That was an error.
+- **Large texts on the clipboard** arrive complete, in both directions. Before, a paste ended after
+  256,000 bytes without a word, and copying about 262,200 bytes or more to another program was an
+  error in the event process. A paste from a program that does not answer, or stops in the middle,
+  ends after ten seconds with no text; with `:errorp t` it is an error.
+  `clime:selection-error-failure` says why, for instance `:timeout`.
 
 ## Threads
 
@@ -738,6 +757,15 @@ All are in `CLIM` unless a package is named.
 - **`draw-text` and `draw-text*` take a character**, as the specification says. It was an error. (F)
 - **Lines thinner than one device unit** are drawn one unit wide. Their output records are now as
   large, so that redisplay leaves nothing of them behind. (F)
+- **`outlining` draws only its outline.** If the pane inside does not fill it, the rest has the
+  background of what is around it. It was black, or the background given to `outlining`. The same is
+  true for `raising`, `lowering` and `bordering`. Franz makes the pane inside larger instead.
+- **The face `(:bold :italic)` can also be written `(:italic :bold)`, `:bold-italic` or
+  `(:bold-italic)`,** as on Genera. All give the same text style, and `text-style-components` always
+  returns `(:bold :italic)`. In PostScript and PDF the other three were roman.
+- **A text style without a font gets a warning in PostScript, PDF and SVG.** Its text is still drawn, in
+  another font, and `text-style-mapping-exists-p` is false for it in PostScript and PDF. The CLX port
+  for the fonts of the X server signals an error for an unknown face.
 - **An option pane without `:items`** can be laid out. It was an error. (F)
 - **`:label` of an option pane** is taken and is its `gadget-label`. It is not shown. (G, F)
 - **A graft makes pixmaps and menus:** `with-output-to-pixmap`, `allocate-pixmap` and
