@@ -5,7 +5,7 @@
   (:layouts (default interactor))
   (:geometry :width 500 :height 300))
 
-(define-command-table own-key :inherit-from (climi::accept-values))
+(define-command-table own-key :inherit-from (climi::accept-values) :inherit-menu t)
 
 (define-command (com-own :command-table own-key :keystroke (#\[ :control)) ()
   (gui-log:note "OWN"))
