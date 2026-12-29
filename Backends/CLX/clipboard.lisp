@@ -68,7 +68,7 @@
   "After so many seconds without an answer or a further piece a transfer is given up.")
 
 (defun selection-deadline ()
-  (+ (get-internal-real-time) (* *selection-patience* internal-time-units-per-second)))
+  (climi::clock-deadline *selection-patience*))
 
 (defun postpone-deadline (action)
   (setf (%selection-token-deadline (sel:selection-token action)) (selection-deadline)))
@@ -605,7 +605,7 @@
     (and deadlines (reduce #'min deadlines))))
 
 (defun give-up-selections (port)
-  (let ((now (get-internal-real-time)))
+  (let ((now (climi::clock-time)))
     (dolist (transfer (outgoing-transfers port))
       (when (<= (outgoing-transfer-deadline transfer) now)
         (forget-outgoing-transfer port transfer)))

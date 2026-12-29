@@ -24,6 +24,15 @@
             (climi::queue-tail queue) (last (climi::queue-head queue))))
     (call-original queue item)))
 
+(define-planted-defect input.taken-cells-keep-the-rest
+    (:suite :mcclim.properties.input :function climi::detach-cell)
+  #'first)
+
+(define-planted-defect input.peek-walks-the-queue-itself
+    (:suite :mcclim.properties.input :method (climi::queue-peek-if (t climi::simple-queue)))
+  (lambda (predicate queue)
+    (find-if predicate (climi::queue-head queue))))
+
 (define-planted-defect input.prepend-appends
     (:suite :mcclim.properties.input :method (climi::queue-prepend (climi::simple-queue t)))
   (lambda (queue item)
@@ -378,3 +387,13 @@
                        (funcall drawer stream)
                        (climi::stream-close-text-output-record stream)))
                    stream width)))
+
+(define-planted-defect input.clock-moves-in-steps
+    (:suite :mcclim.properties.input :function climi::clock-time)
+  (lambda ()
+    (* 4000000 (floor (call-original) 4000000))))
+
+(define-planted-defect input.clock-is-a-single-float
+    (:suite :mcclim.properties.input :function climi::clock-time)
+  (lambda ()
+    (round (* (rational (coerce (/ (call-original) (expt 10 9)) 'single-float)) (expt 10 9)))))

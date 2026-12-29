@@ -75,7 +75,7 @@ log="$scratch/one-backend.log"
 MCCLIM_BACKEND=scripted MCCLIM_PROPERTY_STAGE=load run_to_end \
   sbcl --noinform --non-interactive --no-sysinit --no-userinit \
   --load "$MCCLIM_ROOT/scripts/run-properties.lisp" > "$log" 2>&1 </dev/null || {
-  tail -n 60 "$log"
+  grep -am 1 -A 12 '^Unhandled' "$log" || tail -n 60 "$log"
   echo "FAIL: the property system does not load with one backend chosen"
   exit 1
 }
