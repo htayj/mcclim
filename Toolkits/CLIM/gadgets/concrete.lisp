@@ -956,7 +956,7 @@
                   :initarg :highlight-ink
                   :reader list-pane-highlight-ink)
    (item-strings :initform nil
-                 :documentation "Vector of item strings.")
+                 :documentation "Vector of item strings, or of pictures.")
    (item-values :initform nil
                 :documentation "Vector of item values.")
    (items-width  :initform nil
@@ -970,6 +970,8 @@
                             :documentation "For nonexclusive menus, emulate the common behavior of
 preferring selection of a single item, but allowing extension of the
 selection via the control modifier.")
+   (item-height  :initform nil
+                 :documentation "The height of a line of text, or of the highest picture.")
    (items-length :initform nil
                  :documentation "Number of items")
    (items-origin :initform 0 :accessor items-origin
@@ -1027,10 +1029,7 @@ response to scroll wheel events.")))
     (or item-strings
         (setf item-strings
               (map 'vector (lambda (item)
-                             (let ((s (funcall (list-pane-name-key pane) item)))
-                               (if (stringp s)
-                                   s
-                                   (princ-to-string s)))) ;defensive programming!
+                             (label-of-name (funcall (list-pane-name-key pane) item)))
                    (list-pane-items pane))))))
 
 (defun generic-list-pane-item-values (pane)
@@ -1040,14 +1039,19 @@ response to scroll wheel events.")))
         (setf item-values
               (map 'vector (list-pane-value-key pane) (list-pane-items pane))))))
 
+(defconstant +list-picture-margin+ 2
+  "The space around a picture in a list pane, where the ink of the selection can be seen.")
+
 (defun generic-list-pane-items-width (pane)
   (check-type pane generic-list-pane)
   (with-slots (items-width) pane
     (or items-width
         (setf items-width
-              (reduce #'max (map 'vector (lambda (item-string)
-                                           (text-size pane item-string))
-                                 (generic-list-pane-item-strings pane))
+              (reduce #'max (generic-list-pane-item-strings pane)
+                      :key (lambda (label)
+                             (if-let ((width (label-picture-size label)))
+                               (+ width (* 2 +list-picture-margin+))
+                               (text-size pane label)))
                       :initial-value 0)))))
 
 (defun generic-list-pane-items-length (pane)
@@ -1059,7 +1063,29 @@ response to scroll wheel events.")))
 
 (defun generic-list-pane-item-height (pane)
   (check-type pane generic-list-pane)
-  (text-style-height (pane-text-style pane) pane))
+  (with-slots (item-height) pane
+    (or item-height
+        (setf item-height
+              (highest-label pane (generic-list-pane-item-strings pane)
+                             (* 2 +list-picture-margin+))))))
+
+(defun highest-label (pane labels &optional (space 0))
+  "The height of a line of text in PANE, or of the highest picture in LABELS with SPACE if that is
+higher."
+  (reduce #'max labels
+          :key (lambda (label)
+                 (if-let ((height (nth-value 1 (label-picture-size label))))
+                   (+ height space)
+                   0))
+          :initial-value (text-style-height (pane-text-style pane) pane)))
+
+(defun draw-item-picture (pane picture x y0 y1 foreground background)
+  "Draw PICTURE in the middle between Y0 and Y1. The default ink in it is FOREGROUND."
+  (multiple-value-bind (width height) (label-picture-size picture)
+    (letf (((medium-foreground (sheet-medium pane)) foreground))
+      (draw-label-picture pane picture (round x) (round (- (+ y0 y1) height) 2)))
+    (unless (gadget-active-p pane)
+      (fade-area pane x y0 (+ x width) y1 background))))
 
 (defun visible-items (pane)
   (check-type pane generic-list-pane)
@@ -1139,11 +1165,14 @@ response to scroll wheel events.")))
                      (let ((x sx0)
                            (y (+ y0 ascent))
                            (string (elt strings elt-index)))
-                       (if (gadget-active-p pane)
-                           (draw-text* pane string x y :ink foreground)
-                           (progn
-                             (draw-text* pane string (1+ x) (1+ y) :ink *3d-light-color*)
-                             (draw-text* pane string x      y      :ink *3d-dark-color*)))))
+                       (cond ((label-picture-size string)
+                              (draw-item-picture pane string (+ x +list-picture-margin+) y0 y1
+                                                 foreground background))
+                             ((gadget-active-p pane)
+                              (draw-text* pane string x y :ink foreground))
+                             (t
+                              (draw-text* pane string (1+ x) (1+ y) :ink *3d-light-color*)
+                              (draw-text* pane string x      y      :ink *3d-dark-color*)))))
                 ;; If the displayed items do not fill the entire sheet
                 ;; region/viewport region, fill the part that is not
                 ;; covered using the background ink.
@@ -1327,15 +1356,17 @@ if INVOKE-CALLBACK is given."))
   (:documentation "Drop what PANE derived from its items, keys and value.")
   (:method ((pane meta-list-pane)))
   (:method ((pane generic-list-pane))
-    (with-slots (items-length item-strings item-values items-width items-origin) pane
+    (with-slots (items-length item-strings item-values items-width item-height items-origin) pane
       (setf items-length nil
+            item-height nil
             item-strings nil
             item-values nil
             items-width nil
             items-origin 0))))
 
 (defmethod forget-text-measures ((pane generic-list-pane))
-  (setf (slot-value pane 'items-width) nil))
+  (setf (slot-value pane 'items-width) nil
+        (slot-value pane 'item-height) nil))
 
 (defmethod (setf list-pane-items)
     (newval (pane generic-list-pane) &key invoke-callback)
@@ -1386,7 +1417,7 @@ if INVOKE-CALLBACK is given."))
   (flet ((label (value)
            (let ((item (option-pane-evil-backward-map pane value)))
              (if (or item (null value))
-                 (funcall (list-pane-name-key pane) item)
+                 (generic-option-pane-compute-label-from-item pane item)
                  ""))))
     (if (list-pane-exclusive-p pane)
         (if (or value
@@ -1401,7 +1432,7 @@ if INVOKE-CALLBACK is given."))
               (t "...")))))
 
 (defun generic-option-pane-compute-label-from-item (pane item)
-  (funcall (list-pane-name-key pane) item))
+  (label-of-name (funcall (list-pane-name-key pane) item)))
 
 (defun generic-option-pane-compute-label (pane)
   (generic-option-pane-compute-label-from-value pane (gadget-value pane)))
@@ -1448,24 +1479,25 @@ if INVOKE-CALLBACK is given."))
                      (- x0 dx)   (+ y0 (- dy))))))
     (draw-polygon* sheet shape :ink +foreground-ink+)))
 
-(defun generic-option-pane-compute-max-label-width (pane)
-  (max
-   (reduce #'max
-           (mapcar #'(lambda (value)
-                       (text-size pane
-                                  (generic-option-pane-compute-label-from-item pane value)
-                                  :text-style (pane-text-style pane)))
-                   (list-pane-items pane))
-           :initial-value 0)
-   (text-size pane "..." :text-style (pane-text-style pane))))
+(defun generic-option-pane-labels (pane)
+  (map 'list (lambda (item) (generic-option-pane-compute-label-from-item pane item))
+       (list-pane-items pane)))
+
+(defun generic-option-pane-compute-max-label-width (pane labels)
+  (reduce #'max labels
+          :key (lambda (label)
+                 (or (label-picture-size label)
+                     (text-size pane label :text-style (pane-text-style pane))))
+          :initial-value (text-size pane "..." :text-style (pane-text-style pane))))
 
 (defmethod compose-space ((pane generic-option-pane) &key width height)
   (declare (ignore width height))
   (let* ((horizontal-padding 8)         ;### 2px border + 2px padding each side
          (vertical-padding   8)         ;### this should perhaps be computed from
                                         ;### border-width and spacing.
-         (l-width  (generic-option-pane-compute-max-label-width pane))
-         (l-height (text-style-height (pane-text-style pane) pane))
+         (labels (generic-option-pane-labels pane))
+         (l-width  (generic-option-pane-compute-max-label-width pane labels))
+         (l-height (highest-label pane labels))
          (total-width (+ horizontal-padding l-width
                          ;; widget width
                          l-height
@@ -1712,19 +1744,20 @@ if INVOKE-CALLBACK is given."))
              (y (/ (+ (- y1 y0)
                       (- (text-style-ascent (pane-text-style pane) pane)
                          (text-style-descent (pane-text-style pane) pane)))
-                   2)))
-        (if (gadget-active-p pane)
-            (draw-text* pane (slot-value pane 'current-label)
-                        x y
-                        :align-x :center
-                        :align-y :baseline)
-            (draw-engraved pane
-                           (lambda (distance ink)
-                             (draw-text* pane (slot-value pane 'current-label)
-                                         (+ x distance) (+ y distance)
-                                         :align-x :center
-                                         :align-y :baseline
-                                         :ink ink)))))
+                   2))
+             (label (slot-value pane 'current-label))
+             (picture-width (label-picture-size label)))
+        (cond (picture-width
+               (draw-item-picture pane label (- x (/ picture-width 2)) y0 y1
+                                  (effective-gadget-foreground pane)
+                                  (effective-gadget-background pane)))
+              ((gadget-active-p pane)
+               (draw-text* pane label x y :align-x :center :align-y :baseline))
+              (t
+               (draw-engraved pane
+                              (lambda (distance ink)
+                                (draw-text* pane label (+ x distance) (+ y distance)
+                                            :align-x :center :align-y :baseline :ink ink))))))
       (generic-option-pane-draw-widget pane))))
 
 

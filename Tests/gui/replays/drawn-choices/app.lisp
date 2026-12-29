@@ -33,6 +33,16 @@
                                    (+ x1 50) (/ (+ y1 y2) 2))
              (push (list (round y) (round x) (gadget-id sheet)) places)))))
      pane)
+    (map-over-sheets
+     (lambda (sheet)
+       (when (typep sheet 'climi::generic-list-pane)
+         (loop with height = (climi::generic-list-pane-item-height sheet)
+               for item across (coerce (climi::list-pane-items sheet) 'vector)
+               for middle from (/ height 2) by height
+               do (multiple-value-bind (x y)
+                      (transform-position (climi::sheet-delta-transformation sheet top) 50 middle)
+                    (push (list (round y) (round x) item) places)))))
+     pane)
     (loop for (y x id) in (sort places #'< :key #'first)
           do (gui-log:note "BUTTON ~A ~D ~D" id x y))
     (note-inactive-button (find-pane-named (pane-frame pane) 'inactive))
@@ -65,6 +75,27 @@
   (window-clear *standard-input*)
   (ask-color *standard-input* 'subset-completion '(check-box-view :orientation :vertical) '(:red)))
 
+(define-drawn-choices-command (com-list :name t) ()
+  (window-clear *standard-input*)
+  (ask-color *standard-input* 'completion '(list-pane-view) :red))
+
+(define-drawn-choices-command (com-many :name t) ()
+  (window-clear *standard-input*)
+  (ask-color *standard-input* 'subset-completion '(list-pane-view) '(:red)))
+
+(define-drawn-choices-command (com-option :name t) ()
+  (window-clear *standard-input*)
+  (ask-color *standard-input* 'completion '(option-pane-view) :red))
+
+(defun note-option (option)
+  "Log the middle of the label of OPTION, the middle of the first choice below it and its height."
+  (with-bounding-rectangle* (x1 y1 x2 y2) (sheet-region option)
+    (multiple-value-bind (x y)
+        (transform-position (climi::sheet-delta-transformation
+                             option (frame-top-level-sheet (pane-frame option)))
+                            (/ (+ x1 (- x2 (- y2 y1))) 2) (/ (+ y1 y2) 2))
+      (gui-log:note "OPTION ~D ~D ~D" (round x) (round y) (round (- y2 y1))))))
+
 (define-drawn-choices-command (com-leave :name t) ()
   (frame-exit *application-frame*))
 
@@ -76,13 +107,17 @@
            for buttons = (ignore-errors
                           (let ((buttons '()))
                             (map-over-sheets (lambda (sheet)
-                                               (when (typep sheet 'toggle-button)
+                                               (when (typep sheet '(or toggle-button
+                                                                    climi::meta-list-pane))
                                                  (push sheet buttons)))
                                              pane)
                             buttons))
-           do (when (and (= 3 (length buttons)) (not (equal buttons last)))
+           do (when (and buttons (not (equal buttons last)))
                 (setf last buttons)
                 (sleep .3)
-                (ignore-errors (note-buttons pane)))
+                (ignore-errors
+                 (if (typep (first buttons) 'climi::generic-option-pane)
+                     (note-option (first buttons))
+                     (note-buttons pane))))
               (sleep .05))))
   (run-frame-top-level frame))

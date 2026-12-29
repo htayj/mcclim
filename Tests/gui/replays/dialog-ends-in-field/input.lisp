@@ -1,0 +1,31 @@
+(in-package "GUI-DRIVER")
+
+(defun end-in-field (command name keystrokes expected)
+  "Start the dialog NAME, type into its open field and end it. The next command is typed at once."
+  (enter (format nil "~A ~A" command name))
+  (wait-for-log (format nil "~A SHOWN" name))
+  (settle)
+  (pause .5)
+  (key "7")
+  (settle)
+  (snap (format nil "~A-open" name))
+  (when keystrokes
+    (apply #'key keystrokes))
+  (wait-for-log (format nil "~A ~A" name expected))
+  (enter (format nil "Mark ~A" name))
+  (wait-for-log (format nil "MARKED ~A" name))
+  (settle)
+  (snap (format nil "~A-after" name)))
+
+;;; In an open field the abort key leaves the field. The second one ends the dialog.
+(defun exercise ()
+  (settle)
+  (end-in-field "Ask" "a" '("ctrl+bracketleft") "RETURNED 7")
+  (end-in-field "Ask" "b" '("ctrl+bracketright") "LEFT")
+  (end-in-field "Ask" "c" '("ctrl+c" "ctrl+c") "LEFT")
+  (end-in-field "Own" "d" '("ctrl+bracketleft") "RETURNED 7")
+  (end-in-field "Own" "e" '("ctrl+bracketright") "LEFT")
+  (end-in-field "Own" "f" '("ctrl+c" "ctrl+c") "LEFT")
+  (end-in-field "Closed" "g" nil "LEFT")
+  (enter "Leave")
+  (wait-for-log "DONE"))

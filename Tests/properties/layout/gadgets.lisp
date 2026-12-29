@@ -591,3 +591,40 @@ part does not go past the end."
               (holds (eq foreground (pane-foreground button))))
             (when style
               (holds (climi::text-style-equalp style (pane-text-style button))))))))))
+
+(defproperty layout.dialog.panes-of-choices
+    ((box (gen-member '(completion climi::option-pane-view) '(completion climi::list-pane-view)
+                      '(subset-completion climi::list-pane-view)))
+     (names (gen-member '("a") '("a" "bcd") '(1 22 333) '(:solid :dashed)))
+     (printer-p (gen-boolean)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (destructuring-bind (type view) box
+    (when (and printer-p (notevery #'stringp names))
+      (discard))
+    (let ((*layout-choices* (list `((,type ,names)
+                                    :name-key identity
+                                    ,@(when printer-p '(:printer layout-draw-choice)))
+                                  (list view))))
+      (layout-with-wrapped
+          (frame 'climi::accept-values-pane
+                 :display-time :command-loop
+                 :display-function '(climi::accept-values-pane-displayer
+                                     :displayer layout-display-choices))
+        (layout-frame frame 400 300)
+        (redisplay-frame-pane frame (layout-wrapped-pane frame 'climi::accept-values-pane)
+                              :force-p t)
+        (let* ((pane (layout-wrapped-pane frame 'climi::meta-list-pane))
+               (space (compose-space pane))
+               (labels (if (typep pane 'climi::generic-list-pane)
+                           (coerce (climi::generic-list-pane-item-strings pane) 'list)
+                           (climi::generic-option-pane-labels pane))))
+          (loop for name in names
+                for label in labels
+                for (width height) = (multiple-value-list (climi::label-picture-size label))
+                do (cond (printer-p
+                          (holds (and width (= width (* 10 (length name))) (= height 30))
+                                 "The label of ~S is ~S" name label)
+                          (holds (< width (space-requirement-width space)))
+                          (holds (< height (space-requirement-height space))))
+                         (t
+                          (holds (equal label (princ-to-string name)))))))))))

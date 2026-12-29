@@ -366,9 +366,14 @@ application since the last such change that a map or unmap event confirmed.")
       (pushnew pane (first *top-level-sheets-to-layout*))
       (call-next-method)))
 
+(defgeneric leave-closed-frame (frame)
+  (:documentation "End FRAME because the user has closed its window.")
+  (:method (frame)
+    (frame-exit frame)))
+
 (defmethod handle-event ((pane top-level-sheet-pane)
                          (event window-manager-delete-event))
-  (frame-exit (pane-frame (event-sheet event))))
+  (leave-closed-frame (pane-frame (event-sheet event))))
 
 (defmethod handle-event ((pane top-level-sheet-pane)
                          (event window-manager-iconify-event))
