@@ -205,3 +205,30 @@ action of the latest pass."
         (is (equal sheets (sheet-children pane)))
         (is (equal place (multiple-value-list (stream-cursor-position pane))))
         (is (= count (output-record-count (stream-output-history pane))))))))
+
+(defun drawn-menu-size (pane drawer)
+  "The width and the height of a menu with the output of DRAWER when it opens."
+  (multiple-value-list
+   (block opened
+     (with-menu (menu pane :scroll-bars nil)
+       (menu-choose-from-drawer menu 'menu-item
+                                (lambda (menu type)
+                                  (declare (ignore type))
+                                  (funcall drawer menu))
+                                :default-presentation
+                                (lambda ()
+                                  (return-from opened
+                                    (bounding-rectangle-size menu))))))))
+
+(test ledger.menu-choose-from-drawer.unfinished-line
+  "A menu shows output that does not end its line, as Franz's menu of the compass."
+  (with-ledger-frame (frame 'ledger-failing-dialog-frame)
+    (let ((pane (find-pane-named frame 'pane)))
+      (is (equal (drawn-menu-size pane (lambda (menu) (format menu "a menu~%")))
+                 (drawn-menu-size pane (lambda (menu) (format menu "a menu")))))
+      (destructuring-bind (width height)
+          (drawn-menu-size pane (lambda (menu)
+                                  (with-room-for-graphics (menu :first-quadrant nil)
+                                    (draw-rectangle* menu -30 -40 30 40))))
+        (is (<= 60 width))
+        (is (<= 80 height))))))
