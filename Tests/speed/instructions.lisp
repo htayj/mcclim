@@ -16,7 +16,8 @@
                (setf (sb-alien:deref attributes index) 0))
              (setf (sb-alien:deref attributes 0) (ash 112 32) ; hardware, and the size of this
                    (sb-alien:deref attributes 1) 1            ; instructions
-                   (sb-alien:deref attributes 5) (logior (ash 1 5) (ash 1 6))) ; no kernel
+                   ;; Also the threads that start later, but nothing in the kernel.
+                   (sb-alien:deref attributes 5) (logior (ash 1 1) (ash 1 5) (ash 1 6)))
              (let ((descriptor (sb-alien:alien-funcall
                                 (sb-alien:extern-alien
                                  "syscall" (function sb-alien:long sb-alien:long

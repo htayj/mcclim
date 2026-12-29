@@ -81,5 +81,14 @@ check no-figures      1 "fails now: no figures" processor "10 11 12" "" "Nothing
 check works-again     1 "Only 0 of 1 actions" processor "" "10 11 12" "Nothing needs more"
 check nothing         1 "There are no results" processor "" ""
 
+if run_to_end sbcl --noinform --no-sysinit --no-userinit --non-interactive \
+     --load "$MCCLIM_ROOT/Tests/speed/test-instructions.lisp" > "$scratch/report" 2>&1; then
+  echo "ok: threads-counted, $(tail -n 1 "$scratch/report")"
+else
+  echo "FAIL: threads-counted"
+  cat "$scratch/report"
+  failed=1
+fi
+
 [ "$failed" -eq 0 ] && echo PASS
 exit "$failed"
