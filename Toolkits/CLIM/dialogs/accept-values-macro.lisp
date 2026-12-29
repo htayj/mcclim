@@ -412,20 +412,29 @@ caller has given a place or that frame is on another display."
     (gadget-view +gadget-dialog-view+)
     ((or textual-view view) +textual-dialog-view+)))
 
-(defun erase-inline-dialog (dialog stream position)
-  "Leave STREAM as it was when its cursor was at POSITION, before DIALOG."
+(defun remove-unfinished-dialog (stream sheets)
+  "Remove what a dialog has left on STREAM whose first display did not come to its end. It is in no
+output record. SHEETS are the children that STREAM had before."
+  (dolist (sheet (set-difference (sheet-children stream) sheets))
+    (sheet-disown-child stream sheet))
+  (dispatch-repaint stream (sheet-region stream)))
+
+(defun erase-inline-dialog (dialog stream position sheets)
+  "Leave STREAM as it was before DIALOG, with its cursor at POSITION and SHEETS as its children."
   (stream-close-text-output-record stream)
-  (when-let ((record (av-record dialog)))
-    (erase-output-record record stream nil)
-    ;; Decache all queries to avoid values leaking to other AV
-    ;; calls with coinciding QUERY-IDENTIFIERs. -- jd 2025-12-12
-    (map-over-updating-output
-     (lambda (rec)
-       (when-let ((pcache (parent-cache rec)))
-         (delete-from-map pcache
-                          (output-record-unique-id rec)
-                          (output-record-id-test rec))))
-     record nil))
+  (if-let ((record (av-record dialog)))
+    (progn
+      (erase-output-record record stream nil)
+      ;; Decache all queries to avoid values leaking to other AV
+      ;; calls with coinciding QUERY-IDENTIFIERs. -- jd 2025-12-12
+      (map-over-updating-output
+       (lambda (rec)
+         (when-let ((pcache (parent-cache rec)))
+           (delete-from-map pcache
+                            (output-record-unique-id rec)
+                            (output-record-id-test rec))))
+       record nil))
+    (remove-unfinished-dialog (encapsulating-stream-stream* stream) sheets))
   (setf (stream-cursor-position stream) (values-list position))
   (finish-output stream))
 
@@ -467,6 +476,7 @@ before it runs would only be disabled."
         (run-own-frame frame)
         (let* ((pane-frame (pane-frame stream))
                (position (multiple-value-list (stream-cursor-position stream)))
+               (sheets (copy-list (sheet-children (encapsulating-stream-stream* stream))))
                (old-pretty (frame-pretty-name pane-frame))
                (new-pretty (format nil "~a - Accepting Values" old-pretty)))
           (letf (((frame-pretty-name pane-frame) new-pretty))
@@ -479,7 +489,7 @@ before it runs would only be disabled."
                   (lambda ()
                     (call-beside-av-actions (lambda () (accept-values-top-level frame))))
                   pane-frame (frame-command-table frame))
-              (erase-inline-dialog frame stream position)))))))
+              (erase-inline-dialog frame stream position sheets)))))))
 
 
 ;;; Support for ALIGN-PROMPTS.

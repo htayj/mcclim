@@ -254,13 +254,21 @@ lists of the name and the reason. No planted defect is tried on them."
          :key #'first)
         #'string< :key #'first))
 
+(defun failure-in-one-line (failure)
+  (format nil "trial ~D: ~{~A~^ ~}"
+          (failure-trial failure)
+          (remove "" (uiop:split-string (princ-to-string (failure-condition failure))
+                                        :separator '(#\Space #\Tab #\Newline))
+                  :test #'string=)))
+
 (defun sound-properties (suite seed)
   "The properties of SUITE that pass on the unmodified code."
   (loop for property in (remove-if #'property-left-out-p (suite-properties suite))
-        if (or (property-known-failure property)
-               (failing-property (list property) seed))
-          do (format t "~&PLANTED-SKIPPED ~(~A~): fails without a planted defect~%"
-                     (property-name property))
+        for failure = (unless (property-known-failure property)
+                        (failing-property (list property) seed))
+        if (or failure (property-known-failure property))
+          do (format t "~&PLANTED-SKIPPED ~(~A~): fails without a planted defect~@[, ~A~]~%"
+                     (property-name property) (and failure (failure-in-one-line failure)))
         else
           collect property))
 

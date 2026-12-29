@@ -172,6 +172,7 @@ or (SLOT-NAME SLOT-P)."
 (defclass stream-output-history-mixin ()
   ((stream
     :initarg :stream
+    :initform nil
     :reader output-history-stream)
    (lock
     :initform (clim-sys:make-recursive-lock "Output History Lock")

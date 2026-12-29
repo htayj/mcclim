@@ -797,10 +797,41 @@ All are in `CLIM` unless a package is named.
   true for `raising`, `lowering` and `bordering`. Franz makes the pane inside larger instead.
 - **The face `(:bold :italic)` can also be written `(:italic :bold)`, `:bold-italic` or
   `(:bold-italic)`,** as on Genera. All give the same text style, and `text-style-components` always
-  returns `(:bold :italic)`. In PostScript and PDF the other three were roman.
+  returns `(:bold :italic)`. In PostScript and PDF the other three were roman. A program that puts
+  fonts of its own into `mcclim-truetype:*families/faces*` must use the key `(:bold :italic)`; an
+  entry under `(:italic :bold)` is no longer found.
 - **A text style without a font gets a warning in PostScript, PDF and SVG.** Its text is still drawn, in
   another font, and `text-style-mapping-exists-p` is false for it in PostScript and PDF. The CLX port
   for the fonts of the X server signals an error for an unknown face.
+- **`:output-record` of a stream pane** takes the name of a class, or a class, as in the specification.
+  A finished output history works as well. Its stream is set by the pane; the first `window-clear` was
+  an error. (S, F)
+- **The prompt of `accept-values-command-button` can be a form that draws the button,** as in the
+  specification. It runs when the button is drawn, with the stream variable bound to the stream of the
+  button, not while the body runs. It was evaluated at once, and its value had to be a string or a
+  function; a form that returns one of these and draws nothing works as before. (S, F)
+- **A dialog within a pane whose first display fails** leaves no gadgets on the pane.
+- **A menu shows all output of its drawer** in `menu-choose-from-drawer`, also a last line without an
+  end. That line was missing and did not count for the size, and `with-room-for-graphics` writes in
+  such a line. (F)
+- **The body of `accepting-values` runs again after each change of a field and after each command
+  button,** as in the specification, so a drawing or a text in it follows the fields. Only the field
+  itself was displayed again. With `:resynchronize-every-pass`, and after a button with
+  `:resynchronize`, it runs twice. A body must be able to run at any time. (S)
+- **A dialog can end with a default that is not of the type of its field,** as long as the user leaves it
+  alone, like `accept` outside of a dialog. That includes `:default nil`, as in Franz. The label turned
+  red and the dialog could only be cancelled. A program that needs a value checks for `nil`, or leaves
+  `:default` out: a field without a default must still be filled. What the user types is checked as
+  before. (F)
+- **A dialog that cannot end says why.** Above its buttons is a line with the first field that is wrong,
+  such as "Number: a value is missing", until that field is changed. The field is scrolled into view and
+  gets the keyboard. The fields only turned red. A method of `display-invalid-queries` replaces this.
+- **`:text-style` of `menu-choose`** can be a list, and its family is the one of the items. They were
+  always sans serif. `:label` can be a list of the text and `:text-style`. (F)
+- **`:orientation` of a slider view** counts in a dialog. (F)
+- **`present` takes a view as `accept` does:** also the name of a class, or a list of one and its
+  options. (F)
+- **`stream-set-cursor-position`** works on the stream of `accepting-values`. (F)
 - **An option pane without `:items`** can be laid out. It was an error. (F)
 - **`:label` of an option pane** is taken and is its `gadget-label`. It is not shown. (G, F)
 - **A graft makes pixmaps and menus:** `with-output-to-pixmap`, `allocate-pixmap` and

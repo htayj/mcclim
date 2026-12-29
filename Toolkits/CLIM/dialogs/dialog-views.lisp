@@ -64,6 +64,9 @@
 (defmethod slider-decimal-places ((view slider-view))
   (getf (view-gadget-initargs view) :decimal-places 1))
 
+(defun slider-orientation (view)
+  (getf (view-gadget-initargs view) :orientation :horizontal))
+
 (defmethod make-gadget-pane-from-view ((view gadget-view) stream &rest initargs)
   (declare (ignore stream))
   (let ((frame *application-frame*)
@@ -374,7 +377,7 @@
    :min-value low  ; presentation parameter
    :show-value-p t
    :decimal-places (slider-decimal-places view)
-   :orientation :horizontal
+   :orientation (slider-orientation view)
    :value-changed-callback (%standard-value-changed-callback present-p)))
 
 (define-dialog-accept-methods (integer slider-view :gadget-default low)
@@ -384,7 +387,7 @@
    :min-value low  ; presentation parameter
    :show-value-p t
    :number-of-quanta (1+ (- high low))
-   :orientation :horizontal
+   :orientation (slider-orientation view)
    :value-changed-callback (%standard-value-changed-callback present-p #'round)))
 
 ;;; The border is an object on a line of text, whose height is forgotten when the
