@@ -102,7 +102,8 @@ keys McCLIM can no longer write to a file. Its windows then open as without the 
   "Neither compiling nor loading fails when a later SBCL lacks what is used here."
   (let ((lists (kept-lists)))
     (dolist (name '("*FGENS*" "WRAP-WITH-APPLICABLE-KEYWORD-CHECK"
-                    "MAKE-EFFECTIVE-METHOD-FUNCTION-INTERNAL" "*PRECOMPILING-LAP*" "ENSURE-FGEN" "*DFUN-CONSTRUCTORS*"))
+                    "MAKE-EFFECTIVE-METHOD-FUNCTION-INTERNAL" "*PRECOMPILING-LAP*" "ENSURE-FGEN"
+                    "*DFUN-CONSTRUCTORS*"))
       (with-pcl-name-missing (name)
         (finishes
           (funcall (compile nil `(lambda ()
@@ -165,3 +166,48 @@ keys McCLIM can no longer write to a file. Its windows then open as without the 
     (is (equal '(1 2) (funcall 'kept-keywords 1 :size 2)))
     (is (not (null (gethash key table))))
     (signals program-error (funcall 'kept-keywords 1 :size))))
+
+#+sbcl
+(defgeneric kept-shape (shape)
+  (:method ((shape (eql :circle))) shape)
+  (:method ((shape symbol)) (list shape)))
+
+#+sbcl
+(test kept-dispatch.method-for-one-object
+  (let ((methods '(((nil (:eql "KEYWORD:CIRCLE")) (nil "COMMON-LISP:SYMBOL")))))
+    (is (equal (first methods)
+               (loop for method in (climi::named-methods #'kept-shape (first methods))
+                     collect (cons (method-qualifiers method)
+                                   (mapcar #'climi::name-of-specializer
+                                           (c2mop:method-specializers method))))))
+    (is (not (null (climi::effective-method-code "CLIM-TESTS:KEPT-SHAPE" (first methods) nil t))))
+    (signals error (climi::effective-method-code
+                    "CLIM-TESTS:KEPT-SHAPE" '(:classes "COMMON-LISP:SYMBOL") nil t))))
+
+#+sbcl
+(defgeneric kept-growing (first)
+  (:method ((first integer)) (list first)))
+
+#+sbcl
+(test kept-dispatch.compiling-finds-the-methods-of-now
+  "A list with the classes of a call needs no renewal when a method is added or removed."
+  (flet ((key ()
+           (climi::key-from-file
+            (first (first (climi::effective-method-code
+                           "CLIM-TESTS:KEPT-GROWING" '(:classes "COMMON-LISP:FIXNUM") nil t)))))
+         (used-p (key)
+           (let ((table (symbol-value (climi::pcl-symbol "*FGENS*"))))
+             (remhash key table)
+             (reinitialize-instance #'kept-growing)
+             (kept-growing 1)
+             (nth-value 1 (gethash key table)))))
+    (let ((method (compile nil '(lambda ()
+                                 (defmethod kept-growing :around ((first integer))
+                                   (cons :around (call-next-method)))))))
+      (let ((added (funcall method)))
+        (unwind-protect
+             (progn (is (equal '(:around 1) (kept-growing 1)))
+                    (is (not (null (key))))
+                    (is (used-p (key))))
+          (remove-method #'kept-growing added))
+        (is (equal '(1) (kept-growing 1)))))))

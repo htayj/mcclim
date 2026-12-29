@@ -69,15 +69,41 @@ of them, or only of their number if a method takes all."
         (call-pcl "WRAP-WITH-APPLICABLE-KEYWORD-CHECK" form keys start))
       form))
 
-(defun effective-method-code (function-name methods method-alist-p wrappers-p)
-  "What SBCL keeps for the effective method of METHODS, each a list of qualifiers and names of
-classes: lists of key, variables and lambda expression."
+(defun named-specializer (name)
+  "The class of NAME, or what (:EQL NAME) stands for."
+  (if (consp name)
+      (c2mop:intern-eql-specializer (named-symbol (second name)))
+      (find-class (named-symbol name))))
+
+(defun name-of-specializer (specializer)
+  (if (typep specializer 'c2mop:eql-specializer)
+      (let ((object (c2mop:eql-specializer-object specializer)))
+        (check-type object symbol)
+        (list :eql (name-of-symbol object)))
+      (name-of-symbol (class-name specializer))))
+
+(defun methods-for-classes (function classes)
+  "The methods of FUNCTION for a call with arguments of CLASSES, or NIL if the classes do not tell."
+  (multiple-value-bind (methods certain)
+      (c2mop:compute-applicable-methods-using-classes function classes)
+    (and certain methods)))
+
+(defun named-methods (function names)
+  "NAMES is a list of :CLASSES and the names of the classes of arguments, so that whoever compiles
+the list finds the methods that there are now. Where the classes do not tell, it has a list of
+qualifiers and names of specializers for each method."
+  (if (eq (first names) :classes)
+      (or (methods-for-classes function (mapcar #'named-specializer (rest names)))
+          (error "No methods of ~A for ~A." function (rest names)))
+      (loop for (qualifiers . specializers) in names
+            collect (find-method function qualifiers
+                                 (mapcar #'named-specializer specializers)))))
+
+(defun effective-method-code (function-name method-names method-alist-p wrappers-p)
+  "What SBCL keeps for the effective method of METHOD-NAMES, see NAMED-METHODS: lists of key,
+variables and lambda expression."
   (let* ((function (fdefinition (named-symbol function-name)))
-         (methods (loop for (qualifiers . classes) in methods
-                        collect (find-method function qualifiers
-                                             (mapcar (alexandria:compose #'find-class
-                                                                         #'named-symbol)
-                                                     classes))))
+         (methods (named-methods function method-names))
          (form (with-keyword-check
                    function methods
                  (call-pcl "COMPUTE-EFFECTIVE-METHOD" function
