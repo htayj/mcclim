@@ -1,0 +1,721 @@
+;;; Menus that a program opens
+
+(in-package #:clim-properties)
+
+;;; A menu is a list of items: :LEAF, :OFF for one that is not active, :LABEL, :DIVIDER,
+;;; (:BRANCH items), or (:SHUT items) for a branch that is not active. A path is a list of
+;;; indices, the innermost first.
+
+(defun gen-menu-item (depth)
+  (if (zerop depth)
+      (gen-member :leaf :leaf :leaf :off :divider :label)
+      (generator (frequency
+                  (6 (gen-menu-item 0))
+                  (4 (tuple :branch (gen-menu-items (1- depth))))
+                  (1 (tuple :shut (gen-menu-items (1- depth))))))))
+
+(defun gen-menu-items (depth)
+  (generator (list (gen-menu-item depth) :min-length 1 :max-length 5)))
+
+(defun gen-menu-step ()
+  (generator
+   (frequency
+    (8 (tuple :hover (gen-integer-in 0 3) (gen-integer-in 0 4)))
+    (8 (tuple :click (gen-integer-in 0 3) (gen-integer-in 0 4)))
+    (2 (tuple :release (gen-integer-in 0 3) (gen-integer-in 0 4)))
+    (2 (tuple :leave))
+    (1 (tuple (gen-member :escape :abort :beside :error :exit :destroy))))))
+
+(defun menu-label (path)
+  (format nil "Item~{ ~D~}" (reverse path)))
+
+(defun menu-arguments (items &optional path)
+  "ITEMS as MENU-CHOOSE takes them. The value of an item is its path."
+  (loop for item in items
+        for index from 0
+        for here = (cons index path)
+        collect (list* (menu-label here)
+                       (ecase (if (consp item) (first item) item)
+                         (:leaf (list :value here))
+                         (:off (list :value here :active nil))
+                         (:label (list :type :label))
+                         (:divider (list :type :divider))
+                         (:branch (list :items (menu-arguments (second item) here)))
+                         (:shut (list :items (menu-arguments (second item) here)
+                                      :active nil))))))
+
+(defun menu-items-at (items path)
+  (reduce (lambda (items index) (second (nth index items))) (reverse path) :initial-value items))
+
+;;; OPEN has the paths of the open menus, the first menu first.
+
+(defstruct (menu-model (:copier nil))
+  items
+  hierarchical
+  (open (list '()))
+  (hovered :unknown)
+  (outcome nil))
+
+(define-application-frame menu-model-frame () ()
+  (:menu-bar nil)
+  (:pointer-documentation nil)
+  (:panes (out :application :width 300 :height 240 :scroll-bars nil))
+  (:layouts (default out))
+  (:top-level (menu-model-top-level)))
+
+(defvar *menu-model-body*)
+
+(defun menu-model-top-level (frame)
+  (funcall *menu-model-body* (find-pane-named frame 'out)))
+
+(defun open-menu-windows (port)
+  "The windows of the open menus, the first one first."
+  (reverse (remove-if-not (lambda (window)
+                            (and (sheets-window-mapped window)
+                                 (typep (sheets-window-sheet window)
+                                        'climi::menu-unmanaged-top-level-sheet-pane)))
+                          (sheets-port-live-windows port))))
+
+(defun menu-window-pane (window)
+  (climi::map-over-sheets (lambda (sheet)
+                            (when (typep sheet 'climi::menu-pane)
+                              (return-from menu-window-pane sheet)))
+                          (sheets-window-sheet window)))
+
+(defun menu-item-record (pane items path)
+  "What the menu in PANE shows for the item of ITEMS at PATH."
+  (let ((dividers (count :divider items :end (first path)))
+        (divider (eq :divider (nth (first path) items)))
+        (label (menu-label path)))
+    (labels ((visit (record)
+               (typecase record
+                 (climi::draw-text-output-record
+                  (when (and (not divider) (equal label (slot-value record 'climi::string)))
+                    (return-from menu-item-record record)))
+                 (climi::draw-line-output-record
+                  (when (and divider (minusp (decf dividers)))
+                    (return-from menu-item-record record)))
+                 (t (map-over-output-records #'visit record)))))
+      (visit (stream-output-history pane)))))
+
+(defun window-position-at (port sheet x y)
+  "The position on the screen of X and Y in SHEET, or NIL if something covers it."
+  (multiple-value-bind (x y) (transform-position (sheet-native-transformation sheet) x y)
+    (multiple-value-bind (origin-x origin-y) (sheets-window-origin (sheet-mirror sheet))
+      (let ((x (floor (+ origin-x x))) (y (floor (+ origin-y y))))
+        (when (eq (sheet-mirror sheet) (sheets-window-at (sheets-port-root port) x y))
+          (list x y))))))
+
+(defun uncovered-position (port sheet)
+  "A position on the screen where SHEET is not covered, or NIL."
+  (with-bounding-rectangle* (x1 y1 x2 y2) sheet
+    (loop for y from (+ y1 4) below y2 by 10
+          do (loop for x from (+ x1 4) below x2 by 10
+                   do (alexandria:when-let ((position (window-position-at port sheet x y)))
+                        (return-from uncovered-position position))))))
+
+(defun move-to-menu-item (port model level index)
+  "Move the pointer to an item and return its path and kind, or NIL if it is covered."
+  (let* ((level (mod level (length (menu-model-open model))))
+         (menu (nth level (menu-model-open model)))
+         (items (menu-items-at (menu-model-items model) menu))
+         (path (cons (mod index (length items)) menu))
+         (kind (alexandria:ensure-car (nth (first path) items)))
+         (pane (menu-window-pane (nth level (open-menu-windows port))))
+         (record (menu-item-record pane items path)))
+    (holds record "the menu does not show ~S" path)
+    (alexandria:when-let ((position (multiple-value-call #'window-position-at port pane
+                                      (fault-center record))))
+      (apply #'sheets-server-move-pointer port position)
+      (setf (menu-model-hovered model) (when (member kind '(:leaf :branch)) (menu-label path)))
+      (values path kind level))))
+
+(defun click-in-menu-model (port model level index)
+  (multiple-value-bind (path kind level) (move-to-menu-item port model level index)
+    (cond ((null path) (classify :covered))
+          (t
+           (sheets-server-press port +pointer-left-button+)
+           (sheets-server-release port +pointer-left-button+)
+           (case kind
+             (:leaf (setf (menu-model-outcome model) (list :value path)))
+             (:branch
+              (setf (menu-model-hovered model) :unknown
+                    (menu-model-open model)
+                    (append (when (menu-model-hierarchical model)
+                              (subseq (menu-model-open model) 0 (1+ level)))
+                            (list path)))))))))
+
+(defun perform-menu-step (port model step)
+  (let* ((frame *application-frame*)
+         (sheet (frame-top-level-sheet frame)))
+    (setf (menu-model-hovered model) :unknown)
+    (classify (first step))
+    (ecase (first step)
+      (:hover (move-to-menu-item port model (second step) (third step)))
+      (:click (click-in-menu-model port model (second step) (third step)))
+      (:release
+       (when (move-to-menu-item port model (second step) (third step))
+         (sheets-server-release port +pointer-left-button+)))
+      (:leave
+       (sheets-server-move-pointer port 990 990)
+       (setf (menu-model-hovered model) nil))
+      ((:escape :abort)
+       (robust-send-key port (sheet-mirror sheet)
+                        (if (eq :escape (first step)) :escape :control-c))
+       (setf (menu-model-outcome model) '(:value nil)))
+      (:beside
+       (alexandria:when-let ((position (uncovered-position port sheet)))
+         (apply #'sheets-server-move-pointer port position)
+         (sheets-server-press port +pointer-left-button+)
+         (sheets-server-release port +pointer-left-button+)
+         (setf (menu-model-outcome model) '(:value nil))))
+      (:error
+       (queue-in-pane sheet (lambda () (error 'client-failure)))
+       (setf (menu-model-outcome model) '(:error)))
+      ((:exit :destroy)
+       (let ((frame (menu-model-main-frame port))
+             (end (if (eq :exit (first step)) #'frame-exit #'destroy-frame)))
+         (queue-in-pane sheet (lambda () (funcall end frame))))
+       (setf (menu-model-outcome model) '(:exit))))))
+
+(defun menu-model-main-frame (port)
+  (find-if (lambda (frame) (typep frame 'menu-model-frame))
+           (alexandria:mappend #'frame-manager-frames (climi::frame-managers port))))
+
+(defun shown-highlight (frame)
+  "The label of the item that is highlighted in a menu, or NIL."
+  (let ((highlighted (first (climi::frame-highlited-presentation frame))))
+    (when highlighted
+      (alexandria:ensure-car (presentation-object highlighted)))))
+
+(defun check-on-screen (window)
+  (holds (and (<= 0 (sheets-window-x window)) (<= 0 (sheets-window-y window))
+              (<= (+ (sheets-window-x window) (sheets-window-width window)) 1000)
+              (<= (+ (sheets-window-y window) (sheets-window-height window)) 1000))
+         "a menu is not on the screen"))
+
+(defun check-menu-model (port model)
+  "The windows and the highlighted item are those of MODEL."
+  (setf (robust-port-calls port) 0)
+  (holds (null (menu-model-outcome model)) "the menu is still open after ~S"
+         (menu-model-outcome model))
+  (let ((windows (open-menu-windows port)))
+    (holds (= (length (menu-model-open model)) (length windows)))
+    (mapc #'check-on-screen windows)
+    (loop for (window next) on windows
+          while next
+          do (holds (or (<= (abs (- (sheets-window-x next)
+                                    (+ (sheets-window-x window) (sheets-window-width window))))
+                            1)
+                        (<= (abs (- (sheets-window-x window)
+                                    (+ (sheets-window-x next) (sheets-window-width next))))
+                            1))
+                    "a menu is not beside the one before")))
+  (unless (eq :unknown (menu-model-hovered model))
+    (holds (equal (menu-model-hovered model) (shown-highlight *application-frame*)))))
+
+(defun menu-surroundings (port)
+  (list :windows (remove-if-not #'sheets-window-mapped (sheets-port-live-windows port))
+        :grab (climi::port-grabbed-sheet port)
+        :pressed (climi::port-pressed-sheet port)
+        :focus (port-keyboard-input-focus port)
+        :frames (alexandria:mappend (lambda (manager) (copy-list (frame-manager-frames manager)))
+                                    (climi::frame-managers port))
+        :highlighted (climi::frame-highlited-presentation *application-frame*)
+        :beside climi::*press-beside-menu*
+        :contexts (length *input-context*)
+        :abort *abort-gestures*))
+
+(defun run-menu-model (port pane model steps)
+  "Open the menu of MODEL for PANE and perform STEPS. The last way out is the key Escape. The
+button that opened the menu is still down."
+  (let ((before (menu-surroundings port)))
+    (setf (sheets-port-held-buttons port) +pointer-left-button+
+          (sheets-port-button-window port) (sheet-mirror pane))
+    (setf (sheets-port-script port)
+          (loop for step in (append steps '((:escape)))
+                collect (let ((step step))
+                          (list :paced (lambda ()
+                                         (check-menu-model port model)
+                                         (perform-menu-step port model step))))))
+    (let ((result (handler-case
+                      (list :value (funcall (if (menu-model-hierarchical model)
+                                                #'hierarchical-menu-choose
+                                                #'menu-choose)
+                                            (menu-arguments (menu-model-items model))
+                                            :associated-window pane))
+                    (client-failure () '(:error)))))
+      (setf (sheets-port-script port) '())
+      (holds (equal (menu-model-outcome model) result)
+             "~S and not ~S is the result" result (menu-model-outcome model))
+      (holds (equal '() (fault-state-changes before (menu-surroundings port)))))))
+
+(defun run-menu-in (context port pane model steps)
+  (if (eq context :command)
+      (run-menu-model port pane model steps)
+      (let ((asked nil))
+        (accepting-values (pane :own-window (eq context :own-window))
+          (unless asked
+            (setf asked t)
+            (queue-in-pane pane (lambda ()
+                                  (run-menu-model port pane model steps)
+                                  (climi::av-macro-submit))))
+          (accept 'integer :stream pane :prompt "Number" :default 1)))))
+
+(defproperty robust.null.menus-follow-the-model
+    ((items (gen-menu-items 2)) (hierarchical (gen-boolean))
+     (context (gen-member :command :dialog :own-window))
+     (x (gen-integer-in 0 999)) (y (gen-integer-in 0 999))
+     (steps (list (gen-menu-step) :max-length 8)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  "The highlighted item is the one that a click chooses. A click on something else in a menu, or
+the release of the button that opened it, does nothing. Every way out leaves no window, no grab
+and the keyboard where it was."
+  (classify context)
+  (robust-call-with-port
+   '(:robust-null)
+   (lambda (port)
+     (let* ((model (make-menu-model :items items :hierarchical hierarchical))
+            (frame (make-application-frame 'menu-model-frame
+                                           :frame-manager (find-frame-manager :port port)))
+            (ended nil)
+            (*menu-model-body* (lambda (pane)
+                                 (sheets-server-move-pointer port x y)
+                                 (run-menu-in context port pane model steps)
+                                 (setf ended t))))
+       (holds (not (eq :exhausted (catch 'sheets-script-exhausted
+                                    (run-frame-top-level frame))))
+              "the program waits after the menu")
+       (holds (eq ended (not (equal '(:exit) (menu-model-outcome model)))))
+       (layout-disown frame)
+       (holds (null (sheets-port-live-windows port)))
+       (holds (null (climi::port-grabbed-sheet port)))
+       (holds (null (sheets-port-faults port)))))))
+
+(define-regression robust.null.menus-follow-the-model.press-on-no-item
+  robust.null.menus-follow-the-model (:off :label :divider (:shut (:leaf)) :leaf) nil :command
+  400 400 ((:click 0 0) (:click 0 1) (:click 0 2) (:click 0 3) (:click 0 4)))
+
+(define-regression robust.null.menus-follow-the-model.release-on-no-item
+  robust.null.menus-follow-the-model (:off :label :divider :leaf) nil :command
+  400 400 ((:release 0 0) (:release 0 1) (:release 0 2) (:click 0 3)))
+
+(define-regression robust.null.menus-follow-the-model.press-on-no-item-of-the-first-menu
+  robust.null.menus-follow-the-model ((:branch (:off :leaf)) :divider :leaf) t :command
+  400 400 ((:click 0 0) (:click 0 1) (:click 1 0) (:click 1 1)))
+
+(define-regression robust.null.menus-follow-the-model.press-beside-the-chain
+  robust.null.menus-follow-the-model ((:branch (:off :leaf)) :leaf) t :command
+  400 400 ((:click 0 0) (:beside)))
+
+(define-regression robust.null.menus-follow-the-model.escape-after-presses
+  robust.null.menus-follow-the-model (:off) nil :command 400 400 ((:click 0 0) (:escape)))
+
+(define-regression robust.null.menus-follow-the-model.abort-after-presses
+  robust.null.menus-follow-the-model (:off) nil :dialog 400 400 ((:click 0 0) (:abort)))
+
+;;; A menu that is higher than the screen
+
+(defun reach-menu-item (port index chosen)
+  "The input that scrolls the last menu down to the item at INDEX and clicks on it."
+  (let ((turns 0))
+    (labels ((find-item ()
+               (setf (robust-port-calls port) 0)
+               (let* ((pane (menu-window-pane (alexandria:lastcar (open-menu-windows port))))
+                      (record (fault-find-presentation
+                               pane (lambda (record)
+                                      (equal (menu-label (list index))
+                                             (first (presentation-object record)))))))
+                 (holds record)
+                 (multiple-value-bind (x y) (fault-center record)
+                   (cond ((region-contains-position-p (pane-viewport-region pane) x y)
+                          (apply #'sheets-server-move-pointer port
+                                 (window-position-at port pane x y))
+                          (sheets-server-press port +pointer-left-button+)
+                          (sheets-server-release port +pointer-left-button+)
+                          (funcall chosen))
+                         (t
+                          (holds (< (incf turns) 500) "the item cannot be scrolled to")
+                          (multiple-value-call #'sheets-server-move-pointer port
+                            (multiple-value-bind (x y)
+                                (bounding-rectangle-center* (pane-viewport-region pane))
+                              (values-list (window-position-at port pane x y))))
+                          (robust-send-scroll port +pointer-wheel-down+)
+                          (push (list :paced #'find-item) (sheets-port-script port))))))))
+      (list :paced #'find-item))))
+
+(defproperty robust.null.long-menus-reach-every-item
+    ((count (gen-integer-in 1 150)) (index (gen-integer-in 0 149)) (below (gen-boolean))
+     (x (gen-integer-in 0 999)) (y (gen-integer-in 0 999)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  "A menu is on the screen, however long it is, and each of its items can be chosen."
+  (robust-call-with-port
+   '(:robust-null)
+   (lambda (port)
+     (let* ((index (mod index count))
+            (frame (make-application-frame 'menu-model-frame
+                                           :frame-manager (find-frame-manager :port port)))
+            (items (loop for index below count
+                         collect (list (menu-label (list index)) :value index)))
+            (clicked nil)
+            (*menu-model-body*
+              (lambda (pane)
+                (sheets-server-move-pointer port x y)
+                (setf (sheets-port-script port)
+                      (append (when below
+                                (list (reach-menu-item port 1000 (constantly nil))))
+                              (list (list :paced (lambda ()
+                                                   (dolist (window (open-menu-windows port))
+                                                     (check-on-screen window))))
+                                    (reach-menu-item port index
+                                                     (lambda () (setf clicked t))))))
+                (holds (eql index (hierarchical-menu-choose
+                                   (if below
+                                       `((,(menu-label '(1000)) :items ,items))
+                                       items)
+                                   :associated-window pane))))))
+       (holds (not (eq :exhausted (catch 'sheets-script-exhausted
+                                    (run-frame-top-level frame)))))
+       (holds clicked)
+       (layout-disown frame)
+       (holds (null (sheets-port-live-windows port)))))))
+
+;;; Menu bars
+
+(defvar *bar-choices*)
+
+(define-application-frame bar-model-frame () ()
+  (:pointer-documentation nil)
+  (:panes (out :application :width 300 :height 120 :scroll-bars nil))
+  (:layouts (default out)))
+
+(define-bar-model-frame-command com-bar-choose ((path 't))
+  (push path *bar-choices*))
+
+(define-bar-model-frame-command com-bar-off ()
+  (push :off *bar-choices*))
+
+(defun bar-model-table (items shut &optional path)
+  "A command table with ITEMS. SHUT is called with the table of each branch that is not active."
+  (make-command-table
+   nil :menu (loop for item in items
+                   for index from 0
+                   for here = (cons index path)
+                   collect (ecase (alexandria:ensure-car item)
+                             (:leaf `(,(menu-label here) :command (com-bar-choose ,here)))
+                             (:off `(,(menu-label here) :command (com-bar-off)))
+                             (:label `(,(menu-label here) :divider nil))
+                             (:divider '(nil :divider nil))
+                             ((:branch :shut)
+                              (let ((table (bar-model-table (second item) shut here)))
+                                (when (eq (first item) :shut)
+                                  (funcall shut table))
+                                `(,(menu-label here) :menu ,table)))))))
+
+(defun rack-buttons (rack)
+  (remove-if-not (lambda (sheet)
+                   (typep sheet '(or climi::menu-button-pane climi::menu-divider-leaf-pane)))
+                 (reverse (sheet-children rack))))
+
+(defun armed-buttons (rack)
+  "All buttons in RACK and the menus below it that are armed, the outermost first."
+  (loop for button in (rack-buttons rack)
+        when (climi::gadget-armed-p button)
+          collect button
+        when (typep button 'climi::menu-button-submenu-pane)
+          append (armed-buttons (climi::submenu-pane button))))
+
+(defun open-racks (frame)
+  (let ((bar (climi::frame-menu-bar-pane frame)))
+    (cons bar (loop for button in (armed-buttons bar)
+                    when (typep button 'climi::menu-button-submenu-pane)
+                      collect (climi::submenu-pane button)))))
+
+(defun highlighted-leaf (frame)
+  (let ((button (alexandria:lastcar (armed-buttons (climi::frame-menu-bar-pane frame)))))
+    (and (typep button 'climi::menu-button-leaf-pane) button)))
+
+(defun button-kind (button)
+  (cond ((typep button 'climi::menu-divider-leaf-pane) :inert)
+        ((not (gadget-active-p button)) :inert)
+        ((typep button 'climi::menu-button-leaf-pane) :leaf)
+        (t :branch)))
+
+(defun move-to-bar-item (port frame level index)
+  "Move the pointer to a button and return it, or NIL if it is covered."
+  (let* ((racks (open-racks frame))
+         (buttons (rack-buttons (nth (mod level (length racks)) racks)))
+         (button (nth (mod index (length buttons)) buttons)))
+    (alexandria:when-let ((position (multiple-value-call #'window-position-at port button
+                                      (fault-center button))))
+      (apply #'sheets-server-move-pointer port position)
+      button)))
+
+;;; HIGHLIGHTED is the leaf that must be highlighted, NIL or :UNKNOWN. CLOSED is true if the
+;;; menus must be closed, DISABLED if a menu has been disabled while it was open.
+
+(defstruct (bar-model (:copier nil))
+  (choices '())
+  (highlighted :unknown)
+  (closed nil)
+  (disabled nil))
+
+(defun tracking-menus-p (port)
+  (and (climi::port-grabbed-sheet port) t))
+
+(defun check-bar-model (port frame model)
+  (setf (robust-port-calls port) 0)
+  (let ((armed (armed-buttons (climi::frame-menu-bar-pane frame)))
+        (windows (open-menu-windows port)))
+    (holds (equal (bar-model-choices model) *bar-choices*))
+    (when (bar-model-closed model)
+      (holds (not (tracking-menus-p port)) "the menus are still open"))
+    (cond ((tracking-menus-p port)
+           (holds (or (bar-model-disabled model) (every #'gadget-active-p armed)))
+           (loop for (button next) on armed
+                 while next
+                 do (holds (eq (sheet-parent next)
+                               (and (typep button 'climi::menu-button-submenu-pane)
+                                    (climi::submenu-pane button)))
+                           "two items of one menu are highlighted"))
+           (holds (= (length windows)
+                     (count-if (lambda (button)
+                                 (typep button 'climi::menu-button-submenu-pane))
+                               armed)))
+           (mapc #'check-on-screen windows)
+           (unless (eq :unknown (bar-model-highlighted model))
+             (holds (eq (bar-model-highlighted model) (highlighted-leaf frame)))))
+          (t
+           (holds (null armed) "an item is highlighted in a closed menu")
+           (holds (null windows) "a closed menu leaves a window")))))
+
+(defun gen-bar-step ()
+  (generator
+   (frequency
+    (10 (tuple :hover (gen-integer-in 0 3) (gen-integer-in 0 4)))
+    (5 (tuple :click (gen-integer-in 0 3) (gen-integer-in 0 4)))
+    (10 (tuple :key (gen-member :left :right :up :down :return :space)))
+    (2 (tuple :leave))
+    (1 (tuple :disable))
+    (1 (tuple (gen-member :escape :beside :error :exit :destroy))))))
+
+(defun button-path (button)
+  "The choice that a leaf stands for."
+  (nreverse (rest (mapcar (lambda (word) (parse-integer word :junk-allowed t))
+                          (uiop:split-string (gadget-label button))))))
+
+(defun perform-bar-step (port frame model step)
+  (let ((sheet (frame-top-level-sheet frame))
+        (tracking (tracking-menus-p port)))
+    (classify (list (first step) (if tracking :open :closed)))
+    (setf (bar-model-highlighted model) :unknown
+          (bar-model-closed model) nil)
+    (flet ((choose (button)
+             (push (button-path button) (bar-model-choices model))
+             (setf (bar-model-closed model) t)))
+      (ecase (first step)
+        (:hover
+         (alexandria:when-let ((button (move-to-bar-item port frame (second step) (third step))))
+           (setf (bar-model-highlighted model) (and (eq :leaf (button-kind button)) button))))
+        (:click
+         (alexandria:when-let ((button (move-to-bar-item port frame (second step) (third step))))
+           (sheets-server-press port +pointer-left-button+)
+           (sheets-server-release port +pointer-left-button+)
+           (when (eq :leaf (button-kind button))
+             (choose button))))
+        (:key
+         (alexandria:when-let ((leaf (and tracking (member (second step) '(:return :space))
+                                          (highlighted-leaf frame))))
+           (choose leaf))
+         (when tracking
+           (robust-send-key port (sheet-mirror sheet) (second step))))
+        (:leave
+         (sheets-server-move-pointer port 999 999)
+         ;; The window with the grab gets the motion outside of all windows.
+         (when tracking
+           (sheets-send-pointer-event port :motion (sheet-mirror sheet)))
+         (setf (bar-model-highlighted model) nil))
+        (:escape
+         (robust-send-key port (sheet-mirror sheet) :escape)
+         (setf (bar-model-closed model) t))
+        (:beside
+         (alexandria:when-let ((position (uncovered-position port (find-pane-named frame 'out))))
+           (apply #'sheets-server-move-pointer port position)
+           (sheets-server-press port +pointer-left-button+)
+           (sheets-server-release port +pointer-left-button+)
+           (setf (bar-model-closed model) t)))
+        (:disable
+         (alexandria:when-let ((rack (first (last (rest (open-racks frame))))))
+           (setf (command-menu-enabled (climi::menu-bar-command-table rack) frame) nil
+                 (bar-model-disabled model) t)))
+        (:error (queue-in-pane sheet (lambda () (error 'client-failure))))
+        (:exit (queue-in-pane sheet (lambda () (frame-exit frame))))
+        (:destroy (queue-in-pane sheet (lambda () (destroy-frame frame))))))))
+
+(defproperty robust.null.menu-bars-follow-the-model
+    ((items (gen-menu-items 2))
+     (left (gen-integer-in 0 690)) (top (gen-integer-in 0 980))
+     (steps (list (gen-bar-step) :max-length 10)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  "The highlighted item is the one that a release or a key chooses, one path of items is
+highlighted and open, all of it on the screen, and every way out leaves no window and no grab."
+  (robust-call-with-port
+   '(:robust-null)
+   (lambda (port)
+     (let* ((*bar-choices* '())
+            (shut '())
+            (table (bar-model-table items (lambda (table) (push table shut))))
+            (frame (make-application-frame 'bar-model-frame
+                                           :frame-manager (find-frame-manager :port port)
+                                           :menu-bar table :left left :top top))
+            (model (make-bar-model)))
+       (setf (command-enabled 'com-bar-off frame) nil)
+       (dolist (table shut)
+         (setf (command-menu-enabled table frame) nil))
+       (setf (sheets-port-script port)
+             (loop for step in (append '((:click 0 0)) steps '((:escape) (:leave)))
+                   collect (let ((step step))
+                             (list :paced (lambda ()
+                                            (check-bar-model port frame model)
+                                            (perform-bar-step port frame model step))))))
+       (handler-case (catch 'sheets-script-exhausted
+                       (run-frame-top-level frame))
+         (client-failure () nil))
+       (holds (null (climi::port-grabbed-sheet port)))
+       (holds (null (open-menu-windows port)))
+       (layout-disown frame)
+       (holds (null (sheets-port-live-windows port)))
+       (holds (null (sheets-port-faults port)))))))
+
+(define-regression robust.null.menu-bars-follow-the-model.inactive-submenu
+  robust.null.menu-bars-follow-the-model ((:branch ((:shut (:leaf))))) 0 0
+  ((:hover 1 0) (:leave) (:hover 1 0)))
+
+(define-regression robust.null.menu-bars-follow-the-model.pointer-leaves-the-heading
+  robust.null.menu-bars-follow-the-model ((:branch ((:shut (:leaf)))) (:branch (:leaf))) 0 0
+  ((:key :left) (:click 1 0)))
+
+(define-regression robust.null.menu-bars-follow-the-model.right-edge
+  robust.null.menu-bars-follow-the-model
+  (:leaf :leaf :leaf :leaf (:branch (:leaf (:branch (:leaf))))) 690 0
+  ((:click 0 4) (:hover 1 1) (:click 2 0)))
+
+(define-regression robust.null.menu-bars-follow-the-model.bottom-edge
+  robust.null.menu-bars-follow-the-model
+  ((:branch (:leaf :leaf :leaf :leaf :leaf))) 0 960 ((:click 1 3)))
+
+(define-regression robust.null.menu-bars-follow-the-model.divider
+  robust.null.menu-bars-follow-the-model ((:branch (:leaf :divider))) 0 0
+  ((:hover 1 0) (:hover 1 1) (:key :return)))
+
+(define-regression robust.null.menu-bars-follow-the-model.pointer-away
+  robust.null.menu-bars-follow-the-model ((:branch (:leaf))) 0 0 ((:hover 1 0) (:leave)))
+
+(define-regression robust.null.menu-bars-follow-the-model.key-after-inactive-item
+  robust.null.menu-bars-follow-the-model ((:branch (:leaf :off :leaf))) 0 0
+  ((:click 1 1) (:key :return) (:key :down) (:key :return)))
+
+(define-regression robust.null.menu-bars-follow-the-model.disabled-while-open
+  robust.null.menu-bars-follow-the-model ((:branch (:leaf))) 0 0 ((:disable)))
+
+(define-regression robust.null.menu-bars-follow-the-model.destroyed-while-open
+  robust.null.menu-bars-follow-the-model ((:branch (:leaf (:branch (:leaf))))) 0 0
+  ((:hover 1 1) (:destroy)))
+
+(define-regression robust.null.long-menus-reach-every-item.last-of-many
+  robust.null.long-menus-reach-every-item 150 149 nil 500 500)
+
+(define-regression robust.null.long-menus-reach-every-item.last-of-many-below
+  robust.null.long-menus-reach-every-item 150 149 t 990 990)
+
+(defproperty robust.null.menu-keys-pass-inactive-items
+    ((items (list (gen-member :leaf :off :label :divider) :min-length 1 :max-length 6))
+     (start (gen-integer-in 0 5)) (key (gen-member :down :up)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  "From any item the arrow keys go to the next active one, and round at the ends."
+  (let* ((start (mod start (length items)))
+         (after (loop for step from 1 to (length items)
+                      for index = (mod (if (eq key :down) (+ start step) (- start step))
+                                       (length items))
+                      when (eq :leaf (nth index items))
+                        return index))
+         (checked nil))
+    (when (member (nth start items) '(:label :divider))
+      (discard))
+    (robust-call-with-port
+     '(:robust-null)
+     (lambda (port)
+       (let* ((*bar-choices* '())
+              (frame (make-application-frame
+                      'bar-model-frame
+                      :frame-manager (find-frame-manager :port port)
+                      :menu-bar (bar-model-table `((:branch ,items)) (constantly nil)))))
+         (setf (command-enabled 'com-bar-off frame) nil)
+         (flet ((paced (function)
+                  (list :paced (lambda ()
+                                 (setf (robust-port-calls port) 0)
+                                 (funcall function)))))
+           (setf (sheets-port-script port)
+                 (list (paced (lambda ()
+                                (move-to-bar-item port frame 0 0)
+                                (sheets-server-press port +pointer-left-button+)
+                                (sheets-server-release port +pointer-left-button+)))
+                       (paced (lambda () (move-to-bar-item port frame 1 start)))
+                       (paced (lambda ()
+                                (robust-send-key port (sheet-mirror (frame-top-level-sheet frame))
+                                                 key)))
+                       (paced (lambda ()
+                                (let ((leaf (highlighted-leaf frame)))
+                                  (holds (equal (and after (list after 0))
+                                                (and leaf (button-path leaf)))))
+                                (setf checked t))))))
+         (catch 'sheets-script-exhausted
+           (run-frame-top-level frame))
+         (holds checked)
+         (layout-disown frame))))))
+
+(define-regression robust.null.menu-keys-pass-inactive-items.down
+  robust.null.menu-keys-pass-inactive-items (:leaf :off :divider :leaf) 1 :down)
+
+(define-regression robust.null.menu-keys-pass-inactive-items.up
+  robust.null.menu-keys-pass-inactive-items (:leaf :off :divider :leaf) 1 :up)
+
+(define-planted-defect robust.keys-stop-at-inactive-items
+    (:suite :mcclim.properties.robust :function climi::next-menu-button)
+  (lambda (button &rest options)
+    (and (gadget-active-p button)
+         (apply #'call-original button options))))
+
+(define-planted-defect robust.press-anywhere-closes-a-menu
+    (:suite :mcclim.properties.robust :function climi::beside-menu-p)
+  (lambda (sheet)
+    (declare (ignore sheet))
+    (and climi::*press-beside-menu* t)))
+
+(define-planted-defect robust.next-menu-covers-the-first
+    (:suite :mcclim.properties.robust :function climi::place-beside-open-menu)
+  (lambda (width max-left)
+    (declare (ignore width max-left))
+    (values 0 0)))
+
+(define-planted-defect robust.long-menu-leaves-the-screen
+    (:suite :mcclim.properties.robust :function climi::menu-size)
+  (lambda (menu frame)
+    (declare (ignore frame))
+    (with-bounding-rectangle* (:x2 x2 :y2 y2) menu
+      (values x2 y2))))
+
+(define-planted-defect robust.submenu-leaves-the-screen
+    (:suite :mcclim.properties.robust :function climi::place-submenu)
+  (lambda (button window)
+    (with-bounding-rectangle* (x1 y1 x2 y2)
+        (transform-region (sheet-delta-transformation button nil) (sheet-region button))
+      (if (typep (sheet-parent button) 'hrack-pane)
+          (move-sheet window x1 y2)
+          (move-sheet window x2 y1)))))
+
+(define-planted-defect robust.disabled-menu-stays-open
+    (:suite :mcclim.properties.robust :method (climi::disarm-gadget (climi::basic-gadget)))
+  (lambda (gadget)
+    (when (gadget-active-p gadget)
+      (call-original gadget))))

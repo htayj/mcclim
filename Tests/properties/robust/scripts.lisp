@@ -272,6 +272,32 @@ when the pointer is outside of the window."
               `(((:unmap) t) ((:command ,command) t) ((:map) t))
               :finish #'robust-check-fresh-display))
 
+(defun robust-check-scroll-bars (session)
+  "The scroll bars of the document say where it is."
+  (let* ((pane (find-pane-named (robust-frame session) 'document))
+         (scroller (climi::pane-scroller pane)))
+    (multiple-value-bind (x y) (bounding-rectangle-position (pane-viewport-region pane))
+      (loop for (reader position) in `((climi::scroller-pane-horizontal-scroll-bar ,x)
+                                       (climi::scroller-pane-vertical-scroll-bar ,y))
+            for value = (gadget-value (funcall reader scroller))
+            do (holds (< (abs (- value position)) 1/1000)
+                      "~A is at ~A, the pane at ~A" reader value position)))))
+
+(defproperty robust.raster.scroll-bars-show-where-the-pane-is
+    ((width (gen-integer-in 60 300)) (height (gen-integer-in 90 300)) (wide (gen-boolean))
+     (vertical (gen-boolean)) (from (gen-integer-in 5 95)) (to (gen-robust-place))
+     (release (gen-boolean)))
+    (:suite :mcclim.properties.robust :cost :heavy)
+  "A press on an arrow, the bed or the thumb of a scroll bar, a move and a release."
+  (robust-run '(:robust-raster) :document
+              `(((:resize ,width ,height) t)
+                ,@(when wide '(((:click (2 50 50) :left) t)))
+                ((:press ,(if vertical `(5 50 ,from) `(6 ,from 50)) :left) t)
+                ((:move ,to) t)
+                ,@(when release '(((:release :left) t))))
+              :check #'robust-check-scroll-bars
+              :finish #'robust-check-scroll-bars))
+
 (defproperty robust.null.highlighting-ends-outside ((row (gen-integer-in 0 1)))
     (:suite :mcclim.properties.robust :cost :stateful)
   (robust-run '(:robust-null) :document `(((:move (4 10 ,(+ 5 (* 7 row)))) t))
@@ -378,7 +404,9 @@ when the pointer is outside of the window."
   (let* ((*robust-drag-tester* *robust-drag-tester*)
          (started nil) (pressed nil) (checked nil)
          (kept (not (eq change :erased)))
-         (back (and back kept)))
+         (back (and back kept))
+         ;; The panes are displayed again after an aborted command, an erased mark too.
+         (shown-at-last (or kept (eq ending :abort))))
     (robust-run
      '(:robust-null) :workbench '()
      :finish
@@ -403,8 +431,8 @@ when the pointer is outside of the window."
                                        (robust-move-over session pane mark 0 0)))
                                (list :paced
                                      (lambda ()
-                                       (holds (= (robust-count-highlighted pane) (if kept 1 0))
-                                              "not highlighted when the pointer comes back")
+                                       (holds (= (robust-count-highlighted pane) (if shown-at-last 1 0))
+                                              "wrong highlight when the pointer comes back")
                                        (setf checked t))))))))))
     (holds checked)))
 

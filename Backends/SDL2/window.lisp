@@ -96,6 +96,11 @@
   (alx:when-let ((window (sheet-direct-mirror sheet)))
     (hide-window window)))
 
+;;; The loop finds the pointer through the port of the sheet, so it has to be done before that goes.
+(defmethod climi::hide-left-mirror ((port sdl2-port) (sheet mirrored-sheet-mixin))
+  (alx:when-let ((window (sheet-direct-mirror sheet)))
+    (hide-window window :synchronize t)))
+
 ;;; The following functions are specific to top-level sheets.
 
 (defmethod set-mirror-name

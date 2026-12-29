@@ -231,11 +231,10 @@ RELEASE-P is true, call the callback that a release of the button would call.")
         (armed-callback gadget (gadget-client gadget) (gadget-id gadget))))))
 
 (defmethod disarm-gadget ((gadget basic-gadget))
-  (when (gadget-active-p gadget)
-    (with-slots (armed) gadget
-      (when armed
-        (setf armed nil)
-        (disarmed-callback gadget (gadget-client gadget) (gadget-id gadget))))))
+  (with-slots (armed) gadget
+    (when armed
+      (setf armed nil)
+      (disarmed-callback gadget (gadget-client gadget) (gadget-id gadget)))))
 
 ;;;
 ;;; Activation
