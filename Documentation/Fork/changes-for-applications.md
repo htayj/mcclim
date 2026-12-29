@@ -420,6 +420,11 @@ and raster images are for output.
 
 - A redisplay paints once, and only around what changed. A `replay-output-record` method of your own
   for all displayed records makes it paint the whole record.
+- A redisplay does not look inside of a body that neither runs nor moves, so groups of cached bodies in
+  an `updating-output` with a `:cache-value` of its own make it faster. What a program moves, adds or
+  deletes in such a body during the redisplay is still painted. A record in it with a
+  `replay-output-record` method of your own, added by hand between two redisplays, no longer makes the
+  next one paint the whole record. Do: repaint with `dispatch-repaint` when what it draws changes.
 - After a redisplay was left early, the bodies that did not finish run again.
 - `redisplay-frame-panes` calls `redisplay-frame-pane` for a sheet that is no CLIM stream, such as a
   rack or a scroll bar, only if one of your methods is for it. A trace shows fewer calls.
