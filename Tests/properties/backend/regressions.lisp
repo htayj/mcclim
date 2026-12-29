@@ -80,6 +80,8 @@
   backend.text.fixed-width "iM" (:text-style :fix :roman :normal))
 (define-backend-regression backend.text.ink-ends-where-the-line-ends.pin-1
   backend.text.ink-ends-where-the-line-ends "ab" (:text-style :serif :italic :large))
+(define-backend-regression backend.text.bounds-hold-the-line.pin-1
+  backend.text.bounds-hold-the-line "" (:text-style :serif :roman :normal))
 (define-backend-regression backend.text.ink-of-lines-is-where-they-are.pin-1
   backend.text.ink-of-lines-is-where-they-are ("" "") (:text-style :fix :roman :normal))
 (define-backend-regression backend.text.every-style-has-a-font.pin-1

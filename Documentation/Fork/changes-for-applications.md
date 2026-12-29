@@ -180,6 +180,17 @@ and raster images are for output.
   - Now: text after the object is a `parse-error`.
   - Do: cut the text yourself, or handle `parse-error`. Empty text now takes the `:default`, also
     before a delimiter; it was an error. So does an argument of a command that is read from a string.
+- **Names with blanks can be given in quotation marks.** (S, F)
+  - Before: `"sub dir"` was read as `"sub` by types that complete, such as `pathname` and `member`.
+  - Now: the word ends at the closing mark, typed and in a string. `present` with `:acceptably`
+    writes pathnames with a delimiter in marks.
+  - A quotation mark in such a word is written twice, and two are read as one. `present` of a string
+    with `:acceptably` no longer writes backslashes. (own) Do: use `prin1` if Lisp has to read it.
+- **A choice with blanks is read from a string without quotation marks.** (G, own)
+  - Before: with the choices `red wine` and `water`, `red wine 3` was a `parse-error` in a command
+    from a string, and `red 3` gave `red wine`.
+  - Now: the longest choice counts, and each of its words may be abbreviated. `red 3` is an error, as
+    when it is typed. Do: write all the words of the choice.
 - **`accept` on a string stream stops at the end of the line** and leaves the newline or the delimiter
   in the stream. (G) Do: read that character before you read on with other functions.
 - **Types of what is presented without a type.** (G) Lists and vectors have the type `expression`, not
@@ -359,6 +370,9 @@ and raster images are for output.
 - **`destroy-port` can take up to two seconds.** (own) It waits that long for a command that does not
   return, and then takes the windows of its frame away. It does not wait in a command of a frame on
   this port, or in the event process.
+- **A sheet that is adopted in an open window is painted, and so is the place of one that is disowned.**
+  (own) It happens with the next event of the window. Sheets with a window of their own are left to the window
+  system as before. Do: leave out a `dispatch-repaint` that made up for it; it does no harm.
 - **The frame manager of an ended port takes no frames.** (own) `adopt-frame`, and
   `make-application-frame` with this `:frame-manager`, signal `climi::port-is-terminated`. Do: ask
   `find-frame-manager` again, and do not keep a frame manager longer than its port.
@@ -417,7 +431,14 @@ and raster images are for output.
 
 - A redisplay paints once, and only around what changed. A `replay-output-record` method of your own
   for all displayed records makes it paint the whole record.
+- A redisplay does not look inside of a body that neither runs nor moves, so groups of cached bodies in
+  an `updating-output` with a `:cache-value` of its own make it faster. What a program moves, adds or
+  deletes in such a body during the redisplay is still painted. A record in it with a
+  `replay-output-record` method of your own, added by hand between two redisplays, no longer makes the
+  next one paint the whole record. Do: repaint with `dispatch-repaint` when what it draws changes.
 - After a redisplay was left early, the bodies that did not finish run again.
+- `redisplay-frame-panes` calls `redisplay-frame-pane` for a sheet that is no CLIM stream, such as a
+  rack or a scroll bar, only if one of your methods is for it. A trace shows fewer calls.
 - `redisplay` of a record that `updating-output` has not made replays it. (S) It was an error.
 - After `clear-output-record`, output with the same `:unique-id` is made new.
 - After a layout change, a click beside nested clipped output no longer hits its enclosing record.
@@ -471,6 +492,8 @@ and raster images are for output.
   of rows, and the other two limit the whole window, which scrolls if need be. `:n-columns nil` is the same as no
   `:n-columns`: one column, unless `:n-rows` or `:max-height` is given. (S, G) Several columns are filled
   column by column; for rows give `:row-wise t`. (G; the specification has `t` as the default)
+- A menu has a scroll bar only if there is something to scroll, whatever `:scroll-bars` says. A short menu
+  is narrower by that. (own)
 - A menu is painted when the window system shows it, no longer already when it is enabled. A program that
   draws in a menu itself sees one repaint. A highlighted presentation is repainted once. (own)
 - A submenu of a menu bar opens on the other side of its item when the screen ends there. An item is
@@ -512,6 +535,8 @@ and raster images are for output.
   blue without the keyboard. Now a blue one means that another program has the keyboard. (own)
 - A slider and an option pane count the small steps of the wheel. With `:number-of-quanta` a step goes
   to the next quantum; without, it is 1, or a tenth of the range if that is less.
+- The head of an unfilled arrow has the size of `:head-length` and `:head-width`. (S, F) It grew with the
+  thickness of the line. Do: give larger values if you want the old size with thick lines.
 - Twenty columns of a text field are up to 20 pixels narrower with TrueType fonts.
 - `gadget-value` of a text field or text editor returns a new string. It was the string of the buffer,
   which changed with each key.
@@ -558,9 +583,11 @@ and raster images are for output.
   and `format-items` require an output recording stream; passing an ordinary stream now
   signals a `type-error` that names `output-recording-stream`.
 - `:end-of-page-action :wrap` scrolls. (G; S goes back to the top)
+- Slanted ellipses on CLX are round, also small ones, so their pixels change, as do those of clipping regions
+  made of them. They had sides of up to ten pixels.
 - Bezier curves are smooth and drawn whole, so their pixels change. The lines that they are drawn with were
   up to six pixels beside the curve. One that goes beyond its end, or out and back on one line, could lose
-  its tip or vanish. SVG has the curves themselves.
+  its tip or vanish. PostScript, PDF and SVG have the curves themselves.
 - `:smaller` never makes a small text style larger, nor `:larger` a large one smaller. Without another size
   they are relative to the default text style.
 - PDF, PostScript and SVG draw patterns and translucent inks. `:point` lines in PDF and PostScript are
@@ -581,9 +608,17 @@ and raster images are for output.
   was lost on the last one.
 - A PostScript document contains the fonts of `make-device-font-text-style` that its text uses. They were
   only named before, so the text came out in another font.
+- A line of stream output in PDF and PostScript is as high as its font, as on the screen. Its baseline was
+  below its tallest letter, so "one" stood higher than "One". Such lines now stand lower, by up to the
+  difference between the ascent of the font and the height of their letters. The same holds for a string of several lines
+  that `draw-text*` aligns at its top, center or bottom, and the output records of text are as high as the
+  font. A border around text is larger for that reason, and a line under it (`:shape :underline`) is at
+  the baseline and no longer below it. The same goes for windows that draw with the fonts of the X
+  server (`:clx`) or with `mcclim-fonts/clx-freetype` (`:clx-ff`).
 
 ## SDL2
 
+- `pointer-button-state` of an event has all held buttons, as on CLX. It had only one of them.
 - A character with Super or Hyper is a press and a release and no longer text, as with Control and Meta.
   Super+c in a text field does not type a c.
 - A release always follows its press, also when Alt or Control is released before the key.
@@ -609,6 +644,8 @@ and raster images are for output.
   or a notice closes. No window had it before, and letters were lost.
 - `frame-state` is `:shrunk` when the user minimises the window, and `:enabled` when it is back, as on
   CLX. `enable-frame` brings a minimised window back; it had no effect before.
+- A window opens about 50 ms sooner on X11. SDL waited for each change of the window before it was
+  shown.
 - A window appears straight in the place its frame gives. It appeared at 0 0 before and then moved.
   Under a window manager the place is that of the whole window with its title bar, as on CLX, no
   longer that of its contents.
@@ -662,6 +699,9 @@ All are in `CLIM` unless a package is named.
   `(setf pane-text-style)`, `(setf stream-output-history)`, `(setf gadget-active-p)`,
   `(setf gadget-orientation)`, `(setf displayed-output-record-ink)`, `(setf clim-silica:gadget-editable-p)`,
   `(setf clim-silica:gadget-columns)`, `(setf clim-silica:gadget-lines)`. (own; Genera stores the value)
+- **The first window opens sooner on SBCL,** because McCLIM keeps the dispatch code that SBCL would
+  compile then. It uses internal functions of SBCL. Do, if you do not want that:
+  `(pushnew :mcclim-without-kept-dispatch-code *features*)` before you load McCLIM. (own)
 - **Other contents for a scroller:** `(setf (silica:pane-contents scroller) pane)` shows PANE from its
   upper left corner. It must not have a parent. The old contents can be put back later, with what was
   written to them meanwhile. If a named

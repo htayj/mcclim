@@ -209,3 +209,15 @@
 (define-regression sheets.events.button-state.two-buttons
     sheets.events.button-state
   ((:motion 5 5) (:press 1) (:press 4) (:release 1) (:motion 45 5) (:release 4)))
+
+(define-regression sheets.events.press-gets-its-release.after-a-lost-release
+    sheets.events.press-gets-its-release
+  ((:motion 5 5) (:press 1) (:lose-releases) (:motion 50 5) (:press 1) (:motion 5 5) (:release 1)))
+
+(define-regression sheets.events.press-gets-its-release.after-hiding
+    sheets.events.press-gets-its-release
+  ((:motion 5 5) (:press 1) (:hide 0) (:motion 50 5) (:release 1)))
+
+(define-regression sheets.events.press-gets-its-release.two-buttons
+    sheets.events.press-gets-its-release
+  ((:motion 5 5) (:press 1) (:motion 50 5) (:press 4) (:release 4) (:release 1)))
