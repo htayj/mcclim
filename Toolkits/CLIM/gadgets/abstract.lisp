@@ -341,13 +341,13 @@ and must never be nil.")
            ((:some-of :nonexclusive) (member item-value value :test test)))
          t)))
 
-(defclass option-pane (meta-list-pane value-gadget)
+(defclass option-pane (meta-list-pane labelled-gadget value-gadget)
   ()
   (:documentation
    "The instantiable class that implements an abstract option pane, that is, a
     gadget whose semantics are identical to a list pane, but whose visual
     appearance is a single push button which, when pressed, pops up a menu of
-    selections."))
+    selections. Its label is not shown."))
 
 ;;; 30.4.8 The abstract text-field Gadget
 

@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Gives Tests/speed/report-limits.lisp the results of invented rounds and checks its verdict.
+
+source "$(dirname "${BASH_SOURCE[0]}")/environment.sh"
+
+failed=0
+
+# FILE ACTION LIMIT HOURLY VALUES
+rows() {
+  local file=$1 action=$2
+  mkdir -p "$(dirname "$file")"
+  [ -z "$3" ] || printf '%s\tlimit\t%s\n' "$action" "$3" >> "$file"
+  [ -z "$4" ] || printf '%s\thourly\t%s\n' "$action" "$4" >> "$file"
+  for value in $5; do
+    printf '%s\tvalue\t%s\n' "$action" "$value" >> "$file"
+  done
+}
+
+# NAME STATUS TEXT: judge the results in $scratch/NAME/clx-ttf
+check() {
+  local name=$1 expected=$2 text=$3 status=0
+  MCCLIM_SPEED_RESULTS="$scratch/$name" MCCLIM_SPEED_BACKENDS=clx-ttf \
+    run_to_end sbcl --noinform --no-sysinit --no-userinit --non-interactive \
+    --load "$MCCLIM_ROOT/Tests/speed/report-limits.lisp" > "$scratch/report" 2>&1 || status=$?
+  if [ "$status" -eq "$expected" ] && [[ $(< "$scratch/report") == *"$text"* ]]; then
+    echo "ok: $name"
+  else
+    echo "FAIL: $name, exit $status, not $expected with \"$text\""
+    cat "$scratch/report"
+    failed=1
+  fi
+}
+
+# One file for each round: the median is that of all rounds.
+one() { rows "$scratch/$1/clx-ttf/$2-$3.tsv" "${@:4}"; }
+
+one within candidate 1 Scroll 16 100 "5 6 7"
+one within base 1 Scroll "" "" "20 21 22"
+check within 0 "| Scroll | 16 | 21.0 | 6.0 | 7.0 | - | yes |"
+
+one beyond candidate 1 Scroll 16 1000 "20 20 20"
+check beyond 1 "| Scroll | clx-ttf | 16 | - | 20.0 | 20.0 | 1000 | 4.0 |"
+
+one sometimes candidate 1 Scroll 16 100 "5 5 5 5 5 5 5 5 5 40"
+check sometimes 0 "not always"
+
+one rounds candidate 1 Scroll 16 100 "20 20"
+one rounds candidate 2 Scroll 16 100 "5 5 5"
+check rounds 0 "| Scroll | 16 | - | 5.0 | 20.0 | - | not always |"
+
+rows "$scratch/fails/clx-ttf/candidate-1.tsv" Scroll 16 100 ""
+printf 'Scroll\tfailed\tbroken\n' >> "$scratch/fails/clx-ttf/candidate-1.tsv"
+check fails 1 "fails: broken"
+
+one gone base 1 Scroll 16 100 "5"
+check gone 1 "fails: no figures"
+
+one memory candidate 1 Scroll 16 100 "5"
+printf 'Lisp heap\tmemory\t2000\nLisp heap\tlimit\t1024\nLisp heap\ttotal\t90000\n' \
+  >> "$scratch/memory/clx-ttf/candidate-1.tsv"
+check memory 1 "| clx-ttf | Lisp heap | 1024 | - | 2,000 | 90,000 | **no** |"
+
+one order candidate 1 Rare 100 1 "900"
+one order candidate 1 Often 16 1000 "26"
+check order 1 "$(printf '%s\n%s' '| Often | clx-ttf | 16 | - | 26.0 | 26.0 | 1000 | 10.0 |' \
+  '| Rare | clx-ttf | 100 | - | 900 | 900 | 1 | 0.8 |')"
+
+[ "$failed" -eq 0 ] && echo PASS
+exit "$failed"

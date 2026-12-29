@@ -77,6 +77,12 @@ and raster images are for output.
   - Do: give `:incremental-redisplay t` to keep the place of the reader. If the picture does not
     change with each command, `:display-time t` displays it once, and `:display-time nil` leaves the
     drawing to your commands. `:end-of-page-action :allow` alone does not keep the place.
+- **A pane that nothing displays keeps its output.** (G, F)
+  - Before: an `:application` pane without a display function was cleared before each command, unless it
+    had `:display-time nil`. Now also `redisplay-frame-pane` with `:force-p` leaves its output there.
+  - Do: call `window-clear` in a command that wants an empty pane. A pane with a display function, or
+    with a method of the program on `redisplay-frame-pane`, is cleared as before.
+  - `pane-display-function` of such a pane is `nil`, no longer a function that does nothing.
 - **An incremental redisplay leaves the pane where the reader has scrolled it to.** (G, F) It went to
   the end of the text. With `:force-p t` the pane begins again at the end, or with
   `:end-of-page-action :allow` at the top. Do: call `scroll-extent` after the redisplay if new lines
@@ -172,8 +178,8 @@ and raster images are for output.
 - **`accept-from-string` refuses more.** (G)
   - Before: `1 x` was read as 1 for an `integer`.
   - Now: text after the object is a `parse-error`.
-  - Do: cut the text yourself, or handle `parse-error`. Empty text now takes the `:default`; it was an
-    error.
+  - Do: cut the text yourself, or handle `parse-error`. Empty text now takes the `:default`, also
+    before a delimiter; it was an error. So does an argument of a command that is read from a string.
 - **`accept` on a string stream stops at the end of the line** and leaves the newline or the delimiter
   in the stream. (G) Do: read that character before you read on with other functions.
 - **Types of what is presented without a type.** (G) Lists and vectors have the type `expression`, not
@@ -435,6 +441,8 @@ and raster images are for output.
   does nothing. It closed the menu. (own)
 - `hierarchical-menu-choose` keeps a menu open while the menu of one of its items is, and opens that
   beside it. The title stays with the first menu. It was the same as `menu-choose`. (F)
+- A menu is painted when the window system shows it, no longer already when it is enabled. A program that
+  draws in a menu itself sees one repaint. A highlighted presentation is repainted once. (own)
 - A submenu of a menu bar opens on the other side of its item when the screen ends there. An item is
   highlighted only while a release or Return would choose it, and a key closes the menus before the
   command runs. (own)
@@ -635,6 +643,14 @@ All are in `CLIM` unless a package is named.
   as `(setf pane-text-style)` does. (F)
 - **Command table of a frame:** `(:command-table name)` is short for `(:command-table (name))`. (F)
 - **`graft` of a frame** answers while the panes of the frame are being made. It was `nil`. (F)
+- **Sizes for one layout:** an element of `:layouts` can end with lists such as `(a :height 40)`. The
+  pane `a` has that size in this layout and its own again in the next. (F)
+- **A pattern or a pixmap as a label** is drawn by the buttons and by label panes. (F)
+- **An option pane without `:items`** can be laid out. It was an error. (F)
+- **`:label` of an option pane** is taken and is its `gadget-label`. It is not shown. (G, F)
+- **A graft makes pixmaps and menus:** `with-output-to-pixmap`, `allocate-pixmap` and
+  `with-sheet-medium` take it as any sheet, and it can be the associated window of `with-menu` and
+  `menu-choose`. All of these were errors. (S, F)
 - **`:key` and `:test` of `format-graph-from-root`** are `:duplicate-key` and `:duplicate-test` of
   `format-graph-from-roots`. (G, F)
 - **`:store-objects nil` in `format-graph-from-root` and `format-graph-from-roots`:** the nodes do not

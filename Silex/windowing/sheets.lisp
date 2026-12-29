@@ -263,6 +263,11 @@ to ANCESTOR, which is one of them."
     (if enabled-p
         (note-sheet-enabled sheet)
         (note-sheet-disabled sheet))
+    (repaint-after-visibility-change sheet)))
+
+(defgeneric repaint-after-visibility-change (sheet)
+  (:documentation "Ask for a repaint of the place of SHEET, which was enabled or disabled.")
+  (:method ((sheet basic-sheet))
     (when-let ((mirrored-ancestor (sheet-mirrored-ancestor sheet)))
       (dispatch-repaint mirrored-ancestor
                         (transform-region (sheet-native-transformation sheet)
@@ -1034,6 +1039,12 @@ that its mirror was mapped or unmapped.")
        (make-bounding-rectangle 0 0 width height)
        (make-translation-transformation x y)))))
 
+(defun window-manager-moves-p (sheet)
+  "Whether the window of SHEET can get a geometry that nobody here asked for in place of the one
+that was asked for."
+  (and (typep sheet 'top-level-sheet-mixin)
+       (not (typep sheet 'unmanaged-sheet-mixin))))
+
 ;;; A server that reports no geometry of inner windows never answers.
 (defconstant +mirror-requests-limit+ 32)
 
@@ -1048,15 +1059,14 @@ that its mirror was mapped or unmapped.")
   "True if a later request is still to be reported. Forget what REGION answers."
   (when-let ((answered (member (multiple-value-list (bounding-rectangle* region))
                                (%sheet-mirror-requests sheet)
-                               :test (lambda (x y) (every #'= x y)))))
+                               :test (lambda (x y)
+                                       (every (lambda (x y) (< (abs (- x y)) 1)) x y)))))
     (setf (%sheet-mirror-requests sheet) (rest answered))
     (not (null (rest answered)))))
 
 ;;; The mirror may show only the part of the sheet that is inside its parent. So
 ;;; the sheet is changed by the difference from the geometry known before.
 (defun %configure-inner-sheet (sheet event)
-  (when (%report-of-older-request-p sheet (window-event-native-region event))
-    (return-from %configure-inner-sheet))
   (let ((parent-transformation (if-let ((parent (sheet-parent sheet)))
                                  (sheet-native-transformation parent)
                                  +identity-transformation+))
@@ -1081,9 +1091,13 @@ that its mirror was mapped or unmapped.")
 
 (defmethod handle-event
     ((sheet mirrored-sheet-mixin) (event window-configuration-event))
-  (if (typep sheet 'top-level-sheet-mixin)
-      (%configure-top-level-sheet sheet event)
-      (%configure-inner-sheet sheet event)))
+  (cond ((window-manager-moves-p sheet)
+         (%configure-top-level-sheet sheet event))
+        ((%report-of-older-request-p sheet (window-event-native-region event)))
+        ((typep sheet 'top-level-sheet-mixin)
+         (%configure-top-level-sheet sheet event))
+        (t
+         (%configure-inner-sheet sheet event))))
 
 ;;; Top-level sheets
 

@@ -29,17 +29,6 @@ The replay `listener-commands` types these commands and compares what the pane s
 
 ## In the library
 
-- A keyword after an argument that was left to its default is not read. The rest of the line
-  is taken for one value.
-
-  ```lisp
-  (define-my-frame-command (com-size :name t)
-      ((number 'integer :default 7)
-       &key (style '(member :items :list) :default :items))
-    (print (list number style)))
-  ```
-
-  `Size 1 :Style list` works, `Size :Style list` does not.
 - A pathname with a blank cannot be typed as an argument. With `"sub dir"` the argument is
   `"sub`, with the quotation mark.
 - The readers of `mcclim-bitmaps` turn every error into `unsupported-bitmap-format` without a
