@@ -1217,6 +1217,20 @@ close together share one, as a region of hundreds of parts costs more than what 
             (setf (needs-scroll-p stream) t)
             (force-output stream))))))
 
+(defun ending-of-body (record)
+  "Where the cursor stands at the end of RECORD, counted from its start, and the line there."
+  (multiple-value-bind (start-x start-y) (output-record-start-cursor-position record)
+    (multiple-value-bind (end-x end-y) (output-record-end-cursor-position record)
+      (list* (- end-x start-x) (- end-y start-y) (output-record-end-line record)))))
+
+(defun run-bodies-around-again (record)
+  "RECORD has run by itself and ends somewhere else, so what comes after it in the bodies around it
+is not where a new display would put it. A cell is laid out by its table, whatever ends in it."
+  (loop for parent = (output-record-parent record) then (output-record-parent parent)
+        until (or (null parent) (typep parent 'cell-output-record))
+        when (updating-body-p parent)
+          do (setf (output-record-complete-p parent) nil)))
+
 (defmethod redisplay-output-record ((record updating-output-record)
                                     (stream updating-output-stream-mixin)
                                     &optional (check-overlapping t)
@@ -1236,9 +1250,12 @@ close together share one, as a region of hundreds of parts costs more than what 
         (return-from redisplay-output-record))
       (with-deferred-stream-changes (stream)
         (with-redisplay-comparison (record stream)
-          (let ((end-line (output-record-end-line record)))
+          (let ((end-line (output-record-end-line record))
+                (ending (ending-of-body record)))
             (with-stream-redisplaying (stream)
               (compute-new-output-records record stream)
+              (unless (equal ending (ending-of-body record))
+                (run-bodies-around-again record))
               ;; Later output outside of RECORD may have moved text of an unchanged line.
               (if (equal end-line (output-record-end-line record))
                   (setf (cursor-line-texts stream-cursor) '())
