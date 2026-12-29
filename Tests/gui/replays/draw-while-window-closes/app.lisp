@@ -5,6 +5,8 @@
   (:pane :application :scroll-bars nil :width 200 :height 100))
 
 (defvar *drawer* nil)
+(defvar *place* nil
+  "Where the process that draws is held while the window closes.")
 (defvar *hold-at* nil)
 (defvar *holding* nil)
 (defvar *go-on* nil)
@@ -48,19 +50,22 @@
     frame))
 
 (defun draw-in (pane)
-  (setf *drawer* (clim-sys:current-process))
+  (setf *drawer* (clim-sys:current-process)
+        *hold-at* (unless (eq *place* :showing) *place*))
   (handler-case (with-output-buffered (pane)
                   (draw-rectangle* pane 0 0 50 50)
                   (draw-text* pane "text" 10 30)
+                  (when (eq *place* :showing)
+                    (setf *hold-at* :showing))
                   (finish-output pane)
-                  (when (eq *hold-at* :leaving)
+                  (when (eq *place* :leaving)
                     (hold))
                   :quiet)
     (error (condition) condition)))
 
 (defun check-closing (what close place)
   "Close a window or the port while another process draws there. SDL2 waits for that process."
-  (setf *holding* nil *go-on* nil *hold-at* place)
+  (setf *holding* nil *go-on* nil *place* place)
   (let* ((frame (open-frame))
          (window (frame-top-level-sheet frame))
          (pane (frame-standard-output frame))
