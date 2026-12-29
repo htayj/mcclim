@@ -233,6 +233,9 @@
 (define-sdl2-request gl-draw-finish (mirror)
   (sdl2:gl-swap-window (sdl2-mirror-window mirror)))
 
+(defmethod medium-beep ((medium sdl2-gl-medium))
+  (ring-bell))
+
 (defmethod medium-finish-output ((medium sdl2-gl-medium))
   (gl-draw-finish (medium-drawable medium) :synchronize t))
 

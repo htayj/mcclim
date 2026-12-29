@@ -213,10 +213,13 @@ and raster images are for output.
     `accept-from-string` still leaves the rest and returns its position.
 - **The message about a wrong input is visible in a full pane, and there is a beep.** (F) So are the
   possibilities, the help and what a program writes in `with-input-editor-typeout`: the pane scrolls to
-  them, but the line with the cursor stays visible. They were below the visible part. SDL2 has no beep.
+  them, but the line with the cursor stays visible. They were below the visible part. SDL2 beeps under X11.
+  `beep` did nothing before for a stream pane, on CLX too.
 - **Messages in `with-input-editor-typeout` fit the visible width and break between words.** (own) In a
   narrow pane the last letters of each line were hidden, and words were split. Only a word that is longer
   than a line is still split. Do: give `with-end-of-line-action` in the body if lines shall not break.
+- **The record of a line with a sharp corner is not larger than what is drawn.** (own) It could reach far
+  beyond the corner, and the scroll bars and the highlighting with it.
 - **A typed blank does not finish a choice or a command name if a longer one begins with it.** (own)
   With `red` and `red wine`, `red wine` can be typed now. The next prompt comes when the next
   characters show that `red` was meant; Return, Tab and a click finish as before. Blanks behind `red`
@@ -1035,6 +1038,13 @@ All are in `CLIM` unless a package is named.
 - **`palette-full-palette` and `palette-full-color`** read the condition `palette-full`. (F)
 - **Focus:** `:focus-in-callback` and `:focus-out-callback` of text fields and editors,
   `note-sheet-gain-focus`, `note-sheet-lose-focus`. (F)
+- **Timers of commands:** `(clime:make-command-timer frame command :delay 1 :interval 5)` executes a
+  command of a running frame after a delay and then again after each interval, and returns a timer
+  that `clime:delete-timer` stops. (G, F) Name and arguments are as on Genera and in Franz CLIM. The
+  rules are our own: a timer that is stopped runs nothing more, also no command that waits already;
+  the end of the frame stops its timers; at most one command of a timer waits at a time; and a
+  disabled command is left out while the timer goes on.
+- **A method on `read-frame-command` may have `&key` alone,** without `stream`. (F) It did not load.
 - **Package `CLIM-SILICA`,** nickname `SILICA`: 49 names for ported code, such as
   `silica:standard-sheet`, `silica:pane-contents` and `silica:viewport-contents-extent`. (G, F)
 - **Progress:** `noting-progress`, `note-progress`, `dolist-noting-progress`. (G)

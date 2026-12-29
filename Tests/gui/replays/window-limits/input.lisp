@@ -108,7 +108,11 @@ has, and no longer than it has it."
     (order "wide")
     (order "fit")
     (expect-size "A new layout of a full-screen window" '(1280 900))
-    (expect-wide-limits "The full-screen window")
+    (unless (wait-until (lambda () (equal (first (last (layouts))) '(1280 900))))
+      (error "The panes of the full-screen window have the layout for ~A" (first (last (layouts)))))
+    ;; SDL2 tells no limits while the window is full-screen.
+    (when (string= (uiop:getenv "GUI_BACKEND") "clx")
+      (expect-wide-limits "The full-screen window"))
     (xd "windowstate" "--remove" "FULLSCREEN" *win*)
     (unless (wait-until (lambda () (not (screen-sized-p))))
       (error "The window stays full-screen"))
@@ -124,9 +128,7 @@ has, and no longer than it has it."
     (order "fit")
     (expect-size "A new layout of a tiled window" size)
     (expect-wide-limits "The tiled window")
-    ;; SDL2 does not tell when a full-screen window refuses a size.
-    (when (string= (uiop:getenv "GUI_BACKEND") "clx")
-      (refuse-size))
+    (refuse-size)
     (order "exit")))
 
 (defun exercise-floating ()
