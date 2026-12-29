@@ -608,8 +608,8 @@ coordinates of the parent, or NIL if all must be repainted. REPAINTS is the valu
 SHEET-MIRROR-REPAINTS before the move. The mirror is locked."
   (let* ((mirrored (sheet-mirrored-ancestor parent))
          (native (sheet-native-transformation parent))
-         (old-native (compose-transformations native old-transformation))
-         (new-native (compose-transformations native new-transformation)))
+         (old-native (place-in-window (compose-transformations native old-transformation)))
+         (new-native (place-in-window (compose-transformations native new-transformation))))
     (when (and repaints
                (sheet-shown-whole-p sheet)
                (translation-transformation-p old-native)

@@ -555,6 +555,10 @@ FRACTION of a pixel, and scroll to its end."
 (define-regression repaint.scrolling-moves-pixels.pin-1
   repaint.scrolling-moves-pixels (30 -7))
 
+(define-planted-defect repaint.a-scrolled-pane-keeps-the-noise-of-its-place
+    (:suite :mcclim.properties.repaint :function climi::offset-without-noise)
+  #'identity)
+
 (define-planted-defect repaint.old-exposures-are-trusted
     (:suite :mcclim.properties.repaint
      :method (climi::window-event-region (window-repaint-event)))

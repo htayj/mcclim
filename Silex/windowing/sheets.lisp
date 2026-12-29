@@ -521,11 +521,33 @@ to ANCESTOR, which is one of them."
           (cache-geometry (sheet native-region)
             (call-next-method)))))
 
+(defun offset-without-noise (offset)
+  "The whole or half number that OFFSET misses by no more than a sum of single floats does, or
+OFFSET itself."
+  (if (rationalp offset)
+      offset
+      (let ((near (/ (round (* 2 offset)) 2)))
+        (cond ((> (abs (- offset near)) (max 1/1024 (* (abs offset) (expt 2 -22))))
+               offset)
+              ((integerp near) near)
+              (t (float near offset))))))
+
+(defun place-in-window (transformation)
+  "TRANSFORMATION from a sheet to its window, without the noise in its offset. The noise is another
+one wherever a sheet is scrolled to, and it would decide how an edge in the middle of a pixel is
+rounded."
+  (if (typep transformation 'standard-translation)
+      (multiple-value-bind (dx dy) (transform-position transformation 0 0)
+        (let ((x (offset-without-noise dx)) (y (offset-without-noise dy)))
+          (if (and (eql x dx) (eql y dy))
+              transformation
+              (make-translation-transformation x y))))
+      transformation))
+
 (defmethod sheet-native-transformation ((sheet basic-sheet))
   (if-let ((parent (sheet-parent sheet)))
-    (compose-transformations
-     (sheet-native-transformation parent)
-     (sheet-transformation sheet))
+    (place-in-window (compose-transformations (sheet-native-transformation parent)
+                                              (sheet-transformation sheet)))
     +identity-transformation+))
 
 (defmethod sheet-native-region ((sheet basic-sheet))
