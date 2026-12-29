@@ -1,0 +1,33 @@
+(in-package "GUI-DRIVER")
+
+(defun ticks ()
+  (count-if (lambda (line) (search "TICK" line))
+            (uiop:split-string (app-log) :separator '(#\Newline))))
+
+(defun type-slowly (text)
+  (loop for character across text
+        do (xd "type" (string character))
+           (pause .4)))
+
+(defun wait-for-ticks (count why)
+  (let ((before (ticks)))
+    (assert (wait-until (lambda () (<= (+ before count) (ticks)))) () why)))
+
+(defun exercise ()
+  (wait-for-log "TICK 1")
+  (click 200 200)
+  (type-slowly "Say hello")
+  (snap "typed")
+  (xd "key" "Return")
+  (wait-for-log "SAID \"hello\"")
+  (wait-for-ticks 2 "The timer does not go on after the command")
+  (type-slowly "Say")
+  (dotimes (i 3)
+    (xd "key" "BackSpace"))
+  (wait-for-ticks 2 "The timer does not go on when the line is empty again")
+  (type-slowly "Say")
+  (xd "key" "ctrl+c")
+  (wait-for-ticks 2 "The timer does not go on after the abort key")
+  (type-slowly "Leave")
+  (xd "key" "Return")
+  (wait-for-log "ENDED"))
