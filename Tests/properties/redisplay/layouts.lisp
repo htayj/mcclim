@@ -593,7 +593,7 @@ no place."
     ((content (gen-member :gadget :border :break-before :break-behind
                           :margin-before :margin-behind))
      (table-p (gen-member t nil))
-     (lines (list (tuple (gen-integer-in -1 9) (gen-member 10 10 24 70))
+     (lines (list (tuple (gen-integer-in -1 9) (gen-member 10 10 24 60))
                   :min-length 2 :max-length 4)))
     (:suite :mcclim.properties.redisplay)
   (classify content)
@@ -603,18 +603,16 @@ no place."
                          (loop for (length size) in lines collect (list (max 1 length) size))
                          lines)))
 
-;;; The law above has 70 in place of 59 and 60 only until these two are mended: with those sizes a
-;;; letter is as wide as the first column of the table, and the law finds them again by chance.
+;;; With these sizes a letter is as wide as the first column of the table, so the column in the cell
+;;; is by chance the one on the pane.
 (defproperty redisplay.break-in-a-cell-at-the-column-of-the-pane
     ((table-p (gen-member t)))
-    (:suite :mcclim.properties.redisplay
-     :known-failure "The column of a kept body in a cell is compared with its column on the pane")
+    (:suite :mcclim.properties.redisplay)
   (check-kept-gadget :break-before table-p '((8 60) (9 60))))
 
 (defproperty redisplay.border-in-a-cell-at-the-column-of-the-pane
     ((table-p (gen-member t)))
-    (:suite :mcclim.properties.redisplay
-     :known-failure "The text behind a border in a cell is too low when an empty text gets a letter")
+    (:suite :mcclim.properties.redisplay)
   (check-kept-gadget :border table-p '((0 59) (1 59))))
 
 ;;; A body that shows one gadget moves as a whole with any border on any line. With a line break it
@@ -661,3 +659,47 @@ no place."
                      (multiple-value-list (output-record-end-cursor-position record))
                      (multiple-value-list (bounding-rectangle* (climi::sub-record record))))))))
       (destroy-redisplay-stream stream))))
+
+;;; The lines of a body in a cell begin at the margin of the cell. The table moves the record of the
+;;; body with the cell, so its column on the pane says nothing about the column in the cell.
+
+(defun show-break-in-a-cell (stream length size part text note-run)
+  (formatting-table (stream)
+    (formatting-row (stream)
+      (formatting-cell (stream) (write-string text stream))
+      (formatting-cell (stream)
+        (with-text-style (stream (make-text-style :sans-serif :roman size))
+          (write-string (make-string length :initial-element #\m) stream))
+        (updating-output (stream :unique-id :kept :cache-value t)
+          (funcall note-run)
+          (ecase part
+            (:break (terpri stream))
+            (:tab (write-char #\tab stream)))
+          (write-string "below" stream))))))
+
+(defproperty redisplay.layout.a-break-in-a-cell-counts-from-the-cell
+    ((lengths (list (gen-integer-in 0 12) :min-length 2 :max-length 4))
+     (size (gen-member 10 30 60))
+     (part (gen-member :break :tab)))
+    (:suite :mcclim.properties.redisplay)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((length (first lengths)) (text "Beside") (runs 0))
+      (flet ((show ()
+               (let ((stream (make-redisplay-stream port '(900 200))))
+                 (values stream
+                         (prog1 (updating-output (stream :unique-id :document)
+                                  (show-break-in-a-cell stream length size part text
+                                                        (lambda () (incf runs))))
+                           (finish-output stream))))))
+        (multiple-value-bind (stream record) (show)
+          (dolist (next (rest lengths))
+            (setf length next)
+            (redisplay record stream)
+            (finish-output stream)
+            (let* ((plain (show)) (texts (alone-texts stream)) (plain-texts (alone-texts plain)))
+              (holds (redisplay-equal texts plain-texts) "~S" (first-difference texts plain-texts))
+              (destroy-redisplay-stream plain)))
+          (setf text "Beside it" runs 0)
+          (redisplay record stream)
+          (holds (zerop runs) "The body ran though nothing before it in the cell has changed")
+          (destroy-redisplay-stream stream))))))

@@ -446,6 +446,12 @@
                 (nth-value 1 (output-record-start-cursor-position record)))
              (second (climi::output-record-start-line record))))))
 
+(define-planted-defect redisplay.a-break-in-a-cell-counts-from-the-pane
+    (:suite :mcclim.properties.redisplay :function climi::starts-at-another-column-p)
+  (lambda (record stream)
+    (< 1/100 (abs (- (stream-cursor-position stream)
+                     (output-record-start-cursor-position record))))))
+
 (define-planted-defect redisplay.every-parent-is-a-compound-record
     (:suite :mcclim.properties.redisplay :function climi::moves-its-children-p)
   (lambda (record)
