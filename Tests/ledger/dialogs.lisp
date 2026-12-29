@@ -380,7 +380,7 @@ action of the latest pass."
         (is (shown-p "Number: \"seven\" is no number"))
         (climi::av-apply-stream (make-instance 'typed-text :text "7 x") (query))
         (press-dialog-key 'climi::av-submit)
-        (is (shown-p "Number: Nothing reads"))))))
+        (is (shown-p "Number: Extra text \"x\" after 7."))))))
 
 (defun display-ledger-tall-dialog (frame stream)
   (declare (ignore frame))

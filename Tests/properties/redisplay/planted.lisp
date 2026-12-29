@@ -403,5 +403,6 @@
 
 (define-planted-defect redisplay.a-line-break-beside-a-gadget-is-not-seen
     (:suite :mcclim.properties.redisplay :function climi::one-gadget-p)
-  (lambda (record)
+  (lambda (record stream)
+    (declare (ignore stream))
     (climi::shown-gadget-record (climi::sub-record record))))

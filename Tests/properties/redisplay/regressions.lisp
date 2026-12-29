@@ -657,3 +657,7 @@
     redisplay.layout.few-rectangles-cover-what-moved
   ((0 0 1 1) (300 0 1 1) (0 300 1 1) (300 300 1 1) (150 0 1 1) (0 150 1 1) (150 150 1 1)
    (300 150 1 1) (150 300 1 1) (75 75 1 1)))
+
+(define-regression redisplay.gadget-in-a-kept-body.border-on-an-empty-line
+    redisplay.gadget-in-a-kept-body
+  :border t ((0 10) (0 10)))

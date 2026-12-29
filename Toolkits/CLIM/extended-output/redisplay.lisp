@@ -459,11 +459,13 @@ shows something else or something besides.")
        record)
       shown)))
 
-(defun one-gadget-p (record)
+(defun one-gadget-p (record stream)
   "Whether the body of RECORD wrote one gadget from the cursor on and left the cursor at its right
-edge. Nothing in it starts at the margin, so it can move as a whole."
+edge. Nothing in it starts at the margin, so it can move as a whole. A gadget in a border stands on
+the baseline of the line."
   (let ((shown (sub-record record))
-        (baseline (second (output-record-start-line record))))
+        (baseline (max (second (output-record-start-line record))
+                       (text-style-ascent (medium-text-style stream) stream))))
     (when (shown-gadget-record shown)
       (multiple-value-bind (start-x start-y) (output-record-start-cursor-position record)
         (with-bounding-rectangle* (left top right nil) shown
@@ -471,9 +473,9 @@ edge. Nothing in it starts at the margin, so it can move as a whole."
                (<= (- top start-y) (+ baseline 1/100))
                (<= (abs (- right (output-record-end-cursor-position record))) 1)))))))
 
-(defun gadget-at-cursor-p (record)
+(defun gadget-at-cursor-p (record stream)
   "Whether the body of RECORD put a gadget at the cursor, and not on the baseline of the line."
-  (when-let ((shown (and (one-gadget-p record)
+  (when-let ((shown (and (one-gadget-p record stream)
                          (shown-gadget-record (sub-record record)))))
     (multiple-value-bind (start-x start-y) (output-record-start-cursor-position record)
       (with-bounding-rectangle* (left top nil nil) shown
@@ -486,7 +488,7 @@ break or a tab. Its other lines start at the margin and its tabs count from ther
 not move as a whole."
   (and (< 1/100 (abs (- (stream-cursor-position stream)
                         (output-record-start-cursor-position record))))
-       (not (one-gadget-p record))
+       (not (one-gadget-p record stream))
        (or (line-break-p record)
            (text-with-tab-p record))))
 
@@ -550,7 +552,7 @@ its lines do not move by the same distance."
        0)
       ((not (eq (stream-page-direction stream) :top-to-bottom))
        nil)
-      ((gadget-at-cursor-p record)
+      ((gadget-at-cursor-p record stream)
        (setf (output-record-start-line record) new)
        ;; The gadget ends the line, whose texts stand on its new baseline.
        (when (output-record-first-baseline record)
