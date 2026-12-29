@@ -231,3 +231,11 @@
 (define-regression drawing.shape.arrow.shorter-than-its-head
     drawing.shape.arrow
   (0 0) (-1 0) nil t (:head-length 8 :head-width 2 :head-filled nil :line-thickness 1))
+
+(define-regression drawing.pictures.broken-file-is-named-with-the-cause.text
+    drawing.pictures.broken-file-is-named-with-the-cause
+  :text :png)
+
+(define-regression drawing.pictures.broken-file-is-named-with-the-cause.cut
+    drawing.pictures.broken-file-is-named-with-the-cause
+  :cut :png)

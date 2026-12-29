@@ -163,3 +163,9 @@
                                            (compose-in +black+ (make-opacity 1/255))
                                            (medium-ink medium))))
       (call-original medium x1 y1 x2 y2 filled))))
+
+(define-planted-defect drawing.broken-picture-without-a-cause
+    (:suite :mcclim.properties.drawing :function climi::unreadable-bitmap-file)
+  (lambda (pathname cause)
+    (declare (ignore pathname cause))
+    (error 'unsupported-bitmap-format)))
