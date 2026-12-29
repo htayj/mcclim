@@ -1747,7 +1747,7 @@ genera/when-bodies-run.lisp. The specification and Franz let them run."
                       (draw-text* stream "ag" 30 30)
                       (finish-output stream)
                       (with-output-recording-options (stream :record nil :draw t)
-                        (draw-rectangle* stream 0 0 80 60 :ink +green+))
+                        (draw-rectangle* stream 2 2 80 60 :ink +green+))
                       (ecase order
                         (:inside
                          (with-output-recording-options (stream :record record :draw t)
