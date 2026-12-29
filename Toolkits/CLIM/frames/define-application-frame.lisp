@@ -87,6 +87,20 @@ that name is defined with DEFINE-PANE-TYPE.")
 (defun make-named-pane (definition)
   (cons (pane-definition-name definition) (funcall (pane-definition-maker definition))))
 
+(defun generate-layout-clause (layout panes)
+  "The clause for LAYOUT, a list of its name, the form for its panes and lists of the name of a pane
+and the sizes that it has in this layout. A pane gets its own sizes again in the next layout."
+  (destructuring-bind (name &optional form &rest sizes) layout
+    (if (and sizes
+             (every (lambda (element)
+                      (and (typep element '(cons symbol (cons keyword)))
+                           (assoc (first element) panes)))
+                    sizes))
+        `(,name ,@(loop for (pane . options) in sizes
+                        collect `(change-space-requirements ,pane ,@options))
+                ,form)
+        layout)))
+
 (defun generate-layout-constructor (panes layouts)
   `(lambda (fm frame)
      (declare (ignore fm))
@@ -97,7 +111,8 @@ that name is defined with DEFINE-PANE-TYPE.")
          (declare (ignorable ,@(mapcar #'car panes)))
          (setf (frame-panes frame)
                (ecase (frame-current-layout frame)
-                 ,@layouts))))))
+                 ,@(mapcar (lambda (layout) (generate-layout-clause layout panes))
+                           layouts)))))))
 
 (defun generate-reinitialize-instance (class-name panes layouts)
   ;; what about inherited methods? perhaps this should be a function that is

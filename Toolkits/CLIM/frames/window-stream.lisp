@@ -78,12 +78,12 @@
       (frame-pretty-name frame))))
 
 (defun (setf window-label) (label window)
-  "Show LABEL. Nothing happens if WINDOW has no place for a label, as always on Genera."
+  "Show LABEL. A picture leaves the title alone. Nothing happens if WINDOW has no place for a label, as always on Genera."
   (let ((pane (window-label-pane window))
         (frame (window-title-frame window)))
     (when (and pane (not (equal label (clime:label-pane-label pane))))
       (setf (clime:label-pane-label pane) label))
-    (when frame
+    (when (and frame (not (label-picture-size label)))
       (let ((title (label-text label)))
         (unless (equal title (frame-pretty-name frame))
           (setf (frame-pretty-name frame) title)))))
@@ -137,7 +137,7 @@
     (let* ((fm (find-frame-manager :port port))
            (frame (apply #'make-application-frame 'a-window-stream
                          :frame-manager fm
-                         :pretty-name (or label "McCLIM Window")
+                         :pretty-name (if (or (null label) (label-picture-size label)) "McCLIM Window" label)
                          :left left
                          :top top
                          :right right

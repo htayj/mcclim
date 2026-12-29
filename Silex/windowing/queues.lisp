@@ -141,7 +141,11 @@
   ((port :initform nil
          :initarg  :port
          :accessor queue-port
-         :documentation "The port which will be generating events for the queue."))
+         :documentation "The port which will be generating events for the queue.")
+   (last-reader :initform nil
+                :accessor queue-last-reader
+                :documentation "The process whose look for an event returned last, or NIL while
+one looks. Written without a lock: a process finds itself here only between two looks of its own."))
   (:documentation "Event queue which works under assumption that there are no
 concurrent threads. Most notably it calls process-next-event by itself. Doesn't
 use condition-variables nor locks."))
@@ -149,8 +153,28 @@ use condition-variables nor locks."))
 ;;; We want to force port output just in case we wait for an event yet to be
 ;;; performed by a user (which may be prompted on a screen). -- jd 2018-12-26
 (defun do-port-force-output (port-queue)
+  (setf (queue-last-reader port-queue) nil)
   (when-let ((port (queue-port port-queue)))
     (port-force-output port)))
+
+(macrolet ((note-reader (&rest lambda-lists)
+             `(progn
+                ,@(loop for (name . lambda-list) in lambda-lists
+                        for queue = (find 'queue lambda-list)
+                        collect `(defmethod ,name :around
+                                     ,(substitute '(queue simple-queue) queue lambda-list)
+                                   (declare (ignorable ,@lambda-list))
+                                   (multiple-value-prog1 (call-next-method)
+                                     (setf (queue-last-reader queue) (current-process))))))))
+  (note-reader (queue-read queue)
+               (queue-read-no-hang queue)
+               (queue-read-or-wait queue timeout wait-function)
+               (queue-drain queue)
+               (queue-peek queue)
+               (queue-peek-if predicate queue)
+               (queue-peek-discarding predicate queue)
+               (queue-listen queue)
+               (queue-listen-or-wait queue timeout wait-function)))
 
 (defun queue-process-next-event (queue &key timeout wait-function)
   "Call PROCESS-NEXT-EVENT on the port of QUEUE. A queue has no port while its
