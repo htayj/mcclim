@@ -61,10 +61,6 @@
   (and (= (length items-1) (length items-2))
        (every #'eql items-1 items-2)))
 
-(defun mark-visible-p (mark)
-  (and (mark-attached-p mark)
-       (mark-visibility mark)))
-
 ;;; Mark is a visual object (external to the buffer) that points at one or more
 ;;; of its elements. Specifically: the superclass of cursors and slides.
 (defclass buffer-mark ()
@@ -318,17 +314,6 @@
          (cpos (cluffer:cursor-position cursor))
          (lmax (1- (cluffer:line-count buffer)))
          (next (cluffer:find-line buffer (clamp lnum 0 lmax))))
-    (cluffer:detach-cursor cursor)
-    (handler-case (cluffer:attach-cursor cursor next cpos)
-      (cluffer:end-of-line ()
-        (cluffer:attach-cursor cursor next)
-        (cluffer:end-of-line cursor)))))
-
-(defun smooth-warp-line (buffer cursor offset)
-  (let* ((lnum (+ (cluffer:line-number cursor) offset))
-         (cpos (cluffer:cursor-position cursor))
-         (lcnt (cluffer:line-count buffer))
-         (next (cluffer:find-line buffer (mod lnum lcnt))))
     (cluffer:detach-cursor cursor)
     (handler-case (cluffer:attach-cursor cursor next cpos)
       (cluffer:end-of-line ()
@@ -609,47 +594,6 @@ times as it finds something."
 #+ (or)
 (defun map-over-slides-in-line (function line slides)
   (error "not yet implemented"))
-
-;;; The continuation is expected to accept START and END arguments.
-(defun map-over-lines-with-slides (function buffer slides)
-  (let ((slides (remove-if-not #'mark-attached-p slides))
-        (active '()))
-    ;; Activation happens when the left cursor is on the same line as the
-    ;; processed line. Deactivation happens similarily for the right cursor.
-    (labels ((reactivate (op slide)
-               (ecase op
-                 (:add (push slide active))
-                 (:del (setf active (delete slide active)
-                             slides (delete slide slides)))))
-             (butcher-line (line)
-               ;; Why does it remind me a polygon triangulation? Ah, because
-               ;; we compute monotonous segments. How cool is that?
-               (loop for slide in slides
-                     for lcursor = (lcursor slide)
-                     for rcursor = (rcursor slide)
-                     when (cursor= lcursor line)
-                       collect (list (cluffer:cursor-position lcursor)
-                                     :add slide lcursor)
-                     when (cursor= rcursor line)
-                       collect (list (cluffer:cursor-position rcursor)
-                                     :del slide rcursor)))
-             (process-line (line)
-               (loop with start = 0
-                     with end = (cluffer:item-count line)
-                     for (pos op sel) in (butcher-line line)
-                     do (cond
-                          ((= pos start)
-                           (reactivate op sel))
-                          ((> pos start)
-                           (funcall function line start pos active)
-                           (setf start pos)
-                           (reactivate op sel)))
-                     finally
-                        ;; - (zerop start) means "function not called yet"
-                        ;; - (/= start end) implies the line reminder
-                        (when (or (zerop start) (/= start end))
-                          (funcall function line start end active)))))
-      (map-over-lines #'process-line buffer))))
 
 ;;; Operations on cluffer's buffer and line instances.
 

@@ -155,23 +155,11 @@
 
 (define-regression commands.parser.string-gives-what-the-line-gives.blank
     commands.parser.string-gives-what-the-line-gives
-  ("a b" "b") "a b")
+  ("a b" "b") "a b" t)
 
 (define-regression commands.parser.string-gives-what-the-line-gives.first-word-only
     commands.parser.string-gives-what-the-line-gives
-  ("a b" "b") "a")
-
-(define-regression commands.parser.string-gives-what-the-line-gives.word-begins-another
-    commands.parser.string-gives-what-the-line-gives
-  ("ab c" "a a") "a c")
-
-(define-regression commands.parser.word-that-begins-another.a-a
-    commands.parser.word-that-begins-another
-  (("a b" "ab a") "a a"))
-
-(define-regression commands.parser.word-that-begins-another.a-c
-    commands.parser.word-that-begins-another
-  (("ab c" "a a") "a c"))
+  ("a b" "b") "a" t)
 
 (define-regression commands.strings.longest-choice.begins-a-longer-one
     commands.strings.longest-choice
@@ -184,3 +172,107 @@
 (define-regression commands.parser.tab-completes-in-an-open-mark.behind-a-mark
     commands.parser.tab-completes-in-an-open-mark
   (#\a #\" #\Space #\a) 2)
+
+(define-regression commands.parser.string-gives-what-the-line-gives.begins-a-longer-one
+    commands.parser.string-gives-what-the-line-gives
+  ("a" "a b") "a b" nil)
+
+(define-regression commands.parser.string-gives-what-the-line-gives.falls-back
+    commands.parser.string-gives-what-the-line-gives
+  ("a" "a b") "a" t)
+
+(define-regression commands.parser.unread-rest-is-an-error.no-argument
+    commands.parser.unread-rest-is-an-error
+  0 " x")
+
+(define-regression commands.parser.unread-rest-is-an-error.integer
+    commands.parser.unread-rest-is-an-error
+  1 " x")
+
+(define-regression commands.parser.unread-rest-is-an-error.string
+    commands.parser.unread-rest-is-an-error
+  2 " x")
+
+(define-regression commands.parser.unread-rest-is-an-error.member
+    commands.parser.unread-rest-is-an-error
+  3 " x")
+
+(define-regression commands.parser.unread-rest-is-an-error.boolean
+    commands.parser.unread-rest-is-an-error
+  4 " x")
+
+(define-regression commands.parser.unread-rest-is-an-error.expression
+    commands.parser.unread-rest-is-an-error
+  5 " x")
+
+(define-regression commands.parser.unread-rest-is-an-error.sequence
+    commands.parser.unread-rest-is-an-error
+  6 " x")
+
+(define-regression commands.accept.unread-rest-of-a-single-value.field
+    commands.accept.unread-rest-of-a-single-value
+  0 " x" t)
+
+(define-regression commands.accept.unread-rest-of-a-single-value.window
+    commands.accept.unread-rest-of-a-single-value
+  0 " x" nil)
+
+(define-regression commands.accept.blanks-at-the-end-are-fine.string
+    commands.accept.blanks-at-the-end-are-fine
+  6 1 t)
+
+(define-regression commands.accept.blanks-at-the-end-are-fine.window
+    commands.accept.blanks-at-the-end-are-fine
+  6 2 nil)
+
+(define-regression commands.accept.blanks-at-the-end-are-fine.shorter-choice
+    commands.accept.blanks-at-the-end-are-fine
+  9 2 nil)
+
+(define-regression commands.parser.string-gives-what-the-line-gives.word-begins-another
+    commands.parser.string-gives-what-the-line-gives
+  ("a b" "ab a") "a a" t)
+
+(define-regression commands.parser.string-gives-what-the-line-gives.shorter-or-abbreviated
+    commands.parser.string-gives-what-the-line-gives
+  ("a" "ab b") "a b" t)
+
+(define-regression commands.parser.string-gives-what-the-line-gives.fits-two-choices
+    commands.parser.string-gives-what-the-line-gives
+  ("a b" "ab b") "a" nil)
+
+(define-regression commands.parser.string-gives-what-the-line-gives.abbreviates-the-shorter
+    commands.parser.string-gives-what-the-line-gives
+  ("ab" "ab a") "a" nil)
+
+(define-regression commands.parser.string-gives-what-the-line-gives.begins-one-and-fits-another
+    commands.parser.string-gives-what-the-line-gives
+  ("a c a" "ab c") "a c" nil)
+
+(define-regression commands.parser.string-gives-what-the-line-gives.last-word-only-begins
+    commands.parser.string-gives-what-the-line-gives
+  ("ab c" "a a") "a c" t)
+
+(define-regression commands.parser.trailing-delimiter.no-more-keywords
+    commands.parser.trailing-delimiter
+  (:command-call (:required) (:keywords ((:boolean nil) nil) ((:string "") t)) nil))
+
+(define-regression commands.accept.blank-behind-a-separator.window
+    commands.accept.blank-behind-a-separator
+  4 t nil nil)
+
+(define-regression commands.accept.blank-behind-a-separator.argument
+    commands.accept.blank-behind-a-separator
+  5 t t t)
+
+(define-regression commands.accept.blank-behind-a-separator.integer-argument
+    commands.accept.blank-behind-a-separator
+  0 t t nil)
+
+(define-regression commands.accept.blank-behind-a-separator.single-choice
+    commands.accept.blank-behind-a-separator
+  7 t nil nil)
+
+(define-regression commands.parser.string-gives-what-the-line-gives.blank-at-the-end
+    commands.parser.string-gives-what-the-line-gives
+  ("a" "a b") "a " nil)

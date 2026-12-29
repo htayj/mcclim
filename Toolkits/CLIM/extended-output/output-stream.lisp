@@ -437,7 +437,10 @@ do that pass for all who wait for it.")
 
 (defmethod stream-character-width ((stream standard-extended-output-stream) char
                                    &rest text-style)
-  (text-style-character-width (text-style-argument stream text-style) stream char))
+  (let ((text-style (text-style-argument stream text-style)))
+    (if (eql char #\Tab)
+        (tab-column-width stream text-style)
+        (text-style-character-width text-style stream char))))
 
 (defmethod stream-string-width ((stream standard-extended-output-stream) string
                                 &key (start 0) (end nil)

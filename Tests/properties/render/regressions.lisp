@@ -229,3 +229,16 @@
 (define-regression render.open-corners-end-on-whole-pixels.odd-bevel
     render.open-corners-end-on-whole-pixels
   3 :bevel :butt)
+
+(define-regression render.lines-of-a-text-are-parallel.turned
+  render.lines-of-a-text-are-parallel
+  ("WWWWWWWW" "WWWWWWWW" "WWWWWWWW" "WWWWWWWW") (:sans-serif :roman 10) :baseline :baseline
+  :turned nil)
+
+(define-regression render.lines-of-a-text-are-parallel.aligned
+  render.lines-of-a-text-are-parallel
+  ("AV AV AV" "" "WWWWWWWW") (:serif :bold 12) :center :bottom :turned t)
+
+(define-regression render.lines-of-a-text-are-parallel.upright
+  render.lines-of-a-text-are-parallel
+  ("AV AV AV" "ijklmnop") (:fix :roman 9) :right :top :none t)

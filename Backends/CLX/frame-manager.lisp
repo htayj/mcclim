@@ -127,9 +127,10 @@ limits that it was told last are not told again, since it may answer them with a
   (unless (typep pane 'top-level-sheet-pane)
     (return-from tell-window-manager-about-space-requirements nil))
   (multiple-value-bind (w h x y) (climi::frame-geometry* (pane-frame pane))
-    (let ((width (or width w))
-          (height (or height h))
-          (window (window (sheet-direct-mirror pane))))
+    (let* ((width (or width w))
+           (height (or height h))
+           (mirror (sheet-direct-mirror pane))
+           (window (window mirror)))
       (multiple-value-bind (min-width min-height max-width max-height)
           (climi::window-size-limits-to-tell pane width height
                                              (or old-width width) (or old-height height))
@@ -138,6 +139,7 @@ limits that it was told last are not told again, since it may answer them with a
                 (xlib:make-wm-size-hints
                  :user-specified-position-p (and x y)
                  :x (and x (round-coordinate x)) :y (and y (round-coordinate y))
+                 :win-gravity (when (shown-p mirror) :static)
                  :width (round width) :height (round height)
                  :min-width (round min-width)
                  :min-height (round min-height)

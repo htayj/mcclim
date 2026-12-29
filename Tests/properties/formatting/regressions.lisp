@@ -591,3 +591,6 @@
 
 (define-regression formatting.text.a-line-may-end-after-a-tab.pin
   formatting.text.a-line-may-end-after-a-tab "abc" "abcdefgh")
+
+(define-regression formatting.character-width.a-tab-is-a-column.pin
+  formatting.character-width.a-tab-is-a-column :sans-serif :normal)

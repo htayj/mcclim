@@ -54,6 +54,12 @@
                         :direction :output :if-exists :supersede)
   (format stream "~{~A~%~}" *warnings*))
 
+;;; The second definition replaces the first, so the results of the tests would mislead.
+(when (test-definition-clashes)
+  (check-test-definitions)
+  (finish-output)
+  (end-run nil))
+
 (defun record-skip (result)
   (flet ((value (reader object)
            (uiop:symbol-call "FIVEAM" reader object)))
@@ -83,6 +89,21 @@
     (format t "~&Build of ~A: ~,1F s~%" system (seconds-since start))
     (run-suite package)))
 
+(defun planted-defects-fit-p ()
+  "Whether each planted defect of the property suites takes the arguments of what it replaces.
+Those suites define some methods that a test here has too. They run in a Lisp of their own
+otherwise, so the definitions are not compared."
+  (let ((start (get-internal-real-time)))
+    (asdf:load-system "mcclim/properties")
+    (uiop:symbol-call "CLIM-PROPERTIES" "BACKEND-LOAD-SYSTEMS")
+    (assert-loaded-from-checkout)
+    (let ((passed (uiop:symbol-call "FIVEAM" "RUN!"
+                                    (uiop:find-symbol* "SELF-TEST.NO-PLANTED-DEFECT-IS-STALE"
+                                                       "CLIM-PROPERTIES"))))
+      (format t "~&Planted defects compared with what they replace: ~,1F s~%"
+              (seconds-since start))
+      passed)))
+
 (record-skips)
 
 ;;; The suite mcclim-raster-image/test is left out, because writing to an image file fails: see
@@ -97,7 +118,8 @@
                     (load-and-run-suite "scigraph/test" "SCIGRAPH.TEST")
                     (load-and-run-suite "clouseau/test" "CLOUSEAU.TEST")
                     (load-and-run-suite "mcclim-dot/test-core" "MCCLIM-DOT.TEST-CORE")
-                    (load-and-run-suite "mcclim/test-manual" "MANUAL-TESTS"))))
+                    (load-and-run-suite "mcclim/test-manual" "MANUAL-TESTS")
+                    (planted-defects-fit-p))))
   (format t "~&Peak memory of the SBCL process: ~A~%" (peak-memory))
   (with-open-file (stream (uiop:getenv "MCCLIM_SKIPPED")
                           :direction :output :if-exists :supersede)

@@ -322,15 +322,6 @@ that has no default is supplied with '*"
 ;;; ...And another.  Given a lambda list, return a form that replicates the
 ;;; structure of the argument with variables filled in.
 
-(defun map-over-lambda-list (function ll
-                             &key (pass-lambda-list-keywords nil))
-  (declare (ignore function pass-lambda-list-keywords))
-  (unless ll
-    (return-from map-over-lambda-list nil))
-  (when (atom ll)
-    (return-from map-over-lambda-list ll))
-  (loop for args-tail = ll then (cdr args-tail)))
-
 (defun cull-keywords (keys prop-list)
   (let ((plist (copy-list prop-list)))
     (loop for key in keys

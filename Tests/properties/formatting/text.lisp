@@ -1192,3 +1192,12 @@ CHARACTER-STYLE."
       (holds (string= text (filled)))
       (holds (string= (format nil "~A~%~A" first second)
                       (filled :break-characters '(#\Space #\Tab)))))))
+
+(defproperty formatting.character-width.a-tab-is-a-column
+    ((family (gen-member :fix :serif :sans-serif)) (size (gen-member :small :normal 20)))
+    (:suite :mcclim.properties.formatting)
+  (let ((style (make-text-style family :roman size)))
+    (formatting-capture (stream)
+      (holds (formatting-close-p (stream-character-width stream #\Tab style)
+                                 (stream-string-width stream (string #\Tab) :text-style style)
+                                 1/100)))))

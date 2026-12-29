@@ -92,3 +92,17 @@
 (define-planted-defect commands.choice-ends-at-a-blank
     (:suite :mcclim.properties.commands :function climi::choice-may-continue-p)
   (constantly nil))
+
+(define-planted-defect commands.unread-rest-is-skipped
+    (:suite :mcclim.properties.commands :function climi::check-for-unread-text)
+  (constantly nil))
+
+(define-planted-defect commands.blanks-belong-to-the-choice
+    (:suite :mcclim.properties.commands :function climi::without-blanks-at-the-end)
+  (lambda (function text)
+    (declare (ignore function))
+    text))
+
+(define-planted-defect commands.blank-behind-a-separator-is-read
+    (:suite :mcclim.properties.commands :function climi::blank-behind-separator-p)
+  (constantly nil))
