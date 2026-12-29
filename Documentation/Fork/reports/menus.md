@@ -94,7 +94,14 @@ greatest size holds for the whole window with its label, scroll bar and border. 
 Genera was not asked, as that needs an open menu. Genera signals an error when the last row or column is
 not full; here it stays allowed.
 
-`robust.null.menus-have-the-shape-asked-for` fails on the code before the change.
+A difference from the specification: without `:row-wise` a menu with several columns is filled column by
+column. The specification has `:row-wise t` for `menu-choose`. On Genera `draw-standard-menu` and
+`hierarchical-menu-choose` have `nil` as the default and `menu-choose` has none, and `draw-standard-menu`
+fills by columns. Genera goes first, so nothing changes here. Not known: whether `menu-choose` on Genera
+puts something else for the `nil` further in. `:row-wise t` fills by rows.
+
+`robust.null.menus-have-the-shape-asked-for` fails on the code before the change. It takes `:row-wise` at
+random.
 
 ## Not done, not tested
 
