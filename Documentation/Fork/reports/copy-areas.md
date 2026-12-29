@@ -51,6 +51,16 @@ end, and a repaint that begins during a copy could do so with the clip of the co
 `Tests/properties/robust/thread-copies.lisp` stops one process inside a copy or a repaint while the other one
 begins, in both orders, and copies to a stream whose history is busy.
 
+## Time
+
+On SDL2 the copy between two raster media called `medium-finish-output` for the source before each copy
+(`Extensions/render/backend/pixmap.lisp`), so each copy sent the window to the screen and waited for the
+process of SDL. The pixels are read from the image in the Lisp, which is up to date without that, so the call
+is gone: 200 copies wait 0 times and not 200 times, and take 1.67 ms and not 18.4 ms. Do not put it back.
+
+On CLX a copy costs about 6 and not 3.7 microseconds of processor time, for the options of the window, the
+lock and the switch of the recording. Measured with `Copy 200 small areas`, 345315086 against 4f52c8175.
+
 ## Left
 
 - **On CLX, copies into a plain pane do not arrive** when a stream in the same window was drawn before. The cause
