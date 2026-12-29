@@ -1465,7 +1465,8 @@ did not count as command modifiers, so Super+c typed a c.
 
 Now a release comes only if a sheet got the press, and a press with Super or Hyper is a key event, as with
 Control and Meta. SDL sends the text of such a key too. It is dropped if it is the character of that press.
-The port forgets the held keys when the keyboard goes to another program.
+The core keeps the table of held keys. SDL sends the releases when the keyboard goes to another program.
+If the layout changes while a key is down, its release can have another code. Then it is dropped.
 
 A character typed with AltGr was not tried. By reading, it arrives once as text; where the system reports
 AltGr as Control and Alt, a press with Control comes as well, as before.
