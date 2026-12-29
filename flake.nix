@@ -132,6 +132,7 @@
             pkgs.xdotool
             pkgs.xmessage
             pkgs.xprop
+            pkgs.xrandr
             pkgs.xvfb
             pkgs.xvfb-run
           ];

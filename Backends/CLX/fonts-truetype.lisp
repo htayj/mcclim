@@ -11,6 +11,12 @@
 (defmethod find-port-type ((port (eql :clx-ttf)))
   (values 'clx-ttf-port (nth-value 1 (find-port-type :clx))))
 
+(note-default-port-type (cond ((member :mcclim-ffi-freetype *features*) :clx-ff)
+                              ((member :mcclim-clx-fb       *features*) :clx-fb)
+                              ((member :mcclim-ugly         *features*) :clx)
+                              (t :clx-ttf))
+                        10)
+
 (defun make-glyph-set (display)
   (xlib:render-create-glyph-set
    (xlib:find-standard-picture-format display :a8)))

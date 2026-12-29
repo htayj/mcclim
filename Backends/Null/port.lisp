@@ -18,6 +18,8 @@
 (defmethod find-port-type ((type (eql :null)))
   (values 'null-port 'identity))
 
+(note-default-port-type :null 100)
+
 (defmethod initialize-instance :after ((port null-port) &rest initargs)
   (declare (ignore initargs))
   (setf (slot-value port 'id) (gensym "NULL-PORT-")))
