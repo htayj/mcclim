@@ -367,11 +367,12 @@
            type data sheet))))
 
 ;;; For each repeat of a held key the X server sends a release and a press with the same time.
-;;; No user is that fast. The extension that turns these releases off is not in CLX.
+;;; No user is that fast. The extension that turns these releases off is not in CLX. Both events
+;;; come at once, but with a time limit of 0 CLX finds nothing while another process reads a reply.
 (defun release-of-held-key-p (display event)
   (and (typep event 'key-release-event)
        (xlib:process-event display
-                           :timeout 0 :peek-p t
+                           :timeout .05 :peek-p t
                            :handler (lambda (&key event-key code time &allow-other-keys)
                                       (if (and (eq event-key :key-press)
                                                (eql code (climi::keyboard-event-key-code event))

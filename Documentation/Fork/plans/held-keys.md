@@ -61,8 +61,10 @@ which has the same time stamp, so the port marks the press after a release that 
 port counts which keys are down. So a release that was lost, for example to a menu, or a second keyboard
 with the same key does not make a new press a repeat.
 
-A key that is held while the keyboard goes to another window and comes back is marked as a repeat on both.
-SDL2 also sends a release when the keyboard leaves. A port that gives no mark has no repeats to tell.
+On CLX, a key that is held while the keyboard goes to another window and comes back is marked as a repeat.
+SDL2 sends a release when the keyboard leaves, forgets the key, and does not mark the first press after the
+keyboard comes back. So there a program cannot tell that press from a new one. A port that gives no mark has
+no repeats to tell.
 
 ## 3. Presses and releases beside text
 
@@ -102,7 +104,8 @@ a class it does not know, and a terminal would have to handle two classes for on
 The pane of the question answers true. A press of `y` without the mark starts the second. A release of `y`,
 the loss of the keyboard (`note-input-focus-changed`) or a hidden window ends it. The text that follows the
 press tells whether the key is `y` in the layout of the user. A press that is marked neither starts nor ends
-anything, so a key that was already down when the question appeared does not answer it.
+anything, so a key that was already down when the question appeared does not answer it. On SDL2 the pane has
+to leave out presses for a moment after the keyboard has come to its window, as the first one can be old.
 
 ## Steps
 

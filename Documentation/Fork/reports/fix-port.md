@@ -1534,7 +1534,7 @@ repeated press.
 
 The CLX port leaves a release out if the next event is a press of the same key with the same time stamp. In
 the measurement each repeat was such a pair. The extension of X that turns these releases off is not in the
-CLX library. A program that sends two presses of one key within a millisecond would look like a held key.
+CLX library. After each release the port waits up to 0.05 s for the next event. A program that sends two presses of one key within a millisecond would look like a held key.
 
 A plain letter comes only as text on SDL2 while text input is on, without a press or a mark. That is step 4 of
 [held-keys.md](../plans/held-keys.md).
