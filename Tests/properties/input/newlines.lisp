@@ -128,7 +128,7 @@
 
 (defproperty input.editor.no-key-inserts-a-control-character
     ((key (gen-input-key))
-     (modifiers (gen-member +no-key+ +shift-key+ +control-key+ +meta-key+)))
+     (modifiers (gen-member 0 +shift-key+ +control-key+ +meta-key+)))
     (:suite :mcclim.properties.input :cost :stateful)
   (let ((text (input-text-after-key key modifiers)))
     (classify (if (> (length text) 2) :inserted :not-inserted))
