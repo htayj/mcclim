@@ -558,9 +558,11 @@ and raster images are for output.
   and `format-items` require an output recording stream; passing an ordinary stream now
   signals a `type-error` that names `output-recording-stream`.
 - `:end-of-page-action :wrap` scrolls. (G; S goes back to the top)
+- Slanted ellipses on CLX are round, also small ones, so their pixels change, as do those of clipping regions
+  made of them. They had sides of up to ten pixels.
 - Bezier curves are smooth and drawn whole, so their pixels change. The lines that they are drawn with were
   up to six pixels beside the curve. One that goes beyond its end, or out and back on one line, could lose
-  its tip or vanish. SVG has the curves themselves.
+  its tip or vanish. PostScript, PDF and SVG have the curves themselves.
 - `:smaller` never makes a small text style larger, nor `:larger` a large one smaller. Without another size
   they are relative to the default text style.
 - PDF, PostScript and SVG draw patterns and translucent inks. `:point` lines in PDF and PostScript are

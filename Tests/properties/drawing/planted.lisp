@@ -165,13 +165,32 @@
       (call-original medium x1 y1 x2 y2 filled))))
 
 (define-planted-defect drawing.curves-are-as-flat-as-an-area
-    (:suite :mcclim.properties.drawing :function climi::near-segment-p)
-  (lambda (point start end distance)
-    (declare (ignore distance))
-    (multiple-value-bind (x y) (point-position point)
-      (multiple-value-bind (x1 y1) (point-position start)
-        (multiple-value-bind (x2 y2) (point-position end)
-          (<= (abs (- (* (- x x1) (- y2 y1)) (* (- y y1) (- x2 x1)))) 10))))))
+    (:suite :mcclim.properties.drawing :function climi::polygonalize-bezigon)
+  (lambda (coordinates &key tolerance)
+    (declare (ignore tolerance))
+    (drawing-curve-lines
+     coordinates
+     (lambda (x y x1 y1 x2 y2)
+       (<= (abs (- (* (- x x1) (- y2 y1)) (* (- y y1) (- x2 x1)))) 10)))))
+
+(define-planted-defect drawing.curves-in-double-floats
+    (:suite :mcclim.properties.drawing :function climi::polygonalize-bezigon)
+  (lambda (coordinates &rest options)
+    (apply #'call-original (map 'list (lambda (number) (coerce number 'double-float)) coordinates)
+           options)))
+
+(defun draw-curve-with-lines (medium coordinates closed filled)
+  (medium-draw-polygon* medium (climi::polygonalize-bezigon coordinates) closed filled))
+
+(define-planted-defect drawing.curves-are-lines-in-postscript
+    (:suite :mcclim.properties.drawing
+     :method (climi::medium-draw-bezigon* (clim-postscript::postscript-medium t t t)))
+  #'draw-curve-with-lines)
+
+(define-planted-defect drawing.curves-are-lines-in-pdf
+    (:suite :mcclim.properties.drawing
+     :method (climi::medium-draw-bezigon* (clim-pdf::pdf-medium t t t)))
+  #'draw-curve-with-lines)
 
 (define-planted-defect drawing.composed-regions-forget-the-clip
     (:suite :mcclim.properties.drawing
@@ -222,13 +241,19 @@
     (transformed-design-design (call-original record))))
 
 (define-planted-defect drawing.curves-on-a-line-end-at-their-last-point
-    (:suite :mcclim.properties.drawing :function climi::near-segment-p)
-  (lambda (point start end distance)
-    (multiple-value-bind (x y) (point-position point)
-      (multiple-value-bind (x1 y1) (point-position start)
-        (multiple-value-bind (x2 y2) (point-position end)
-          (<= (expt (- (* (- x x1) (- y2 y1)) (* (- y y1) (- x2 x1))) 2)
-              (* (expt distance 2) (+ (expt (- x2 x1) 2) (expt (- y2 y1) 2)))))))))
+    (:suite :mcclim.properties.drawing :function climi::polygonalize-bezigon)
+  (lambda (coordinates &key (tolerance climi::*curve-tolerance*))
+    (drawing-curve-lines
+     coordinates
+     (lambda (x y x1 y1 x2 y2)
+       (<= (expt (- (* (- x x1) (- y2 y1)) (* (- y y1) (- x2 x1))) 2)
+           (* (expt (* 4/3 tolerance) 2) (+ (expt (- x2 x1) 2) (expt (- y2 y1) 2))))))))
+
+(define-planted-defect drawing.ellipses-have-long-sides
+    (:suite :mcclim.properties.drawing :function climi::polygonalize-ellipse*)
+  (lambda (cx cy a b theta start end filled &key tolerance)
+    (declare (ignore tolerance))
+    (call-original cx cy a b theta start end filled :tolerance (/ 25/2 (max a b)))))
 
 (define-planted-defect drawing.broken-picture-without-a-cause
     (:suite :mcclim.properties.drawing :function climi::unreadable-bitmap-file)

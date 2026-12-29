@@ -454,6 +454,9 @@ gsave x y translate n 1 scale n 1 8 [ n 0 0 1 0 0 ] { s } false 3 colorimage gre
   (assert (evenp (length coord-seq)))
   (draw-outline medium (make-outline 2 (coerce coord-seq 'list) nil) closed filled))
 
+(defmethod medium-draw-bezigon* ((medium postscript-medium) coord-seq closed filled)
+  (draw-outline medium (make-outline 4 (coerce coord-seq 'list) nil) closed filled))
+
 (defmethod medium-draw-rectangle*
     ((medium postscript-medium) x1 y1 x2 y2 filled)
   (medium-draw-rectangles* medium (list x1 y1 x2 y2) filled))
