@@ -8,7 +8,9 @@ Usage: scripts/test [--update-baseline]
 Compiles McCLIM from this checkout into an empty directory, runs
 the Silex, CLIM, Drei, Scigraph, Clouseau and mcclim-dot suites and the examples
 of the manual, and exits nonzero on a load error, a test failure or more warnings
-than scripts/warning-baseline.txt records. Only the warnings of McCLIM and
+than scripts/warning-baseline.txt records. It fails before the first test if two test
+files define the same class, function, variable or test. At the end it checks that the
+planted defects of the property suites take the arguments of what they replace. Only the warnings of McCLIM and
 its own tests are counted.
 
   --update-baseline  rewrite scripts/warning-baseline.txt from this run
@@ -29,6 +31,7 @@ use_build_directory "$scratch/fasl"
 
 export MCCLIM_WARNINGS="$scratch/warnings.txt"
 export MCCLIM_SKIPPED="$scratch/skipped.txt"
+export MCCLIM_CLASHES="$scratch/clashes.txt"
 status=0
 run_to_end sbcl --noinform --non-interactive --no-sysinit --no-userinit \
   --load "$MCCLIM_ROOT/scripts/run-tests.lisp" || status=$?
@@ -53,6 +56,11 @@ if ! diff --unchanged-line-format= --old-line-format='- %L' --new-line-format='+
 fi
 if [ -s "$MCCLIM_SKIPPED" ]; then
   sed 's/^/SKIPPED: /' "$MCCLIM_SKIPPED"
+fi
+if [ -s "$MCCLIM_CLASHES" ]; then
+  echo "FAIL: two test files define the same, and the second definition replaces the first:"
+  cat "$MCCLIM_CLASHES"
+  exit 1
 fi
 if [ "$count" -gt "$allowed" ]; then
   echo "FAIL: warning count grew from $allowed to $count"

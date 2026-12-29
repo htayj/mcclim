@@ -147,6 +147,13 @@ notes for applications are in `../../reports/missing-names.md`.
   accepted. A text that fits several choices is an error; on Genera nothing came back when it was
   the whole string. The returned position is the end of the text that was read. Measured with
   `Tests/properties/commands/genera/14-choices-with-blanks.lisp`.
+- **An expression reads its own blanks as the last argument of a command in a string.** With an
+  argument of type `expression`, `(a b)` gives that list, as in a typed line. On Genera it is an error.
+  A rest that nothing reads is an error behind every command, as there. Measured with
+  `Tests/properties/commands/genera/15-unread-rest.lisp`.
+- **A blank does not finish a choice in a typed line while a longer one begins with it.** With `red`
+  and `red wine` both can be typed, and the string gives what the line gives. How Genera reads this
+  typed line was not measured.
 
 ## As on Genera, unlike the specification and Franz
 

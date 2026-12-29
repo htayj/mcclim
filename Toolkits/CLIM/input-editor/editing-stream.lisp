@@ -28,6 +28,8 @@
    (activator :accessor stream-activator :initform nil)
    (accept-end :accessor stream-accept-end :initform nil
                :documentation "Where an ACCEPT left the delimiter that ended it.")
+   (separator-end :accessor stream-separator-end :initform nil
+                  :documentation "Where the element behind the last separator of a list begins.")
    (line-before-edit :accessor line-before-edit :initform '(nil nil nil)
                      :documentation "A line that is before the line of the edit cursor, that
 line, and the time of the buffer when they were compared.")
@@ -240,6 +242,9 @@ in the buffer of STREAM. To change the buffer set the place.")
             (cluffer:erase-item scan))))
       (when (eql scan-pointer 0)
         (setf (buffer-noise-strings-p buffer) nil))))
+  (when-let ((separator-end (stream-separator-end stream)))
+    (when (< scan-pointer separator-end)
+      (setf (stream-separator-end stream) nil)))
   (setf (stream-scan-pointer stream) scan-pointer)
   (setf (%stream-rescanning-p stream) t))
 
@@ -983,12 +988,26 @@ at once."
       (when (whitespace-character-p delimiter)
         delimiter))))
 
+(defun note-separator-end (stream)
+  (when (typep stream 'standard-input-editing-stream)
+    (setf (stream-separator-end stream) (stream-scan-pointer stream))))
+
+(defun directly-behind-separator-p (stream)
+  (and (typep stream 'standard-input-editing-stream)
+       (eql (stream-separator-end stream) (stream-zero-pointer stream))))
+
+(defun blank-behind-separator-p (stream)
+  (and (directly-behind-separator-p stream)
+       (eql (item-at-position stream (stream-zero-pointer stream)) #\Space)))
+
 (defun skip-left-blank (stream type)
   "Begin the input after a blank that the last ACCEPT left, so that no reader but
-that of a string has to deal with it. A blank that ends the input of TYPE stays."
-  (when-let ((blank (left-blank stream)))
-    (unless (or (delimiter-gesture-p blank) (reads-strings-p type))
-      (setf (stream-scan-pointer stream) (incf *rescan-loop-start-position*)))))
+that of a string has to deal with it. A blank that ends the input of TYPE stays. One blank
+behind the separator of a list belongs to the separator."
+  (when (or (blank-behind-separator-p stream)
+            (when-let ((blank (left-blank stream)))
+              (not (or (delimiter-gesture-p blank) (reads-strings-p type)))))
+    (setf (stream-scan-pointer stream) (incf *rescan-loop-start-position*))))
 
 (defun keep-left-blank (stream object)
   "Do not replace a blank that the last ACCEPT left if it is no part of OBJECT."
@@ -1000,9 +1019,10 @@ that of a string has to deal with it. A blank that ends the input of TYPE stays.
 (defmethod stream-accept ((stream standard-input-editing-stream) type
                           &rest args
                           &key (view (stream-default-view stream))
-                          &allow-other-keys)
+                          &allow-other-keys
+                          &aux (own-delimiter-gestures *delimiter-gestures*))
   (apply #'prompt-for-accept stream type view args)
-  (flet ((yoooooo (condition)
+  (flet ((yoooooo (condition &aux (*delimiter-gestures* own-delimiter-gestures))
            (let ((next-gesture (scan-peek-item stream))
                  (gesture (accelerator-gesture-event condition)))
              (when (and (accept-result-p gesture)
@@ -1026,11 +1046,14 @@ that of a string has to deal with it. A blank that ends the input of TYPE stays.
 
 (defun input-editor-insert (stream object)
   (let* ((cursor (find-cursor stream :scan))
-         (at-accept-end (eql (stream-accept-end stream) (stream-scan-pointer stream))))
+         (at-accept-end (eql (stream-accept-end stream) (stream-scan-pointer stream)))
+         (at-separator-end (eql (stream-separator-end stream) (stream-scan-pointer stream))))
     (smooth-insert-item cursor object)
     (smooth-forward-item cursor)
     (when at-accept-end
-      (setf (stream-accept-end stream) (stream-scan-pointer stream))))
+      (setf (stream-accept-end stream) (stream-scan-pointer stream)))
+    (when at-separator-end
+      (note-separator-end stream)))
   (redraw-input-buffer stream))
 
 (defclass accept-result ()

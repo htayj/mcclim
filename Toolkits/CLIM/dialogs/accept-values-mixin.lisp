@@ -168,7 +168,7 @@
          (string (cond ((av-query-refused-text-p query) value)
                        (value (present-to-string value current-ptype)))))
     (handler-case
-        (let ((value (accept-from-string ptype string)))
+        (let ((value (accept-all-of-string ptype string)))
           (setf (query-current-value query) value
                 (query-current-ptype query) ptype
                 (query-invalid-p query) (null ptype)

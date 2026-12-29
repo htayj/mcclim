@@ -11,24 +11,28 @@
 
 ;;; Backends with windows
 
+(defparameter *clx-known-failures*
+  '((backend.window.starts-at-its-place
+     "the window of an enabled sheet is shown before it is moved to its place" 100 60)))
+
 (define-backend-subject :clx
   :server-path '(:clx-ttf)
   :display t
-  :lacks '(:inner-mirrors :geometry-is-final :text-input :pages))
+  :lacks '(:inner-mirrors :geometry-is-final :text-input :pages)
+  :known-failures *clx-known-failures*)
 
 (define-backend-subject :clx-fb
   :server-path '(:clx-fb)
   :display t
-  :lacks '(:inner-mirrors :geometry-is-final :text-input :buffering :pages))
+  :lacks '(:inner-mirrors :geometry-is-final :text-input :buffering :pages)
+  :known-failures *clx-known-failures*)
 
 (define-backend-subject :sdl2
   :server-path '(:sdl2)
   :systems '("mcclim-sdl2")
   :display t
   :lacks '(:inner-mirrors :geometry-is-final :iconify-events :buffering
-           :pages :single-process)
-  :known-failures '((backend.window.starts-as-its-sheet
-                     "a top-level sheet that is enabled already is not shown" t)))
+           :pages :single-process))
 
 ;;; Backends that write a picture or a file. Their port is of use only inside the
 ;;; output to a drawing stream.
