@@ -553,6 +553,9 @@ and raster images are for output.
   `updating-output` record inside a cell, or between a row and its cells, lays out every table and
   item list around it and paints the cells and borders that move. New text could cover the next
   cell, new cells of a row in a border landed at 0, 0, and old borders stayed on the screen. (own)
+- **A row, column or cell in a border stays where it was written.** With one line of text in the
+  border it came after the next row, column or cell that had none. The same held for a border with
+  `:move-cursor nil`, which came before text and borders written earlier on its line. (own)
 
 ## Commands and dialogs
 
