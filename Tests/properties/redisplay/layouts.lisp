@@ -478,7 +478,8 @@ no place."
           (destroy-redisplay-stream stream))))))
 
 ;;; A border around nothing stays at its place in the line. When only its body is redisplayed, the
-;;; line is not laid out again, so the law looks at the columns.
+;;; line is not laid out again, so the law looks at the columns. An oval is left out: the higher it is,
+;;; the wider it gets, so it grows to the left around text that stays.
 
 (defun show-bordered-body (stream shape length text in-table-p)
   (flet ((show ()
@@ -510,7 +511,7 @@ no place."
     (list borders texts)))
 
 (defproperty redisplay.layout.an-empty-border-keeps-its-place
-    ((shape (gen-member :rectangle :oval :drop-shadow :underline :rounded))
+    ((shape (gen-member :rectangle :drop-shadow :underline :rounded))
      (length (gen-integer-in 0 6))
      (in-table-p (gen-member nil t))
      (texts (list (gen-member "" "" "x" "xwww") :min-length 1 :max-length 4)))
