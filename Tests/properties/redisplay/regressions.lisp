@@ -829,3 +829,23 @@
 (define-regression redisplay.layout.a-break-in-a-cell-counts-from-the-cell.tab
     redisplay.layout.a-break-in-a-cell-counts-from-the-cell
   (2 5) 10 :tab)
+
+(define-regression redisplay.highlight.moves-inside-a-record-of-the-program.pin
+    redisplay.highlight.moves-inside-a-record-of-the-program
+  7 11)
+
+(define-regression redisplay.line.text-follows-a-border-that-grows.all-runs
+    redisplay.line.text-follows-a-border-that-grows
+  ("x" "xwwwwwwww" "x") nil nil)
+
+(define-regression redisplay.line.text-follows-a-border-that-grows.body-kept
+    redisplay.line.text-follows-a-border-that-grows
+  ("x" "xwwwwwwww" "x") t nil)
+
+(define-regression redisplay.line.text-follows-a-border-that-grows.after-kept
+    redisplay.line.text-follows-a-border-that-grows
+  ("x" "xwwwwwwww" "x") nil t)
+
+(define-regression redisplay.line.text-follows-a-border-that-grows.both-kept
+    redisplay.line.text-follows-a-border-that-grows
+  ("x" "xwwwwwwww" "x") t t)

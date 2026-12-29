@@ -728,6 +728,13 @@ and raster images are for output.
   - `filling-output` breaks lines only after spaces. Do: give `:break-characters '(#\space #\tab)` if it
     shall also break them after tabs. Text that wraps by itself with `:wrap*` breaks after both.
   - Do: remove what you did to line up columns after a tab, or to turn eight copied spaces into a tab.
+- **Text is level in turned and mirrored coordinates** unless it has a target or `:transform-glyphs`. (G, S, F)
+  - Before: its direction was turned too, but in steps of 45 degrees, and it could change when the text
+    moved by a part of a pixel.
+  - Now: only the place is transformed. With `:toward-x` and `:toward-y` text runs exactly toward the
+    transformed target.
+  - Do, if text shall be slanted: give a target, or `:transform-glyphs t` if its letters shall also be
+    scaled.
 - **All lines of a turned text run in the same direction,** that of the first one. (own) Before, each line
   rounded its own direction, so they could cross.
 - `filling-output` fills to 80 characters by default and does not split long words. (G)
@@ -842,6 +849,8 @@ and raster images are for output.
   1 of 100 ends while it was drawing. The ports delay the end by two seconds at most, or by four
   if another process than the main one calls `exit`, for example if the server does not answer. A
   frame that calls `exit` leaves its top level before that, without this limit.
+- A top-level sheet that is enabled when `sheet-adopt-child` puts it on the graft appears straight in its
+  place. It appeared at -5 -5 before and then moved. Frames are as before.
 - A window that gets a new width and height is laid out once. It had the new width with the old height
   in between.
 - The window manager hears the limits of a new layout at once. It kept to those of the old one, unless

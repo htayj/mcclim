@@ -451,3 +451,15 @@
   (lambda (record stream)
     (< 1/100 (abs (- (stream-cursor-position stream)
                      (output-record-start-cursor-position record))))))
+
+(define-planted-defect redisplay.every-parent-is-a-compound-record
+    (:suite :mcclim.properties.redisplay :function climi::moves-its-children-p)
+  (lambda (record)
+    (slot-value record 'climi::in-moving-p)))
+
+(define-planted-defect redisplay.a-kept-body-stays-in-its-column
+    (:suite :mcclim.properties.redisplay
+     :function climi::compute-new-output-records/update-parent)
+  (lambda (record stream &optional (dx 0) (dy 0))
+    (declare (ignore dx))
+    (call-original record stream 0 dy)))

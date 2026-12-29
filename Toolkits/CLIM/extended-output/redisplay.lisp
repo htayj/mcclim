@@ -989,7 +989,7 @@ highlight it, goes with it."
     (let ((old-region (get-property record :highlight))
           (parent (output-record-parent drawing)))
       (set-property record :highlight (outline-before old-region (- dx) (- dy)))
-      (unless (or (null parent) (slot-value parent 'in-moving-p))
+      (unless (or (null parent) (moves-its-children-p parent))
         (move-output-record drawing dx dy)
         (when-let ((stream (find-output-record-sheet drawing)))
           (repaint-highlight stream old-region)

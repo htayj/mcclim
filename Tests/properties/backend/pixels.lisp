@@ -170,6 +170,59 @@
                       :transformation (make-transformation scale 0 0 scale
                                                            (/ left unit) (/ top unit))))))))
 
+(defun backend-text-picture (medium x y target transformation)
+  "The picture of a short text at X and Y that is drawn under TRANSFORMATION."
+  (let ((pixmap (with-output-to-pixmap (pixmap-medium medium
+                                        :width *backend-picture-width*
+                                        :height *backend-picture-height*)
+                  (backend-draw-rectangles pixmap-medium '())
+                  (with-drawing-options (pixmap-medium :transformation transformation
+                                                       :ink +black+)
+                    (if target
+                        (draw-text* pixmap-medium "LTL" x y :toward-x (first target)
+                                                            :toward-y (second target))
+                        (draw-text* pixmap-medium "LTL" x y))))))
+    (unwind-protect (backend-pixmap-picture pixmap)
+      (deallocate-pixmap pixmap))))
+
+(define-backend-property backend.pixels.text-has-one-direction
+    ((degrees (gen-member 0 10 30 45 90 200)) (x (gen-integer-in 0 28)) (y (gen-integer-in 0 28))
+     (target (gen-member nil '(1 0) '(0 1) '(3 1) '(-2 -1))))
+    (:needs (:pixels :read-pixels :pixmaps :text-widths) :cost :heavy)
+  (classify (if target :target :level))
+  (let ((transformation (make-rotation-transformation* (* pi (/ degrees 180)) 20 15))
+        (x (+ 18 (/ x 7))) (y (+ 13 (/ y 7))))
+    (call-with-backend-drawing-medium
+     (lambda (medium)
+       (flet ((target (distance)
+                (and target (list (+ x (* distance (first target)))
+                                  (+ y (* distance (second target))))))
+              (place (x y)
+                (multiple-value-list (transform-position transformation x y))))
+         (let ((picture (backend-text-picture medium x y (target 1) transformation)))
+           (holds (loop for index below (array-total-size picture)
+                          thereis (/= #xffffff (row-major-aref picture index)))
+                  "nothing is drawn")
+           (backend-check-picture
+            (destructuring-bind (new-x new-y) (place x y)
+              (backend-text-picture medium new-x new-y (and target (apply #'place (target 1)))
+                                    +identity-transformation+))
+            picture)
+           (backend-check-picture
+            (backend-text-picture medium x y (target 64) transformation) picture)))))))
+
+(define-backend-property backend.pixmap.takes-text
+    ((degrees (gen-member 0 30 90)) (glyphs-turn (gen-boolean)) (target (gen-boolean)))
+    (:needs (:pixmaps) :cost :heavy)
+  (call-with-backend-drawing-medium
+   (lambda (medium)
+     (deallocate-pixmap
+      (with-output-to-pixmap (pixmap-medium medium :width 40 :height 30)
+        (with-drawing-options (pixmap-medium :transformation (make-rotation-transformation*
+                                                              (* pi (/ degrees 180)) 20 15))
+          (apply #'draw-text* pixmap-medium "LTL" 18 13 :transform-glyphs glyphs-turn
+                 (and target '(:toward-x 20 :toward-y 14)))))))))
+
 (define-backend-property backend.pixmap.output-can-be-finished
     ((function (gen-member :finish :force :buffer)))
     (:needs (:pixmaps :pixels) :cost :heavy)

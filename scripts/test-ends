@@ -129,6 +129,12 @@ for suite in CLIM-POSTSCRIPT.TEST CLIM-PDF.TEST SCIGRAPH.TEST CLOUSEAU.TEST MCCL
   expect $suite abort 1 "$stopped" test
 done
 
+mv "$tree/stand-in.lisp" "$own/stand-in.lisp"
+{ cat "$own/stand-in.lisp"; echo '(when (uiop:getenvp "MCCLIM_BACKEND") (error "No such suite"))'; } \
+  > "$tree/stand-in.lisp"
+expect nowhere "one backend chosen" 1 "does not load with one backend chosen" test
+mv "$own/stand-in.lisp" "$tree/stand-in.lisp"
+
 expect nowhere - 0 PASS properties
 expect CLIM-PROPERTIES failure 1 FAIL properties
 for way in abort exit exit-abort; do

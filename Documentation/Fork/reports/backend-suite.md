@@ -196,13 +196,13 @@ What they found, listed as known failures:
 | raster, clx-fb, sdl2 | The renderer rounds an edge on the center of a pixel down. The rule is half up, as on CLX and on Genera, see section 2.6 of the contract. Mended, see below |
 | clx, clx-fb, sdl2 | Finishing or forcing the output to a pixmap is an error. Each has a method that takes the pixmap for a window. Mended, see below |
 | sdl2 | A top-level sheet that is enabled when it gets its window is not shown. Frames do not meet this: they enable the sheet afterwards. Mended, see below |
-| clx, clx-fb | The window of a sheet that is enabled from the start is seen at (-5 -5) first and then moved to its place. Frames do not meet this either |
+| clx, clx-fb | The window of a sheet that is enabled from the start is seen at (-5 -5) first and then moved to its place. Frames do not meet this either. Mended, see below |
 
 Two planted defects on raster, a rectangle that is a pixel too wide and a clearing that ignores
 the clip, are caught by `backend.pixels.rectangles-are-exact`. The properties about windows have
 none, since planted defects are not checked on a display.
 
-## A window that is enabled from the start on SDL2
+## A window that is enabled from the start
 
 The SDL2 methods of `realize-mirror` for top-level sheets left the window hidden also when the sheet
 was enabled. Those for menus showed it, but before the sheet's transformation had given it its place,
@@ -213,6 +213,9 @@ they are not concerned.
 
 Planted defects are not checked on a display. Instead both properties ran with the old code:
 the window stayed unmapped and both failed, on their pins and on random cases.
+
+CLX showed the window as soon as it was made, at (-5 -5), and then moved it. It shows the window of a
+top-level sheet in the same place as SDL2 now. A window inside of another is shown as before.
 
 ## Finishing the output to a pixmap
 
