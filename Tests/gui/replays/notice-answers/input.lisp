@@ -58,7 +58,7 @@
     (answer "no-abort" frame :exit "Escape" "Return")
     (wait-for-log "BUSY")
     (dolist (name '("Beside" "Notices"))
-      (xd "windowfocus" (window-named name))
+      (xd (if (window-manager) "windowactivate" "windowfocus") (window-named name))
       (pause .3))
     (with-open-file (stream (path "focused" "txt") :direction :output)
       (write-line "focused" stream))
