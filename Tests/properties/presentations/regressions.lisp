@@ -52,16 +52,16 @@
     presentations.round-trip.subset-alist
   (:ptyped (:ptype-choice :subset-alist (:pentry :dotted "one" 1)) (:pvalue-list 1)))
 
-(define-regression presentations.round-trip.empty-sequence.pin-1
-    presentations.round-trip.empty-sequence
+(define-regression presentations.rejects.empty-sequences.pin-1
+    presentations.rejects.empty-sequences
   (:ptyped (:ptype-range :integer nil nil) 1))
 
-(define-regression presentations.round-trip.empty-subset.pin-1
-    presentations.round-trip.empty-subset
+(define-regression presentations.rejects.empty-subsets.pin-1
+    presentations.rejects.empty-subsets
   (:ptyped (:ptype-choice :subset :red :redder) (:pvalue-list :red :redder)))
 
-(define-regression presentations.round-trip.empty-subset.pin-2
-    presentations.round-trip.empty-subset
+(define-regression presentations.rejects.empty-subsets.pin-2
+    presentations.rejects.empty-subsets
   (:ptyped (:ptype-choice :subset :red) (:pvalue-list :red)))
 
 (define-regression presentations.round-trip.other-separators.pin-1
@@ -78,12 +78,12 @@
     presentations.round-trip.or-with-numeric-strings
   (:ptyped (:ptype-range :integer nil nil) 1))
 
-(define-regression presentations.round-trip.names-with-separators.pin-1
-    presentations.round-trip.names-with-separators
+(define-regression presentations.prints.names-with-separators.pin-1
+    presentations.prints.names-with-separators
   "a,b" :member-sequence)
 
-(define-regression presentations.round-trip.names-with-separators.pin-2
-    presentations.round-trip.names-with-separators
+(define-regression presentations.prints.names-with-separators.pin-2
+    presentations.prints.names-with-separators
   "a,b" :subset-sequence)
 
 (define-regression presentations.any-text.expression.pin-1
@@ -244,3 +244,9 @@
   ((:ptranslator (:ptype :ratio) (:ptype :ratio) 0 :select t t 0)
    (:ptranslator (:ptype :integer) (:ptype :integer) 1 :select t t 0))
   ((:integer 3) (:ratio 2)) (:ratio :integer))
+
+(define-regression presentations.round-trip.or.first-type-reads-one-word
+    presentations.round-trip.or
+  (:ptyped (:ptype-or (:ptype :keyword)
+                      (:ptype-choice :member-alist (:pentry :listed "one more" 2)))
+   2))

@@ -72,7 +72,8 @@ examples of SVG, `medium-gl`, `medium-hw` and `plain-sheet` of SDL2, `bidi` and
 `standard-keysym-rules` of CLX, `generate-metrics` of PostScript,
 `Silex/geometry/region-bounding-rectangles`, `Silex/windowing/pixmap`,
 `Toolkits/CLIM/utilities`, and `Silex/system/singleprocessing`, which is for a Lisp without
-processes. The first three are tests that exist and that no script ran.
+processes. The first three are tests that exist and that no script ran. `region-bounding-rectangles`, `pixmap`
+and `Toolkits/CLIM/utilities` have been removed since.
 
 ## The fifteen gaps after this measurement
 

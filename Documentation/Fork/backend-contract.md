@@ -116,10 +116,12 @@ The frame manager decides which panes are such classes (2.9).
 | `set-mirror-geometry (port sheet region)` | asks for a place and size in the coordinates of the parent mirror (of the screen for a top-level sheet). The region may have fractions. Returns four edges, which the core stores as `sheet-mirror-geometry`. Every backend returns the edges it was given, not those the window got, so that slot holds fractions [run: 134.643] | must for windows | F |
 | `put-mirror-geometry (port sheet region)` | called in place of the former when the change came from a configuration event. Returns the edges. `Extensions/render` hangs the resize of its image on both | may | the process that handles the event |
 | `move-mirror-pixels (port sheet x1 y1 x2 y2 dx dy)` | copies that rectangle of the mirror by dx dy and returns true, or returns false and changes nothing. Default false. The mirror is locked | may | F |
-| `raise-mirror`, `bury-mirror (port sheet)` | stacking. The keyboard stays with the window that has it. No default method: an error on a backend without one | must for windows | F |
+| `raise-mirror`, `bury-mirror (port sheet)` | stacking. The keyboard stays with the window that has it. A window manager may refuse: i3 leaves the order as it is, for floating windows too, and changes it only when a window gets the keyboard. No default method: an error on a backend without one | must for windows | F |
 | `set-mirror-name (port sheet name)`, `set-mirror-icon (port sheet icon)` | title and icon of a top-level sheet. No default method | must for windows | F |
 | `shrink-mirror (port sheet)` | iconify. No default method | must for windows | F |
 | `note-size-limits-changed (port sheet)` | called after a top-level sheet was laid out. Tells the window manager the smallest and the largest size that `climi::window-size-limits` gives for the present size. The default does nothing. CLX and SDL2 also tell the limits in `set-mirror-geometry`, before the new size | may | |
+| `note-window-shown (port sheet)` | called when the window of a top-level sheet has appeared. From then on `set-mirror-geometry` and the reports are about the inside of the window, also with a window manager. Before, the place is that of the whole window. The default does nothing. CLX and SDL2 tell the window manager the gravity and the place | may | |
+| `window-frame-margins (port sheet)` | the width at the left and the height at the top of the frame that a window manager has put around the window, 0 and 0 by default. `position-sheet-carefully` keeps them on the screen | may | |
 | `unshrink-mirror (port sheet)` | only SDL2 has a method, and nothing calls it: a shrunk frame is enabled again through `enable-mirror` | unused | |
 | `set-sheet-pointer-cursor (port sheet cursor)` | show this cursor over the mirror; `cursor` is one of the 31 names in `*pointer-cursor-names*`, `nil` for the usual one, and a pattern on SDL2. `known-pointer-cursor` has the rule for anything else: `:default`, the arrow, and one warning for each name (`cursor-names` replay). Default: `nil`, nothing is shown | may | E and F |
 
@@ -211,6 +213,12 @@ backends use. A filled shape with an edge on the center of a pixel follows it on
 from 0.5 to 8.5 are pixels 1 to 8. This is as on Genera (CLIM 72.0) and unlike
 `Documentation/Specification/graphics.tex`, lines 203 to 212, which would give pixels 0 to 7. CLX
 and the renderer do it, also for clipping regions, cleared areas and the origin of a text.
+
+A level or upright line, or the outline of an upright rectangle, has whole pixels: its place is
+rounded in the same way to c, its thickness to t, 1 at least, and it has t rows or columns from
+c - floor(t/2). Butt ends are the rounded ends. This is as on Genera for thickness 1 to 4. Its ink
+can lie a pixel outside of the bounds of its record; repaints allow for that. Slanted lines may be
+smooth. The renderer scales the thickness with a scaled sheet, CLX does not.
 
 An output-recording stream answers `sheet-medium` with a medium of the core
 (`basic-medium`, or `output-copying-context-medium` on the document backends) while

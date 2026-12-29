@@ -64,6 +64,9 @@
 (defmethod slider-decimal-places ((view slider-view))
   (getf (view-gadget-initargs view) :decimal-places 1))
 
+(defun slider-orientation (view)
+  (getf (view-gadget-initargs view) :orientation :horizontal))
+
 (defmethod make-gadget-pane-from-view ((view gadget-view) stream &rest initargs)
   (declare (ignore stream))
   (let ((frame *application-frame*)
@@ -128,9 +131,9 @@
          (unless redisplayed-p
            (let* ((record-1 (find-child-output-record
                             record nil 'gadget-output-record))
-                  (gadget (gadget record-1)))
-             (setf (gadget-value gadget :invoke-callback nil)
-                   ;; KLUDGE
+                  (gadget (gadget record-1))
+                  ;; KLUDGE
+                  (value
                    ,(cond
                       ((and (eql type 'completion) (eql view 'radio-box-view))
                        `(let ((buttons (radio-box-selections gadget)))
@@ -140,7 +143,10 @@
                           (remove-if-not (lambda (x)
                                            (find (gadget-id x) default :test test))
                                          buttons)))
-                      (t 'default)))))))
+                      (t 'default))))
+             ;; A text gadget would lose its cursor and its selection.
+             (unless (equal value (gadget-value gadget))
+               (setf (gadget-value gadget :invoke-callback nil) value))))))
      (define-presentation-method accept
          ((type ,type) stream (view ,view) &key default query-identifier &allow-other-keys)
        (if (typep stream 'accept-values-mixin)
@@ -374,7 +380,7 @@
    :min-value low  ; presentation parameter
    :show-value-p t
    :decimal-places (slider-decimal-places view)
-   :orientation :horizontal
+   :orientation (slider-orientation view)
    :value-changed-callback (%standard-value-changed-callback present-p)))
 
 (define-dialog-accept-methods (integer slider-view :gadget-default low)
@@ -384,7 +390,7 @@
    :min-value low  ; presentation parameter
    :show-value-p t
    :number-of-quanta (1+ (- high low))
-   :orientation :horizontal
+   :orientation (slider-orientation view)
    :value-changed-callback (%standard-value-changed-callback present-p #'round)))
 
 ;;; The border is an object on a line of text, whose height is forgotten when the

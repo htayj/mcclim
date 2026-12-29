@@ -139,3 +139,525 @@ action of the latest pass."
                   (symbol-macrolet ((s *query-io*)) (accepting-values (s) 1))
                   (with-slots (s) *dialog-variable* (accepting-values (s) 1))))
     (is (null (compile-warnings form)) "~S gives ~S" form (compile-warnings form))))
+
+(defun display-ledger-prompts (frame stream)
+  (declare (ignore frame))
+  (let ((text "Returned"))
+    (accept-values-command-button (stream) "Constant")
+    (accept-values-command-button (stream) text)
+    (accept-values-command-button (stream) (princ 'printed stream))
+    (accept-values-command-button (stream)
+        (with-text-face (stream :bold) (write-string "Bold" stream)))
+    (accept-values-command-button (stream) (lambda (stream) (write-string "Function" stream)))
+    (accept-values-command-button (stream) (draw-rectangle* stream 0 0 20 10))))
+
+(define-application-frame ledger-prompts-frame ()
+  ()
+  (:menu-bar nil)
+  (:command-table (ledger-prompts-frame :inherit-from (climi::accept-values-pane)))
+  (:panes (dialog climi::accept-values-pane
+                  :display-function '(climi::accept-values-pane-displayer
+                                      :displayer display-ledger-prompts)))
+  (:layouts (default dialog)))
+
+(defun drawn-strings (record)
+  "The texts in RECORD, also of what stands as an object in a line of text."
+  (let ((strings '()))
+    (labels ((visit (record)
+               (if (typep record 'climi::draw-text-output-record)
+                   (push (slot-value record 'climi::string) strings)
+                   (map-over-output-records #'visit record))))
+      (visit record))
+    (reverse strings)))
+
+(test ledger.accept-values-command-button.prompt
+  "The prompt is a string or a form that draws the button. Each button is drawn once."
+  (with-ledger-frame (frame 'ledger-prompts-frame)
+    (let ((stream (find-pane-named frame 'dialog)))
+      (flet ((texts ()
+               (sort (mapcar #'string-capitalize
+                             (remove "" (drawn-strings (stream-output-history stream))
+                                     :test #'string=))
+                     #'string<))
+             (buttons ()
+               (map 'list #'climi::query-identifier (climi::buttons stream))))
+        (redisplay-frame-pane frame stream :force-p t)
+        (is (equal '("Bold" "Constant" "Function" "Printed" "Returned") (texts)))
+        (is (= 6 (length (buttons))))
+        (let ((named (remove-if-not #'stringp (buttons))))
+          (is (= 5 (length named)))
+          (climi::accept-values-resynchronize stream)
+          (is (equal named (remove-if-not #'stringp (buttons))))
+          (is (equal '("Bold" "Constant" "Function" "Printed" "Returned") (texts))))))))
+
+(define-application-frame ledger-failing-dialog-frame () ()
+  (:menu-bar nil)
+  (:panes (pane :application :scroll-bars nil))
+  (:layouts (default pane)))
+
+(test ledger.accepting-values.failed-display
+  "A dialog whose first display ends with an error leaves no gadget on its stream."
+  (with-ledger-frame (frame 'ledger-failing-dialog-frame)
+    (let ((pane (find-pane-named frame 'pane)))
+      (write-line "before" pane)
+      (stream-close-text-output-record pane)
+      (let* ((stream pane)
+             (sheets (copy-list (sheet-children pane)))
+             (place (multiple-value-list (stream-cursor-position pane)))
+             (count (output-record-count (stream-output-history pane)))
+             (gadget-shown-p nil))
+        (signals arithmetic-error
+          (accepting-values (pane)
+            (accept '(member :red :green) :stream pane :default :red :prompt "Color"
+                                          :view climi::+option-pane-view+)
+            (setf gadget-shown-p (/= (length sheets) (length (sheet-children stream))))
+            (error 'arithmetic-error)))
+        (is-true gadget-shown-p)
+        (is (equal sheets (sheet-children pane)))
+        (is (equal place (multiple-value-list (stream-cursor-position pane))))
+        (is (= count (output-record-count (stream-output-history pane))))))))
+
+(defvar *drawing-passes* 0)
+
+(defun display-ledger-drawing (frame stream)
+  (declare (ignore frame))
+  (incf *drawing-passes*)
+  (let ((color (accept '(member :red :blue) :stream stream :prompt "Color" :default :red))
+        (circle (accept 'boolean :stream stream :prompt "Circle" :default t)))
+    (accept-values-command-button (stream) "Nothing"
+      nil)
+    (draw-rectangle* stream 100 100 120 120 :ink (if (eq color :red) +red+ +blue+))
+    (when circle
+      (draw-circle* stream 150 110 10))))
+
+(define-application-frame ledger-drawing-frame ()
+  ((every-pass :initarg :every-pass :reader ledger-drawing-every-pass))
+  (:menu-bar nil)
+  (:command-table (ledger-drawing-frame :inherit-from (climi::accept-values-pane)))
+  (:panes (dialog climi::accept-values-pane
+                  :display-function
+                  `(climi::accept-values-pane-displayer
+                    :displayer display-ledger-drawing
+                    :resynchronize-every-pass ,(ledger-drawing-every-pass *application-frame*))))
+  (:layouts (default dialog)))
+
+(defun dialog-drawing (stream)
+  "The color of the rectangle on STREAM and whether there is a circle."
+  (let ((color nil) (circle nil))
+    (labels ((visit (record)
+               (typecase record
+                 (climi::draw-rectangle-output-record
+                  (when (member (displayed-output-record-ink record) (list +red+ +blue+))
+                    (setf color (displayed-output-record-ink record))))
+                 (climi::draw-ellipse-output-record (setf circle t))
+                 (t (map-over-output-records #'visit record)))))
+      (visit (stream-output-history stream)))
+    (list color circle)))
+
+(test ledger.accepting-values.drawing-follows
+  "The body of a dialog runs again after each change, and once more if the caller wants that."
+  (loop for (every-pass passes) in '((nil 1) (t 2))
+        do (with-ledger-frame (frame 'ledger-drawing-frame :every-pass every-pass)
+             (let ((stream (find-pane-named frame 'dialog)))
+               (redisplay-frame-pane frame stream :force-p t)
+               (is (equal (list +red+ t) (dialog-drawing stream)))
+               (flet ((passes-of (function)
+                        (let ((*drawing-passes* 0))
+                          (funcall function)
+                          *drawing-passes*))
+                      (change (field value)
+                        (climi::av-change-query (climi::find-av-query field stream) value)))
+                 (is (= passes (passes-of (lambda () (change "Color" :blue)))))
+                 (is (equal (list +blue+ t) (dialog-drawing stream)))
+                 (is (= passes (passes-of (lambda () (change "Circle" nil)))))
+                 (is (equal (list +blue+ nil) (dialog-drawing stream)))
+                 (let ((button (climi::find-av-button "Nothing" stream)))
+                   (is (= passes
+                          (passes-of
+                           (lambda ()
+                             (climi::av-execute-action
+                              stream (climi::av-command-button-action button)
+                              (climi::av-command-button-resynchronize button))))))))))))
+
+(defun display-ledger-defaults (frame stream)
+  (declare (ignore frame))
+  (accept '(float 0 100) :stream stream :prompt "Integer" :default 5)
+  (accept 'integer :stream stream :prompt "Nothing" :default nil)
+  (accept '(float 0 100) :stream stream :prompt "Upright" :default 5.0
+                         :view '(climi::slider-view :orientation :vertical))
+  (accept '(integer 0 100) :stream stream :prompt "Level" :default 5
+                           :view '(climi::slider-view)))
+
+(define-application-frame ledger-defaults-frame ()
+  ()
+  (:menu-bar nil)
+  (:command-table (ledger-defaults-frame :inherit-from (climi::accept-values-pane)))
+  (:panes (dialog climi::accept-values-pane
+                  :display-function '(climi::accept-values-pane-displayer
+                                      :displayer display-ledger-defaults)))
+  (:layouts (default dialog)))
+
+(test ledger.accepting-values.default-of-another-type
+  "A dialog can end with a default that is not of the type. What the user gives is checked."
+  (with-ledger-frame (frame 'ledger-defaults-frame)
+    (let ((stream (find-pane-named frame 'dialog)))
+      (redisplay-frame-pane frame stream :force-p t)
+      (is (eq t (climi::av-verify stream)))
+      (flet ((query (prompt) (climi::find-av-query prompt stream)))
+        (climi::av-change-query (query "Integer") "no number")
+        (is (null (climi::av-verify stream)))
+        (climi::av-change-query (query "Integer") 7.0)
+        (is (eq t (climi::av-verify stream)))
+        (climi::av-change-query (query "Nothing") "no number")
+        (is (null (climi::av-verify stream)))
+        (climi::av-delete-query (query "Nothing"))
+        (is (eq t (climi::av-verify stream)))))))
+
+(define-application-frame ledger-empty-field-frame ()
+  ((default :initarg :default :reader ledger-field-default))
+  (:menu-bar nil)
+  (:command-table (ledger-empty-field-frame :inherit-from (climi::accept-values-pane)))
+  (:panes (dialog climi::accept-values-pane
+                  :display-function '(climi::accept-values-pane-displayer
+                                      :displayer display-ledger-empty-field)))
+  (:layouts (default dialog)))
+
+(defun display-ledger-empty-field (frame stream)
+  (apply #'accept 'integer :stream stream :prompt "Number" (ledger-field-default frame)))
+
+(test ledger.accepting-values.nothing-in-a-field
+  "NIL as the default counts, as in Franz. Unlike there, a field without a default must be filled."
+  (loop for (default endsp) in '(((:default nil) t) (() nil))
+        do (with-ledger-frame (frame 'ledger-empty-field-frame :default default)
+             (let ((stream (find-pane-named frame 'dialog)))
+               (redisplay-frame-pane frame stream :force-p t)
+               (is (eq endsp (climi::av-verify stream)))
+               (climi::av-change-query (climi::find-av-query "Number" stream) 3)
+               (is (eq t (climi::av-verify stream)))))))
+
+(test ledger.accepting-values.orientation-of-a-slider
+  (with-ledger-frame (frame 'ledger-defaults-frame)
+    (let ((stream (find-pane-named frame 'dialog)))
+      (redisplay-frame-pane frame stream :force-p t)
+      (let ((orientations '()))
+        (map-over-sheets (lambda (sheet)
+                           (when (typep sheet 'slider)
+                             (push (gadget-orientation sheet) orientations)))
+                         stream)
+        (is (equal '(:horizontal :horizontal :vertical) (sort orientations #'string<)))))))
+
+(test ledger.accepting-values.cursor-of-the-stream
+  "The cursor of the stream of a dialog can be set with the function of Franz."
+  (with-ledger-frame (frame 'ledger-failing-dialog-frame)
+    (let ((pane (find-pane-named frame 'pane)))
+      (is (equal '(40 50)
+                 (block displayed
+                   (accepting-values (pane)
+                     (stream-set-cursor-position pane 40 50)
+                     (return-from displayed
+                       (multiple-value-list (stream-cursor-position pane))))))))))
+
+(test ledger.accepting-values.reason-of-a-refusal
+  "A dialog that is refused names the field and says what is wrong, until the field is changed."
+  (with-ledger-frame (frame 'ledger-empty-field-frame :default '())
+    (let* ((stream (find-pane-named frame 'dialog))
+           (climi::*accepting-values-stream* stream))
+      (redisplay-frame-pane frame stream :force-p t)
+      (flet ((query () (climi::find-av-query "Number" stream))
+             (shown-p (text) (search text (pane-text stream))))
+        (is (not (shown-p "missing")))
+        (press-dialog-key 'climi::av-submit)
+        (is (shown-p "Number: a value is missing"))
+        (climi::av-change-query (query) 3)
+        (is (not (shown-p "missing")))
+        (press-dialog-key 'climi::av-submit)
+        (is (not (shown-p "missing")))
+        (climi::av-update-query (query) "seven" nil)
+        (setf (climi::query-condition (query))
+              (make-condition 'simple-error :format-control "~S is~%no number"
+                                            :format-arguments '("seven")))
+        (press-dialog-key 'climi::av-submit)
+        (is (shown-p "Number: \"seven\" is no number"))
+        (climi::av-apply-stream (make-instance 'typed-text :text "7 x") (query))
+        (press-dialog-key 'climi::av-submit)
+        (is (shown-p "Number: Extra text \"x\" after 7."))))))
+
+(defun display-ledger-tall-dialog (frame stream)
+  (declare (ignore frame))
+  (accept 'integer :stream stream :prompt "Number")
+  (draw-rectangle* stream 0 100 50 900))
+
+(define-application-frame ledger-tall-dialog-frame ()
+  ()
+  (:menu-bar nil)
+  (:command-table (ledger-tall-dialog-frame :inherit-from (climi::accept-values-pane)))
+  (:pane (scrolling (:width 200 :height 150)
+           (make-pane 'climi::accept-values-pane
+                      :name 'dialog
+                      :display-function '(climi::accept-values-pane-displayer
+                                          :displayer display-ledger-tall-dialog)))))
+
+(test ledger.accepting-values.refused-field-in-view
+  (with-ledger-frame (frame 'ledger-tall-dialog-frame)
+    (let ((stream (find-pane-named frame 'dialog)))
+      (redisplay-frame-pane frame stream :force-p t)
+      (change-space-requirements stream :height 1000)
+      (scroll-extent stream 0 600)
+      (is (< 100 (bounding-rectangle-min-y (window-viewport stream))))
+      (climi::scroll-to-query (climi::find-av-query "Number" stream))
+      (is (> 100 (bounding-rectangle-min-y (window-viewport stream)))))))
+
+(define-application-frame ledger-dialog-table-frame ()
+  ()
+  (:menu-bar nil)
+  (:panes (pane :application :width 700 :height 600 :scroll-bars nil))
+  (:layouts (default pane)))
+
+(defun accept-name (stream prompt)
+  (accept '(completion ("Ada" "Lisp")) :stream stream :prompt prompt
+                                       :view '(climi::list-pane-view :visible-items 3)))
+
+(defun accept-in-table (stream)
+  (formatting-table (stream :x-spacing 28)
+    (formatting-row (stream)
+      (formatting-cell (stream) (write-string "Beside" stream))
+      (dolist (name '("First" "Second"))
+        (formatting-cell (stream) (accept-name stream name))))))
+
+(defun accept-in-layout (stream layout)
+  "Two fields directly in the dialog, and two below them in LAYOUT."
+  (dolist (name '("One" "A longer one"))
+    (accept-name stream name)
+    (fresh-line stream))
+  (ecase layout
+    (:table (accept-in-table stream))
+    (:table-in-table
+     (formatting-table (stream)
+       (formatting-row (stream)
+         (formatting-cell (stream) (write-string "Outside" stream))
+         (formatting-cell (stream) (accept-in-table stream)))))
+    (:item-list
+     (formatting-item-list (stream :n-columns 2)
+       (dolist (name '("First" "Second"))
+         (formatting-cell (stream) (accept-name stream name)))))
+    (:border
+     (dolist (name '("First" "Second"))
+       (surrounding-output-with-border (stream)
+         (accept-name stream name))
+       (fresh-line stream)))))
+
+(defun call-in-dialog (function pane body &rest options)
+  "Call FUNCTION with the dialog of BODY on PANE while it waits for input."
+  (let ((results '()))
+    (queue-event pane (make-instance 'climi::lambda-event
+                                     :sheet pane
+                                     :thunk (lambda ()
+                                              (setf results
+                                                    (multiple-value-list
+                                                     (funcall function
+                                                              climi::*accepting-values-stream*)))
+                                              (invoke-restart 'climi::cancel))))
+    (restart-case (apply #'climi::invoke-accepting-values pane body options)
+      (abort () (values-list results)))))
+
+(defun prompt-end (query)
+  "The right edge of the text in the record of QUERY."
+  (let ((end 0))
+    (labels ((visit (record)
+               (if (typep record 'climi::draw-text-output-record)
+                   (setf end (max end (bounding-rectangle-max-x record)))
+                   (map-over-output-records #'visit record))))
+      (visit (climi::query-record query)))
+    end))
+
+(defun gadget-places (dialog names)
+  (loop for name in names
+        for gadget = (climi::query-gadget (climi::find-av-query name dialog))
+        collect (multiple-value-list
+                 (transform-position (sheet-transformation gadget) 0 0))))
+
+(test ledger.accepting-values.aligned-fields-in-layouts
+  "A field in a table, an item list or a border of the program has its prompt beside it, and keeps
+its place when it is displayed again by itself. The fields directly in the dialog are aligned."
+  (dolist (layout '(:table :table-in-table :item-list :border))
+    (dolist (alignment '(nil t :left :right))
+      (with-ledger-frame (frame 'ledger-dialog-table-frame)
+        (let ((names '("One" "A longer one" "First" "Second")))
+          (destructuring-bind (&optional prompts-end before after)
+              (call-in-dialog
+               (lambda (dialog)
+                 (climi::accept-values-resynchronize dialog)
+                 (let ((before (gadget-places dialog names))
+                       (after '()))
+                   (dolist (name (append names names))
+                     (climi::av-select-query (climi::find-av-query name dialog))
+                     (push (gadget-places dialog names) after))
+                   (list (loop for name in names
+                               collect (prompt-end (climi::find-av-query name dialog)))
+                         before after)))
+               (find-pane-named frame 'pane)
+               (lambda (stream) (accept-in-layout stream layout))
+               :align-prompts alignment)
+            (is (= 8 (length after)))
+            (is (every #'<= prompts-end (mapcar #'first before))
+                "~S ~S: ~S ~S" layout alignment prompts-end before)
+            (is (= 4 (length (remove-duplicates before :test #'equal)))
+                "~S ~S: ~S" layout alignment before)
+            (is (eq (null alignment)
+                    (< (first (first before)) (first (second before))))
+                "~S ~S: ~S" layout alignment before)
+            (is (every (lambda (places) (equal before places)) after)
+                "~S ~S: ~S became ~S" layout alignment before
+                (find before after :test-not #'equal))))))))
+
+(defparameter *kinds-of-gadgets*
+  '((:text-field string climi::text-field-view "Ada Lovelace" "Lisp")
+    (:text-editor string (climi::text-editor-view :nlines 3 :ncolumns 20) "Ada Lovelace" "Lisp")
+    (:slider (integer 0 10) climi::slider-view 3 7)
+    (:list-pane (completion ("Ada" "Lisp" "Cobol")) climi::list-pane-view "Ada" "Lisp")
+    (:list-pane-of-some (subset-completion ("Ada" "Lisp" "Cobol")) climi::list-pane-view
+     ("Ada") ("Lisp" "Cobol"))
+    (:option-pane (completion ("Ada" "Lisp" "Cobol")) climi::option-pane-view "Ada" "Lisp")
+    (:radio-box (completion ("Ada" "Lisp" "Cobol")) climi::radio-box-view "Ada" "Lisp")
+    (:check-box (subset-completion ("Ada" "Lisp" "Cobol")) climi::check-box-view
+     ("Ada") ("Lisp" "Cobol")))
+  "A name, a type, a view, a value to start with and another value.")
+
+(defun accept-kind (stream kind table-p)
+  "A field of KIND called Kept, in a table of the program with TABLE-P, below one called Other."
+  (destructuring-bind (type view value other-value) (rest kind)
+    (declare (ignore other-value))
+    (accept-name stream "Other")
+    (fresh-line stream)
+    (flet ((accept-kept ()
+             (accept type :stream stream :prompt "Kept" :view view :default value)))
+      (if table-p
+          (formatting-table (stream :x-spacing 28)
+            (formatting-row (stream)
+              (formatting-cell (stream) (write-string "Beside" stream))
+              (formatting-cell (stream) (accept-kept))))
+          (accept-kept)))
+    (fresh-line stream)))
+
+(defun press-in-gadget (gadget key-name character &optional (modifiers 0))
+  (handle-event gadget (make-instance 'key-press-event
+                                      :sheet gadget :key-name key-name
+                                      :key-character character :modifier-state modifiers)))
+
+(defun gadget-state (gadget)
+  "What the user has done to GADGET besides its value."
+  (when (typep gadget 'climi::text-editing-gadget)
+    (let ((cursor (climi::edit-cursor gadget)))
+      (list (cluffer:line-number (cluffer:line cursor))
+            (cluffer:cursor-position cursor)
+            (climi::gadget-current-selection gadget)))))
+
+(defun select-in-gadget (gadget)
+  "Select the second and the third letter of a text gadget."
+  (when (typep gadget 'climi::text-editing-gadget)
+    (press-in-gadget gadget :home nil +control-key+)
+    (press-in-gadget gadget :right nil)
+    (press-in-gadget gadget :space #\space +control-key+)
+    (press-in-gadget gadget :right nil)
+    (press-in-gadget gadget :right nil)))
+
+(defun check-kinds-of-gadgets (check)
+  "Call CHECK with the dialog, its gadget and the kind, and a text that says which."
+  (dolist (kind *kinds-of-gadgets*)
+    (dolist (table-p '(nil t))
+      (dolist (alignment '(nil t))
+        (with-ledger-frame (frame 'ledger-dialog-table-frame)
+          (let ((checked-p nil)
+                ;; It writes a dot for each check, here into the pane of the dialog.
+                (fiveam:*test-dribble* (make-broadcast-stream)))
+            (call-in-dialog
+             (lambda (dialog)
+               (climi::accept-values-resynchronize dialog)
+               (funcall check dialog (climi::query-gadget (climi::find-av-query "Kept" dialog))
+                        kind (format nil "~S~:[~; in a table~]~:[~;, aligned~]"
+                                     (first kind) table-p alignment))
+               (setf checked-p t))
+             (find-pane-named frame 'pane)
+             (lambda (stream) (accept-kind stream kind table-p))
+             :align-prompts alignment)
+            (is-true checked-p)))))))
+
+(defvar *gadgets-taken-off* :unwatched
+  "The gadgets that were taken off their pane, when bound to a list. They lose the keyboard.")
+
+(defmethod note-sheet-degrafted :before ((sheet basic-gadget))
+  (when (listp *gadgets-taken-off*)
+    (push sheet *gadgets-taken-off*)))
+
+(defun shown-gadget-place (dialog)
+  (let ((stream (encapsulating-stream-stream dialog)))
+    (finish-output stream)
+    (handle-queued-events stream))
+  (first (gadget-places dialog '("Kept"))))
+
+(test ledger.accepting-values.gadget-kept-when-another-changes
+  "After a change of another field a gadget is the same object, in its place, with its value, its
+cursor and its selection. It was never taken off its pane, which would take the keyboard from it."
+  (check-kinds-of-gadgets
+   (lambda (dialog gadget kind where)
+     (declare (ignore kind))
+     (select-in-gadget gadget)
+     (let ((*gadgets-taken-off* '())
+           (place (shown-gadget-place dialog))
+           (value (gadget-value gadget))
+           (state (gadget-state gadget)))
+       (when state
+         (is (equal '(0 3 "da") state) "~A: ~S" where state))
+       (dolist (name '("Lisp" "Ada"))
+         (climi::av-change-query (climi::find-av-query "Other" dialog) name)
+         (is (eq gadget (climi::query-gadget (climi::find-av-query "Kept" dialog)))
+             "~A was made again" where)
+         (is (sheet-grafted-p gadget) "~A is gone" where)
+         (is (equal place (shown-gadget-place dialog))
+             "~A moved from ~S to ~S" where place (shown-gadget-place dialog))
+         (is (equal value (gadget-value gadget)) "~A has another value" where)
+         (is (equal state (gadget-state gadget))
+             "~A: ~S became ~S" where state (gadget-state gadget))
+         (is (not (member gadget *gadgets-taken-off*)) "~A was taken off its pane" where))))))
+
+(test ledger.accepting-values.gadget-kept-when-it-changes
+  "A gadget that is used stays the same object at its place. Letters go in where the cursor is."
+  (check-kinds-of-gadgets
+   (lambda (dialog gadget kind where)
+     (let ((*gadgets-taken-off* '())
+           (place (shown-gadget-place dialog))
+           (query (climi::find-av-query "Kept" dialog)))
+       (cond ((gadget-state gadget)
+              (press-in-gadget gadget :home nil +control-key+)
+              (press-in-gadget gadget :right nil)
+              (press-in-gadget gadget :x #\x)
+              (press-in-gadget gadget :y #\y)
+              (is (equal "Axyda Lovelace" (climi::query-current-value query))
+                  "~A: ~S" where (climi::query-current-value query))
+              (is (equal '(0 3 nil) (gadget-state gadget))
+                  "~A: ~S" where (gadget-state gadget)))
+             (t
+              (climi::av-change-query query (fifth kind))
+              (is (equal (fifth kind) (climi::query-current-value query)) "~A" where)))
+       (is (eq gadget (climi::query-gadget (climi::find-av-query "Kept" dialog)))
+           "~A was made again" where)
+       (is (not (member gadget *gadgets-taken-off*)) "~A was taken off its pane" where)
+       (is (equal place (shown-gadget-place dialog))
+           "~A moved from ~S to ~S" where place (shown-gadget-place dialog))))))
+
+(test ledger.text-gadget.gone-after-a-key
+  "A text gadget may be gone after its callback."
+  (dolist (class '(text-field text-editor))
+    (with-ledger-frame (frame 'ledger-dialog-table-frame)
+      (let* ((pane (find-pane-named frame 'pane))
+             (gadget (with-look-and-feel-realization ((frame-manager frame) frame)
+                       (make-pane class :value "ab"
+                                        :value-changed-callback
+                                        (lambda (gadget value)
+                                          (declare (ignore value))
+                                          (sheet-disown-child (sheet-parent gadget) gadget))))))
+        (with-output-as-gadget (pane) gadget)
+        (is (sheet-grafted-p gadget))
+        (press-in-gadget gadget :x #\x)
+        (is (not (sheet-grafted-p gadget)))
+        (is (equal "abx" (gadget-value gadget)))))))

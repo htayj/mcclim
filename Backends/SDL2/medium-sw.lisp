@@ -23,8 +23,6 @@
            (mirror (sdl2-create-mirror
                     'sdl2-sw-mirror sheet title x y w h flags :synchronize t)))
       (register-resource port mirror)
-      (when (sheet-enabled-p sheet)
-        (show-window mirror))
       mirror)))
 
 (defmethod realize-mirror ((port sdl2-sw-port) (sheet top-level-sheet-mixin))

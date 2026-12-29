@@ -257,10 +257,13 @@ lists of the name and the reason. No planted defect is tried on them."
 (defun sound-properties (suite seed)
   "The properties of SUITE that pass on the unmodified code."
   (loop for property in (remove-if #'property-left-out-p (suite-properties suite))
-        if (or (property-known-failure property)
-               (failing-property (list property) seed))
-          do (format t "~&PLANTED-SKIPPED ~(~A~): fails without a planted defect~%"
-                     (property-name property))
+        for known = (property-known-failure property)
+        for failure = (and (not known) (failing-property (list property) seed))
+        if (or known failure)
+          do (format t "~&PLANTED-SKIPPED ~(~A~): ~:[fails without a planted defect~;known failure: ~:*~A~]~%"
+                     (property-name property) known)
+             (when failure
+               (report-failure failure))
         else
           collect property))
 
