@@ -155,17 +155,29 @@ index being halfway between INDEX-1 and INDEX-2."
             (setf last-bad current-guess))
      finally (return last-good)))
 
-(defun bisect-from-start (start end step predicate-fn)
-  "Like BISECT, but the indexes that are tested first are STEP, twice STEP and so on behind
-START. So the tests stay near the result when END is far away."
-  (loop with last-good = start
-        for distance = step then (* 2 distance)
-        for guess = (+ start distance)
-        while (< guess end)
-        do (if (funcall predicate-fn guess)
-               (setf last-good guess)
-               (return (bisect last-good guess predicate-fn)))
-        finally (return (bisect last-good end predicate-fn))))
+(defun search-line-end (start end step advance-fn limit)
+  "The rightmost index between START and END at which ADVANCE-FN is at most LIMIT. As for
+BISECT, START has to be such an index and END not, and neither is tested. The first tests
+are STEP, twice STEP and so on behind START. The next ones guess from the advances found."
+  (let ((good start) (good-advance nil) (bad end) (bad-advance nil))
+    (flet ((test (index)
+             (let ((advance (funcall advance-fn index)))
+               (if (<= advance limit)
+                   (setf good index good-advance advance)
+                   (setf bad index bad-advance advance)))))
+      (loop for distance = step then (* 2 distance)
+            while (and (null bad-advance) (< (+ start distance) end))
+            do (test (+ start distance)))
+      (loop with guess-p = t
+            for size = (- bad good)
+            while (> size 1)
+            do (test (if (and guess-p good-advance bad-advance (< good-advance bad-advance))
+                         (alexandria:clamp (+ good (floor (* size (- limit good-advance))
+                                                          (- bad-advance good-advance)))
+                                           (1+ good) (1- bad))
+                         (floor (+ good bad) 2)))
+               (setf guess-p (<= (* 2 (- bad good)) size))))
+    good))
 
 (defun make-break-function (break-strategy)
   (etypecase break-strategy

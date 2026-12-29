@@ -875,6 +875,22 @@ CHARACTER-STYLE."
                stream (with-output-to-output-record (stream)
                         (draw-rectangle* stream 0 0 contents 10)))))))
 
+(defun formatting-call-searching-all-text (function)
+  "Call FUNCTION while each line is measured to the end of the text and halved from there."
+  (sb-int:encapsulate 'climi::search-line-end 'formatting-old-search
+                      (lambda (original start end step advance limit)
+                        (declare (ignore original step))
+                        (climi::bisect start end
+                                       (lambda (index) (<= (funcall advance index) limit)))))
+  (sb-int:encapsulate 'climi::text-exceeds-line-p 'formatting-old-search
+                      (lambda (original stream cursor record start)
+                        (declare (ignore original))
+                        (nth-value 8 (climi::stream-cursor-motion stream cursor record
+                                                                  :start start :end nil))))
+  (unwind-protect (funcall function)
+    (sb-int:unencapsulate 'climi::search-line-end 'formatting-old-search)
+    (sb-int:unencapsulate 'climi::text-exceeds-line-p 'formatting-old-search)))
+
 (defun formatting-broken-places (pieces width direction action step)
   "The place and size of each part on the lines, and the cursor at the end."
   (let ((climi::*line-break-step* step))
@@ -915,8 +931,8 @@ CHARACTER-STYLE."
      (action (gen-member :wrap :wrap*))
      (step (gen-member 1 2 3 7 16 128)))
     (:suite :mcclim.properties.formatting)
-  (let ((expected (formatting-broken-places pieces width direction action
-                                            most-positive-fixnum)))
+  (let ((expected (formatting-call-searching-all-text
+                   (lambda () (formatting-broken-places pieces width direction action step)))))
     (classify (if (formatting-parts-on-one-line-p (third expected) direction)
                   :one-line :broken))
     (holds (equal expected (formatting-broken-places pieces width direction action step)))))
@@ -945,3 +961,37 @@ CHARACTER-STYLE."
     (holds (plusp once))
     (holds (< twice (* 5/2 once)) "~D characters for ~D words, ~D for twice as many"
            once count twice)))
+
+(defproperty formatting.text.the-search-for-a-line-end-is-a-bisection
+    ((widths (list (gen-integer-in 0 40) :min-length 1 :max-length 60))
+     (limit (gen-integer-in 0 600))
+     (step (gen-member 1 2 3 7 16 128)))
+    (:suite :mcclim.properties.formatting)
+  (let ((tests 0) (count (length widths)))
+    (flet ((advance (index)
+             (incf tests)
+             (reduce #'+ widths :end index)))
+      (let ((expected (climi::bisect 0 count (lambda (index) (<= (advance index) limit)))))
+        (setf tests 0)
+        (holds (= expected (climi::search-line-end 0 count step #'advance limit)))
+        (holds (<= tests (* 3 (1+ (integer-length count)))) "~D tests" tests)))))
+
+;;; The search for the end of a line relies on this.
+(defproperty formatting.text.more-text-does-not-move-the-cursor-back
+    ((string (gen-ascii-string)) (left (gen-integer-in -60 60)) (width (gen-integer-in 0 60))
+     (family (gen-member :fix :serif :sans-serif))
+     (face (gen-member :roman :bold :italic))
+     (size (gen-member :normal 7 30)))
+    (:suite :mcclim.properties.formatting)
+  (formatting-capture (stream)
+    (loop with style = (make-text-style family face size)
+          for end from 0 to (length string)
+          for advance = (nth-value 4 (climi::text-metrics stream string :text-style style
+                                                                        :start 0 :end end))
+          for last = 0 then before
+          for before = advance
+          do (holds (<= last advance) "~S is shorter than without its last letter"
+                    (subseq string 0 end)))
+    (let ((picture (with-output-to-output-record (stream)
+                     (draw-rectangle* stream left 0 (+ left width) 10))))
+      (holds (<= 0 (nth-value 4 (climi::text-metrics stream picture)))))))

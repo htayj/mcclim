@@ -487,3 +487,19 @@
 (define-regression formatting.text.a-long-text-is-measured-in-proportion.pin
   formatting.text.a-long-text-is-measured-in-proportion
   200)
+
+(define-regression formatting.text.the-search-for-a-line-end-is-a-bisection.uneven
+  formatting.text.the-search-for-a-line-end-is-a-bisection
+  (1 1 1 1 1 1 1 1 1 1 1 1 1 1 40 40 40 40) 90 16)
+
+(define-regression formatting.text.the-search-for-a-line-end-is-a-bisection.nothing-moves
+  formatting.text.the-search-for-a-line-end-is-a-bisection
+  (0 0 0 0 50 0 0) 10 3)
+
+(define-regression formatting.text.more-text-does-not-move-the-cursor-back.pictures
+  formatting.text.more-text-does-not-move-the-cursor-back
+  "a" -50 5 :fix :roman :normal)
+
+(define-regression formatting.text.more-text-does-not-move-the-cursor-back.pairs
+  formatting.text.more-text-does-not-move-the-cursor-back
+  "AVAWA.T.,V.fjLT'\"" 0 10 :serif :italic 30)
