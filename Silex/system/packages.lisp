@@ -2361,6 +2361,8 @@
    #:shrink-mirror
    #:unshrink-mirror
    #:note-size-limits-changed
+   #:note-window-shown
+   #:window-frame-margins
    #:raise-mirror
    #:bury-mirror
    #:set-mirror-name

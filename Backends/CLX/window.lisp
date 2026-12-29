@@ -21,7 +21,11 @@
    (last-move
     :initform nil
     :accessor last-move
-    :documentation "The number of the last request that moved pixels of the window."))
+    :documentation "The number of the last request that moved pixels of the window.")
+   (shown-p
+    :initform nil
+    :accessor shown-p
+    :documentation "Whether the window has appeared, so that its place is that of its inside."))
   (:default-initargs :sheet (alexandria:required-argument :sheet)
                      :pixmap nil
                      :buffering-p nil))
@@ -183,6 +187,25 @@ numbers have 16 bits."
   (when-let ((mirror (sheet-direct-mirror sheet)))
     (xlib:map-window (window mirror))
     (xlib:display-force-output (clx-port-display port))))
+
+;;; A window manager reads the hints when it gets to them. If they said this before the window has
+;;; appeared, a new frame could be placed by its inside.
+(defmethod note-window-shown ((port clx-basic-port) (sheet top-level-sheet-pane))
+  (let ((mirror (sheet-direct-mirror sheet)))
+    (unless (shown-p mirror)
+      (setf (shown-p mirror) t)
+      (when-let ((hints (xlib:wm-normal-hints (window mirror))))
+        (setf (xlib:wm-size-hints-win-gravity hints) :static
+              (xlib:wm-normal-hints (window mirror)) hints)
+        (xlib:display-force-output (clx-port-display port))))))
+
+(defmethod window-frame-margins ((port clx-basic-port) (sheet top-level-sheet-pane))
+  (let ((mirror (sheet-direct-mirror sheet)))
+    (destructuring-bind (&optional (left 0) right (top 0) bottom)
+        (when (shown-p mirror)
+          (xlib:get-property (window mirror) :_NET_FRAME_EXTENTS))
+      (declare (ignore right bottom))
+      (values left top))))
 
 (defmethod disable-mirror ((port clx-basic-port) (sheet mirrored-sheet-mixin))
   (when-let ((mirror (sheet-direct-mirror sheet)))

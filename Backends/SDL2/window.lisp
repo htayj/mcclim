@@ -304,8 +304,35 @@ window belongs until then."
 
 (defvar *show-order* 0)
 
+(defun window-margins (window)
+  "The width at the left and the height at the top of the frame around WINDOW."
+  (cffi:with-foreign-objects ((top :int) (left :int) (bottom :int) (right :int))
+    (if (zerop (cffi:foreign-funcall "SDL_GetWindowBordersSize" :pointer (autowrap:ptr window)
+                                     :pointer top :pointer left :pointer bottom :pointer right
+                                     :int))
+        (list (cffi:mem-ref left :int) (cffi:mem-ref top :int))
+        (list 0 0))))
+
+(define-sdl2-request get-window-margins (mirror)
+  (or (with-existing-window (window mirror)
+        (if (sdl2-mirror-show-order mirror)
+            (window-margins window)
+            (sdl2-mirror-margins mirror)))
+      (list 0 0)))
+
+(defmethod window-frame-margins ((port sdl2-port) (sheet climi::top-level-sheet-pane))
+  (values-list (get-window-margins (sheet-direct-mirror sheet) :synchronize t)))
+
+;;; The place of a window that is shown for the first time is that of the whole window. Later it is
+;;; that of its inside, but a window manager takes the place that is set here for the whole window.
+(defun place-to-show (mirror)
+  (alx:when-let ((position (sdl2-mirror-position mirror)))
+    (mapcar #'- position (sdl2-mirror-margins mirror))))
+
 (define-sdl2-request hide-window (mirror)
   (with-existing-window (window mirror)
+    (when (sdl2-mirror-show-order mirror)
+      (setf (sdl2-mirror-margins mirror) (window-margins window)))
     (setf (sdl2-mirror-show-order mirror) nil)
     (release-held-buttons mirror)
     (pass-keyboard-on mirror)
@@ -320,7 +347,7 @@ window belongs until then."
           (t
            (let ((unplaced-p (shiftf (sdl2-mirror-unplaced-p mirror) nil)))
              (unless (eq (window-kind (sdl2-mirror-sheet mirror)) :menu)
-               (map-window window (unless unplaced-p (sdl2-mirror-position mirror)))))
+               (map-window window (unless unplaced-p (place-to-show mirror)))))
            (without-waiting-if-hidden (window)
              (sdl2-ffi.functions:sdl-show-window window))))))
 

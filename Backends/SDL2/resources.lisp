@@ -108,6 +108,9 @@
            :documentation "The smallest and the largest size of the window as SDL2 knows them.")
    (unplaced-p :initarg :unplaced-p :initform nil :accessor sdl2-mirror-unplaced-p
                :documentation "True until the window is shown or gets a place.")
+   (margins :initform '(0 0) :accessor sdl2-mirror-margins
+            :documentation "The width at the left and the height at the top of the frame that the
+window had before it was hidden.")
    (show-order :initform nil :accessor sdl2-mirror-show-order
                :documentation "NIL when hidden, higher when shown later.")
    (focus-order :initform nil :accessor sdl2-mirror-focus-order
