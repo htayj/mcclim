@@ -564,3 +564,59 @@
 (define-regression redisplay.layout.equals-a-plain-layout.painted-in-other-pieces
     redisplay.layout.equals-a-plain-layout
   ((:word :shade)) ((:drop-cell 0)) :rows :slanted :cells (:right :top))
+
+(define-regression redisplay.only-what-draws-is-painted.group.written
+    redisplay.only-what-draws-is-painted
+  :group nil)
+
+(define-regression redisplay.only-what-draws-is-painted.group.erased
+    redisplay.only-what-draws-is-painted
+  :group t)
+
+(define-regression redisplay.only-what-draws-is-painted.nested.written
+    redisplay.only-what-draws-is-painted
+  :nested nil)
+
+(define-regression redisplay.only-what-draws-is-painted.nested.erased
+    redisplay.only-what-draws-is-painted
+  :nested t)
+
+(define-regression redisplay.only-what-draws-is-painted.clipping.written
+    redisplay.only-what-draws-is-painted
+  :clipping nil)
+
+(define-regression redisplay.only-what-draws-is-painted.clipping.erased
+    redisplay.only-what-draws-is-painted
+  :clipping t)
+
+(define-regression redisplay.only-what-draws-is-painted.kept.written
+    redisplay.only-what-draws-is-painted
+  :kept nil)
+
+(define-regression redisplay.only-what-draws-is-painted.kept.erased
+    redisplay.only-what-draws-is-painted
+  :kept t)
+
+(define-regression redisplay.only-what-draws-is-painted.invisible-inside.written
+    redisplay.only-what-draws-is-painted
+  :invisible-inside nil)
+
+(define-regression redisplay.only-what-draws-is-painted.invisible-inside.erased
+    redisplay.only-what-draws-is-painted
+  :invisible-inside t)
+
+(define-regression redisplay.only-what-draws-is-painted.point.written
+    redisplay.only-what-draws-is-painted
+  :point nil)
+
+(define-regression redisplay.only-what-draws-is-painted.point.erased
+    redisplay.only-what-draws-is-painted
+  :point t)
+
+(define-regression redisplay.only-what-draws-is-painted.point-inside.written
+    redisplay.only-what-draws-is-painted
+  :point-inside nil)
+
+(define-regression redisplay.only-what-draws-is-painted.point-inside.erased
+    redisplay.only-what-draws-is-painted
+  :point-inside t)

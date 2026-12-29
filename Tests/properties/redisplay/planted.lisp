@@ -366,3 +366,12 @@
     (multiple-value-bind (old-x old-y) (output-record-position cell)
       (unless (and (< (abs (- x old-x)) 3) (< (abs (- y old-y)) 3))
         (call-original cell x y moved)))))
+
+(define-planted-defect redisplay.empty-output-is-painted
+    (:suite :mcclim.properties.redisplay :function climi::draws-nothing-p)
+  (constantly nil))
+
+(define-planted-defect redisplay.points-are-not-painted
+    (:suite :mcclim.properties.redisplay :function climi::draws-nothing-p)
+  (lambda (record)
+    (climi::null-bounding-rectangle-p record)))
