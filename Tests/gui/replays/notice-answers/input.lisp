@@ -48,7 +48,7 @@
                        () "~A closed the notice ~A" key name)))
     (wait-for-log (format nil "ANSWER ~A ~S" name answer))))
 
-;;; The driver has given the keyboard to the frame. The notices must get it without help.
+;;; The driver gives the keyboard only to the frames. The notices must get it without help.
 (defun exercise ()
   (let ((frame (window-named "Notices")))
     (key "ctrl+q")
@@ -56,5 +56,12 @@
     (answer "escape" frame :abort "Escape")
     (answer "names" frame :exit "End")
     (answer "no-abort" frame :exit "Escape" "Return")
+    (wait-for-log "BUSY")
+    (dolist (name '("Beside" "Notices"))
+      (xd (if (window-manager) "windowactivate" "windowfocus") (window-named name))
+      (pause .3))
+    (with-open-file (stream (path "focused" "txt") :direction :output)
+      (write-line "focused" stream))
+    (answer "late" frame :exit "Return")
     (answer "associated" (window-named "Beside") :abort "Escape")
     (wait-for-log "DONE")))
