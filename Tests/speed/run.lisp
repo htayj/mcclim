@@ -11,7 +11,7 @@
 
 (unless (uiop:getenvp "MCCLIM_SPEED_BUILD")
   (with-compilation-unit ()
-    (dolist (name '("measure.lisp" "actions.lisp" "limits.lisp"))
+    (dolist (name '("measure.lisp" "actions.lisp" "limits.lisp" "instructions.lisp"))
       (load (merge-pathnames name *load-truename*))))
   (let ((image (uiop:getenvp "MCCLIM_SPEED_SAVE")))
     (when image

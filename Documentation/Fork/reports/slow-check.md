@@ -64,16 +64,18 @@ under "Probably slower". It does not change the exit status.
 
 **The place of the code in memory** changes the time of the same instructions, for some actions by
 8 % (standard deviation), so one build of each side cannot prove a small slowdown. A small
-difference in time, also one under "Probably slower", is a reason to measure with `--strict` and to
-count instructions.
+difference in time, also one under "Probably slower", is a reason to measure with `--strict`.
 
 `--strict` is for a quiet machine and refuses fewer than 8 rounds. Each round loads both sides with
 functions of random size between their files, and runs with the stack at a random place. The
 processor time then scatters too much for the rule of the pairs: of slowdowns of 20 % it would
 find four in ten with 20 rounds. So the means over the rounds are compared, with their error:
 
-- **more**: at least 5 % and 0.1 ms more, and more than three errors above zero. This alone changes
-  the exit status. The same code gives it in about 1 of 300 cases for each action.
+- **more**: at least 5 % and 0.1 ms more, and more than three errors above zero. From 10 % on that
+  is enough. Below 10 % the instructions must be more by 1 % as well. It changes the exit status.
+- **more time for the same instructions**: below 10 %, and the instructions are not more.
+- **count the instructions first**: below 10 %, on a machine that does not let programs count. It
+  changes the exit status, as nobody knows yet.
 - **open, more layouts**: between two and three errors above zero.
 - **Seen from**: the slowdown that this run finds in nine of ten cases. A smaller one can stay
   hidden, so an empty row is no proof that there is none.
@@ -81,6 +83,25 @@ find four in ten with 20 rounds. So the means over the rounds are compared, with
 The mean is that of the logarithms without the lowest and the highest tenth. In 20 real rounds with
 one of them made three times as long, it moves by 0.8 %, the mean of all logarithms by 5.6 %.
 The other measures keep the usual limits.
+
+**Two builds can differ although they do the same.** The rounds move the files against each other, but
+not what lies inside a file. So the error covers the noise of one build, not the difference between
+two. One comparison of 20 rounds, elapsed time, has shown it:
+
+| Action | Time | Error | Instructions |
+|---|---:|---:|---:|
+| Open a dialog of 8 questions | +7.2 % | 1.7 % | +0.03 % |
+| Open a menu of 40 items | +6.0 % | 2.0 % | +0.02 % |
+
+That the same code compared with itself stays quiet, however often, shows only the noise of one
+build. This is why `--strict` counts the instructions of each action that takes more time, three times
+for each side, and prints them beside the time.
+
+It works the other way round too: `Clear 200 small areas` took 4.2 % more in another comparison, with
+an error of 0.9 %, and 3.4 % more instructions. That was a small real price.
+
+The count does not clear a large slowdown. More misses of the cache cost time without an instruction,
+so from 10 % on it stays **more** when the instructions are the same.
 
 **An intended price** is shown too. The report says what it is; whether it is worth it is for the
 reader.

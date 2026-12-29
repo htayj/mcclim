@@ -17,7 +17,8 @@ numbers, or if no action could be compared, and 2 if a build or a measurement st
   --actions LIST  only the actions with these names, separated by semicolons
   --strict        compare the means of the processor time over at least 8 rounds, each with
                   the code at other places in memory, and say how small a slowdown they
-                  show; for a quiet machine
+                  show; for a quiet machine. Count the instructions of what became slower,
+                  if the machine lets programs do that
   --results DIR   keep the numbers of each round in DIR, which must be empty
   --summary FILE  append the report to FILE as well
 USAGE
@@ -118,9 +119,39 @@ for round in $(seq "$rounds"); do
 done
 echo "Measured $rounds rounds in $((SECONDS - started)) s"
 
-status=0
-run_to_end sbcl --noinform --no-sysinit --no-userinit --non-interactive \
-  --load "$speed/compare.lisp" > "$scratch/report.md" || status=$?
+compare() {
+  status=0
+  run_to_end sbcl --noinform --no-sysinit --no-userinit --non-interactive \
+    --load "$speed/compare.lisp" > "$scratch/report.md" || status=$?
+}
+
+count_instructions() {
+  local side tree seed
+  for seed in 1 2 3; do
+    for side in base candidate; do
+      if [ "$side" = base ]; then tree=$base; else tree=$candidate; fi
+      rm -f "$scratch/end-$side"
+      MCCLIM_SPEED_RESULT="$scratch/counts/$side-instructions-$seed.tsv" MCCLIM_SPEED_LAYOUT=$seed \
+        MCCLIM_SPEED_INSTRUCTIONS=1 MCCLIM_SPEED_COUNT='' \
+        lisp "$side" "$tree" "$speed/run.lisp" \
+          xvfb-run -a -s '-r -noreset -nolisten tcp -screen 0 1280x900x24' \
+          > "$results/$side-instructions-$seed.log" 2>&1 && [ -s "$scratch/end-$side" ] || return 1
+    done
+  done
+}
+
+export MCCLIM_SPEED_TO_COUNT=$scratch/to-count
+compare
+if [ -s "$MCCLIM_SPEED_TO_COUNT" ]; then
+  mkdir "$scratch/counts"
+  if MCCLIM_SPEED_ACTIONS=$(cat "$MCCLIM_SPEED_TO_COUNT") count_instructions; then
+    cp "$scratch"/counts/*.tsv "$results"
+    compare
+  else
+    echo "The instructions could not be counted, see the logs in $results" |
+      sed "s#$scratch/results#the results (--results keeps them)#"
+  fi
+fi
 cat "$scratch/report.md"
 [ -s "$MCCLIM_RUN_END" ] || { echo "The comparison failed"; exit 2; }
 if [ -n "$summary" ]; then

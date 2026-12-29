@@ -95,6 +95,30 @@ is certain but below the limit, or NIL."
   "The slowdown that a comparison with this ERROR finds nine times out of ten."
   (max *strict-factor* (exp (* 4.3 error))))
 
+(defparameter *certain-factor* 1.1
+  "Two builds with the same instructions have differed by 7 %, as the code lay elsewhere within a
+file. No round moves it there, so the error does not include that.")
+
+(defparameter *more-instructions* 1.01)
+
+(defun instructions (action)
+  "The median of the million instructions of the base and of the candidate, or NIL."
+  (let ((base (gethash (list "base" action "instructions") *values*))
+        (candidate (gethash (list "candidate" action "instructions") *values*)))
+    (when (and base candidate)
+      (list (median base) (median candidate)))))
+
+(defun strict-verdict (action base candidate)
+  "As STRICT-CHANGE, but a slowdown that two builds can have by chance needs more instructions as
+well. Without them it is :UNCOUNTED, and :SAME-WORK if there are no more."
+  (let ((change (strict-change base candidate))
+        (instructions (instructions action)))
+    (cond ((not (eq change :more)) change)
+          ((>= (ratio-of-means base candidate) (log *certain-factor*)) :more)
+          ((null instructions) :uncounted)
+          ((>= (second instructions) (* *more-instructions* (first instructions))) :more)
+          (t :same-work))))
+
 (defun strict-measure-p (measure)
   (and *strict-p* (string= (measure-name measure) "processor")))
 
@@ -111,7 +135,9 @@ if one median is beyond the limit for the other one, and nearly all pairs of rou
               (and candidate (median candidate))
               (cond ((not (and base candidate)) nil)
                     ((strict-measure-p measure)
-                     (find (strict-change base candidate) '(:more :less)))
+                     (case (strict-verdict action base candidate)
+                       ((:more :uncounted) :more)
+                       (:less :less)))
                     ((beyond-p candidate base) :more)
                     ((beyond-p base candidate) :less))))))
 
@@ -147,21 +173,42 @@ if one median is beyond the limit for the other one, and nearly all pairs of rou
                          (round (* 100 share)))))
       (terpri))))
 
+(defun instructions-text (action)
+  (destructuring-bind (&optional base candidate) (instructions action)
+    (if base
+        (format nil "~,2F to ~,2F, ~,1@F %" base candidate (* 100 (1- (/ candidate base))))
+        "")))
+
+(defun write-actions-to-count (pathname)
+  "Write the names of the actions that take more time and have no count yet."
+  (with-open-file (stream pathname :direction :output :if-exists :supersede)
+    (format stream "~{~A~^;~}"
+            (loop with processor = (first *measures*)
+                  for action in *actions*
+                  for base = (result "base" action processor)
+                  for candidate = (result "candidate" action processor)
+                  when (and *strict-p* base candidate (null (instructions action))
+                            (eq (strict-change base candidate) :more))
+                    collect action))))
+
 (defun print-strict-comparison ()
   (format t "### Processor time over ~D rounds~%~%A slowdown smaller than the one in ~
              the column \"Seen from\" can stay hidden here.~%~%"
           (reduce #'min (mapcar #'rounds (remove-if-not #'compared-p *actions*))))
-  (format t "| Action | Base, ms | Candidate, ms | Change, % | Error, % | Seen from, % | |~%~
-             |---|---:|---:|---:|---:|---:|---|~%")
+  (format t "| Action | Base, ms | Candidate, ms | Change, % | Error, % | Seen from, % | ~
+             Instructions, million | |~%|---|---:|---:|---:|---:|---:|---:|---|~%")
   (dolist (action (remove-if-not #'compared-p *actions*))
     (let ((base (result "base" action (first *measures*)))
           (candidate (result "candidate" action (first *measures*))))
       (multiple-value-bind (ratio error) (ratio-of-means base candidate)
-        (format t "| ~A | ~,2F | ~,2F | ~,1@F | ~,1F | ~,1F | ~A |~%" action
+        (format t "| ~A | ~,2F | ~,2F | ~,1@F | ~,1F | ~,1F | ~A | ~A |~%" action
                 (median base) (median candidate) (* 100 (1- (exp ratio))) (* 100 error)
                 (* 100 (1- (visible-slowdown error)))
-                (ecase (strict-change base candidate)
+                (instructions-text action)
+                (ecase (strict-verdict action base candidate)
                   (:more "**more**")
+                  (:uncounted "**count the instructions first**")
+                  (:same-work "more time for the same instructions")
                   (:less "less")
                   (:open "**open, more layouts**")
                   (:small "more, below the limit")
@@ -225,6 +272,9 @@ if one median is beyond the limit for the other one, and nearly all pairs of rou
       (assert (>= (rounds action) *enough-rounds*) ()
               "The strict limits need ~D rounds, and ~A has ~D" *enough-rounds* action
               (rounds action))))
+  (let ((to-count (uiop:getenvp "MCCLIM_SPEED_TO_COUNT")))
+    (when to-count
+      (write-actions-to-count to-count)))
   (let ((slower (remove-if-not (lambda (action) (changed-p action :more)) *actions*))
         (faster (remove-if-not (lambda (action) (changed-p action :less)) *actions*))
         (broken (remove-if-not #'broken-p *actions*))
