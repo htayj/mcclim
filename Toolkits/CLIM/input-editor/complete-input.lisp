@@ -175,7 +175,8 @@ there is \"Set Colour\" too, but words are added only if a single choice fits."
               (values text nil nil match-count))))))
 
 (defun words-completer (function)
-  "As FUNCTION, but a text that begins no choice is completed word by word."
+  "As FUNCTION, but the whole text is completed word by word, and so is the beginning of a
+choice if nothing begins with it as it stands."
   (flet ((first-words (string count)
            (loop for start = 0 then (1+ end)
                  for end = (position #\Space string :start start)
@@ -184,20 +185,20 @@ there is \"Set Colour\" too, but words are added only if a single choice fits."
     (lambda (text action)
       (multiple-value-bind (string successp object match-count possibilities)
           (funcall function text action)
-        (if (or successp
-                (not (eql match-count 0))
-                (not (find #\Space text))
-                (not (member action '(:complete :complete-limited))))
-            (values string successp object match-count possibilities)
-            (multiple-value-bind (string successp object match-count)
+        (if (or (eq action :complete)
+                (and (eq action :complete-limited)
+                     (eql match-count 0)
+                     (find #\Space text)))
+            (multiple-value-bind (words words-successp object match-count)
                 (complete-each-word function text)
-              (cond ((eql match-count 0)
-                     (values text nil nil 0 nil))
-                    ((and (eq action :complete-limited)
-                          (> (count-blanks string) (count-blanks text)))
-                     (values (first-words string (count-blanks text)) nil nil match-count nil))
+              (cond ((and (eq action :complete-limited)
+                          (> (count-blanks words) (count-blanks text)))
+                     (values (first-words words (count-blanks text)) nil nil match-count nil))
+                    (words-successp
+                     (values words t object match-count nil))
                     (t
-                     (values string successp object match-count nil)))))))))
+                     (values (if successp text string) nil nil match-count nil))))
+            (values string successp object match-count possibilities))))))
 
 (defun read-longest-choice (stream completer)
   "Read the longest choice at the scan pointer of STREAM, which reads a string. A choice may

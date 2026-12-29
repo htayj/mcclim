@@ -240,3 +240,15 @@
 (define-regression commands.parser.string-gives-what-the-line-gives.fits-two-choices
     commands.parser.string-gives-what-the-line-gives
   ("a b" "ab b") "a" nil)
+
+(define-regression commands.parser.string-gives-what-the-line-gives.abbreviates-the-shorter
+    commands.parser.string-gives-what-the-line-gives
+  ("ab" "ab a") "a" nil)
+
+(define-regression commands.parser.string-gives-what-the-line-gives.begins-one-and-fits-another
+    commands.parser.string-gives-what-the-line-gives
+  ("a c a" "ab c") "a c" nil)
+
+(define-regression commands.parser.string-gives-what-the-line-gives.last-word-only-begins
+    commands.parser.string-gives-what-the-line-gives
+  ("ab c" "a a") "a c" t)
