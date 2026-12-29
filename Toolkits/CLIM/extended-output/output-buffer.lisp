@@ -51,8 +51,7 @@
          (new (normalize-margin-spec margins old)))
     (setf (layout-last-viewport self) +nowhere+)
     (unless (equal old new)
-      (setf (slot-value self 'margins) new)
-      (recompute-page-region (layout-sheet self)))))
+      (setf (slot-value self 'margins) new))))
 
 (defun page-sheet-region (sheet)
   "The region of the page, which starts at the origin wherever SHEET is scrolled to."
@@ -462,6 +461,11 @@
 ;;; - END-OF-PAGE-P - the record will exceed the page end
 ;;;
 (defun stream-cursor-motion (sheet cursor record &rest args)
+  (multiple-value-call #'stream-cursor-motion-by-metrics sheet cursor record
+    (apply #'text-metrics sheet record args)))
+
+(defun stream-cursor-motion-by-metrics (sheet cursor record w h r b dx dy)
+  "The values of STREAM-CURSOR-MOTION for RECORD, whose TEXT-METRICS are W, H, R, B, DX and DY."
   (nest
    (let ((line-direction (stream-line-direction sheet))
          (page-direction (stream-page-direction sheet))
@@ -470,7 +474,6 @@
    (multiple-value-bind (cx cy) (cursor-position cursor))
    (multiple-value-bind (bx by) (cursor-offset cursor))
    (multiple-value-bind (ex ey) (cursor-extent cursor))
-   (multiple-value-bind (w h r b dx dy) (apply #'text-metrics sheet record args))
    (let ((l (- w r))
          (a (- h b))
          (x0 cx) (y0 cy)
@@ -504,18 +507,20 @@
      (values x0 y0 cx cy bx by ex ey eol-p eop-p))))
 
 ;;; Displays the text line without any wrapping.
-(defun stream-display-text-items (stream cursor record start end place-p)
+(defun stream-display-text-items (stream cursor record start end place-p
+                                  &aux (metrics '()))
   (flet ((update-cursor (chunk beg fin off)
            (declare (ignore off))
+           (push (multiple-value-list (text-metrics stream chunk :start beg :end fin)) metrics)
            (multiple-value-bind (dx dy fx fy bx by ex ey)
-               (stream-cursor-motion stream cursor chunk :start beg :end fin)
+               (apply #'stream-cursor-motion-by-metrics stream cursor chunk (first metrics))
              (declare (ignore dx dy fx fy))
              (setf (cursor-offset cursor) (values bx by)
                    (cursor-extent cursor) (values ex ey))))
          (process (chunk beg fin off)
            (declare (ignore off))
            (multiple-value-bind (dx dy fx fy)
-               (stream-cursor-motion stream cursor chunk :start beg :end fin)
+               (apply #'stream-cursor-motion-by-metrics stream cursor chunk (pop metrics))
              (cond
                ((not place-p))
                ;; Reuse the output record.
@@ -536,6 +541,7 @@
                   (add-output-record rec record))))
              (setf (cursor-position cursor) (values fx fy)))))
     (map-over-text-chunks #'update-cursor record :start start :end end)
+    (setf metrics (nreverse metrics))
     (map-over-text-chunks #'process record :start start :end end)))
 
 (defun stream-rewrap-text-record (stream cursor record &key (place-p t))

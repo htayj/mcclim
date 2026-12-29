@@ -1,0 +1,33 @@
+(in-package "GUI-DRIVER")
+
+(defun next (remaining picture)
+  (click 200 20)
+  (away)
+  (wait-for-log (format nil "STEP ~D" remaining))
+  (settle)
+  (when picture
+    (snap picture)))
+
+(defun exercise ()
+  (wait-for-log "READY")
+  (settle)
+  (next 6 "empty")
+  (next 5 "adopted")
+  (next 4 "disowned")
+  (next 3 "adopted-again")
+  (next 2 "disowned-again")
+  (next 1 nil)
+  (wait-for-log "ELSEWHERE ADOPT")
+  (settle)
+  (snap "adopted-elsewhere")
+  (next 0 nil)
+  (wait-for-log "ELSEWHERE DISOWN")
+  (settle)
+  (snap "disowned-elsewhere")
+  (dolist (picture '("adopted" "adopted-again" "adopted-elsewhere"))
+    (assert (= (diff "empty" picture) (* 120 90)) () "~A: ~D pixels differ from the empty board"
+            picture (diff "empty" picture)))
+  (dolist (picture '("disowned" "disowned-again" "disowned-elsewhere"))
+    (assert (zerop (diff "empty" picture)) () "~A: ~D pixels differ from the empty board"
+            picture (diff "empty" picture)))
+  (click 200 20))

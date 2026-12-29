@@ -359,6 +359,9 @@ and raster images are for output.
 - **`destroy-port` can take up to two seconds.** (own) It waits that long for a command that does not
   return, and then takes the windows of its frame away. It does not wait in a command of a frame on
   this port, or in the event process.
+- **A sheet that is adopted in an open window is painted, and so is the place of one that is disowned.**
+  (own) It happens with the next event of the window. Sheets with a window of their own are left to the window
+  system as before. Do: leave out a `dispatch-repaint` that made up for it; it does no harm.
 - **The frame manager of an ended port takes no frames.** (own) `adopt-frame`, and
   `make-application-frame` with this `:frame-manager`, signal `climi::port-is-terminated`. Do: ask
   `find-frame-manager` again, and do not keep a frame manager longer than its port.
@@ -418,6 +421,8 @@ and raster images are for output.
 - A redisplay paints once, and only around what changed. A `replay-output-record` method of your own
   for all displayed records makes it paint the whole record.
 - After a redisplay was left early, the bodies that did not finish run again.
+- `redisplay-frame-panes` calls `redisplay-frame-pane` for a sheet that is no CLIM stream, such as a
+  rack or a scroll bar, only if one of your methods is for it. A trace shows fewer calls.
 - `redisplay` of a record that `updating-output` has not made replays it. (S) It was an error.
 - After `clear-output-record`, output with the same `:unique-id` is made new.
 - After a layout change, a click beside nested clipped output no longer hits its enclosing record.
@@ -471,6 +476,8 @@ and raster images are for output.
   of rows, and the other two limit the whole window, which scrolls if need be. `:n-columns nil` is the same as no
   `:n-columns`: one column, unless `:n-rows` or `:max-height` is given. (S, G) Several columns are filled
   column by column; for rows give `:row-wise t`. (G; the specification has `t` as the default)
+- A menu has a scroll bar only if there is something to scroll, whatever `:scroll-bars` says. A short menu
+  is narrower by that. (own)
 - A menu is painted when the window system shows it, no longer already when it is enabled. A program that
   draws in a menu itself sees one repaint. A highlighted presentation is repainted once. (own)
 - A submenu of a menu bar opens on the other side of its item when the screen ends there. An item is
@@ -558,9 +565,11 @@ and raster images are for output.
   and `format-items` require an output recording stream; passing an ordinary stream now
   signals a `type-error` that names `output-recording-stream`.
 - `:end-of-page-action :wrap` scrolls. (G; S goes back to the top)
+- Slanted ellipses on CLX are round, also small ones, so their pixels change, as do those of clipping regions
+  made of them. They had sides of up to ten pixels.
 - Bezier curves are smooth and drawn whole, so their pixels change. The lines that they are drawn with were
   up to six pixels beside the curve. One that goes beyond its end, or out and back on one line, could lose
-  its tip or vanish. SVG has the curves themselves.
+  its tip or vanish. PostScript, PDF and SVG have the curves themselves.
 - `:smaller` never makes a small text style larger, nor `:larger` a large one smaller. Without another size
   they are relative to the default text style.
 - PDF, PostScript and SVG draw patterns and translucent inks. `:point` lines in PDF and PostScript are
@@ -616,6 +625,8 @@ and raster images are for output.
   or a notice closes. No window had it before, and letters were lost.
 - `frame-state` is `:shrunk` when the user minimises the window, and `:enabled` when it is back, as on
   CLX. `enable-frame` brings a minimised window back; it had no effect before.
+- A window opens about 50 ms sooner on X11. SDL waited for each change of the window before it was
+  shown.
 - A window appears straight in the place its frame gives. It appeared at 0 0 before and then moved.
   Under a window manager the place is that of the whole window with its title bar, as on CLX, no
   longer that of its contents.
