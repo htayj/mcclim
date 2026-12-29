@@ -191,12 +191,28 @@ What they found, listed as known failures:
 | Backends | Failure |
 |---|---|
 | raster, clx-fb, sdl2 | The renderer rounds an edge on the center of a pixel down. The rule is half up, as on CLX and on Genera, see section 2.6 of the contract |
-| clx, clx-fb, sdl2 | Finishing or forcing the output to a pixmap is an error. Each has a method that takes the pixmap for a window |
+| clx, clx-fb, sdl2 | Finishing or forcing the output to a pixmap is an error. Each has a method that takes the pixmap for a window. Mended, see below |
 | sdl2 | A top-level sheet that is enabled when it gets its window is not shown. Frames do not meet this: they enable the sheet afterwards |
 
 Two planted defects on raster, a rectangle that is a pixel too wide and a clearing that ignores
 the clip, are caught by `backend.pixels.rectangles-are-exact`. The properties about windows have
 none, since planted defects are not checked on a display.
+
+## Finishing the output to a pixmap
+
+`medium-finish-output` and `medium-force-output` on the medium of `with-output-to-pixmap` were
+errors on CLX, CLX-fb and SDL2. On CLX, `with-output-buffered` asks the same question of the
+drawable. The methods took it for a window:
+
+| Backend | Error before |
+|---|---|
+| CLX | No method of `buffering-p` for a pixmap |
+| CLX-fb | The slot `change-count` is missing |
+| SDL2 | No method of `sdl2-resource-deallocated-p` for a pixmap |
+
+A pixmap has nothing to show, so CLX says that its output is not held back, and still waits for
+the server, and CLX-fb and SDL2 copy only a window to the screen. An application can now call
+these functions wherever it draws.
 
 ## Open
 

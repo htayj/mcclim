@@ -100,6 +100,10 @@
   backend.pixels.halves-are-rounded-up ((:draw 2 1 1 20 20 :red (0 0) nil)))
 (define-backend-regression backend.pixmap.output-can-be-finished.pin-1
   backend.pixmap.output-can-be-finished :finish)
+(define-backend-regression backend.pixmap.output-can-be-finished.pin-2
+  backend.pixmap.output-can-be-finished :force)
+(define-backend-regression backend.pixmap.output-can-be-finished.pin-3
+  backend.pixmap.output-can-be-finished :buffer)
 (define-backend-regression backend.window.starts-as-its-sheet.pin-1
   backend.window.starts-as-its-sheet t)
 (define-backend-regression backend.window.pixels-reach-the-screen.pin-1

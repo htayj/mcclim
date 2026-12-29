@@ -16,24 +16,18 @@
     "the renderer rounds an edge on the center of a pixel down"
     ((:draw 2 1 1 20 20 :red (0 0) nil))))
 
-(defparameter *backend-pixmap-is-no-mirror*
-  '(backend.pixmap.output-can-be-finished
-    "finishing the output to a pixmap is an error"
-    :finish))
-
 ;;; Backends with windows
 
 (define-backend-subject :clx
   :server-path '(:clx-ttf)
   :display t
-  :lacks '(:inner-mirrors :geometry-is-final :text-input :pages)
-  :known-failures (list *backend-pixmap-is-no-mirror*))
+  :lacks '(:inner-mirrors :geometry-is-final :text-input :pages))
 
 (define-backend-subject :clx-fb
   :server-path '(:clx-fb)
   :display t
   :lacks '(:inner-mirrors :geometry-is-final :text-input :buffering :pages)
-  :known-failures (list *backend-halves-go-down* *backend-pixmap-is-no-mirror*))
+  :known-failures (list *backend-halves-go-down*))
 
 (define-backend-subject :sdl2
   :server-path '(:sdl2)
@@ -41,7 +35,7 @@
   :display t
   :lacks '(:inner-mirrors :geometry-is-final :iconify-events :buffering
            :pages :single-process)
-  :known-failures (list *backend-halves-go-down* *backend-pixmap-is-no-mirror*
+  :known-failures (list *backend-halves-go-down*
                         '(backend.window.starts-as-its-sheet
                           "a top-level sheet that is enabled already is not shown" t)))
 
