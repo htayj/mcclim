@@ -1625,3 +1625,9 @@ scroll bars and the highlighting.
 SDL2 gives a full-screen window no new size and says nothing of it. The panes then got the layout of the size
 that the program had asked for. The SDL2 port now reports the size that the window has, as it did for a
 maximized window. The replay `window-limits` checks it under i3 on both backends.
+
+## Windows with a fraction of a pixel
+
+A window that takes the size of its contents, such as a notice, got a size like 257 x 79.4. CLX made 79 of it
+and SDL2 the next larger number. The report of that size then laid out the panes again. Now the size is rounded
+up first. The replay `size-of-a-notice` checks that a notice is laid out for one size only.
