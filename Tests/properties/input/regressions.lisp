@@ -472,3 +472,11 @@ b" 1)
 (define-regression input.editor.a-message-is-scrolled-into-view.higher-than-the-pane
     input.editor.a-message-is-scrolled-into-view
   30 40)
+
+(define-regression input.editor.a-message-fits-the-pane.narrow
+    input.editor.a-message-fits-the-pane
+  (5 2 3 2 8 4 7 9 6 2 5) 160)
+
+(define-regression input.editor.a-message-fits-the-pane.long-word
+    input.editor.a-message-fits-the-pane
+  (4 40 4) 160)

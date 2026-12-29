@@ -435,12 +435,18 @@
   (:documentation "A dialog view that presents the elements of a
 COMPLETION presentation type as a pop-up menu."))
 
+(defun pop-up-menu-text (value value-p sequence test value-key name-key)
+  "The name of the choice that VALUE is, or blanks in the length of the longest name."
+  (if-let ((position (and value-p (position value sequence :test test :key value-key))))
+    (funcall name-key (elt sequence position))
+    (make-string (reduce #'max sequence :key (lambda (item) (length (funcall name-key item)))
+                                        :initial-value 1)
+                 :initial-element #\space)))
+
 (define-presentation-method accept-present-default
     ((type completion) stream (view pop-up-menu-view)
      default default-supplied-p present-p query-identifier)
   (declare (ignore present-p query-identifier))
-  (unless default-supplied-p
-    (setq default (funcall value-key (elt sequence 0))))
   ;; The record is always redisplayed to account for styles (i.e 'selected') and
   ;; default values. We still provice CACHE-VALUE for the test compatibility
   ;; with other dialog gadgets. -- jd 2025-12-19
@@ -450,7 +456,9 @@ COMPLETION presentation type as a pop-up menu."))
                   (surrounding-output-with-border
                       (stream :shape :inset :move-cursor t
                               :padding 0 :padding-left 2)
-                    (write-string (funcall name-key default) stream)))))
+                    (write-string (pop-up-menu-text default default-supplied-p sequence
+                                                    test value-key name-key)
+                                  stream)))))
     record))
 
 (define-presentation-method accept
@@ -463,7 +471,10 @@ COMPLETION presentation type as a pop-up menu."))
                         sequence)
                    :associated-window stream)
     (declare (ignore item))
-    (if (and event (typep stream 'accept-values-mixin))
-        (when-let ((query (find-av-query query-identifier stream)))
-          (av-change-query query new-value))
-        (throw-object-ptype new-value type))))
+    (cond ((typep stream 'accept-values-mixin)
+           (when-let ((query (and event (find-av-query query-identifier stream))))
+             (av-change-query query new-value)))
+          (event
+           (throw-object-ptype new-value type))
+          (t
+           (abort)))))

@@ -68,9 +68,9 @@
 (defun process-wait-with-timeout (reason timeout predicate)
   (if (null timeout)
       (process-wait reason predicate)
-      (loop with end = (+ (get-internal-real-time) (* timeout internal-time-units-per-second))
+      (loop with end = (clock-deadline timeout)
             for value = (funcall predicate)
-            until (or value (>= (get-internal-real-time) end))
+            until (or value (>= (clock-time) end))
             finally (return value))))
 
 (defun process-yield ()

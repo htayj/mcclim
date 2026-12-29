@@ -3,9 +3,9 @@
 ;;; The functions of CLIM-SYS for processes
 
 (defun processes-seconds-of (function)
-  (let ((start (get-internal-real-time)))
+  (let ((start (input-exact-time)))
     (funcall function)
-    (/ (- (get-internal-real-time) start) internal-time-units-per-second)))
+    (/ (- (input-exact-time) start) (expt 10 9))))
 
 (defproperty threads.processes.timeouts-are-exact
     ((milliseconds (list (gen-integer-in 0 60) :max-length 2)))

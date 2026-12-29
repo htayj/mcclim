@@ -214,6 +214,9 @@ and raster images are for output.
 - **The message about a wrong input is visible in a full pane, and there is a beep.** (F) So are the
   possibilities, the help and what a program writes in `with-input-editor-typeout`: the pane scrolls to
   them, but the line with the cursor stays visible. They were below the visible part. SDL2 has no beep.
+- **Messages in `with-input-editor-typeout` fit the visible width and break between words.** (own) In a
+  narrow pane the last letters of each line were hidden, and words were split. Only a word that is longer
+  than a line is still split. Do: give `with-end-of-line-action` in the body if lines shall not break.
 - **A typed blank does not finish a choice or a command name if a longer one begins with it.** (own)
   With `red` and `red wine`, `red wine` can be typed now. The next prompt comes when the next
   characters show that `red` was meant; Return, Tab and a click finish as before. Blanks behind `red`
@@ -564,9 +567,15 @@ and raster images are for output.
   `updating-output` record inside a cell, or between a row and its cells, lays out every table and
   item list around it and paints the cells and borders that move. New text could cover the next
   cell, new cells of a row in a border landed at 0, 0, and old borders stayed on the screen. (own)
+- **A kept part with a line break or a tab in a table cell** runs again only if it starts at another
+  place in its cell. It ran at each redisplay, and by chance it could be kept when it had to run; then
+  its second line was at a wrong column. (own)
 - **A row, column or cell in a border stays where it was written.** With one line of text in the
   border it came after the next row, column or cell that had none. The same held for a border with
   `:move-cursor nil`, which came before text and borders written earlier on its line. (own)
+- **A border around an empty part stands at the cursor**, also on the first display: around
+  `updating-output`, a presentation, a table or a string in which nothing is written. Outside of
+  tables it was drawn in the upper left corner of the pane. (F)
 
 ## Commands and dialogs
 
@@ -610,6 +619,9 @@ and raster images are for output.
   first and works as before. Any other key that a text gadget does not use goes to its dialog.
 - With `:align-prompts`, a field in a cell of a table of your own has its prompt beside it. The prompt and
   the field were drawn over each other.
+- A dialog field with the view `pop-up-menu-view` took no completion with a `:value-key`. A field without a
+  value, or with one that is no choice, is blank and no longer shows the first choice. Its menu can be closed
+  without a choice, and the field keeps its value. (own)
 - `menu-choose-command-from-command-table` shows the menu in the order of the table, with its dividers and
   its `:function` items. All submenus came last, below headings that could be chosen. A disabled command is
   inactive. The answer is always a command, `(com-plain)` and no longer `com-plain`, and arguments that are
@@ -679,6 +691,9 @@ and raster images are for output.
 
 - `immediate-sheet-input-mixin` has an event queue. Dispatch still handles events at once. (S)
 - Without multiprocessing, `event-read-with-timeout` delivers a timer due before the time limit.
+- A wait with a time limit and a timer never end before their time. They could end up to a tick of
+  the kernel early, 1 to 4 ms, and the clock of the event queues lost precision while the program ran:
+  after ten days a timer of 7 ms came at once, and a wait of 7 ms took up to 66 ms.
 - Counts such as Meta-5 repeat motion and deletion. (G)
 - The input cursor is as high as its line.
 - A cursor whose `cursor-visibility` is `:off` is not drawn. It was dark grey before, for example in
@@ -886,6 +901,13 @@ and raster images are for output.
 All are in `CLIM` unless a package is named.
 
 - **`clim-extensions:keyboard-event-repeat-p`** is true for a press that comes because the key is held. (own)
+  It is also true for the first press of a key that was down before the keyboard came to the window. SDL2
+  can tell that only on X11, not on Wayland.
+- **`clim-extensions:sheet-wants-key-events-p`** (own): a pane whose method returns true gets a press and a
+  release on SDL2 also for a key that comes as text. The text follows its press as a
+  `window-ime-commit-event`. Take letters only from the texts. The name and the character of a press can be
+  those of another layout. CLX has no text input, so there the letter is in the press.
+- **`clim-extensions:port-discard-composition`** gives up a text that an input method has begun. (own)
 - **Setters that show at once:** `(setf gadget-label)`, `(setf pane-foreground)`,
   `(setf pane-text-style)`, `(setf stream-output-history)`, `(setf gadget-active-p)`,
   `(setf gadget-orientation)`, `(setf displayed-output-record-ink)`, `(setf clim-silica:gadget-editable-p)`,
