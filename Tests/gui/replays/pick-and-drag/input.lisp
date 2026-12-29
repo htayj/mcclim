@@ -79,4 +79,4 @@
   (check-shapes)
   (check-counters)
   (check-drags)
-  (close-window))
+  (click 360 35))

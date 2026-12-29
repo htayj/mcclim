@@ -7,6 +7,7 @@
 (define-presentation-type counter ())
 (define-presentation-type source ())
 (define-presentation-type target ())
+(define-presentation-type way-out ())
 
 (define-application-frame pick-and-drag () ()
   (:menu-bar nil)
@@ -41,6 +42,10 @@
            (with-output-as-presentation (stream number 'target)
              (draw-rectangle* stream 200 y 260 (+ y 30) :ink +blue+))))
 
+(defun draw-way-out (stream)
+  (with-output-as-presentation (stream t 'way-out)
+    (draw-rectangle* stream 340 20 380 50 :ink +black+)))
+
 (defun show-counters (stream counts)
   (setf (stream-cursor-position stream) (values 20 230))
   (updating-output (stream)
@@ -55,8 +60,9 @@
   (loop
     (with-input-context ('shape :override t) (shape)
         (with-input-context ('counter) (index)
-            (with-input-context ('string) (text)
+            (with-input-context ('(or string way-out)) (text)
                 (loop (stream-read-gesture stream))
+              (way-out (return))
               (string (gui-log:note "DROP ~A;" text)))
           (counter (incf (aref counts index))
                    (redisplay counters stream)
@@ -69,9 +75,11 @@
         (counts (make-array 3 :initial-element 0)))
     (draw-shapes stream)
     (draw-ends stream)
+    (draw-way-out stream)
     (let ((counters (show-counters stream counts)))
       (finish-output stream)
       (gui-log:note "READY")
-      (read-picks stream counters counts))))
+      (read-picks stream counters counts)))
+  (frame-exit frame))
 
 (run-frame-top-level (make-application-frame 'pick-and-drag))
