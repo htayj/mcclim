@@ -236,3 +236,7 @@
 (define-regression commands.parser.string-gives-what-the-line-gives.shorter-or-abbreviated
     commands.parser.string-gives-what-the-line-gives
   ("a" "ab b") "a b" t)
+
+(define-regression commands.parser.string-gives-what-the-line-gives.fits-two-choices
+    commands.parser.string-gives-what-the-line-gives
+  ("a b" "ab b") "a" nil)

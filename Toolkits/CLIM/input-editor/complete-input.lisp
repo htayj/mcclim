@@ -158,25 +158,29 @@ stream, it returns a function that makes this ACCEPT return the default.")
         (apply #'complete-input stream function args))
       (complete-input-by-character stream function allow-any-input)))
 
+(defun count-blanks (text)
+  (count #\Space text))
+
 (defun complete-each-word (function text)
   "Complete TEXT with each of its words as an abbreviation. \"Se\" stands for \"Set\" even if
-there is \"Set Colour\" too."
+there is \"Set Colour\" too, but words are added only if a single choice fits."
   (multiple-value-bind (string successp object match-count)
       (funcall function text :complete-maximal)
-    (unless successp
-      (setf (values string successp object)
-            (funcall function string :complete)))
-    (values string successp object match-count)))
+    (if successp
+        (values string t object match-count)
+        (multiple-value-bind (string successp object)
+            (funcall function string :complete)
+          (if (and successp (<= (count-blanks string) (count-blanks text)))
+              (values string t object match-count)
+              (values text nil nil match-count))))))
 
 (defun words-completer (function)
   "As FUNCTION, but a text that begins no choice is completed word by word."
-  (labels ((spaces (text)
-             (count #\Space text))
-           (first-words (string count)
-             (loop for start = 0 then (1+ end)
-                   for end = (position #\Space string :start start)
-                   repeat count
-                   finally (return (subseq string 0 end)))))
+  (flet ((first-words (string count)
+           (loop for start = 0 then (1+ end)
+                 for end = (position #\Space string :start start)
+                 repeat count
+                 finally (return (subseq string 0 end)))))
     (lambda (text action)
       (multiple-value-bind (string successp object match-count possibilities)
           (funcall function text action)
@@ -190,8 +194,8 @@ there is \"Set Colour\" too."
               (cond ((eql match-count 0)
                      (values text nil nil 0 nil))
                     ((and (eq action :complete-limited)
-                          (> (spaces string) (spaces text)))
-                     (values (first-words string (spaces text)) nil nil match-count nil))
+                          (> (count-blanks string) (count-blanks text)))
+                     (values (first-words string (count-blanks text)) nil nil match-count nil))
                     (t
                      (values string successp object match-count nil)))))))))
 
@@ -208,7 +212,7 @@ the end of the input. Return the same values as COMPLETE-INPUT."
                  (complete-each-word completer name)
                (when (and successp
                           (or finishedp
-                              (= (count #\Space name) (count #\Space string))))
+                              (= (count-blanks name) (count-blanks string))))
                  (setf choice object
                        line-name string
                        position (1- (stream-scan-pointer stream))))
