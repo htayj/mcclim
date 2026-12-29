@@ -24,7 +24,7 @@ The curves of all backends except SVG go through `polygonalize-bezigon`. The tes
 - `drawing.design.*` in `paths.lisp` and `record-designs.lisp` compare designs with the drawing functions and
   with a model of the shape.
 - `ledger.device-fonts.*`: a font of two rectangles, so that Ghostscript shows where each glyph is. The text
-  style comes as drawing option, with `with-text-style`, by assignment and for stream output.
+  style comes as drawing option, with `with-text-style` and by assignment.
 - `drawing.device-font.*`: a font file gives what the standard text style with that font gives, and a
   PostScript font has its widths from the file of metrics and is in the document.
 - `geometry.printing.readable-objects-are-read-back`, and unit tests for sizes, `equals` and
@@ -34,6 +34,9 @@ The curves of all backends except SVG go through `polygonalize-bezigon`. The tes
 
 - `draw-rounded-rectangle*` ignores `:filled nil` if the rectangle is smaller than its corners.
 - What a device font does in PDF was not tried.
+- Stream output in PDF and PostScript puts the baseline of a line below the top of its tallest letter and not
+  below the ascent of the font, because `text-bounding-rectangle*` gives the ink there. In a font with an ascent
+  of 32 the letters "ab", 28 high, stood 4 too high. By reading it concerns every font.
 - Readable printing needs `*print-pretty*`; without it there is a `print-not-readable`.
 
 ## No caller in the repository
