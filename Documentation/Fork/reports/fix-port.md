@@ -1537,9 +1537,6 @@ CLX library. A program that sends two presses of one key within a millisecond wo
 To see whether a repeat follows, the port waits for the event after each release. So on CLX a real release
 reaches the program up to 50 ms later than before, if no other event comes in the meantime.
 
-A plain letter comes only as text on SDL2 while text input is on, without a press or a mark. That is step 4 of
-[held-keys.md](../plans/held-keys.md).
-
 The limits of a window are also computed only once for each time they are told.
 
 ## The place of a window
@@ -1570,3 +1567,12 @@ The place of a new frame is still that of the whole window, which keeps the titl
 
 The replay `bury-window` cannot pass under i3. I3 ignores a request to lower or raise a window, for a floating
 window too. Requests of `xdotool` had no effect either, while openbox obeyed them.
+
+## Presses beside text, and keys that were down before
+
+A plain letter came only as text on SDL2 while text input is on. A pane for which `sheet-wants-key-events-p`
+is true now also gets its press and its release, with the text between them. Other panes get what they got.
+
+SDL2 forgets its keys when the keyboard leaves. So a key that was held when the keyboard came looked like one
+that is pressed. Its first press now has the mark of a repeat, as on CLX. The plan
+[held-keys.md](../plans/held-keys.md) says where the port knows it from.
