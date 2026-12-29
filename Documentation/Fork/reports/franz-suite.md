@@ -51,13 +51,13 @@ needed no mend.
   specification.
 - `:drag-documentation` of a drag and drop translator, and `:scroll-bars` of a view, are not taken.
 - `make-contrasting-dash-patterns` makes 9 patterns. Franz asks for 16; the specification wants 8.
+- If the pane in `outlining` does not take all of the area, it keeps its size, and the rest has the
+  background of what is around. Franz gives the pane the whole area.
 - `gadget-editable-p` is not in `CLIM`, on Genera neither.
 
 ## Open
 
-- The face `:bold-italic` is an error on the raster port, and PostScript draws it as roman without a
-  word. The specification has `(:bold :italic)`. Franz takes both.
-- `outlining` fills its whole area with the color of the line. If the pane inside does not take all of
-  it, the rest is black. Franz gives the pane inside the whole area.
+- The face `:bold-italic` is an error on the raster port, and PostScript draws it as roman with a
+  warning. The specification has `(:bold :italic)`. Franz takes both.
 - The raster port has no pointer. For that reason 2 frames and 2 benchmarks stop there. The 5 benchmarks
   for menus and dialogs need a window system and were not seen to work.

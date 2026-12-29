@@ -170,6 +170,14 @@ symbols may have neither."
                  (:italic . "Helvetica-Oblique")
                  ((:bold :italic) . "Helvetica-BoldOblique"))))
 
+(defun find-postscript-font (face family-fonts)
+  "The name of the font with FACE in FAMILY-FONTS. The order of bold and italic is free."
+  (cdr (assoc face family-fonts
+              :test (lambda (face other)
+                      (or (equal face other)
+                          (and (consp face) (consp other)
+                               (null (set-exclusive-or face other))))))))
+
 (defmethod text-style-mapping ((port postscript-font-port)
                                (text-style text-style)
                                &optional character-set window)
@@ -177,8 +185,10 @@ symbols may have neither."
   (multiple-value-bind (family face size) (text-style-components text-style)
     (let* ((family-fonts (or (getf +postscript-fonts+ family)
                              (getf +postscript-fonts+ :fix)))
-           (font-name (cdr (or (assoc face family-fonts :test #'equal)
-                               (assoc :roman family-fonts))))
+           (font-name (or (find-postscript-font face family-fonts)
+                          (progn
+                            (warn "PostScript has no font with the face ~S. Its text is roman." face)
+                            (find-postscript-font :roman family-fonts))))
            (size-number (climb:normalize-font-size size)))
       (make-instance 'postscript-font-name :name font-name :size size-number))))
 
