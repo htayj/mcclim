@@ -3,8 +3,8 @@
 (sb-int:encapsulate
  'note-x11-hiding-event 'destroy-first
  (lambda (function x11-event)
-   (let ((mirror (climi::sheet-direct-mirror
-                  (climi::frame-top-level-sheet clim-user::*hidden*))))
+   (let* ((sheet (climi::frame-top-level-sheet clim-user::*hidden*))
+          (mirror (and sheet (climi::sheet-direct-mirror sheet))))
      (when (and (= +x11-unmap-notify+ (cffi:mem-ref x11-event :int))
                 mirror
                 (not (sdl2-resource-deallocated-p mirror))

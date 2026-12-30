@@ -46,7 +46,7 @@
         user-specified-size)))
 
 (defun frame-geometry* (frame)
-  "(values width height &optional top left)"
+  "(values width height &optional top left). The width and the height are whole numbers."
   (check-type frame frame-geometry-mixin)
   (let ((pane (frame-top-level-sheet frame)))
     (with-slots (geometry-left geometry-top geometry-right
@@ -68,7 +68,7 @@
                        (and geometry-right (- geometry-right geometry-width))))
              (top (or geometry-top
                       (and geometry-bottom (- geometry-bottom geometry-height)))))
-        (values width height left top)))))
+        (values (ceiling width) (ceiling height) left top)))))
 
 (defun layout-size-limits (pane width height)
   "The smallest width and height and the largest ones that the layout of the top-level sheet PANE
