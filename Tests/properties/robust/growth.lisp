@@ -520,12 +520,96 @@ and near zero rounding decides whether they meet."
 (define-regression repaint.the-wheel-moves-pixels.pin-1
   repaint.the-wheel-moves-pixels 73/48 (3 -7))
 
+;;; An error in one record. The window is painted again after it, and then only that record is left
+;;; out.
+
+(defvar *failing-part* nil "What of a FAILING-RECORD signals an error.")
+
+(defclass failing-record (displayed-output-record)
+  ((parent :initform nil :accessor output-record-parent)))
+
+(defmethod bounding-rectangle* ((record failing-record))
+  (when (eq *failing-part* :rectangle)
+    (error "The rectangle of a record fails."))
+  (values 20 20 60 50))
+
+(defmethod replay-output-record ((record failing-record) stream
+                                 &optional region (x-offset 0) (y-offset 0))
+  (declare (ignore stream region x-offset y-offset))
+  (when (eq *failing-part* :replay)
+    (error "The replay of a record fails.")))
+
+(defproperty repaint.a-failing-record-costs-only-itself
+    ((part (gen-member :replay :rectangle)) (grouped (gen-boolean)) (count (gen-integer-in 1 3)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  (growth-call-with-pane
+   :plain
+   (lambda (session)
+     (let* ((*failing-part* nil)
+            (window (growth-session-window session))
+            (sheet (sheets-window-sheet window))
+            (pane (find-pane-named (growth-session-frame session) 'scrolled)))
+       (flet ((put-all ()
+                (dotimes (index count)
+                  (draw-rectangle* pane 5 (+ 5 (* 30 index)) 40 (+ 20 (* 30 index)) :ink +red+)
+                  (stream-add-output-record pane (make-instance 'failing-record)))
+                (draw-circle* pane 60 60 15 :ink +blue+)))
+         (if grouped (with-new-output-record (pane) (put-all)) (put-all)))
+       (finish-output pane)
+       (robust-repaint-differences window)
+       (robust-check-differences
+        window
+        (robust-differences
+         window
+         (lambda ()
+           (let ((image (robust-window-image window)) (errors 0))
+             (robust-fill-image image 0 0 (image-width image) (image-height image))
+             (setf *failing-part* part)
+             (handler-case (climi::repaint-window sheet +everywhere+)
+               (error () (incf errors)))
+             (loop for event = (event-read-no-hang sheet)
+                   while event
+                   do (handler-case (handle-event (event-sheet event) event)
+                        (error () (incf errors))))
+             (holds (= errors 1) "~D errors" errors)))))))))
+
+(define-regression repaint.a-failing-record-costs-only-itself.replay
+  repaint.a-failing-record-costs-only-itself :replay nil 2)
+
+(define-regression repaint.a-failing-record-costs-only-itself.rectangle
+  repaint.a-failing-record-costs-only-itself :rectangle nil 1)
+
+(define-regression repaint.a-failing-record-costs-only-itself.group
+  repaint.a-failing-record-costs-only-itself :rectangle t 2)
+
+(defproperty repaint.a-record-that-fails-is-not-added ()
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  (growth-call-with-pane
+   :plain
+   (lambda (session)
+     (let* ((pane (find-pane-named (growth-session-frame session) 'scrolled))
+            (history (stream-output-history pane))
+            (count (output-record-count history)))
+       (let ((*failing-part* :rectangle))
+         (holds (nth-value 1 (ignore-errors
+                              (stream-add-output-record pane (make-instance 'failing-record)))))
+         (holds (= count (output-record-count history)))
+         (growth-check session))))))
+
+(define-regression repaint.a-record-that-fails-is-not-added.pin
+  repaint.a-record-that-fails-is-not-added)
+
 (define-regression repaint.grown-pane-equals-repaint.late-exposure
   repaint.grown-pane-equals-repaint
   :plain ((:lines 40) (:scroll -100) (:late-expose 50 40 30)))
 
 (define-regression repaint.scrolling-moves-pixels.pin-1
   repaint.scrolling-moves-pixels (30 -7))
+
+(define-planted-defect repaint.a-failing-record-costs-its-pane
+    (:suite :mcclim.properties.repaint :function climi::map-over-records-that-may-fail)
+  (lambda (function record)
+    (map-over-output-records function record)))
 
 (define-planted-defect repaint.old-exposures-are-trusted
     (:suite :mcclim.properties.repaint

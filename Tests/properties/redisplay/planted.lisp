@@ -496,4 +496,7 @@
 
 (define-planted-defect redisplay.a-record-of-a-program-is-taken-for-a-region
     (:suite :mcclim.properties.redisplay :function climi::region-or-its-rectangle)
-  #'identity)
+  (lambda (object)
+    (if (typep object 'region)
+        object
+        (error "~S is no region." object))))
