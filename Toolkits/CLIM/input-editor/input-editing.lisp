@@ -130,7 +130,7 @@
 (defun check-for-unread-text (text)
   (let ((rest (string-trim '(#\Space #\Tab #\Newline #\Return) text)))
     (unless (emptyp rest)
-      (simple-parse-error "Nothing reads the rest of the input: ~A" rest))))
+      (error 'unread-input :text rest))))
 
 (defun edit-until-activated (editing-stream)
   (stream-read-until-activated-p editing-stream nil)
@@ -165,6 +165,42 @@ next one. A presentation that was clicked on ends only its own ACCEPT."
   (let ((activator (stream-activator editing-stream)))
     (unless (typep activator 'pointer-event)
       activator)))
+
+(defun key-in-words (gesture)
+  "How people write the key of GESTURE, such as Control-C, or NIL if it has none."
+  (multiple-value-bind (key modifiers)
+      (destructuring-bind (type device modifiers) (ensure-physical-gesture gesture)
+        (case type
+          (:keyboard (values device modifiers))
+          (:indirect (gesture-name-keysym-and-modifiers device))))
+    (when key
+      (let ((name (if (characterp key)
+                      (if (and (graphic-char-p key) (char/= key #\Space))
+                          (string key)
+                          (char-name key))
+                      (symbol-name key))))
+        (with-output-to-string (stream)
+          (unless (zerop modifiers)
+            (print-modifiers stream modifiers :long)
+            (write-char #\- stream))
+          (write-string (if (= (length name) 1)
+                            (string-upcase name)
+                            (string-capitalize name))
+                        stream))))))
+
+(defgeneric frame-manager-display-input-editor-error (frame-manager frame stream condition)
+  (:documentation "Tell the user that CONDITION refused the input in STREAM, an input editor.
+The user goes on editing when this returns. A program can define a method for its frame or for
+a condition to use its own words.")
+  (:method (frame-manager frame stream condition)
+    (declare (ignore frame-manager frame))
+    (let ((text (format nil "~A~%Correct the line~@[, or press ~A to leave it~]."
+                        condition (some #'key-in-words *abort-gestures*))))
+      (beep stream)
+      (with-input-editor-typeout (stream :erase t)
+        ;; FIXME color theme integration?
+        (with-drawing-options (stream :ink +light-pink+ :text-size :smaller)
+          (write-string text stream))))))
 
 (defun input-editing-rescan-loop (editing-stream continuation initial-contents)
   (let* ((sp (stream-scan-pointer editing-stream))
@@ -206,14 +242,10 @@ next one. A presentation that was clicked on ends only its own ACCEPT."
              (handle-parse-error (c)
                (unless (eql editing-stream *input-editing-stream*)
                  (return-from handle-parse-error))
-               ;; FIXME color theme integration?
                ;; FIXME eat activator gestures from the inner stream?
-               (beep editing-stream)
-               (with-input-editor-typeout (editing-stream :erase t)
-                 (with-drawing-options (editing-stream :ink +light-pink+
-                                                       :text-size :smaller)
-                   (format editing-stream "~a~%~a or ~a." c
-                           "Continue editing"  "issue a gesture :ABORT")))
+               (let ((frame *application-frame*))
+                 (frame-manager-display-input-editor-error
+                  (and frame (frame-manager frame)) frame editing-stream c))
                ;; To avoid a busy loop ensure progress by processing the next
                ;; gesture. The user can correct their mistakes now.
                (stream-read-next-real-gesture editing-stream)
