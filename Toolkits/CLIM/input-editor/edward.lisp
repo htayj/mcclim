@@ -869,15 +869,20 @@ also receives the character before, or NIL at the start."
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
   (declare (ignore sheet buffer event numeric-argument)))
 
-(defmethod ie-insert-object
-    ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
+(defun character-to-insert (event)
+  "The character that EVENT writes, or NIL."
   (when-let ((ch (typecase event
                    (keyboard-event (event-char event))
                    (character event))))
-    (when (or (graphic-char-p ch) (char= ch #\Newline))
-      (let ((cursor (edit-cursor sheet)))
-        (loop repeat (max 1 numeric-argument)
-              do (smooth-insert-item cursor ch))))))
+    (and (or (graphic-char-p ch) (char= ch #\Newline))
+         ch)))
+
+(defmethod ie-insert-object
+    ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
+  (when-let ((ch (character-to-insert event)))
+    (let ((cursor (edit-cursor sheet)))
+      (loop repeat (max 1 numeric-argument)
+            do (smooth-insert-item cursor ch)))))
 
 (defmethod ie-select-object
     ((sheet edward-mixin) (buffer cluffer:buffer) (event pointer-event) numeric-argument)

@@ -147,6 +147,18 @@
       (not (eq frame *input-editing-frame*))
       (zerop (stream-fill-pointer *input-editing-stream*))))
 
+(defun typed-line-takes-p (frame gesture)
+  "Whether the user has begun to type a line for FRAME in which GESTURE has a meaning."
+  (and (not (typed-line-empty-p frame))
+       (or (characterp gesture)
+           (help-gesture-p gesture)
+           (possibilities-gesture-p gesture)
+           (let ((command (find-input-editor-command
+                           gesture (input-editor-table *input-editing-stream*))))
+             (if (eq command #'ie-insert-object)
+                 (character-to-insert gesture)
+                 command)))))
+
 (defun activator-left-by-accept (editing-stream)
   "The activation gesture that ended an ACCEPT in EDITING-STREAM and is left to the
 next one. A presentation that was clicked on ends only its own ACCEPT."
