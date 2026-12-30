@@ -57,6 +57,13 @@
     (setf (gethash sheet actions)
           (delete action (gethash sheet actions)))))
 
+(define-keyword-generic port-cancel-selection-request (port box request &key failure cause)
+  (:method ((port basic-port) (box symbol) request
+            &key (failure :aborted) cause)
+    (distribute-terminal-selection-event port box request
+                                         'selection-abort-event
+                                         :failure failure :cause cause)))
+
 (defun port-release-sheet-selection-actions (port sheet)
   (let (sheet-actions)
     (with-port-locked (port)
@@ -298,13 +305,6 @@
                                                :value lisp-object
                                                :format lisp-format))))))
 
-(defgeneric port-cancel-selection-request (port box request &key failure cause)
-  (:method ((port basic-port) (box symbol) request
-            &key (failure :aborted) cause)
-    (distribute-terminal-selection-event port box request
-                                         'selection-abort-event
-                                         :failure failure :cause cause)))
-
 ;;; Consumer API
 
 (defgeneric publish-selection (sheet box value formats)
@@ -320,7 +320,7 @@
     (let ((port (port sheet)))
       (port-release-selection port box publish))))
 
-(defgeneric request-selection (sheet box format &key timeout errorp)
+(define-keyword-generic request-selection (sheet box format &key timeout errorp)
   (:method (sheet box format &key timeout errorp)
     (let ((port (port sheet))
           (request (make-selection-request sheet (ensure-list format))))

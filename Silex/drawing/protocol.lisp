@@ -120,9 +120,9 @@
 (defgeneric text-style-width (text-style medium))
 (defgeneric text-style-height (text-style medium))
 (defgeneric text-style-fixed-width-p (text-style medium))
-(defgeneric text-size (medium string &key text-style start end))
+(define-keyword-generic text-size (medium string &key text-style start end))
 (defgeneric text-style-character-width (text-style medium char) (:method (text-style medium char) (text-size medium char :text-style text-style)))
-(defgeneric text-bounding-rectangle* (medium string &key text-style start end))
+(define-keyword-generic text-bounding-rectangle* (medium string &key text-style start end))
 
 ;;; 11.2 Text Style Binding Forms
 (pledge :macro with-text-style ((medium text-style) &body body))
@@ -203,7 +203,7 @@
     (medium src-x src-y width height dst-x dst-y &optional function))
 (defgeneric medium-copy-area (source src-x src-y width height destination dst-x dst-y))
 (pledge :macro with-output-to-pixmap ((medium-var medium &key width height) &key body))
-(defgeneric invoke-with-output-to-pixmap (medium cont &key width height))
+(define-keyword-generic invoke-with-output-to-pixmap (medium cont &key width height))
 
 ;;; 12.7 Graphics Protocols
 
@@ -360,7 +360,7 @@ for a dashed line, rendered on MEDIUM with the style LINE-STYLE."))
 (defgeneric design-ink (design x y))
 (declfun design-ink* (design x y))
 (defgeneric design-equalp (design1 design2))
-(defgeneric draw-design (medium design &key ink filled clipping-region transformation line-style line-thickness line-unit line-dashes line-joint-shape line-cap-shape text-style text-family text-face text-size))
+(define-keyword-generic draw-design (medium design &key ink filled clipping-region transformation line-style line-thickness line-unit line-dashes line-joint-shape line-cap-shape text-style text-family text-face text-size))
 (declfun draw-pattern* (medium pattern x y &key &allow-other-keys))
 
 ;;; 14.7 Design Protocol
@@ -369,3 +369,8 @@ for a dashed line, rendered on MEDIUM with the style LINE-STYLE."))
 ;;; this and the preceding chapter will be documented later. This will allow for
 ;;; programmer-defined design classes. This also needs to describe how to decode
 ;;; designs into inks. --- SWM
+
+;;; The size of a graft is needed for line styles.
+
+(define-keyword-generic graft-width (graft &key units))
+(define-keyword-generic graft-height (graft &key units))

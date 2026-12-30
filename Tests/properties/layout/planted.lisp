@@ -422,6 +422,31 @@
   (lambda (medium stream)
     (setf (climi::followed-colors medium) (climi::stream-own-colors stream))))
 
+(define-planted-defect layout.a-body-uses-the-medium-around-it
+    (:suite :mcclim.properties.layout :function climi::copy-recording-medium)
+  (lambda (medium stream)
+    (declare (ignore stream))
+    medium))
+
+(define-planted-defect layout.a-body-keeps-the-colors-of-the-program
+    (:suite :mcclim.properties.layout :function climi::copy-recording-medium)
+  (lambda (medium stream)
+    (let ((copy (call-original medium stream)))
+      (setf (medium-foreground copy) (medium-foreground medium)
+            (medium-background copy) (medium-background medium))
+      copy)))
+
+(define-planted-defect layout.documents-name-the-medium-of-windows
+    (:suite :mcclim.properties.layout :function climi::context-medium-class)
+  (lambda (stream)
+    (declare (ignore stream))
+    (find-class 'climi::recording-context-medium)))
+
+(define-planted-defect layout.media-of-programs-are-copied
+    (:suite :mcclim.properties.layout :function climi::context-medium-class)
+  (lambda (stream)
+    (class-of (sheet-medium stream))))
+
 (define-planted-defect layout.media-lose-the-colors-of-the-program
     (:suite :mcclim.properties.layout :function climi::follow-colors)
   (lambda (medium stream)
@@ -579,3 +604,23 @@
     (if (climi::label-picture-size (gadget-label pane))
         (climi::draw-label* pane x1 y1 x2 y2)
         (call-original pane x1 y1 x2 y2))))
+
+(define-planted-defect layout.panes-of-choices-ignore-the-printer
+    (:suite :mcclim.properties.layout :function climi::choice-name-key)
+  (lambda (stream view choices name-key printer)
+    (declare (ignore stream view choices printer))
+    name-key))
+
+(define-planted-defect layout.names-stay-as-they-are
+    (:suite :mcclim.properties.layout :function climi::label-of-name)
+  #'identity)
+
+(define-planted-defect layout.pictures-as-high-as-a-line
+    (:suite :mcclim.properties.layout :function climi::highest-label)
+  (lambda (pane labels &optional space)
+    (declare (ignore labels space))
+    (text-style-height (climi::pane-text-style pane) pane)))
+
+(define-planted-defect layout.boxes-stay-in-one-column
+    (:suite :mcclim.properties.layout :function climi::button-box-table)
+  (constantly nil))

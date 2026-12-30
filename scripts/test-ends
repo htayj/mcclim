@@ -64,6 +64,10 @@ cat > "$tree/library.lisp" <<'LISP'
 (defvar *another-variable* 1)
 LISP
 : > "$tree/replacement.lisp"
+cat > "$tree/Tests/keyword-calls.lisp" <<'LISP'
+(defpackage "CLIM-USER" (:use "COMMON-LISP"))
+(defun clim-user::check-keyword-calls () t)
+LISP
 cat > "$tree/stand-in.lisp" <<'LISP'
 (defpackage "FIVEAM" (:use "COMMON-LISP"))
 (defpackage "STAND-IN" (:use "COMMON-LISP"))
@@ -133,6 +137,26 @@ mv "$tree/stand-in.lisp" "$own/stand-in.lisp"
 { cat "$own/stand-in.lisp"; echo '(when (uiop:getenvp "MCCLIM_BACKEND") (error "No such suite"))'; } \
   > "$tree/stand-in.lisp"
 expect nowhere "one backend chosen" 1 "does not load with one backend chosen" test
+mv "$own/stand-in.lisp" "$tree/stand-in.lisp"
+
+expect_call() {
+  cat "$own/stand-in.lisp" - > "$tree/stand-in.lisp" <<LISP
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (defpackage "CLIM-INTERNALS" (:use "COMMON-LISP")))
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (define-condition clim-internals::call-that-asks () ())
+  (defun clim-internals::keywords-asked-for (call) (declare (ignore call)) '(:$1))
+  (defun clim-internals::function-asked (call) (declare (ignore call)) 'a-function)
+  (defun clim-internals::keyword-of-some-method-p (keyword name)
+    (declare (ignore name))
+    (eq keyword :known)))
+(eval-when (:compile-toplevel) (signal 'clim-internals::call-that-asks))
+LISP
+  expect nowhere "a call with :$1" "$2" "$3" test
+}
+cp "$tree/stand-in.lisp" "$own/stand-in.lisp"
+expect_call known 0 PASS
+expect_call unknown 1 "stand-in.lisp calls STAND-IN::A-FUNCTION with :UNKNOWN, which no method takes"
 mv "$own/stand-in.lisp" "$tree/stand-in.lisp"
 
 expect nowhere - 0 PASS properties

@@ -361,11 +361,11 @@
           (error (condition)
             (simple-parse-error "~a" (princ-to-string condition))))
       (cond ((find-if-not #'whitespace-character-p token :start end)
-             (simple-parse-error "Extra text ~S after ~S." (subseq token end) object))
+             (check-for-unread-text (subseq token end)))
             ((presentation-typep object type)
              (values object type))
             (t
-             (input-not-of-required-type object type))))))
+             (input-not-of-required-type (string-trim " " token) type))))))
 
 ;;; Standard presentation type `character'
 
@@ -720,7 +720,7 @@
              (unless (eql separator #\Space)
                (note-separator-end stream)))
             ((and (not (eql separator #\Space))
-                  (eql (stream-read-gesture stream :peek-p t) #\Space))
+                  (eql (waiting-gesture stream) #\Space))
              (stream-read-gesture stream))))
     t))
 
@@ -960,8 +960,9 @@
         collect element into sequence-val
         while (accept-separator separator echo-space stream)
         finally (if rest-types
-                    (simple-parse-error "Input ~S too short for ~S."
-                                        sequence-val types)
+                    (simple-parse-error "The input has ~D of ~D elements. It has to be ~A."
+                                        (length sequence-val) (length types)
+                                        (type-in-words type))
                     (return sequence-val))))
 
 ;;; Standard presentation type `or'
@@ -1011,7 +1012,7 @@
         finally
            (if (every #'whitespace-character-p string)
                (empty-input-for-type type)
-               (simple-parse-error "Can't parse ~S as one of ~S." string types))))
+               (input-not-of-required-type string type))))
 
 ;;; Standard presentation type `and'
 ;;;
@@ -1046,7 +1047,7 @@
     (multiple-value-bind (obj ptype)
         (apply-presentation-generic-function accept subtype stream view args)
       (unless (presentation-typep obj type)
-        (simple-parse-error "Input object ~S is not of type ~S" obj type))
+        (simple-parse-error "~A" (wrong-input-in-words obj type)))
       (values obj (or ptype subtype)))))
 
 (define-presentation-type-abbreviation token-or-type (tokens type)

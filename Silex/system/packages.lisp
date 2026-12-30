@@ -1745,6 +1745,7 @@
    #:frame-manager-default-exit-boxes
    #:frame-manager-dialog-view
    #:frame-manager-display-help
+   #:frame-manager-display-input-editor-error
    #:frame-manager-display-pointer-documentation
    #:frame-manager-display-pointer-documentation-string
    #:frame-manager-exit-box-labels
@@ -2345,7 +2346,12 @@
    #:set-mirror-ime-region
    #:set-mirror-ime
    #:ime-enabled-p
-   #:ime-composing-p))
+   #:ime-composing-p
+   ;; Rows of a text editor
+   #:gadget-end-of-line-action
+   #:gadget-row-count
+   #:gadget-row-count-changed-callback
+   #:row-count-changed-callback))
 
 ;;; Symbols that must be defined by a backend.
 ;;;

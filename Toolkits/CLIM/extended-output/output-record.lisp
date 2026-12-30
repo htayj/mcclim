@@ -100,7 +100,7 @@
 ;;; won't actually use them.  Instead, output-record-equal will match two
 ;;; records, and find-child-record-equal will search for the equivalent record.
 
-(defgeneric match-output-records-1 (record &key)
+(define-keyword-generic match-output-records-1 (record &key)
   (:method-combination and :most-specific-last))
 
 (defgeneric output-record-equal (record1 record2)

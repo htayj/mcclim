@@ -48,7 +48,7 @@
                         (input-editing-stream-p ,stream)
                         (typep ,stream 'string-stream)
                         (not (accept-reads-input-p ,stream)))
-              (when-let ((,gesture (read-gesture :stream stream :peek-p t :timeout 0)))
+              (when-let ((,gesture (waiting-gesture ,stream)))
                 (when (or (activation-gesture-p ,gesture)
                           (delimiter-gesture-p ,gesture))
                   (stream-discard-gesture ,stream ,gesture))))))))))
@@ -196,7 +196,7 @@
         (or (null next) (whitespace-character-p next)))))
 
 (defun eat-blank-after-object (stream)
-  (let ((gesture (read-gesture :stream stream :peek-p t)))
+  (let ((gesture (waiting-gesture stream)))
     (when (whitespace-character-p (if (typep gesture 'keyboard-event)
                                       (keyboard-event-character gesture)
                                       gesture))
@@ -280,8 +280,10 @@
                     (when defaultp
                       (take-default))
                     (maybe-funcall (funcall *default-for-empty-input* stream))
-                    (simple-parse-error "Empty input for type ~S with no supplied default."
-                                        type))))
+                    (simple-parse-error "~A" (missing-input-in-words type)))))
+              (completion-handler (c)
+                (unless (no-completion-type c)
+                  (setf (no-completion-type c) type)))
               ;; We can reach EOF only when the stream has been
               ;; activated. Immediate rescan resets the activator.
               (end-of-file-handler (c)
@@ -297,6 +299,7 @@
      (with-input-context (type)
          (object object-type event options)
          (handler-bind ((input-not-of-required-type #'empty-input-handler)
+                        (no-completion #'completion-handler)
                         (end-of-file #'end-of-file-handler))
            (skip-left-blank stream type)
            (call-with-enclosing-default (lambda () (invoke-accept stream)))
@@ -409,9 +412,7 @@ delimiter."
           ((emptyp input)
            (empty-input-for-type type))
           (t
-           (simple-parse-error "Error parsing ~S for presentation type ~S"
-                               input
-                               type)))))
+           (input-not-of-required-type input type)))))
 
 (defmethod stream-accept ((stream standard-extended-input-stream)
                           type

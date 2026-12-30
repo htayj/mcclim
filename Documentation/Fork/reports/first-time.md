@@ -436,6 +436,45 @@ What is left are constructors, and checks of keywords. SBCL puts a new label int
 check, so no other Lisp can find it. The systems `mcclim/light-clx` and `mcclim/light-sdl2` load no
 list for CLX; the one for SDL2 comes with its backend.
 
+### Keywords are checked at the call
+
+SBCL compiles a check of the keywords into the effective method of each combination of classes that
+a program calls. The kept code cannot help there, because the key under which SBCL looks for such
+code holds a symbol without a package, which is another one in each Lisp.
+
+`define-keyword-generic` defines our 60 generic functions with keywords with `&allow-other-keys`, so
+that there is nothing to check. A compiler macro finds a constant keyword in a call that is not in the
+lambda list, and that call asks the applicable methods when it runs. It accepts what an ordinary
+generic function accepts: a keyword that one of them has, any keyword if one of them has
+`&allow-other-keys`, and any with `:allow-other-keys t`. A right call is as it was before. With
+`:mcclim-strict-keywords` the macro is `defgeneric`. In our own files `scripts/test` hears of each
+call that asks while it is compiled, and fails if no method takes the keyword.
+
+First window in a fresh Lisp, tried by changing the functions after loading. Median of 40 starts, on a
+machine that only measures:
+
+| Program | CLX, ms | CLX, MB | SDL2, ms | SDL2, MB |
+|---|---:|---:|---:|---:|
+| Command loop of the measurement | 275 to 191 | 116 to 76 | 494 to 261 | 136 to 94 |
+| Frame, pane and gadget classes of its own | 273 to 192 | 118 to 79 | 496 to 323 | 138 to 97 |
+| Image viewer of the examples | 188 to 126 | 85 to 53 | 375 to 178 | 98 to 65 |
+
+`Tests/keyword-calls.lisp` calls these functions as a program does, and `scripts/test` runs it. For
+each of the functions an ordinary one
+with the same methods is the judge of which calls are right.
+
+The first version looked for the keyword by its name only, and so refused `:x-position` in
+`menu-choose`, whose method has `&allow-other-keys`. `scripts/test` compiled McCLIM with the feature
+then, which has no such check, and could not see it. It tests the ordinary build now. The test of all
+functions demanded an error for an unknown keyword also where a method takes all. The property suites
+have no such call; the replay `screen-size` has.
+[What a program can notice](../changes-for-applications.md) has the calls that are not checked.
+
+`notify-user`, `display-command-menu` and `find-cached-output-record` take any keyword and pass it on
+with `apply`. A wrong one was no error any more in the ordinary build, and a test of the ledger found
+this as soon as `scripts/test` tested that build. They call `apply-with-keywords` now, which asks
+first.
+
 ### Would one compiled file help?
 
 We recorded the ordered file names from ASDF and replayed them with `load`,

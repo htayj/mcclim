@@ -610,12 +610,12 @@ infinite recursion on (setf sheet-*).")
 
 (defmethod (setf medium-region) :after (region (medium medium))
   (declare (ignore region))
-  (when-let ((sheet (medium-sheet medium)))
+  (when-let ((sheet (medium-window-sheet medium)))
     (%invalidate-cached-device-regions sheet)))
 
 (defmethod (setf medium-transformation) :after (transformation (medium medium))
   (declare (ignore transformation))
-  (when-let ((sheet (medium-sheet medium)))
+  (when-let ((sheet (medium-window-sheet medium)))
     (%invalidate-cached-device-transformations sheet)))
 
 (defmethod (setf sheet-pointer-cursor) :after (cursor (sheet basic-sheet))

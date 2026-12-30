@@ -158,6 +158,9 @@ already stands for this one too."
         (unless (timer-command-disabled-p timer)
           (copy-list (timer-command timer)))))))
 
+(defmethod waits-for-typed-line-p ((event command-timer-event))
+  t)
+
 (defmethod (setf frame-process) :after ((process null) (frame standard-application-frame))
   (with-lock-held (*timer-lock*)
     (mapc #'stop-timer (shiftf (frame-command-timers frame) '()))))
