@@ -15,6 +15,8 @@
              (gui-log:note "X PLACE ~D ~D ~D" (xlib:window-id window) x y) t)
            (:map-notify (window)
              (gui-log:note "X MAP ~D" (xlib:window-id window)) t)
+           (:unmap-notify (window)
+             (gui-log:note "X UNMAP ~D" (xlib:window-id window)) t)
            (:configure-notify (window x y)
              (gui-log:note "X PLACE ~D ~D ~D" (xlib:window-id window) x y) t)))))))
 

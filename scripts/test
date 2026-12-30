@@ -67,8 +67,8 @@ if [ "$count" -gt "$allowed" ]; then
   echo "FAIL: warning count grew from $allowed to $count"
   exit 1
 fi
-if grep 'is not a known argument keyword' "$MCCLIM_WARNINGS"; then
-  echo "FAIL: these calls have a keyword that the function does not know"
+if grep 'compiled before a compiler-macro was defined' "$MCCLIM_WARNINGS"; then
+  echo "FAIL: nobody looks at the keywords of these calls; define the function in an earlier file"
   exit 1
 fi
 if [ "$status" -ne 0 ]; then

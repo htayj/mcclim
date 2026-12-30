@@ -180,6 +180,15 @@ considered a single gesture. These accept result objects have no
 standardised form."))
 
 
+;;; 25 Menu Facilities
+
+(define-keyword-generic menu-choose
+    (items
+     &key associated-window printer presentation-type default-item
+     text-style label cache unique-id id-test cache-value cache-test
+     max-width max-height n-rows n-columns x-spacing y-spacing row-wise
+     cell-align-x cell-align-y scroll-bars pointer-documentation))
+
 ;;; 26 Dialog Facilities
 (defgeneric display-exit-boxes (frame stream view))
 (defgeneric accept-values-resynchronize (stream))
@@ -423,11 +432,6 @@ Returns a SPACE-REQUIREMENT object."))
   (:documentation "~
 During the space allocation pass scions are informed about their new size. The
 caller ensures that each node has sufficient size to accomodate dimensions."))
-
-(define-keyword-generic change-space-requirements (pane &rest space-req-keys
-                                                        &key resize-frame
-                                                             width min-width min-height
-                                                             height max-width max-height))
 
 (defgeneric note-space-requirements-changed (sheet pane))
 

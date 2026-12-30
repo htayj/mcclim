@@ -6,10 +6,12 @@
 (defvar *positions* 0)
 (defvar *sizes* 0)
 
-(sb-int:encapsulate 'mcclim-sdl2::set-window-position 'count
-                    (lambda (function &rest arguments)
-                      (incf *positions*)
-                      (apply function arguments)))
+;;; A window that has appeared is moved without SDL2.
+(dolist (name '(mcclim-sdl2::set-window-position mcclim-sdl2::move-x11-window))
+  (sb-int:encapsulate name 'count
+                      (lambda (function &rest arguments)
+                        (incf *positions*)
+                        (apply function arguments))))
 
 (sb-int:encapsulate 'mcclim-sdl2::set-window-size 'count
                     (lambda (function &rest arguments)

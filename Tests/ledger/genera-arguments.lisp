@@ -211,6 +211,7 @@
             (apply #'cache-output-record cache first (list :id) arguments)
             (is (eq first (climi::get-from-map cache (list :id) #'equal)))
             (finishes (apply #'cache-output-record cache first (list :id) arguments))
+            (signals error (find-cached-output-record cache nil t :unique-idd :id))
             (signals error (apply #'cache-output-record cache second (list :id) arguments))
             (handler-bind ((error #'continue))
               (apply #'cache-output-record cache second (list :id) arguments))

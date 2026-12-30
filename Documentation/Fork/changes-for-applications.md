@@ -69,9 +69,8 @@ SVG, and raster images are output-only backends.
   - Before: SBCL emitted a compile-time warning and signaled an error at run time.
   - Now: Only a run-time `program-error` is signaled. The first window opens sooner because SBCL no
     longer compiles keyword checks for each method combination. Some invalid keywords are not caught
-    at all: those passed via `apply`, those passed via `funcall` of a function in a variable,
-    non-constant keywords, and keywords accepted by another method on the same generic function even
-    for a different class. Methods with their own keywords still work as before and do not need
+    at all: those passed via `apply`, those passed via `funcall` of a function in a variable, and
+    non-constant keywords. Methods with their own keywords still work as before and do not need
     `&allow-other-keys`.
   - Do: To restore all of SBCL's warnings and checks, run
     `(pushnew :mcclim-strict-keywords *features*)` before compiling McCLIM. Recompile both McCLIM
