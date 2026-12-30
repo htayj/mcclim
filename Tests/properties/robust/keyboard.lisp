@@ -60,6 +60,14 @@
             do (event-unread window event))
     (remove-if-not (lambda (event) (typep event 'keyboard-event)) events)))
 
+(defun unread-reports (window)
+  "How often the queue of WINDOW says that a window got the keyboard. The events stay there."
+  (let ((events (loop for event = (event-read-no-hang window)
+                      while event collect event)))
+    (dolist (event (reverse events))
+      (event-unread window event))
+    (count-if (lambda (event) (typep event 'climb:window-manager-focus-event)) events)))
+
 (defun send-key (world index class code &rest options)
   "Report a key for a window. Return the kind and the sheet of each event that comes of it, in
 order, first for the program of the window and then for the other one."
@@ -120,9 +128,14 @@ order, first for the program of the window and then for the other one."
     (let* ((held (gethash code (keyboard-world-holders world)))
            (chosen (keyboard-world-chosen world))
            (expected (when (and chosen (pane-of-program-p world index chosen))
-                       chosen)))
+                       chosen))
+           (window (keyboard-world-window world index))
+           (reports (unread-reports window)))
       (multiple-value-bind (events others)
           (send-key world index 'key-press-event code :repeat-p (and held t))
+        ;; The port itself reports a window that gets a key without the keyboard.
+        (when (< reports (unread-reports window))
+          (setf (keyboard-world-reported world) index))
         (let* ((target (second (alexandria:lastcar events)))
                (old (when (and held (not (eq held target)))
                       (list (list :release held))))
@@ -162,6 +175,9 @@ order, first for the program of the window and then for the other one."
                        (let ((focus (port-keyboard-input-focus (keyboard-world-port world))))
                          (holds (pane-of-program-p world index focus)
                                 "~S has the keyboard, not the program that got it" focus))
+                       (unless (and (keyboard-world-chosen world)
+                                    (pane-of-program-p world index (keyboard-world-chosen world)))
+                         (setf (keyboard-world-chosen world) nil))
                        t)))))
 
 (defmethod keyboard-step ((kind (eql :close)) world index &rest arguments)
@@ -195,7 +211,8 @@ order, first for the program of the window and then for the other one."
     ((steps (list (gen-keyboard-step) :max-length 25)))
     (:suite :mcclim.properties.robust :cost :stateful)
   "A key goes to a pane of the program that has the window it was reported for, and there to the
-one that the program chose last. A program that has read the report has the published focus. A release goes to the pane of its press. If a repeated press goes
+one that the program chose last. A program that has read the report has the published focus, and
+the choice that another program made before is over. A release goes to the pane of its press. If a repeated press goes
 to another pane, the old one gets a release first."
   (robust-call-with-port
    '(:robust-raster)
@@ -247,6 +264,10 @@ to another pane, the old one gets a release first."
 (define-regression robust.raster.keys-stay-in-their-program.closed-pane
   robust.raster.keys-stay-in-their-program
   ((:choose 2 upper) (:press 0 0) (:close 2) (:press 0 0) (:release 0 0)))
+
+(define-regression robust.raster.keys-stay-in-their-program.choice-before-other-reads
+  robust.raster.keys-stay-in-their-program
+  ((:press 1 0) (:choose 0 upper) (:read 1) (:press 2 0)))
 
 (define-planted-defect robust.keys-follow-any-choice
     (:suite :mcclim.properties.robust :function climi::window-keyboard-input-target)
