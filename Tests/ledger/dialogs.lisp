@@ -1070,6 +1070,137 @@ is 2 high."
                                 t))
                  "~D ~D" x y))))
 
+(defun call-with-text-fields (function type default &rest accept-args)
+  "Call FUNCTION with a dialog that asks for a name Other and for TYPE in a text field Kept."
+  (with-ledger-frame (frame 'ledger-dialog-table-frame)
+    (let ((fiveam:*test-dribble* (make-broadcast-stream)))
+      (call-in-dialog
+       (lambda (dialog)
+         (climi::accept-values-resynchronize dialog)
+         (funcall function dialog (climi::find-av-query "Kept" dialog)))
+       (find-pane-named frame 'pane)
+       (lambda (stream)
+         (accept-name stream "Other")
+         (fresh-line stream)
+         (apply #'accept type :stream stream :prompt "Kept" :view 'climi::text-field-view
+                              (append accept-args (list :default default))))))))
+
+(defun type-in-gadget (gadget text)
+  "Replace the text of GADGET by TEXT with keys."
+  (press-in-gadget gadget :end nil)
+  (loop repeat (length (gadget-value gadget))
+        do (press-in-gadget gadget :backspace #\Backspace))
+  (loop for character across text
+        do (press-in-gadget gadget (intern (string-upcase character) "KEYWORD") character)))
+
+(defun leave-gadget (gadget)
+  (climi::call-focus-callback gadget (gadget-client gadget) (gadget-id gadget) nil))
+
+(defun finish-gadget (gadget)
+  (press-in-gadget gadget :return #\Newline))
+
+(test ledger.accepting-values.text-field-of-any-type
+  "A text field shows the default as its type prints it. Its text is read when the user leaves the
+field or finishes it, and not before."
+  (loop for (type default shown text value) in
+        '((integer 12 "12" "0345" 345)
+          ((integer 0 10) 3 "3" "7" 7)
+          (real 1/2 "1/2" "3/4" 3/4)
+          ((member :red :blue :green) :red "Red" "blue" :blue)
+          ((completion ("Ada" "Lisp")) "Ada" "Ada" "lisp" "Lisp")
+          ((sequence integer) (1 2) "1, 2" "3,4" (3 4))
+          (pathname #p"/a/b.c" "/a/b.c" "/d/e.f" #p"/d/e.f"))
+        do (dolist (end '(leave-gadget finish-gadget))
+             (call-with-text-fields
+              (lambda (dialog query)
+                (declare (ignore dialog))
+                (let ((gadget (climi::query-gadget query)))
+                  (is (typep gadget 'text-field) "~S has no text field" type)
+                  (when (typep gadget 'text-field)
+                    (is (equal shown (gadget-value gadget)) "~S: ~S" type (gadget-value gadget))
+                    (type-in-gadget gadget text)
+                    (is (equal text (gadget-value gadget)) "~S: ~S" type (gadget-value gadget))
+                    (is (equal default (climi::query-current-value query))
+                        "~S was read too early" type)
+                    (funcall end gadget)
+                    (is (equal value (climi::query-current-value query))
+                        "~S ~S: ~S" type end (climi::query-current-value query))
+                    (is-true (climi::av-query-ok-p query) "~S ~S" type end)
+                    (is (eq gadget (climi::query-gadget query)) "~S was made again" type))))
+              type default))))
+
+(test ledger.accepting-values.wrong-text-in-a-text-field
+  "Text that is not of the type stays in the field. The dialog cannot end with it, but another field
+can be used, and the field can be mended or reset."
+  (call-with-text-fields
+   (lambda (dialog query)
+     (let ((gadget (climi::query-gadget query)))
+       (is-true (typep gadget 'text-field))
+       (when (typep gadget 'text-field)
+         (type-in-gadget gadget "x")
+         (leave-gadget gadget)
+         (is (equal "x" (gadget-value gadget)))
+         (is (not (climi::av-query-ok-p query)))
+         (is (typep (climi::query-condition query) 'error))
+         (climi::av-change-query (climi::find-av-query "Other" dialog) "Lisp")
+         (is (equal "x" (gadget-value gadget)))
+         (is (eq gadget (climi::query-gadget query)))
+         (is (not (climi::av-verify dialog)))
+         (type-in-gadget gadget "7")
+         (is-true (climi::av-verify dialog))
+         (is (eql 7 (climi::query-current-value query)))
+         (type-in-gadget gadget "y")
+         (climi::av-cancel dialog)
+         (is (eql 3 (climi::query-current-value query)))
+         (is (equal "3" (gadget-value gadget))))))
+   '(integer 0 10) 3))
+
+(test ledger.accepting-values.unread-text-of-a-text-field
+  "Text that nobody has read yet is not lost when something else in the dialog is used."
+  (loop for (name use) in
+        `((:change ,(lambda (dialog)
+                      (climi::av-change-query (climi::find-av-query "Other" dialog) "Lisp")))
+          (:select ,(lambda (dialog)
+                      (dolist (name '("Kept" "Other"))
+                        (climi::av-select-query (climi::find-av-query name dialog)))
+                      (climi::av-verify dialog)))
+          (:button ,(lambda (dialog)
+                      (climi::av-execute-action dialog (lambda () (climi::av-verify dialog)) t))))
+        do (call-with-text-fields
+            (lambda (dialog query)
+              (let ((gadget (climi::query-gadget query)))
+                (is-true (typep gadget 'text-field))
+                (when (typep gadget 'text-field)
+                  (type-in-gadget gadget "78")
+                  (funcall use dialog)
+                  (is (eql 78 (climi::query-current-value query))
+                      "~S: ~S" name (climi::query-current-value query))
+                  (is (equal "78" (gadget-value gadget)) "~S: ~S" name (gadget-value gadget)))))
+            'integer 3)))
+
+(define-presentation-type ledger-unreadable ())
+
+(define-presentation-method present (object (type ledger-unreadable) stream view &key acceptably)
+  (declare (ignore view object))
+  (when acceptably
+    (error "It has no text"))
+  (write-string "thing" stream))
+
+(define-presentation-method presentation-typep (object (type ledger-unreadable))
+  (eq object :thing))
+
+(test ledger.accepting-values.input-line-where-no-text-field-fits
+  "A value that has no text to be read, or a text of several lines, has the plain input line."
+  (loop with two-lines = (format nil "a~%b")
+        for (type default) in `((ledger-unreadable :thing)
+                                ((completion (,two-lines)) ,two-lines))
+        do (call-with-text-fields
+            (lambda (dialog query)
+              (declare (ignore dialog))
+              (is (null (climi::query-gadget query)) "~S" type)
+              (is-true (climi::av-query-prompt query) "~S" type))
+            type default)))
+
 (defun display-tall-options (frame stream)
   (declare (ignore frame))
   (dotimes (number 30)
