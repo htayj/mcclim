@@ -861,6 +861,14 @@ SVG, and raster images are output-only backends.
 - **Editing a field in an `:accept-values` pane no longer disturbs a half-typed command.** (own)
   Previously, pressing Return in the field also applied to the interactor and ended its line, while
   part of the old text—as long as the half-typed command—remained in the field.
+- **`text-field-view` gives a text field to every type,** as in Franz, such as `integer`, `pathname`,
+  or `(member :red :blue)`. (F)
+  - Before: Only strings had a text field; other types had another gadget or an input line.
+  - Now: The text is read when the user leaves the field, presses Return or OK, or opens another field.
+    Until then `accept` returns the old value. A string field still updates its value after each key. A
+    value whose text cannot be read back, or takes several lines, has an input line.
+  - Do: If you do not want a text field, pass the view of the gadget you want, such as
+    `+option-pane-view+`.
 - **Gadget views accept any option for their underlying gadget,** as in Franz, such as
   `(radio-box-view :columns 2)`. (F)
   - Before: Any option unknown to the abstract gadget class signaled an error.
@@ -996,6 +1004,11 @@ SVG, and raster images are output-only backends.
     if its letters should also be scaled. If you define a `medium-draw-text*` method on a stream
     class, handle `nil` for `toward-x` and `toward-y` when text has no target; methods on a medium
     class always receive numbers.
+- **An arrow that is shorter than its two unfilled heads stays inside its `:head-width`.** (own)
+  Previously, half of the line around it lay outside.
+- **`draw-text` and `draw-text*` also accept `:towards-point`, `:towards-x` and `:towards-y`,** the
+  names in older CLIMs, for the same target. (G, F) Previously, they were ignored without an error, and
+  the text was horizontal. Passing both spellings of an argument signals an error.
 - **All lines of rotated text run in the same direction—that of the first line.** (own) Previously,
   each line rounded its own direction, so lines could cross.
 - `filling-output` fills to 80 characters by default and does not split long words. (G)
@@ -1165,6 +1178,8 @@ SVG, and raster images are output-only backends.
 ## Threads
 
 - Frames may be started and ended concurrently in multiple processes.
+- `clim-sys:destroy-process` does nothing if the process has already ended, or ends at that moment.
+  Previously, it signaled an error.
 - A predicate passed to `event-peek` may itself access the queue. If the head changes, the predicate
   may run again.
 - An input history no longer holds its lock while comparing entries or testing what to yank. The

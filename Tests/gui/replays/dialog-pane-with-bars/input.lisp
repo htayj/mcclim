@@ -19,6 +19,39 @@
   (loop repeat times do (xd "click" button))
   (settle))
 
+(defun pane-difference (picture other)
+  "The number of pixels that differ in the dialog pane, which is above the interactor."
+  (parse-integer
+   (uiop:run-program (list "magick" (path picture) (path other) "-crop" "400x220+0+0" "+repage"
+                           "-colorspace" "sRGB" "-type" "TrueColor"
+                           "-compose" "difference" "-composite" "-channel" "RGB"
+                           "-separate" "+channel" "-evaluate-sequence" "max"
+                           "-threshold" "0" "-precision" "12"
+                           "-format" "%[fx:round(mean*w*h)]" "info:")
+                     :output :string)))
+
+(defun expect-as-repainted (picture)
+  ;; Not at a field, which would be highlighted.
+  (move 200 270)
+  (settle)
+  (snap picture)
+  (let ((count (length (log-lines "REPAINTED")))
+        (other (format nil "~A-repainted" picture)))
+    (click 200 270 .3)
+    (enter "Repaint")
+    (wait-until (lambda () (< count (length (log-lines "REPAINTED")))))
+    (snap other)
+    (let ((difference (pane-difference picture other)))
+      (unless (zerop difference)
+        (error "~A: ~D pixels are not as after a repaint" picture difference)))))
+
+(defun change-field (number text)
+  (apply #'click (place-of-field number))
+  (settle)
+  (key text)
+  (key "Return")
+  (settle))
+
 (defun exercise ()
   (settle)
   (snap "opened")
@@ -39,5 +72,12 @@
                   (uiop:string-suffix-p (first (last (log-lines "VALUES"))) " 28 7")))
     (unless (uiop:string-suffix-p (first (last (log-lines "VALUES"))) " 28 7")
       (error "The last field has not taken the 7: ~A" (first (last (log-lines "VALUES"))))))
-  (snap "answered")
+  (expect-as-repainted "answered")
+  (change-field 24 "3")
+  (expect-as-repainted "answered-in-between")
+  (wheel "4" 60)
+  (change-field 0 "5")
+  (expect-as-repainted "answered-at-the-beginning")
+  (when (zerop (pane-difference "answered" "answered-in-between"))
+    (error "The comparison does not see that a field has changed"))
   (enter "Leave"))
