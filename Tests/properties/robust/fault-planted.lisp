@@ -292,10 +292,17 @@
              (warn "Port ~A failed to grab a pointer." port)
              (funcall function))))))
 
+(defvar *fault-aborted-frame* nil)
+
 (define-planted-defect robust.aborted-commands-are-not-displayed
     (:suite :mcclim.properties.robust :function climi::invoke-at-command-level)
   (lambda (frame continuation)
-    (values (call-original frame continuation) nil)))
+    (if (eq frame (shiftf *fault-aborted-frame* nil))
+        (values nil nil)
+        (multiple-value-bind (value abortedp) (call-original frame continuation)
+          (when abortedp
+            (setf *fault-aborted-frame* frame))
+          (values value abortedp)))))
 
 (define-planted-defect robust.refused-windows-count-as-shown
     (:suite :mcclim.properties.robust

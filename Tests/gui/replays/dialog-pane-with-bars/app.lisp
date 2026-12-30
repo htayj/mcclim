@@ -35,6 +35,10 @@
 (define-barred-dialog-command (com-where :name t) ((number 'integer))
   (note-field *application-frame* number))
 
+(define-barred-dialog-command (com-repaint :name t) ()
+  (repaint-sheet (frame-top-level-sheet *application-frame*) +everywhere+)
+  (gui-log:note "REPAINTED"))
+
 (define-barred-dialog-command (com-leave :name t) ()
   (frame-exit *application-frame*))
 

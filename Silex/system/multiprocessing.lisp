@@ -30,8 +30,12 @@ make-process will signal an error."
 
 (defun destroy-process (process)
   "Terminates the process process. process is an object returned by
-make-process."
-  (bt:destroy-thread process))
+make-process. If it has ended already, this does nothing."
+  (handler-bind ((error (lambda (condition)
+                          (declare (ignore condition))
+                          (unless (process-state process)
+                            (return-from destroy-process nil)))))
+    (bt:destroy-thread process)))
 
 (defun join-process (process)
   (bt:join-thread process))
