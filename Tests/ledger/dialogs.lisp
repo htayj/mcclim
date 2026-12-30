@@ -1197,3 +1197,138 @@ can be used, and the field can be mended or reset."
               (is (null (climi::query-gadget query)) "~S" type)
               (is-true (climi::av-query-prompt query) "~S" type))
             type default)))
+
+(defun display-tall-options (frame stream)
+  (declare (ignore frame))
+  (dotimes (number 30)
+    (accept 'integer :stream stream :prompt (format nil "Number ~D" number) :default number)
+    (terpri stream)))
+
+(defun display-two-options (frame stream)
+  (declare (ignore frame))
+  (dolist (name '("First" "Second"))
+    (accept 'integer :stream stream :prompt name :default 1)
+    (terpri stream)))
+
+(define-application-frame ledger-options-frame ()
+  ()
+  (:menu-bar nil)
+  (:command-table (ledger-options-frame :inherit-from (climi::accept-values-pane)))
+  (:panes (usual :accept-values
+                 :display-function '(climi::accept-values-pane-displayer
+                                     :displayer display-tall-options))
+          (labelled :accept-values :label "Options" :scroll-bars :both
+                    :width :compute :height :compute
+                    :display-function '(climi::accept-values-pane-displayer
+                                        :displayer display-tall-options))
+          (bare :accept-values :scroll-bars nil
+                :width :compute :height :compute :max-width :compute :max-height :compute
+                :display-function '(climi::accept-values-pane-displayer
+                                    :displayer display-two-options))
+          (graph :application)
+          (command :interactor :height '(5 :line)))
+  (:geometry :width 400 :height 300)
+  (:layouts (usual (vertically () usual command))
+            (labelled (vertically () labelled command))
+            (bare (vertically () (+fill+ graph)
+                    (horizontally () (+fill+ command) bare)))))
+
+(defun wrapping-of-pane (pane)
+  "The scroll bars around PANE, and the text of the label around it."
+  (let ((scroller (climi::pane-scroller pane))
+        (label (loop for sheet = (sheet-parent pane) then (sheet-parent sheet)
+                     while (typep sheet 'pane)
+                     when (typep sheet 'label-pane)
+                       return (climi::label-pane-label sheet))))
+    (list (and scroller (climi::scroller-pane-scroll-bar scroller)) label)))
+
+(defun shown-size (pane frame)
+  "The size of the part of PANE, or of its viewport, that is within the window of FRAME."
+  (let ((top (frame-top-level-sheet frame))
+        (sheet (or (climi::pane-viewport pane) pane)))
+    (multiple-value-list
+     (bounding-rectangle-size
+      (region-intersection (transform-region (climi::sheet-delta-transformation sheet top)
+                                             (sheet-region sheet))
+                           (sheet-region top))))))
+
+(test ledger.accept-values-pane.wrapping
+  "A pane of the type :ACCEPT-VALUES has a vertical scroll bar unless the program says otherwise, and
+it takes a label. No pane beside a large one leaves the window, and a large one shows its beginning."
+  (loop for (layout wrapping) in '((usual (:vertical nil)) (labelled (:both "Options"))
+                                   (bare (nil nil)))
+        do (with-ledger-frame (frame 'ledger-options-frame)
+             (setf (frame-current-layout frame) layout)
+             (let ((pane (find-pane-named frame layout))
+                   (command (find-pane-named frame 'command)))
+               (is (equal wrapping (wrapping-of-pane pane)) "~S: ~S" layout (wrapping-of-pane pane))
+               (is (zerop (bounding-rectangle-min-y (climi::pane-viewport-region pane)))
+                   "~S begins at ~S" layout (climi::pane-viewport-region pane))
+               (dolist (each (list pane command))
+                 (is (every (lambda (length) (< 30 length)) (shown-size each frame))
+                     "~S: of ~S are ~S in the window" layout (pane-name each)
+                     (shown-size each frame)))))))
+
+(defun display-browser-options (frame stream)
+  (declare (ignore frame))
+  (accept '(member :function :class :package :filesystem :lisp-object)
+          :stream stream :prompt "Browser type" :default :function
+          :view 'climi::radio-box-view)
+  (accept '(member :callers :callees) :stream stream :prompt "Subtype" :default :callers
+                                      :view 'climi::radio-box-view)
+  (accept 'string :stream stream :prompt "Name" :default "one" :view 'climi::text-field-view))
+
+(defmacro define-frame-with-aligned-options (name alignment)
+  `(define-application-frame ,name ()
+     ()
+     (:menu-bar nil)
+     (:command-table (,name :inherit-from (climi::accept-values-pane)))
+     (:panes (graph :application)
+             (options :accept-values :scroll-bars nil
+                                     :width :compute :height :compute
+                                     :max-width :compute :max-height :compute
+                                     :display-function
+                                     '(climi::accept-values-pane-displayer
+                                       :align-prompts ,alignment
+                                       :displayer display-browser-options))
+             (command :interactor :height '(5 :line)))
+     (:geometry :width 900 :height 400)
+     (:layouts (default (vertically () (+fill+ graph)
+                          (horizontally () (+fill+ command) options))))))
+
+(define-frame-with-aligned-options ledger-options-in-line nil)
+(define-frame-with-aligned-options ledger-options-aligned t)
+(define-frame-with-aligned-options ledger-options-at-left :left)
+(define-frame-with-aligned-options ledger-options-at-right :right)
+
+(test ledger.accept-values-pane.aligned-prompts
+  "The questions of a dialog pane with :ALIGN-PROMPTS are the rows of a table. They keep their places
+when the dialog or one of them is displayed again, and a pane beside them keeps its space."
+  (loop with names = '("Browser type" "Subtype" "Name")
+        for (name alignment) in '((ledger-options-in-line nil) (ledger-options-aligned :right)
+                                  (ledger-options-at-left :left) (ledger-options-at-right :right))
+        do (with-ledger-frame (frame name)
+             (let ((pane (find-pane-named frame 'options)))
+               (redisplay-frame-pane frame pane :force-p t)
+               (flet ((queries ()
+                        (loop for name in names collect (climi::find-av-query name pane))))
+                 (let* ((places (gadget-places pane names))
+                        (lefts (mapcar #'first places))
+                        (rows (mapcar #'second places)))
+                   (when alignment
+                     (is (apply #'< rows) "~S: ~S" name places)
+                     ;; The text field has a border of 5.
+                     (is (<= (- (reduce #'max lefts) (reduce #'min lefts)) 5) "~S: ~S" name places)
+                     (is (< 100 (first (shown-size (find-pane-named frame 'command) frame)))
+                         "~S: the interactor has ~S" name
+                         (shown-size (find-pane-named frame 'command) frame)))
+                   (climi::accept-values-resynchronize pane)
+                   (is (equal places (gadget-places pane names))
+                       "~S: ~S became ~S" name places (gadget-places pane names))
+                   (dolist (query (queries))
+                     (climi::av-select-query query)
+                     (is (equal places (gadget-places pane names))
+                         "~S: ~S became ~S" name places (gadget-places pane names)))
+                   (climi::av-change-query (first (queries)) :lisp-object)
+                   (is (equal places (gadget-places pane names))
+                       "~S: ~S became ~S" name places (gadget-places pane names))))))))

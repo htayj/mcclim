@@ -54,6 +54,10 @@
    (resynchronize-every-pass
     :initarg :resynchronize-every-pass
     :accessor resynchronize-every-pass
+    :initform nil)
+   (align-prompts
+    :initarg :align-prompts
+    :accessor align-prompts
     :initform nil)))
 
 (defvar *accepting-values-stream* nil)
@@ -136,15 +140,20 @@ that waits meanwhile, such as the one that reads the next command of the frame."
                        resynchronize-every-pass
                        align-prompts
                   &allow-other-keys)
-  (declare (ignore align-prompts))
   (fresh-queries stream)
   (setf (resynchronize-every-pass stream) resynchronize-every-pass)
   (let ((*accepting-values-stream* stream)
-        (av stream))
+        (av stream)
+        (dialog-frame-p (eq frame stream)))
+    (unless dialog-frame-p
+      (setf (align-prompts stream) align-prompts))
     (setf (av-record stream)
           (outside-of-accept ()
             (updating-output (stream)
-              (funcall displayer frame stream)
+              (if dialog-frame-p
+                  (funcall displayer frame stream)
+                  (call-with-queries-aligned stream
+                                             (lambda (stream) (funcall displayer frame stream))))
               (display-refusal av)
               (display-command-buttons av)))))
   (with-output-recording-options (stream :record nil)

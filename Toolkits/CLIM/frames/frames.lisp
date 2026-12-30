@@ -1261,6 +1261,13 @@ takes it, or NIL if there is none any more.")
   (:method (item)
     item))
 
+(defgeneric waits-for-typed-line-p (item)
+  (:documentation "Whether ITEM of the command queue of a frame lets the user finish the line. What
+the user does, such as a click on a button, does not wait.")
+  (:method (item)
+    (declare (ignore item))
+    nil))
+
 (defmethod read-frame-command :around
     ((frame application-frame) &key (stream *standard-input*))
   (loop
@@ -1300,15 +1307,22 @@ takes it, or NIL if there is none any more.")
 (define-event-class execute-command-event (window-manager-event)
   ((sheet :initarg :sheet :reader event-sheet)
    (frame :initarg :frame :reader execute-command-event-frame)
-   (command :initarg :command :reader execute-command-event-command)))
+   (command :initarg :command :reader execute-command-event-command :reader queued-command)
+   (waits-for-typed-line-p :initarg :waits-for-typed-line-p :initform nil
+                           :reader waits-for-typed-line-p)))
 
 (define-event-class presentation-event (standard-event)
-  ((value :initarg :value :reader presentation-event-value)
+  ((value :initarg :value :reader presentation-event-value :reader queued-command)
    (frame :initarg :frame :reader presentation-event-frame)
    (presentation-type :initarg :presentation-type
                       :initform 'command
                       :reader event-presentation-type)
-   (queuep :initarg :queuep :initform nil)))
+   (queuep :initarg :queuep :initform nil)
+   (waits-for-typed-line-p :initarg :waits-for-typed-line-p :initform nil
+                           :reader waits-for-typed-line-p)))
+
+(defun sent-by-another-process-p (frame)
+  (not (eq (frame-process frame) (current-process))))
 
 (defgeneric execute-command-in-frame (frame command &key &allow-other-keys)
   (:method ((frame standard-application-frame) command
@@ -1320,29 +1334,46 @@ takes it, or NIL if there is none any more.")
                                    :frame frame
                                    :value command
                                    :presentation-type presentation-type
-                                   :queuep queuep)))))
+                                   :queuep queuep
+                                   :waits-for-typed-line-p
+                                   (and (eq (presentation-type-name presentation-type) 'command)
+                                        (sent-by-another-process-p frame)))))))
+
+(defun deliver-command-event (sheet frame event ptype)
+  "Deliver the command of EVENT, or queue EVENT itself if it lets the user finish the line."
+  (if (and (waits-for-typed-line-p event)
+           (or (not (eq frame *application-frame*))
+               (not (typed-line-empty-p frame))))
+      (queue-frame-command frame event ptype)
+      (deliver-command sheet frame (queued-command event) ptype)))
 
 (defmethod handle-event ((sheet top-level-sheet-mixin) (event presentation-event))
-  (deliver-command sheet
-                   (presentation-event-frame event)
-                   (presentation-event-value event)
-                   (event-presentation-type event)))
+  (deliver-command-event sheet (presentation-event-frame event) event
+                         (event-presentation-type event)))
 
 (defmethod handle-event ((sheet top-level-sheet-mixin)
                          (event execute-command-event))
   (let ((frame (execute-command-event-frame event)))
-    (deliver-command sheet frame
-                     (execute-command-event-command event)
-                     `(command :command-table ,(frame-command-table frame)))))
+    (deliver-command-event sheet frame event
+                           `(command :command-table ,(frame-command-table frame)))))
 
 (defun note-command-ready (frame ptype)
   (if-let ((waiting (assoc frame *suspended-command-readers*)))
     (pushnew ptype (cdr waiting) :test #'equal)
     (when (and (eq frame *application-frame*)
+               (or (typed-line-empty-p frame)
+                   (queue-peek-if (complement #'waits-for-typed-line-p)
+                                  (frame-command-queue frame)))
                (some (lambda (context)
                        (presentation-subtypep ptype (input-context-type context)))
                      *input-context*))
       (signal 'frame-command-queued :frame frame))))
+
+(defun note-typed-line-empty (frame)
+  "Let a command run that has waited because the user was typing for FRAME."
+  (when (and (typep frame 'standard-application-frame)
+             (queue-listen (frame-command-queue frame)))
+    (note-command-ready frame `(command :command-table ,(frame-command-table frame)))))
 
 (defun wake-command-reader (frame reader types)
   (let ((window (frame-top-level-sheet frame)))
@@ -1399,7 +1430,9 @@ takes it, or NIL if there is none any more.")
         (queue-append queue (make-instance 'execute-command-event
                                            :sheet sheet
                                            :frame frame
-                                           :command command)))))
+                                           :command command
+                                           :waits-for-typed-line-p
+                                           (sent-by-another-process-p frame))))))
 
 (defmethod execute-frame-command ((frame application-frame) command)
   (check-type command cons)

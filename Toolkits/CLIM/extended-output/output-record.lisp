@@ -1519,7 +1519,9 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
                (ecase (line-style-joint-shape line-style)
                  (:miter
                   ;; FIXME: Remove successive positively proportional segments
-                  (loop with sin-limit = (sin (* 0.5 miter-limit))
+                  ;; A port that draws a corner at the limit may round otherwise.
+                  (loop with sin-limit = (max single-float-epsilon
+                                              (* 0.99 (sin (* 0.5 miter-limit))))
                         and xn and yn
                         for i from initial-index to final-index by 2
                         for xp = initial-xp then x
