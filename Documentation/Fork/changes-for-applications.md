@@ -1008,49 +1008,57 @@ SVG, and raster images are output-only backends.
 
 ## SDL2
 
-- `pointer-button-state` of an event has all held buttons, as on CLX. It had only one of them.
-- A character with Super or Hyper is a press and a release and no longer text, as with Control and Meta.
-  Super+c in a text field does not type a c.
-- A release always follows its press, also when Alt or Control is released before the key.
-- **Copy and paste now share text with other programs.** Control-C copies, Control-Y yanks,
-  and the middle button pastes the primary selection (SDL 2.26 or later). This includes the
-  Listener, text fields and text editors. SDL takes a copy at publication. Closing the pane or
-  releasing the selection does not erase the desktop copy. Use `:local-selection` for private
-  data. Empty text and text containing a null character do not replace the desktop copy; a kill
-  still puts the whole text on the kill ring. After a kill containing a null, Control-Y pastes
-  the older clipboard text first; the next yank command brings back the kill.
-  A paste from a slow X client can pause all SDL2
-  frames for a second per chunk. On timeout SDL takes over the selection, so the other
-  program's copy is no longer available for paste.
-- The screensaver can start. `SDL_VIDEO_ALLOW_SCREENSAVER=0` in the environment prevents it.
-- Fonts follow the resolution of the screen, or 96 dots per inch. It was fixed at 72.
+- `pointer-button-state` of an event now includes all held buttons, matching CLX; previously, it
+  held only one.
+- A character pressed with Super or Hyper now produces key press and release events rather than text
+  input, matching Control and Meta; Super+c in a text field no longer types `c`.
+- A key release always follows its press, even when Alt or Control is released before the key.
+- **Copy and paste now share text with other programs.**
+  - Before: Copy and paste did not share text with other desktop programs.
+  - Now: Control-C copies, Control-Y yanks, and the middle button pastes the primary selection (SDL
+    2.26 or later), including in the Listener, text fields, and text editors. SDL copies the text at
+    publication, so closing the pane or releasing the selection does not erase the desktop copy.
+    Empty text and text containing a null character do not replace the desktop copy; a kill still
+    puts the full text on the kill ring, so after a kill containing a null, Control-Y pastes the
+    older clipboard text first and the next yank command brings back the kill. A paste from a slow X
+    client can pause all SDL2 frames for a second per chunk; on timeout SDL takes over the
+    selection, so the other program's copy is no longer available for paste.
+  - Do: Use `:local-selection` for private data that should not be shared with other programs.
+- The screensaver can now start. Do: Set `SDL_VIDEO_ALLOW_SCREENSAVER=0` in the environment to
+  prevent it.
+- Fonts follow the screen resolution, or 96 DPI; previously, resolution was fixed at 72 DPI.
 - Windows send map and unmap events, and `bury-frame` works on X11.
-- Any process can make requests. An error in one is signaled in the process that made it.
-- A failed request to the X server goes to the log. It ended the whole program before.
-- Menus are not managed by the window manager, as on CLX. The class of a window is the name of its
-  frame, so rules of a window manager for the old name no longer match.
-- A window whose frame gives no place is put where the window manager wants it.
-- Without a window manager, the window that had the keyboard before gets it back when a menu, a dialog
-  or a notice closes. No window had it before, and letters were lost.
-- `frame-state` is `:shrunk` when the user minimises the window, and `:enabled` when it is back, as on
-  CLX. `enable-frame` brings a minimised window back; it had no effect before.
-- A window opens about 50 ms sooner on X11. SDL waited for each change of the window before it was
-  shown.
-- A window appears straight in the place its frame gives. It appeared at 0 0 before and then moved.
-  Under a window manager the place is that of the whole window with its title bar, as on CLX, no
-  longer that of its contents.
-- A top-level sheet that is enabled when `sheet-adopt-child` puts it on the graft is shown at once, as on
-  CLX. Its window stayed hidden until the program enabled the sheet again. Frames are as before.
-- `raise-frame` brings a window to the front and leaves the keyboard where it is, as on CLX. Under a
-  window manager it took the keyboard from the window that the user worked in.
-- The window manager holds a window to the smallest and the largest size of the layout, as on CLX. A
-  frame whose panes give a fixed width can no longer be made wider by the user.
-- A program ends while frames still run in other processes. It could hang before.
-- A request after the last port is gone signals `mcclim-sdl2::sdl2-loop-ended`. It was a plain error.
-- An object that is no text replaces a text that the program had put on the clipboard or the primary
-  selection before. The older text came back when somebody asked for text. (X11)
-- With `mcclim-sdl2` loaded and no CLX, `find-port` and `run-frame-top-level` without a server path use
-  SDL2. They said that no backend was loaded. With both loaded the default is CLX, as before.
+- Any process can issue SDL2 requests, and errors are signaled in the requesting process.
+- A failed X server request is logged instead of terminating the entire program.
+- Menus are no longer managed by the window manager, matching CLX. A window's class is now the name
+  of its frame, so window-manager rules matching the old name no longer apply.
+- A window whose frame specifies no position is placed by the window manager.
+- Without a window manager, closing a menu, dialog, or notice restores keyboard focus to the window
+  that previously had it; previously, no window had focus and keystrokes were lost.
+- `frame-state` becomes `:shrunk` when the user minimizes a window and `:enabled` when it is
+  restored, matching CLX. `enable-frame` now restores a minimized window instead of having no
+  effect.
+- Windows open about 50 ms sooner on X11 because SDL no longer waits for each window change before
+  showing the window.
+- A window appears directly at the position specified by its frame rather than appearing at `0, 0`
+  and then moving. Under a window manager, that position is for the outer window including its title
+  bar (matching CLX) rather than for its contents.
+- A top-level sheet that is already enabled when `sheet-adopt-child` attaches it to the graft is
+  shown immediately, matching CLX; previously, its window stayed hidden until enabled again. Frames
+  behave as before.
+- `raise-frame` brings a window to the front without stealing keyboard focus, matching CLX; under a
+  window manager, it previously took focus from the user's active window.
+- The window manager constrains each window to its layout's minimum and maximum sizes, matching CLX;
+  a frame whose panes have a fixed width can no longer be widened by the user.
+- A program now exits cleanly while frames are still running in other processes; previously, it
+  could hang.
+- Making a request after the last port is destroyed signals `mcclim-sdl2::sdl2-loop-ended` instead
+  of a plain error.
+- Publishing a non-text object replaces any text the program previously placed on the clipboard or
+  primary selection; previously, the older text was returned when text was requested. (X11)
+- When `mcclim-sdl2` is loaded without CLX, `find-port` and `run-frame-top-level` without a server
+  path now default to SDL2 instead of reporting that no backend is loaded. With both loaded, CLX
+  remains the default.
 
 ## CLX
 
