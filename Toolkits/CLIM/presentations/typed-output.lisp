@@ -73,12 +73,14 @@
 (defun present (object &optional (type (presentation-type-of object))
                 &rest args
                 &key (stream *standard-output*) (for-context-type type)
-                     view modifier acceptably single-box sensitive
+                     (view nil viewp) modifier acceptably single-box sensitive
                      allow-sensitive-inferiors record-type
                      prompt query-identifier
                 &allow-other-keys)
-  (declare (ignore view modifier acceptably single-box sensitive
+  (declare (ignore modifier acceptably single-box sensitive
                    allow-sensitive-inferiors record-type prompt query-identifier))
+  (when viewp
+    (setf args (list* :view (ensure-view view) args)))
   (with-stream-designator (stream *standard-output*)
     (let* ((real-type (expand-presentation-type-abbreviation type))
            (context-type (if (eq for-context-type type)

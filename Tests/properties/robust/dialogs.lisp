@@ -300,9 +300,9 @@
 
 (define-planted-defect robust.failed-first-pass-leaves-the-cursor
     (:suite :mcclim.properties.robust :function climi::erase-inline-dialog)
-  (lambda (dialog stream position)
+  (lambda (dialog stream position sheets focus)
     (when (climi::av-record dialog)
-      (call-original dialog stream position))))
+      (call-original dialog stream position sheets focus))))
 
 (define-planted-defect robust.end-of-a-dialog-is-recorded
     (:suite :mcclim.properties.robust :function climi::accept-values-pane-displayer)

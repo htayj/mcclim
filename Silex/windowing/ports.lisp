@@ -307,9 +307,12 @@ these processes."
       (funcall function))))
 
 (defmacro when-port-alive ((port) &body body)
-  (once-only (port)
-    `(when (port-alive-p ,port)
-       (call-until-port-terminates ,port (lambda () ,@body)))))
+  (with-gensyms (connected)
+    (once-only (port)
+      `(flet ((,connected () ,@body))
+         (declare (dynamic-extent (function ,connected)))
+         (when (port-alive-p ,port)
+           (call-until-port-terminates ,port (function ,connected)))))))
 
 (defmethod handle-event ((sheet basic-sheet) (event port-terminated-event))
   (error 'port-is-terminated :port (port sheet)
@@ -886,8 +889,7 @@ SHEET loses its port and its mirror afterwards, so that the drawing of that proc
 
 (defun wait-for-port-sheets (port)
   "Release the sheets of PORT and wait until no process runs any, but not for the current one."
-  (loop with deadline = (+ (get-internal-real-time)
-                           (* *port-release-seconds* internal-time-units-per-second))
+  (loop with deadline = (clock-deadline *port-release-seconds*)
         with sheets = '()
         with processes = '()
         do (setf (values sheets processes) (release-port-sheets port nil sheets))
@@ -895,7 +897,7 @@ SHEET loses its port and its mirror afterwards, so that the drawing of that proc
                    (port-alive-p port)
                    (not (member (current-process) processes))
                    (not (member (current-process) (port-processes port)))
-                   (< (get-internal-real-time) deadline))
+                   (< (clock-time) deadline))
         do (sleep 1/100)))
 
 ;;; The sheets are closed while the connection still works. A process that did not leave in time
@@ -992,6 +994,13 @@ Return NIL if that is not possible.")
         (when-port-alive (port)
           (funcall function))
         (funcall function))))
+
+(defmacro when-medium-is-connected ((medium) &body body)
+  "Evaluate BODY, unless the port of MEDIUM has ended. Return no values if it ends meanwhile."
+  (with-gensyms (connected)
+    `(flet ((,connected () ,@body))
+       (declare (dynamic-extent (function ,connected)))
+       (call-if-medium-is-connected ,medium (function ,connected)))))
 
 (defmethod medium-finish-output :around ((medium basic-medium))
   (call-if-medium-is-connected medium #'call-next-method))

@@ -200,6 +200,118 @@
              (holds (input-entries-denote-p entries (input-queue-events queue))
                     "after ~S" (list operation argument)))))
 
+;;; Cells that have left a queue
+
+(defun input-queue-cells (queue)
+  (append (loop for cell on (climi::queue-head queue) collect cell)
+          (loop for cell on (climi::schedule-queue queue) collect cell)))
+
+(define-generator gen-input-cell-operation ()
+    (lambda (value) (descriptor-kind-p value :append :prepend :queue :peek-if :schedule))
+  (frequency
+   (8 (gen-input-queue-operation))
+   (2 (tuple :schedule (gen-member 0 1000)))))
+
+(define-input-descriptor :schedule (delay) (member delay '(0 1000)))
+
+(defproperty input.queue.taken-cells-lead-nowhere
+    ((kind (gen-input-queue-kind))
+     (operations (list (gen-input-cell-operation))))
+    (:suite :mcclim.properties.input :cost :stateful)
+  "No later event can be reached from a cell that has left the queue or the schedule. An old
+generation of the garbage collector would keep all of them. QUEUE-DRAIN returns the cells to its caller."
+  (let ((queue (input-make-queue kind))
+        (sheets (input-make-sheets)))
+    (loop for (operation argument) in operations
+          for cells = (input-queue-cells queue)
+          do (ecase operation
+               (:append (climi::queue-append
+                         queue (input-entry-event (input-entry-for argument sheets))))
+               (:prepend (climi::queue-prepend
+                          queue (input-entry-event (input-entry-for argument sheets))))
+               (:schedule (climi::queue-schedule
+                           queue (input-make-event :timer (aref sheets 0) 0 0) argument))
+               (:queue (ecase argument
+                         ((:read :read-no-hang) (climi::queue-read-no-hang queue))
+                         (:peek (climi::queue-peek queue))
+                         (:listen (climi::queue-listen queue))
+                         (:drain (climi::queue-read-no-hang queue)
+                          (setf cells '())
+                          (climi::queue-drain queue))))
+               (:peek-if (climi::queue-peek-discarding (input-event-of-kind-p argument) queue)))
+             (let ((taken (set-difference cells (input-queue-cells queue))))
+               (when taken
+                 (classify operation))
+               (holds (every (lambda (cell) (null (rest cell))) taken)
+                      "after ~S" (list operation argument)))
+             (holds (eq (climi::queue-tail queue) (last (climi::queue-head queue)))))))
+
+(define-regression input.queue.taken-cells-lead-nowhere.read
+  input.queue.taken-cells-lead-nowhere :simple
+  ((:append (:event :key 0 0 0)) (:append (:event :key 0 0 0)) (:queue :read)))
+
+(define-regression input.queue.taken-cells-lead-nowhere.timer
+  input.queue.taken-cells-lead-nowhere :concurrent
+  ((:schedule 0) (:schedule 1000) (:queue :peek)))
+
+(define-regression input.queue.taken-cells-lead-nowhere.motion
+  input.queue.taken-cells-lead-nowhere :simple
+  ((:append (:event :motion 0 0 0)) (:append (:event :key 0 0 0)) (:append (:event :motion 0 1 1))))
+
+(define-regression input.queue.taken-cells-lead-nowhere.repaint
+  input.queue.taken-cells-lead-nowhere :simple
+  ((:append (:event :repaint 0 0 0)) (:append (:event :key 0 0 0)) (:append (:event :repaint 0 1 1))))
+
+(defproperty input.queue.a-predicate-may-read-the-queue
+    ((kind (gen-input-queue-kind)) (count (gen-integer-in 1 6)))
+    (:suite :mcclim.properties.input)
+  "QUEUE-PEEK-IF goes on after an event that the predicate has read."
+  (let* ((queue (input-make-queue kind))
+         (events (loop repeat count
+                       collect (input-make-event :key (aref (input-make-sheets) 0) 0 0))))
+    (dolist (event events)
+      (climi::queue-append queue event))
+    (holds (eq (climi::queue-peek-if (lambda (event)
+                                       (climi::queue-read-no-hang queue)
+                                       (eq event (alexandria:lastcar events)))
+                                     queue)
+               (alexandria:lastcar events)))))
+
+(define-regression input.queue.a-predicate-may-read-the-queue.simple
+  input.queue.a-predicate-may-read-the-queue :simple 3)
+
+(defproperty input.queue.a-predicate-is-not-asked-about-read-events
+    ((waiting (gen-integer-in 0 12))
+     (reads (list (gen-integer-in 0 4) :max-length 12)))
+    (:suite :mcclim.properties.input)
+  "If the predicate of QUEUE-PEEK-IF reads events, the simple queue asks it next about the first
+event that is left after the one that it was asked about."
+  (let* ((queue (input-make-queue :simple))
+         (sheet (aref (input-make-sheets) 0))
+         (events (loop repeat waiting collect (input-make-event :key sheet 0 0)))
+         (left (copy-list events))
+         (last-asked nil)
+         (counts reads))
+    (dolist (event events)
+      (climi::queue-append queue event))
+    (holds (null (climi::queue-peek-if
+                  (lambda (event)
+                    (let ((place (position last-asked left)))
+                      (holds (eq event (nth (if place (1+ place) 0) left))))
+                    (loop repeat (or (pop counts) 0)
+                          do (holds (eq (pop left) (climi::queue-read-no-hang queue))))
+                    (setf last-asked event)
+                    nil)
+                  queue)))
+    (holds (equal left (input-queue-events queue)))
+    (holds (null (rest (member last-asked left))))))
+
+(define-regression input.queue.a-predicate-is-not-asked-about-read-events.several
+  input.queue.a-predicate-is-not-asked-about-read-events 5 (0 3 0))
+
+(define-regression input.queue.a-predicate-is-not-asked-about-read-events.all
+  input.queue.a-predicate-is-not-asked-about-read-events 3 (4))
+
 (defun input-plain-motion-p (event)
   (and (typep event 'pointer-motion-event)
        (not (typep event 'pointer-boundary-event))))
@@ -288,6 +400,62 @@
           do (climi::queue-schedule queue index 0))
     (holds (equal (climi::queue-drain queue)
                   (loop for index from 0 below count collect index)))))
+
+;;; A program can run for months. Its clock is as exact as on the first day then.
+
+(defun input-exact-time ()
+  "What CLOCK-TIME has to be, in nanoseconds."
+  (multiple-value-bind (seconds nanoseconds) (sb-unix:clock-gettime sb-unix:clock-monotonic)
+    (+ (* seconds (expt 10 9)) nanoseconds climi::*clock-offset*)))
+
+(defmacro with-input-clock-after ((days) &body body)
+  `(let ((climi::*clock-offset* (* ,days 24 60 60 (expt 10 9)))) ,@body))
+
+(defproperty input.queue.timers-are-exact-at-any-age
+    ((kind (gen-input-queue-kind)) (days (gen-integer-in 0 1000)) (delay (gen-integer-in 0 1000)))
+    (:suite :mcclim.properties.input)
+  (with-input-clock-after (days)
+    (let* ((queue (input-make-queue kind))
+           (start (input-exact-time)))
+      (climi::queue-schedule queue :timer (/ delay 1000))
+      (let ((due (- (climi::event-schedule-time queue) (* delay (expt 10 6)))))
+        (holds (<= start due) "~F ms too early" (/ (- start due) 1000000))
+        (holds (<= due (input-exact-time)) "~F ms too late"
+               (/ (- due (input-exact-time)) 1000000))))))
+
+(defproperty input.waits-do-not-end-early
+    ((how (gen-member :queue :timer :process-wait :decay-loop)) (days (gen-integer-in 0 1000))
+     (delay (gen-integer-in 0 40)))
+    (:suite :mcclim.properties.input :cost :heavy)
+  (classify how)
+  (with-input-clock-after (days)
+    (let ((queue (input-make-queue :concurrent)) (seconds (/ delay 1000))
+          (start (input-exact-time)))
+      (ecase how
+        (:queue (holds (equal (multiple-value-list (climi::queue-read-or-wait queue seconds nil))
+                              '(nil :timeout))))
+        (:timer (climi::queue-schedule queue :timer seconds)
+         (holds (eq (climi::queue-read queue) :timer)))
+        (:process-wait (holds (null (clim-sys:process-wait-with-timeout
+                                     "a wait" seconds (constantly nil)))))
+        (:decay-loop (climi::with-timeout-decay-loop (rest seconds)
+                       (when (zerop rest) (return))
+                       (sleep rest))))
+      (let ((elapsed (/ (- (input-exact-time) start) 1000000)))
+        (holds (<= delay elapsed) "~F ms instead of ~D" elapsed delay)
+        (holds (< elapsed (+ delay 5000)) "~F ms instead of ~D" elapsed delay)))))
+
+(define-regression input.queue.timers-are-exact-at-any-age.first-day
+  input.queue.timers-are-exact-at-any-age :concurrent 0 10)
+
+(define-regression input.queue.timers-are-exact-at-any-age.ten-days
+  input.queue.timers-are-exact-at-any-age :simple 10 10)
+
+(define-regression input.waits-do-not-end-early.queue-after-ten-days
+  input.waits-do-not-end-early :queue 10 7)
+
+(define-regression input.waits-do-not-end-early.timer-after-ten-days
+  input.waits-do-not-end-early :timer 10 7)
 
 (defproperty input.events.default-timestamps-increase
     ((timestamps (list (gen-integer-in -1 100))))

@@ -162,39 +162,47 @@ options around BODY."
     :accessor context-stream)
    (medium
     :dynamic :tls
-    :accessor context-medium)
+    :writer (setf context-medium))
    (save-p
     :dynamic :tls
     :initarg :record
     :initform t
-    :accessor context-save-p)
+    :writer (setf context-save-p))
    (draw-p
     :dynamic :tls
     :initarg :draw
     :initform t
-    :accessor context-draw-p)
+    :writer (setf context-draw-p))
    (draw-output-record
     :dynamic :tls
     :initform nil
-    :accessor context-draw-output-record)
+    :writer (setf context-draw-output-record))
    (text-output-record
     :dynamic :tls
     :initarg :text-record
     :initform nil
-    :accessor context-text-output-record)
+    :writer (setf context-text-output-record))
    (text-cursor
     :dynamic t                          ; global value is shared
     :initarg :text-cursor
-    :accessor context-text-cursor)
+    :writer (setf context-text-cursor))
    (page-layout
     :dynamic t                          ; global value is shared
     :initarg :page-layout
-    :accessor context-page-layout)
+    :writer (setf context-page-layout))
    #+ (or)                              ; unused
    (text-buffer
     :dynamic t                          ; global value is shared
     :initarg :text-buffer
     :accessor context-text-buffer)))
+
+(define-dynamic-slot-reader context-medium (tls-record-context medium))
+(define-dynamic-slot-reader context-save-p (tls-record-context save-p))
+(define-dynamic-slot-reader context-draw-p (tls-record-context draw-p))
+(define-dynamic-slot-reader context-draw-output-record (tls-record-context draw-output-record))
+(define-dynamic-slot-reader context-text-output-record (tls-record-context text-output-record))
+(define-dynamic-slot-reader context-text-cursor (tls-record-context text-cursor))
+(define-dynamic-slot-reader context-page-layout (tls-record-context page-layout))
 
 (defun follow-text-style (medium stream)
   (when (zerop (text-style-bindings medium))
@@ -288,10 +296,18 @@ add output recording facilities. It is not instantiable."))
         (if (eq record (stream-output-history stream)) nil record))
   record)
 
+(defun make-stream-output-history (stream history)
+  "The output history that the option :OUTPUT-RECORD of STREAM stands for: a class or a record."
+  (let ((record (if (output-record-p history)
+                    history
+                    (make-instance-for-setup history))))
+    (when (typep record 'stream-output-history-mixin)
+      (setf (slot-value record 'stream) stream))
+    record))
+
 (defmethod initialize-instance :after
     ((stream standard-output-recording-stream) &rest args
-     &key ((:output-record history)
-           (make-instance-for-setup 'standard-tree-output-history :stream stream))
+     &key ((:output-record history) 'standard-tree-output-history)
           (draw t)
           (record t)
      &allow-other-keys)
@@ -301,7 +317,7 @@ add output recording facilities. It is not instantiable."))
                                            :stream stream :draw draw :record record
                                            :text-cursor tcursor)))
     (setf (slot-value stream 'record-context) context
-          (slot-value stream 'output-history) history
+          (slot-value stream 'output-history) (make-stream-output-history stream history)
           (stream-own-text-style stream) (graphics-state-text-style stream))))
 
 (defmacro with-stream-context (stream-and-options bindings &body body)
@@ -637,12 +653,24 @@ is still drawing. If that one ends meanwhile, it leaves the plain options to thi
             (set-window-options medium stream found)))
         (funcall function)))))
 
+(defun draws-nothing-p (record)
+  "Whether RECORD has no place and holds nothing that is drawn, not even at a point."
+  (and (null-bounding-rectangle-p record)
+       (if (typep record 'compound-output-record)
+           (block nil
+             (map-over-output-records (lambda (child)
+                                        (unless (draws-nothing-p child)
+                                          (return nil)))
+                                      record)
+             t)
+           (invisible-record-p record))))
+
 (defun stream-add-dirty-region (self dirty-region)
-  (with-stream-history-locked (self :dirty-region)
-    (region-union-f (stream-dirty-region self)
-                    (if (output-record-p dirty-region)
-                        (copy-bounding-rectangle dirty-region)
-                        dirty-region))))
+  (cond ((not (output-record-p dirty-region))
+         (with-stream-history-locked (self :dirty-region)
+           (region-union-f (stream-dirty-region self) dirty-region)))
+        ((not (draws-nothing-p dirty-region))
+         (stream-add-dirty-region self (copy-bounding-rectangle dirty-region)))))
 
 (defvar *stream-keeping-place* nil
   "The stream that this process does not scroll to its text cursor.")
@@ -803,10 +831,11 @@ is still drawing. If that one ends meanwhile, it leaves the plain options to thi
          (delete-output-record record parent))
         (errorp
          (error "~S is not contained in ~S." record stream))))
-    (stream-add-dirty-region
-     stream (with-bounding-rectangle* (x1 y1 x2 y2) record
-              (make-bounding-rectangle (+ x1 x-offset) (+ y1 y-offset)
-                                       (+ x2 x-offset) (+ y2 y-offset))))))
+    (unless (draws-nothing-p record)
+      (stream-add-dirty-region
+       stream (with-bounding-rectangle* (x1 y1 x2 y2) record
+                (make-bounding-rectangle (+ x1 x-offset) (+ y1 y-offset)
+                                         (+ x2 x-offset) (+ y2 y-offset)))))))
 
 ;;; 16.4.3. Text Output Recording
 (defun text-output-record-switches-current-p (stream record)
@@ -1320,13 +1349,23 @@ the lock of the history keeps it out."
     (with-recording-context (stream :record nil :draw t)
       (call-next-method))))
 
-(defmethod medium-beep ((stream standard-output-recording-stream))
-  (with-metrics-medium (medium stream)
-    (medium-beep medium)))
+(defun call-with-drawing-medium (function stream)
+  "Call FUNCTION with the medium of the port that draws STREAM. Without a port, return NIL."
+  (block nil
+    (handler-bind ((sheet-is-not-grafted
+                     (lambda (condition)
+                       (when (eq stream (sheet-is-not-grafted-sheet condition))
+                         (return nil)))))
+      (invoke-with-metrics-medium function stream))))
 
+(defmethod medium-beep ((stream standard-output-recording-stream))
+  (call-with-drawing-medium #'medium-beep stream))
+
+;;; An image that is finished has no port, but its records can still be highlighted. The medium
+;;; that records allows the sharpest corners, so a record is rather too large than too small.
 (defmethod medium-miter-limit ((stream standard-output-recording-stream))
-  (with-metrics-medium (medium stream)
-    (medium-miter-limit medium)))
+  (or (call-with-drawing-medium #'medium-miter-limit stream)
+      (medium-miter-limit (recording-medium stream))))
 
 (defmethod text-bounding-rectangle*
     ((self standard-output-recording-stream) string &rest args &key text-style &allow-other-keys)

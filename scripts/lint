@@ -9,7 +9,8 @@ Checks the Lisp files of the tree with Mallet, as .mallet.lisp says. Fails on ea
 finding and on each piece of code that Mallet could not check, except for those that
 scripts/lint-known.txt lists with their number, rule and file. That list only shrinks:
 an entry with a number that is too high fails too.
-Properties and ledger tests that start a process without START-OWN-PROCESS fail as well.
+Properties and ledger tests that start a process without START-OWN-PROCESS fail as well, and
+properties in the suite of one backend, which is there only if that backend is chosen.
 
   --update   lower the numbers in the list to what is still found
 USAGE
@@ -102,6 +103,13 @@ bare=$(grep -rnE '(sb-thread|bt|bordeaux-threads):make-thread|clim-sys:make-proc
 if [ -n "$bare" ]; then
   echo "$bare"
   echo "An error in such a process ends the whole run: use START-OWN-PROCESS"
+  result=1
+fi
+single=$(grep -rnE ':suite :mcclim\.properties\.backend\.' \
+           Tests/properties --include='*.lisp' --exclude=planted.lisp 2> /dev/null || true)
+if [ -n "$single" ]; then
+  echo "$single"
+  echo "Not every choice of backends has this suite: use :MCCLIM.PROPERTIES.BACKEND"
   result=1
 fi
 if [ "$result" -ne 0 ]; then

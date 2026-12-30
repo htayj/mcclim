@@ -2112,6 +2112,7 @@
    #:dset #:dref #:dlet
    ;; classes with dynamic slots
    #:define-class-with-dynamic-slots
+   #:define-dynamic-slot-reader
    #:class-with-dynamic-slots
    #:object-with-dynamic-slots
    #:slot-dlet))
@@ -2329,6 +2330,8 @@
    #:window-inside-edges
    #:window-inside-size
    #:select-file
+   #:make-command-timer
+   #:delete-timer
    ;; drawing
    #:with-output-to-drawing-stream
    #:invoke-with-output-to-drawing-stream

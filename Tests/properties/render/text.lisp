@@ -198,7 +198,8 @@
 (defun render-text-steps (stream x y glyphs-turn)
   "A function that adds a distance along the text drawn at X and Y, and one across it, to a
 place. Both are in the units of the letters."
-  (let ((text (climi::draw-text-transformation* stream x y (1+ x) y glyphs-turn))
+  (let ((text (multiple-value-call #'climi::draw-text-transformation* stream x y
+                (climi::text-target stream x y nil nil glyphs-turn) glyphs-turn))
         (medium (medium-transformation stream)))
     (lambda (x y dx dy)
       (multiple-value-bind (dx dy)
@@ -274,6 +275,69 @@ distances from the start of the text."
                                           for distance from 0 by advance
                                           collect (list line 0 distance)))
                                   style motion align-x align-y glyphs-turn)))
+
+(defun render-text-places (function)
+  "Six numbers for the place and the direction of each piece of text that FUNCTION draws, and
+what FUNCTION returns."
+  (let ((places '()) (result nil))
+    (sb-int:encapsulate 'mcclim-truetype:text-transformation 'render-text-places
+                        (lambda (text-transformation &rest arguments)
+                          (let ((transformation (apply text-transformation arguments)))
+                            (push (multiple-value-list (climi::get-transformation transformation))
+                                  places)
+                            transformation)))
+    (unwind-protect (setf result (funcall function))
+      (sb-int:unencapsulate 'mcclim-truetype:text-transformation 'render-text-places))
+    (values (reverse places) result)))
+
+;;; Text without a target is level in all coordinates. Only the places are transformed.
+
+(defun render-text-toward (stream text x y target &rest options)
+  (apply #'draw-text* stream text x y
+         (append (and target (list :toward-x (first target) :toward-y (second target))) options)))
+
+(defproperty render.coordinates-turn-only-the-places-of-text
+    ((text (gen-member "W" "ijk" (format nil "AV~%W") (format nil "A~CV" #\Tab)))
+     (x (gen-integer-in 0 28)) (y (gen-integer-in 0 28))
+     (target (gen-member nil '(1 0) '(0 1) '(3 1) '(-2 -1)))
+     (align-x (gen-member :baseline :left :center :right))
+     (align-y (gen-member :baseline :top :center :bottom))
+     (motion (gen-key *render-motions*)))
+    (:suite :mcclim.properties.render)
+  (classify motion) (classify (if target :target :level))
+  (let* ((transformation (getf *render-motions* motion))
+         ;; Between two pixels the rounding errors of a rotation would decide.
+         (x (+ 60 (/ x 7))) (y (+ 40 (/ y 7)))
+         (target (and target (list (+ x (first target)) (+ y (second target))))))
+    (flet ((image (transformation x y target)
+             (with-raster-image (stream :width 160 :height 160)
+               (with-drawing-options (stream :transformation transformation)
+                 (render-text-toward stream text x y target :align-x align-x :align-y align-y))))
+           (place (x y)
+             (multiple-value-list (transform-position transformation x y))))
+      (destructuring-bind (new-x new-y) (place x y)
+        (flet ((turned-text ()
+                 (image transformation x y target))
+               (plain-text ()
+                 (image +identity-transformation+ new-x new-y (and target (apply #'place target)))))
+          ;; The place of a second line or of a piece after a tab is computed in the coordinates of
+          ;; the text, so that it has another last digit there. That can change a gray of slanted
+          ;; letters by one.
+          (multiple-value-bind (turned-places turned-image) (render-text-places #'turned-text)
+            (multiple-value-bind (plain-places plain-image) (render-text-places #'plain-text)
+              (let* ((several-p (find-if-not #'graphic-char-p text))
+                     (slanted-p (and target
+                                     (> (abs (- (second (apply #'place target)) new-y)) 1/1000)))
+                     (rounded-p (and several-p slanted-p (not (eq motion :none))))
+                     (count (image-diff-count turned-image plain-image
+                                              :tolerance (if rounded-p 1 0))))
+                (classify (if rounded-p :one-gray :exact))
+                (holds (= (length turned-places) (length plain-places)
+                          (if several-p 2 1)))
+                (holds (every (lambda (a b)
+                                (every (lambda (a b) (< (abs (- a b)) 1/1000)) a b))
+                              turned-places plain-places))
+                (holds (zerop count) "~D pixels differ" count)))))))))
 
 (defun render-document (type function)
   "The lines of a document of TYPE on which FUNCTION draws, without its dates."

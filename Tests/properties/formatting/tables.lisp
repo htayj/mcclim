@@ -1448,3 +1448,47 @@ cell or, if EQUALIZE, of the widest cell of the table."
                                 (formatting-draw-cell stream cell))))))))))
       (holds (equalp (places 'climi::standard-row-output-record)
                      (places 'formatting-own-row))))))
+
+;;; What stands in a border is laid out where it was written.
+
+(defun formatting-around-part (stream around body)
+  (ecase around
+    (:nothing (funcall body))
+    (:border (surrounding-output-with-border (stream) (funcall body)))
+    (:border-off-the-line
+     (surrounding-output-with-border (stream :move-cursor nil) (funcall body)))
+    (:outline (surrounding-output-with-border (stream :outline-p t) (funcall body)))
+    (:presentation (with-output-as-presentation (stream around 'symbol) (funcall body)))))
+
+(define-generator gen-formatting-around () #'symbolp
+  (gen-member :nothing :border :border-off-the-line :outline :presentation))
+
+(defproperty formatting.table.parts-stay-in-order
+    ((parts (gen-member :rows :columns :cells :column-cells :items))
+     (arounds (list (gen-formatting-around) :min-length 2 :max-length 5))
+     (lines (gen-integer-in 1 3)))
+    (:suite :mcclim.properties.formatting)
+  (classify parts)
+  (formatting-capture (stream)
+    (let ((cells '()))
+      (labels ((cell ()
+                 (push (formatting-cell (stream)
+                         (loop repeat (1- lines) do (write-line "ab" stream))
+                         (write-string "ab" stream))
+                       cells))
+               (row () (formatting-row (stream) (cell)))
+               (column () (formatting-column (stream) (cell)))
+               (all (part)
+                 (dolist (around arounds)
+                   (formatting-around-part stream around part))))
+        (ecase parts
+          (:rows (formatting-table (stream) (all #'row)))
+          (:columns (formatting-table (stream) (all #'column)))
+          (:cells (formatting-table (stream) (formatting-row (stream) (all #'cell))))
+          (:column-cells (formatting-table (stream) (formatting-column (stream) (all #'cell))))
+          (:items (formatting-item-list (stream :n-columns 1) (all #'cell)))))
+      (let ((places (loop for cell in (reverse cells)
+                          collect (multiple-value-bind (x y) (output-record-position cell)
+                                    (if (member parts '(:columns :cells)) x y)))))
+        (holds (apply #'< places) "The places of the cells in the order they are written: ~S"
+               places)))))

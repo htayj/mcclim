@@ -85,6 +85,10 @@ mkdir "$own/Tests/properties"
 printf "$head(defun f (x)\n  (sb-thread:make-thread x))\n" > "$own/Tests/properties/planted.lisp"
 expect "process that catches no error" 1 START-OWN-PROCESS
 rm "$own/Tests/properties/planted.lisp"
+printf "$head(defproperty a ()\n    (:suite :mcclim.properties.backend.svg)\n  1)\n" \
+  > "$own/Tests/properties/other.lisp"
+expect "property in the suite of one backend" 1 :MCCLIM.PROPERTIES.BACKEND
+rm "$own/Tests/properties/other.lisp"
 
 printf "$head(defun f (x)\n  #<unreadable> x)\n" > "$own/$lisp"
 expect "skipped form" 1 "did not check this code"

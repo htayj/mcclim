@@ -62,9 +62,8 @@ the applications were not run on the copy.
 
 - The requests of the SDL2 port wrap functions of the library. They are small, and a next piece on
   screens, grabs or cursors may want them.
-- `schedule-command` does something that no exported function does, a command after a delay. Franz has
-  `make-command-timer` for it, with a repetition and a timer that can be taken away again. It is not
-  exported there either, but the process browser among its examples uses it.
+- `schedule-command` did something that no exported function did, a command after a delay. Removed;
+  `clime:make-command-timer` does it now, with a repetition and a timer that can be stopped.
 - `bitmap-output-supported-p` belongs to its counterpart for reading.
 - `make-regular-polygon` was added as a help for examples, and none used it. Removed.
 
