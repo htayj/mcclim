@@ -34,6 +34,17 @@
                 :accessor clx-port-wake-window
                 :documentation "Gets an event when the event process has to leave.")))
 
+(defun locked-table (table)
+  (let ((locked (make-hash-table :test (hash-table-test table) :size (hash-table-size table)
+                                 :synchronized t)))
+    (maphash (lambda (key value) (setf (gethash key locked) value)) table)
+    locked))
+
+(defun lock-atom-tables (display)
+  "CLX changes the tables of the atoms without the lock of DISPLAY, which many processes use."
+  (setf (xlib::display-atom-cache display) (locked-table (xlib::display-atom-cache display))
+        (xlib::display-atom-id-map display) (locked-table (xlib::display-atom-id-map display))))
+
 (defmethod initialize-instance :after ((port clx-basic-port) &rest args)
   (declare (ignore args))
   (let ((options (cdr (port-server-path port))))
@@ -41,6 +52,7 @@
           (xlib:open-display (getf options :host)
                              :display (getf options :display-id)
                              :protocol (getf options :protocol)))
+    (lock-atom-tables (clx-port-display port))
     (setf (xlib:display-error-handler (clx-port-display port))
           #'clx-error-handler)
     ;; Uncomment this when debugging CLX backend if asynchronous errors become

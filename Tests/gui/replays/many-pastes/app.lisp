@@ -11,8 +11,15 @@
   (:geometry :left 20 :top 30 :width 300 :height 200))
 
 (defun wrong-pastes (sheet box format expected count)
-  (loop repeat count
-        count (not (equal expected (clime:request-selection sheet box format :timeout 4)))))
+  (loop for i below count
+        for start = (get-internal-real-time)
+        for value = (clime:request-selection sheet box format :timeout 4)
+        for end = (get-internal-real-time)
+        unless (equal expected value)
+          count t
+          and do (gui-log:note "WRONG ~A ~D: ~S from ~,3F to ~,3F s" box i value
+                               (/ start internal-time-units-per-second)
+                               (/ end internal-time-units-per-second))))
 
 (defun check (name wrong)
   (gui-log:note "~A: ~D wrong" name wrong)

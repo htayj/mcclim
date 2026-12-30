@@ -46,11 +46,18 @@
    (deadline  :initform (selection-deadline) :accessor %selection-token-deadline))
   (:default-initargs :timestamp nil :remaining nil :property nil))
 
+(defvar *selection-property-count* 0)
+
+(defun new-selection-property ()
+  "A name that no other request has. An answer finds its request by it, and GENSYM gives two
+processes the same name if they call it at the same time."
+  (format nil "CLX~D" (clim-sys:atomic-incf *selection-property-count*)))
+
 (defun make-selection-token (timestamp window)
   (make-instance 'selection-token
                  :timestamp timestamp
                  :window window
-                 :property (string (gensym "CLX"))))
+                 :property (new-selection-property)))
 
 (defmacro selection-token-timestamp (action)
   `(%selection-token-timestamp (sel:selection-token ,action)))
