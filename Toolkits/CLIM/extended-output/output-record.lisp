@@ -330,7 +330,7 @@ the associated sheet can be determined."
 
 ;;; 16.2.1. The Basic Output Record Protocol
 
-(defmethod output-record-position ((record basic-output-record))
+(defmethod output-record-position ((record output-record))
   (bounding-rectangle-position record))
 
 (defmethod* (setf output-record-position) (nx ny (self basic-output-record))
@@ -345,54 +345,91 @@ children just now."
   (and (typep record 'compound-output-record)
        (slot-value record 'in-moving-p)))
 
-(defmethod* (setf output-record-position)
-    :around (nx ny (record basic-output-record))
+;;; A program may move its records with the setter or with OUTPUT-RECORD-SET-POSITION. The one that
+;;; it leaves out calls the other, and what follows from a move is done by the outer of the two.
+
+(defvar *record-that-moves* nil
+  "The record of a program that is being moved.")
+
+(defun call-moving-record (function record nx ny)
+  "Call FUNCTION, which moves RECORD to NX and NY, and take its highlighting and the extents of its
+ancestors along."
   (with-bounding-rectangle* (min-x min-y max-x max-y) record
     (if (get-property record :highlight)
         (multiple-value-bind (x y) (output-record-position record)
-          (call-next-method)
+          (funcall function)
           (carry-highlight record (- nx x) (- ny y)))
-        (call-next-method))
+        (funcall function))
     (when-let ((parent (output-record-parent record)))
       (unless (moves-its-children-p parent)
-        (recompute-extent-for-changed-child parent record
-                                            min-x min-y max-x max-y)))
-    (values nx ny)))
+        (recompute-extent-for-changed-child parent record min-x min-y max-x max-y)))))
 
-(defmethod bounding-rectangle-set-position ((record basic-output-record) x y)
+(defmethod* (setf output-record-position)
+    :around (nx ny (record output-record))
+  (flet ((move () (call-next-method)))
+    (declare (dynamic-extent #'move))
+    (cond ((typep record 'basic-output-record)
+           (call-moving-record #'move record nx ny))
+          ((eq record *record-that-moves*)
+           (move))
+          (t
+           (let ((*record-that-moves* record))
+             (call-moving-record #'move record nx ny)))))
+  (values nx ny))
+
+(defmethod output-record-set-position :around ((record output-record) x y)
+  (if (or (typep record 'basic-output-record) (eq record *record-that-moves*))
+      (call-next-method)
+      (let ((*record-that-moves* record))
+        (call-moving-record #'call-next-method record x y)
+        (values x y))))
+
+(defun moves-by-function-p (record x y)
+  "Whether a program has written a method on OUTPUT-RECORD-SET-POSITION for RECORD."
+  (loop for method in (compute-applicable-methods #'output-record-set-position (list record x y))
+          thereis (and (null (method-qualifiers method))
+                       (not (eq (first (c2mop:method-specializers method)) (find-class 't))))))
+
+(defmethod* (setf output-record-position) (nx ny (record output-record))
+  (unless (moves-by-function-p record nx ny)
+    (error "~S has no method that sets its position." record))
+  (output-record-set-position record nx ny)
+  (values nx ny))
+
+(defmethod bounding-rectangle-set-position ((record output-record) x y)
   (output-record-set-position record x y)
   record)
 
-(defmethod output-record-start-cursor-position ((record basic-output-record))
+(defmethod output-record-start-cursor-position ((record output-record))
   (values nil nil))
 
 (defmethod* (setf output-record-start-cursor-position)
-    (x y (record basic-output-record))
+    (x y (record output-record))
   (values x y))
 
-(defmethod output-record-end-cursor-position ((record basic-output-record))
+(defmethod output-record-end-cursor-position ((record output-record))
   (values nil nil))
 
 (defmethod* (setf output-record-end-cursor-position)
-    (x y (record basic-output-record))
+    (x y (record output-record))
   (values x y))
 
-(defmethod output-record-hit-detection-rectangle* ((record basic-output-record))
+(defmethod output-record-hit-detection-rectangle* ((record output-record))
   (bounding-rectangle* record))
 
-(defmethod output-record-refined-position-test ((record basic-output-record) x y)
+(defmethod output-record-refined-position-test ((record output-record) x y)
   (declare (ignore x y))
   t)
 
-(defmethod note-output-record-lost-sheet ((record basic-output-record) sheet)
+(defmethod note-output-record-lost-sheet ((record output-record) sheet)
   (declare (ignore record sheet))
   (values))
 
-(defmethod note-output-record-got-sheet ((record basic-output-record) sheet)
+(defmethod note-output-record-got-sheet ((record output-record) sheet)
   (declare (ignore record sheet))
   (values))
 
-(defmethod output-record-children ((record basic-output-record))
+(defmethod output-record-children ((record output-record))
   nil)
 
 (defmethod add-output-record (child (record basic-output-record))
@@ -425,7 +462,7 @@ children just now."
   (print-unreadable-object (design stream :type t :identity t)
     (prin1 (output-record-design-record design) stream)))
 
-(defmethod make-design-from-output-record ((self basic-output-record))
+(defmethod make-design-from-output-record ((self output-record))
   (make-instance 'output-record-design :record self))
 
 (defmethod bounding-rectangle* ((design output-record-design))
@@ -456,7 +493,7 @@ no port for images."
                         &key &allow-other-keys)
   (apply #'draw-design medium (output-record-design-record design) drawing-options))
 
-(defmethod draw-design (medium (self basic-output-record) &rest drawing-options)
+(defmethod draw-design (medium (self output-record) &rest drawing-options)
   (with-drawing-options* (medium drawing-options)
     (replay-output-record self medium +everywhere+)))
 

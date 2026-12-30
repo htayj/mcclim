@@ -635,7 +635,7 @@ in it."
 
 ;;; Support for highlighting.
 
-(defmethod replay-output-record :after ((record basic-output-record) stream
+(defmethod replay-output-record :after ((record output-record) stream
                                          &optional region x-offset y-offset)
   (declare (ignore region x-offset y-offset))
   (when (and (get-property record :highlight)
@@ -659,7 +659,7 @@ in it."
          (make-rectangle* (1+ x1) (1+ y1) (1- x2) (1- y2))))))
 
 (defmethod highlight-output-record
-    ((record basic-output-record) stream state)
+    ((record output-record) stream state)
   (cond
     ((stream-recording-p stream)
      (ecase state
