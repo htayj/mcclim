@@ -838,7 +838,8 @@ SVG, and raster images are output-only backends.
   - Now: The text is read when the user leaves the field, presses Return or OK, or opens another field.
     Until then `accept` returns the old value. A string field still updates its value after each key. A
     value whose text cannot be read back, or takes several lines, has an input line.
-  - Do: Pass the view of the gadget you want, such as `+option-pane-view+`, if you do not want a text field.
+  - Do: If you do not want a text field, pass the view of the gadget you want, such as
+    `+option-pane-view+`.
 - **Gadget views accept any option for their underlying gadget,** as in Franz, such as
   `(radio-box-view :columns 2)`. (F)
   - Before: Any option unknown to the abstract gadget class signaled an error.
