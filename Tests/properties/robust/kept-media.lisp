@@ -198,6 +198,29 @@ drawing. Nothing is recorded, and stream and window keep their options."
           (setf left (min x (or left x)) top (min y (or top y))
                 right (max (1+ x) (or right 0)) bottom (max (1+ y) (or bottom 0))))))))
 
+(defproperty robust.raster.a-kept-medium-clears-with-its-background
+    ((color (gen-member +red+ +blue+ +white+)) (left (gen-integer-in 0 30))
+     (top (gen-integer-in 0 30)))
+    (:suite :mcclim.properties.robust :cost :heavy)
+  "MEDIUM-CLEAR-AREA paints the background of the medium that it gets, and the window keeps its own."
+  (copy-call-with-frames
+   (lambda (frame other-frame)
+     (declare (ignore other-frame))
+     (let* ((stream (find-pane-named frame 'stream))
+            (other (find-pane-named frame 'other-stream))
+            (medium (sheet-medium stream))
+            (background (medium-background (climi::%sheet-medium stream))))
+       (setf (medium-background medium) color)
+       (medium-clear-area medium left top (+ left 20) (+ top 10))
+       (medium-finish-output medium)
+       (with-output-recording-options (other :record nil)
+         (draw-rectangle* other left top (+ left 20) (+ top 10) :ink color))
+       (medium-finish-output other)
+       (holds (equalp (copy-sheet-pixels stream) (copy-sheet-pixels other))
+              "~S is not what is cleared" color)
+       (holds (eq background (medium-background (climi::%sheet-medium stream)))
+              "The window has another background")))))
+
 (defproperty robust.raster.a-line-in-points-is-recorded-as-it-is-drawn
     ((points (gen-integer-in 1 12)) (resolution (gen-member 144 96 36))
      (upright (gen-boolean)) (rectangle (gen-boolean)))
@@ -292,6 +315,9 @@ all that the window shows, also after a repaint."
 (define-regression robust.raster.a-display-function-draws-on-a-kept-medium.polygon
     robust.raster.a-display-function-draws-on-a-kept-medium :polygon t)
 
+(define-regression robust.raster.a-kept-medium-clears-with-its-background.red
+    robust.raster.a-kept-medium-clears-with-its-background #.+red+ 10 10)
+
 (define-regression robust.raster.a-line-in-points-is-recorded-as-it-is-drawn.level
     robust.raster.a-line-in-points-is-recorded-as-it-is-drawn 6 144 nil nil)
 
@@ -308,8 +334,8 @@ all that the window shows, also after a repaint."
         (climi::plain-window-options)
         (call-original medium stream))))
 
-(define-planted-defect robust.a-kept-medium-draws-with-the-colors-of-the-window
-    (:suite :mcclim.properties.robust :function climi::call-with-colors-of)
+(define-planted-defect robust.a-kept-medium-clears-with-the-background-of-the-window
+    (:suite :mcclim.properties.robust :function climi::call-with-background-of)
   (lambda (medium window-medium function)
     (declare (ignore medium))
     (funcall function window-medium)))

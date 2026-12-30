@@ -321,26 +321,33 @@ caller has given a place or that frame is on another display."
               (when (presentation-subtypep typ type)
                 (return-from av-accept-from-stream
                   (values (accept-result-object event) typ))))))))
-    (let ((string (stream-input-buffer stream)))
-      (cond ((and (emptyp string) (presentation-subtypep type 'string))
-             (values "" type))
-            ((query-current-ptype query)
-             (accept-all-of-string type string :default (query-current-value query)
-                                               :default-type type))
-            ((query-default-ptype query)
-             (accept-all-of-string type string :default (query-default-value query)
-                                               :default-type type))
-            (t
-             (accept-all-of-string type string :default-type type))))))
+    (av-accept-from-text (stream-input-buffer stream) query)))
 
-(defun av-apply-stream (stream query)
+(defun av-accept-from-text (string query)
+  (let ((type (query-ptype query)))
+    (cond ((and (emptyp string) (presentation-subtypep type 'string))
+           (values "" type))
+          ((query-current-ptype query)
+           (accept-all-of-string type string :default (query-current-value query)
+                                             :default-type type))
+          ((query-default-ptype query)
+           (accept-all-of-string type string :default (query-default-value query)
+                                             :default-type type))
+          (t
+           (accept-all-of-string type string :default-type type)))))
+
+(defun av-apply-input (query text reader)
+  "Give QUERY what READER returns, an object and its type. If it fails, QUERY keeps TEXT."
   (handler-case
-      (multiple-value-bind (object object-type)
-          (av-accept-from-stream stream query)
+      (multiple-value-bind (object object-type) (funcall reader)
         (av-update-query query object object-type))
     (error (condition)
-      (av-update-query query (copy-seq (stream-input-buffer stream)) nil)
+      (av-update-query query text nil)
       (setf (query-condition query) condition))))
+
+(defun av-apply-stream (stream query)
+  (av-apply-input query (copy-seq (stream-input-buffer stream))
+                  (lambda () (av-accept-from-stream stream query))))
 
 ;;; stream <- (or string query)
 (defun av-reset-stream (stream query)

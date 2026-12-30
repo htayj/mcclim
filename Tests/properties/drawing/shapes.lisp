@@ -380,6 +380,29 @@
                :line-thickness thickness))
        (gen-integer-in 4 16) (gen-integer-in 2 12) (gen-boolean) (gen-integer-in 1 4)))
 
+(defproperty drawing.shape.two-heads-make-a-diamond
+    ((length (gen-integer-in 6 30)) (head-length (gen-integer-in 4 16))
+     (head-width (gen-integer-in 2 12)) (filled (gen-boolean)))
+    (:suite :mcclim.properties.drawing)
+  "An arrow that is shorter than its two heads reaches both ends, and has a hole unless it is
+filled or too narrow for one."
+  (unless (< length (* 2 head-length))
+    (discard))
+  (let* ((image (drawing-arrow-image '(16 32) (list (+ 16 length) 32)
+                                     (list :from-head t :to-head t :head-length head-length
+                                           :head-width head-width :head-filled filled)))
+         (half-width (/ (* length head-width) (* 4 head-length))))
+    (flet ((painted-p (x y)
+             (/= *drawing-background* (pixel image x y))))
+      (holds (painted-p 16 32))
+      (holds (painted-p (+ 15 length) 32))
+      (let ((hole-p (not (painted-p (+ 16 (floor length 2)) 32))))
+        (classify (if hole-p :hole :full))
+        (when (or filled (<= half-width 1))
+          (holds (not hole-p)))
+        (when (and (not filled) (<= 4 half-width) (<= 12 length))
+          (holds hole-p))))))
+
 (defproperty drawing.shape.points-or-positions
     ((shape (gen-member :arrow :oval)) (x (gen-canvas-coordinate)) (y (gen-canvas-coordinate))
      (a (gen-integer-in 1 32)) (b (gen-integer-in 1 32))
