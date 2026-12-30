@@ -2,13 +2,11 @@
 (load (merge-pathnames "library-guard.lisp" *load-truename*))
 (in-package "FORK-SCRIPTS")
 
-;;; SBCL then warns of a keyword that no method has, and scripts/test fails for such a warning.
-(pushnew :mcclim-strict-keywords *features*)
-
 (defvar *this-file* *load-truename*)
 (defvar *seen* '())
 (defvar *warnings* '())
 (defvar *skipped* '())
+(defvar *calls-that-ask* '() "Lists of file, function and keyword.")
 (defvar *tests-to-ask-for* '("SELF-COMPILATION-TEST")
   "Tests that a complete run leaves out.")
 
@@ -36,6 +34,25 @@
                               (princ-to-string condition))))
           *warnings*)))
 
+(defun record-call-that-asks (condition)
+  "The class of CONDITION comes with McCLIM, which is loaded later."
+  (when (string= "CALL-THAT-ASKS" (type-of condition))
+    (flet ((value (reader)
+             (uiop:symbol-call "CLIM-INTERNALS" reader condition)))
+      (dolist (keyword (value "KEYWORDS-ASKED-FOR"))
+        (pushnew (list (source-file) (value "FUNCTION-ASKED") keyword) *calls-that-ask*
+                 :test #'equal)))))
+
+(defun calls-find-their-keyword-p ()
+  "Whether some method takes the keyword of each call that asks for it when it runs."
+  (let ((passed t))
+    (loop for (file name keyword) in *calls-that-ask*
+          unless (uiop:symbol-call "CLIM-INTERNALS" "KEYWORD-OF-SOME-METHOD-P" keyword name)
+            do (setf passed nil)
+               (format t "~&FAIL: ~A calls ~A with ~S, which no method takes~%" file
+                       (let ((*package* (find-package "KEYWORD"))) (prin1-to-string name)) keyword))
+    passed))
+
 (defun seconds-since (start)
   (/ (- (get-internal-real-time) start) internal-time-units-per-second 1.0))
 
@@ -46,8 +63,17 @@
           when (uiop:string-prefix-p "VmHWM:" line)
             return (one-line (subseq line 6)))))
 
+;;; Warnings and calls that ask are heard only while a file is compiled.
+(let ((compiled (directory (merge-pathnames "**/*.fasl" (asdf:apply-output-translations *root*)))))
+  (when compiled
+    (format t "~&FAIL: the build directory holds ~D compiled files, first ~A~%"
+            (length compiled) (first compiled))
+    (finish-output)
+    (end-run nil)))
+
 (let ((start (get-internal-real-time)))
-  (handler-bind ((warning #'record-warning))
+  (handler-bind ((warning #'record-warning)
+                 (condition #'record-call-that-asks))
     (load-test-system "mcclim/test" "mcclim/test-util")
     (load-test-system "silex/tests"))
   (assert-loaded-from-checkout)
@@ -87,7 +113,8 @@
   (let ((start (get-internal-real-time))
         (*default-pathname-defaults*
           (uiop:pathname-directory-pathname (uiop:getenv "MCCLIM_WARNINGS"))))
-    (load-test-system system)
+    (handler-bind ((condition #'record-call-that-asks))
+      (load-test-system system))
     (assert-loaded-from-checkout)
     (format t "~&Build of ~A: ~,1F s~%" system (seconds-since start))
     (run-suite package)))
@@ -130,7 +157,8 @@ otherwise, so the definitions are not compared."
                     (load-and-run-suite "clouseau/test" "CLOUSEAU.TEST")
                     (load-and-run-suite "mcclim-dot/test-core" "MCCLIM-DOT.TEST-CORE")
                     (load-and-run-suite "mcclim/test-manual" "MANUAL-TESTS")
-                    (planted-defects-fit-p))))
+                    (planted-defects-fit-p)
+                    (calls-find-their-keyword-p))))
   (format t "~&Peak memory of the SBCL process: ~A~%" (peak-memory))
   (with-open-file (stream (uiop:getenv "MCCLIM_SKIPPED")
                           :direction :output :if-exists :supersede)

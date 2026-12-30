@@ -20,11 +20,9 @@
 (in-package #:clim-internals)
 
 (defmethod notify-user (frame message &rest args)
-  (apply #'frame-manager-notify-user
-         (if frame (frame-manager frame) (find-frame-manager))
-         message
-         :frame frame
-         args))
+  (apply-with-keywords 'frame-manager-notify-user
+                       (list (if frame (frame-manager frame) (find-frame-manager)) message)
+                       (list* :frame frame args)))
 
 (define-application-frame generic-notify-user-frame ()
   ((message-string :initarg :message-string)
