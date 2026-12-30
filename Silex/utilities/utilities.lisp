@@ -917,27 +917,10 @@ keyword is not among KEYS, the call asks the methods whether they take it."
                (locally (declare (notinline ,name))
                  (funcall #',name ,@values))))))))
 
-(defun check-applied-keywords (name required arguments place)
-  "PLACE is a cons that holds the lambda list of the function and its keywords. They are always right."
-  (let ((function (fdefinition name)))
-    (when (typep function 'generic-function)
-      (let ((lambda-list (c2mop:generic-function-lambda-list function)))
-        (unless (eq lambda-list (car (car place)))
-          (setf (car place) (cons lambda-list (lambda-list-keys lambda-list))))
-        (unless (loop with keys = (cdr (car place))
-                      for (keyword) on arguments by #'cddr
-                      always (member keyword keys))
-          (check-keywords name required arguments nil))))))
-
-(defmacro apply-with-keywords (name (&rest required) &rest arguments)
-  "APPLY the function NAME of DEFINE-KEYWORD-GENERIC to REQUIRED and ARGUMENTS, the last of which is a
-list of keywords and values that came from a caller. APPLY alone would not tell of a wrong one."
-  (let ((variables (loop repeat (length required) collect (gensym "REQUIRED"))))
-    (with-gensyms (keywords)
-      `(let* (,@(mapcar #'list variables required)
-              (,keywords (list* ,@arguments)))
-         (check-applied-keywords ',name (list ,@variables) ,keywords (load-time-value (list nil)))
-         (apply #',name ,@variables ,keywords)))))
+(defun apply-with-keywords (name required keywords)
+  "APPLY for a caller that takes any keyword and passes it on. APPLY alone would not tell of a wrong one."
+  (check-keywords name required keywords nil)
+  (apply (fdefinition name) (append required keywords)))
 
 (defmacro define-open-keyword-generic (name lambda-list &body options)
   `(progn

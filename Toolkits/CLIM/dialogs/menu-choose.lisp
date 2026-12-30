@@ -247,7 +247,7 @@ was nothing to scroll.")))
 (defmethod menu-choose
     (items &rest args &key associated-window &allow-other-keys)
   (let ((frame-manager (nth-value 1 (menu-associated-frame associated-window))))
-    (apply-with-keywords frame-manager-menu-choose (frame-manager items) args)))
+    (apply #'frame-manager-menu-choose frame-manager items args)))
 
 (defvar *open-menus* '()
   "The top level sheets of the menus that stay open. The next menu belongs beside the first one.")

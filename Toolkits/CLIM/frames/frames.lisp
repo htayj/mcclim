@@ -1487,9 +1487,8 @@ the user does, such as a click on a button, does not wait.")
   (when (eq command-table t)
     (setf command-table (frame-command-table frame)))
   (with-keywords-removed (args (:command-table))
-    (apply-with-keywords display-command-table-menu
-        ((find-command-table command-table) stream)
-      args)))
+    (apply-with-keywords 'display-command-table-menu
+                         (list (find-command-table command-table) stream) args)))
 
 (defmethod enable-frame ((frame application-frame))
   (let ((old-value (slot-value frame 'state)))

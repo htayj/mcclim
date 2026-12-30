@@ -293,7 +293,8 @@ parent they would take part in its extent, and all children are read when they g
     ((cache updating-output-map-mixin) use-old-records record-type
      &rest args &key unique-id unique-id-test &allow-other-keys)
   (declare (ignore unique-id unique-id-test))
-  (apply-with-keywords find-child-output-record (cache use-old-records record-type) args))
+  (apply-with-keywords 'find-child-output-record
+                       (list cache use-old-records record-type) args))
 
 (defmethod cache-output-record ((cache updating-output-map-mixin)
                                 (child updating-output-record)

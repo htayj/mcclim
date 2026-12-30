@@ -142,11 +142,14 @@ mv "$own/stand-in.lisp" "$tree/stand-in.lisp"
 expect_call() {
   cat "$own/stand-in.lisp" - > "$tree/stand-in.lisp" <<LISP
 (eval-when (:compile-toplevel :load-toplevel :execute)
-  (defpackage "CLIM-INTERNALS" (:use "COMMON-LISP"))
-  (define-condition clim-internals::call-that-asks () ()))
-(defun clim-internals::keywords-asked-for (call) (declare (ignore call)) '(:$1))
-(defun clim-internals::function-asked (call) (declare (ignore call)) 'a-function)
-(defun clim-internals::keyword-of-some-method-p (keyword name) (declare (ignore name)) (eq keyword :known))
+  (defpackage "CLIM-INTERNALS" (:use "COMMON-LISP")))
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (define-condition clim-internals::call-that-asks () ())
+  (defun clim-internals::keywords-asked-for (call) (declare (ignore call)) '(:$1))
+  (defun clim-internals::function-asked (call) (declare (ignore call)) 'a-function)
+  (defun clim-internals::keyword-of-some-method-p (keyword name)
+    (declare (ignore name))
+    (eq keyword :known)))
 (eval-when (:compile-toplevel) (signal 'clim-internals::call-that-asks))
 LISP
   expect nowhere "a call with :$1" "$2" "$3" test

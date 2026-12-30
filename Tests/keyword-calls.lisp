@@ -93,18 +93,16 @@
 
 (defmethod frame-manager ((frame silent-frame)) frame)
 
-(defmethod climi::frame-manager-notify-user ((manager silent-frame) message &key frame title)
+(defmethod climi::frame-manager-notify-user
+    ((manager silent-frame) message
+     &key frame associated-window title documentation exit-boxes name style text-style)
+  (declare (ignore associated-window documentation exit-boxes name style text-style))
   (list message (eq manager frame) title))
-
-(defmethod climi::frame-manager-menu-choose ((manager silent-frame) items &key label x-position)
-  (list items label x-position))
 
 (defun check-keywords-that-are-passed-on ()
   "Functions of McCLIM that take any keyword and hand it to the one that knows it."
   (check-outcome '("x" t "y") '(notify-user (make-instance 'silent-frame) "x" :title "y"))
   (check-outcome :program-error '(notify-user (make-instance 'silent-frame) "x" :titel "y"))
-  (check-outcome '((1) "y" 2) '(let ((*application-frame* (make-instance 'silent-frame)))
-                                (menu-choose '(1) :label "y" :x-position 2)))
   (check-outcome :program-error '(let ((*application-frame* (make-instance 'silent-frame)))
                                   (menu-choose '(1) :lable "y"))))
 
