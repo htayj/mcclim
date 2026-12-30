@@ -143,8 +143,9 @@ SVG, and raster images are output-only backends.
   - Now: It sits on the baseline in both cases, so it can appear lower than before. CLIM on Genera
     also draws it there, but moves text after a presentation of larger letters back up on repaint;
     here a repaint changes nothing. Text already on the line also moves down when something taller
-    follows it, including from a presentation or an `updating-output` body; this goes beyond CLIM on
-    Genera, where such text stays in place.
+    follows it—even if that earlier text lies inside a presentation or a kept `updating-output` body
+    and the taller item follows either inside or outside it. This goes beyond CLIM on Genera, where
+    such text stays in place.
   - Do: Nothing is needed if your lines use a single text size. Remove any manual cursor adjustment
     you added to compensate for the old placement. To align text to the top of the line, put it in a
     table cell with `:align-y :top`.
@@ -228,11 +229,17 @@ SVG, and raster images are output-only backends.
 - **`find-pane-named` signals an error if no pane has that name.** (G)
   Callbacks that run while panes are being created meet this. Do: Pass `nil` as the third argument
   to get `nil` instead.
-- **`accept-from-string` rejects trailing text.** (G)
+- **`accept-from-string` rejects unread text before a delimiter or activation gesture.** (G)
   - Before: `1 x` was read as `1` for type `integer`, and empty text was an error.
-  - Now: Trailing text after the object signals `parse-error`. Empty text now takes the `:default`,
-    even before a delimiter; the same applies to a command argument read from a string.
-  - Do: Trim any trailing text yourself, or handle `parse-error`.
+  - Now: `accept-from-string` reads one value up to the end of the string, a delimiter, or an
+    activation gesture (such as a newline), leaves the rest from there on, and returns that
+    position. Unread text before that point signals `parse-error`, such as `1 x` for an `integer`.
+    `expression` and `form` end by themselves, so `(a b) x` leaves `x`; `command` does not, so
+    text that no argument consumes signals `parse-error` in a string too. For example,
+    `(accept-from-string 'integer "1,2" :delimiter-gestures '(#\,))` returns `1` and position `1`.
+    Empty text now takes the `:default`, even before a delimiter; the same applies to a command
+    argument read from a string.
+  - Do: Trim any unread text yourself, pass a delimiter gesture, or handle `parse-error`.
 - **Names containing spaces can be quoted.** (S, F)
   - Before: `"sub dir"` was read as `"sub` by completing types such as `pathname` and `member`.
   - Now: Quoted text runs until the closing quotation mark, both when typed and when read from a
@@ -253,7 +260,10 @@ SVG, and raster images are output-only backends.
     the remainder. This applies to commands and to a single `accept` on a window; a dialog field
     turns red. Trailing spaces are allowed, and a delimiter declared by the program still ends the
     value. One space after a list comma may now be typed, as in a string (`red, blue`).
-    `accept-from-string` still leaves unread trailing text and returns its position.
+    `accept-from-string` likewise signals `parse-error` for unread text before the end of the
+    string, a delimiter, or an activation gesture (such as a newline)—including for `command`, while
+    `expression` and `form` end by themselves—and leaves the rest from a delimiter or activation
+    gesture onward, returning its position.
   - Do: Accept any trailing input with another argument, or supply a delimiter to `accept`.
 - **Invalid-input messages and typeout stay visible in a full pane, and a beep sounds.** (F)
   - Before: Error messages, completion possibilities, help, and output written in
@@ -488,11 +498,14 @@ SVG, and raster images are output-only backends.
     as with `:record t`.
   - Do: Remove drawing options you previously repeated inside the body; a repeated translation or
     scaling now counts twice. If a body needs plain options despite outer ones, set them inside.
-- **A repaint does not inherit the application's drawing options.**
-  A custom `handle-repaint` method on a recording stream starts with the default ink and line style,
-  the stream's text style, no transformation, and the repaint region as its clipping region. Nothing
-  it draws is recorded, even when you call `handle-repaint` yourself. Do: Set any drawing options
-  the method needs inside the method.
+- **Repainting a recording stream or stream pane starts with plain drawing options.** (own)
+  - Before: A custom `handle-repaint` method saw any transformation, clipping region, ink, line
+    style, or text style left on the window's medium by the program, including across threads.
+  - Now: `handle-repaint` starts with the default ink and line style, the stream's text style, no
+    transformation, and the repaint region as its clipping region, including when multiple threads
+    use the pane. The previous medium options are restored after the repaint. Nothing drawn in
+    `handle-repaint` is recorded, even when you call `handle-repaint` yourself.
+  - Do: Set any drawing options the method needs inside the method.
 - **Presentation highlighting now moves and is removed along with the presentation.**
   Previously, highlighting stayed behind when a presentation moved or was deleted by redisplay or by
   the program. Anything your `highlight-presentation` method draws for a presentation with
@@ -613,10 +626,6 @@ SVG, and raster images are output-only backends.
     waits for a process wanting to write to the same pane hangs, now even when your program calls
     `replay` directly.
   - Do: Do not wait inside `replay-output-record` for a process that writes to the same pane.
-- **Repainting a stream pane starts with plain drawing options.** (own)
-  A `handle-repaint` method no longer inherits a transformation, clipping region, ink, line style,
-  or text style left on the window's medium by the program. The previous medium options are restored
-  after the repaint. Do: Set any drawing options the method needs inside the method.
 - **Flushes requested while holding an output history lock are deferred until release.** (own)
   - Before: A `finish-output` requested inside `updating-output` or another operation holding an
     output history lock was lost.
@@ -1101,8 +1110,8 @@ SVG, and raster images are output-only backends.
     times out after ten seconds and returns no text, or signals an error with `:errorp t`;
     `clime:selection-error-failure` reports the reason, such as `:timeout`.
 - When the screen changes size, `graft-width` and `graft-height` update accordingly (on SDL2 as
-  well), and new content-sized windows, menus, and dialogs respect the new size. Open windows stay
-  where they are, including any menu that ends up off-screen. A method on
+  well), and new content-sized windows, menus, and dialogs respect the new size. Open windows and
+  dialogs stay where they are; an open menu moves back onto the screen. A method on
   `note-sheet-region-changed` specialized on the graft class is notified of the change.
 - An unknown pointer cursor name now displays the arrow cursor and emits one warning on both CLX and
   SDL2; previously, CLX kept the previous cursor and SDL2 logged every time. SDL2 now supports all
