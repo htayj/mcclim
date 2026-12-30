@@ -1150,7 +1150,10 @@ higher."
 (defun draw-item-picture (pane picture x y0 y1 foreground background)
   "Draw PICTURE in the middle between Y0 and Y1. The default ink in it is FOREGROUND."
   (multiple-value-bind (width height) (label-picture-size picture)
-    (letf (((medium-foreground (sheet-medium pane)) foreground))
+    ;; +FOREGROUND-INK+ as the foreground of the medium would stand for itself.
+    (letf (((medium-foreground (sheet-medium pane)) (if (eq foreground +foreground-ink+)
+                                                        (medium-foreground (sheet-medium pane))
+                                                        foreground)))
       (draw-label-picture pane picture (round x) (round (- (+ y0 y1) height) 2)))
     (unless (gadget-active-p pane)
       (fade-area pane x y0 (+ x width) y1 background))))
