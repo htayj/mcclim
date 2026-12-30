@@ -315,6 +315,16 @@ and raster images are for output.
   method matches modifiers alone on motion and the full gesture on a button press.
 - **`pointer-position` counts in the sheet under the pointer,** and so does its setter. (G) Before, it
   counted from the corner of the screen. A backend implements `climb:pointer-screen-position`.
+- **`read-gesture` with `:peek-p t` waits.** (F)
+  - Before: on a pane, not in an input editor, it returned at once, `nil` if there was nothing, and
+    did not look at `:timeout`. A program that waited that way kept the processor busy.
+  - Now: it waits as without `:peek-p`, for ever or for the `:timeout`, and returns `nil` and
+    `:timeout` after that. The gesture stays for the next read. You get a character, not the event of its
+    key, and a click on a presentation selects it for the `with-input-context` around the call.
+  - Do: say `:timeout 0` where you want an answer at once. Add `:pointer-button-press-handler nil` if
+    a click is not to be handled yet.
+- **`read-gesture` waits for the key after a dead key.** Before, it returned an internal hash table for the
+  dead key itself. Now you get only the composed character.
 - **`read-gesture` returns only characters, keys and presses of a pointer button.** (G)
   - Before: it also returned each motion of the pointer and the release after a click.
   - Now: it skips them, and the `:timeout` goes on meanwhile.
