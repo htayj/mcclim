@@ -66,7 +66,15 @@ drawing. Nothing is recorded, and stream and window keep their options."
             :transformation (getf options :transformation)
             :clipping-region (getf options :clipping-region)
             :ink (getf options :ink))
+           ;; The raster image takes the foreground from another place than CLX.
+           (climi::call-with-window-medium
+            (lambda (window-medium)
+              (holds (eq color (medium-foreground window-medium)) "The window draws with ~S"
+                     (medium-foreground window-medium)))
+            medium)
            (setf (medium-foreground medium) old-color)
+           (holds (eq old-color (medium-foreground (climi::%sheet-medium stream)))
+                  "The window keeps the foreground")
            (with-output-recording-options (other :record nil)
              (climi::do-graphics-with-options-internal
               other (lambda (target) (kept-draw target shape place))

@@ -16,10 +16,12 @@
     (draw-rectangle* medium 0 0 300 200 :ink +black+ :filled t)
     (draw-polygon* medium (list x 50 (+ x 40) 90 x 130 (- x 40) 90) :closed t :filled t :ink +red+)
     (draw-lines* medium (list (- x 40) 150 (+ x 40) 150) :ink +green+ :line-thickness 5)
+    (draw-rectangle* medium 20 160 60 180)
     (medium-force-output medium)))
 
 (defun throw-ball (pane)
   (let ((medium (sheet-medium pane)))
+    (setf (medium-foreground medium) +yellow+)
     (window-clear pane)
     (loop for x from 60 to 200 by 5
           do (draw-ball medium x))
