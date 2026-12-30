@@ -270,6 +270,19 @@ SVG, and raster images are output-only backends.
     nothing on a stream pane (on CLX as well).
   - Now: The pane scrolls to show those messages while keeping the cursor line visible. `beep` now
     works on stream panes, and SDL2 beeps under X11.
+- **Messages about invalid input use plain words.** (own)
+  - Before: A message named the Lisp type, such as `Input |12X| is not of required type INTEGER.`, or
+    only said `Completion for "gren" failed.` It always ended with `issue a gesture :ABORT.`
+  - Now: The message quotes the text as the user typed it, such as `"12x" is not an integer.` or
+    `"gren" is not one of Red, Green, or Blue.` `describe-presentation-type` names the type, and
+    `*abort-gestures*` supplies the key that leaves the input. A failed completion signals
+    `simple-completion-error`, which is still a `simple-parse-error`. Unread text, a keyword without
+    a value, an unknown command name or command table, and text that fits no type of an `or` signal
+    other subclasses of `parse-error`, no longer `simple-parse-error`.
+  - Do: Give your own types a `:description`, because users now read it. Handle `parse-error` instead
+    of `simple-parse-error`, and do not compare the text of these conditions. To change the words or
+    the place of the message, define a method on `clime:frame-manager-display-input-editor-error`
+    for your frame or condition.
 - **Messages in `with-input-editor-typeout` fit the visible width and wrap between words.** (own)
   Previously, in a narrow pane, the end of each line was hidden and words were split. Now lines wrap
   between words, splitting only words wider than a line. Do: Use `with-end-of-line-action` inside
@@ -497,6 +510,16 @@ SVG, and raster images are output-only backends.
     as with `:record t`.
   - Do: Remove drawing options you previously repeated inside the body; a repeated translation or
     scaling now counts twice. If a body needs plain options despite outer ones, set them inside.
+- **Drawing on the medium that `sheet-medium` returns for a recording stream now works.** (S, F)
+  - Before: It signaled an error. `medium-sheet` and `graft` of this medium returned `nil`.
+  - Now: The drawing goes straight to the window with the options of this medium. It is not recorded,
+    so a repaint erases it. Output that the stream has recorded but not yet painted is painted first.
+    `medium-sheet` returns the stream. After the window is closed, drawing signals
+    `sheet-is-not-grafted`. Each process that calls `sheet-medium` gets a medium with its own options.
+    In Franz a stream has a single medium. Here, a medium you keep does not see options set on the
+    stream inside a body that has its own medium: `:record t` or `:record nil`,
+    `with-new-output-record`, a table cell, or a clipping region.
+  - Do: Set the options on the medium you draw on.
 - **Repainting a recording stream or stream pane starts with plain drawing options.** (own)
   - Before: A custom `handle-repaint` method saw any transformation, clipping region, ink, line
     style, or text style left on the window's medium by the program, including across threads.
