@@ -39,17 +39,75 @@
     (symbol (or (null object) (and (symbol-package object) t)))
     ((or number character) t)))
 
-(defun effective-method-code (function-name methods method-alist-p wrappers-p)
-  "What SBCL keeps for the effective method of METHODS, each a list of qualifiers and names of
-classes: lists of key, variables and lambda expression."
+;;; Keys can hold a symbol without a package, which MULTIPLE-VALUE-BIND of SBCL puts into each of
+;;; its expansions. In a file :IGNORED stands for it. If an SBCL has no such symbol, its keys do not
+;;; need this, or the code that has one is left out as before.
+
+(defun ignored-symbol ()
+  "The symbol without a package in the expansion of MULTIPLE-VALUE-BIND, or NIL."
+  (labels ((search-in (form)
+             (typecase form
+               (cons (or (search-in (car form)) (search-in (cdr form))))
+               (symbol (and form (null (symbol-package form)) form)))))
+    (search-in (macroexpand-1 '(multiple-value-bind (first second) form body)))))
+
+(defun key-for-file (key)
+  (alexandria:if-let ((symbol (ignored-symbol)))
+    (subst :ignored symbol key)
+    key))
+
+(defun key-from-file (key)
+  (alexandria:if-let ((symbol (ignored-symbol)))
+    (subst symbol :ignored key)
+    key))
+
+(defun with-keyword-check (function methods form)
+  "FORM as SBCL compiles it for METHODS of FUNCTION. Before a function with keywords it puts a check
+of them, or only of their number if a method takes all."
+  (if (call-pcl "GF-REQUIRES-EMF-KEYWORD-CHECKS" function)
+      (multiple-value-bind (keys start) (call-pcl "COMPUTE-APPLICABLE-KEYWORDS" function methods)
+        (call-pcl "WRAP-WITH-APPLICABLE-KEYWORD-CHECK" form keys start))
+      form))
+
+(defun named-specializer (name)
+  "The class of NAME, or what (:EQL NAME) stands for."
+  (if (consp name)
+      (c2mop:intern-eql-specializer (named-symbol (second name)))
+      (find-class (named-symbol name))))
+
+(defun name-of-specializer (specializer)
+  (if (typep specializer 'c2mop:eql-specializer)
+      (let ((object (c2mop:eql-specializer-object specializer)))
+        (check-type object symbol)
+        (list :eql (name-of-symbol object)))
+      (name-of-symbol (class-name specializer))))
+
+(defun methods-for-classes (function classes)
+  "The methods of FUNCTION for a call with arguments of CLASSES, or NIL if the classes do not tell."
+  (multiple-value-bind (methods certain)
+      (c2mop:compute-applicable-methods-using-classes function classes)
+    (and certain methods)))
+
+(defun named-methods (function names)
+  "NAMES is a list of :CLASSES and the names of the classes of arguments, so that whoever compiles
+the list finds the methods that there are now. Where the classes do not tell, it has a list of
+qualifiers and names of specializers for each method."
+  (if (eq (first names) :classes)
+      (or (methods-for-classes function (mapcar #'named-specializer (rest names)))
+          (error "No methods of ~A for ~A." function (rest names)))
+      (loop for (qualifiers . specializers) in names
+            collect (find-method function qualifiers
+                                 (mapcar #'named-specializer specializers)))))
+
+(defun effective-method-code (function-name method-names method-alist-p wrappers-p)
+  "What SBCL keeps for the effective method of METHOD-NAMES, see NAMED-METHODS: lists of key,
+variables and lambda expression."
   (let* ((function (fdefinition (named-symbol function-name)))
-         (methods (loop for (qualifiers . classes) in methods
-                        collect (find-method function qualifiers
-                                             (mapcar (alexandria:compose #'find-class
-                                                                         #'named-symbol)
-                                                     classes))))
-         (form (call-pcl "COMPUTE-EFFECTIVE-METHOD" function
-                         (c2mop:generic-function-method-combination function) methods))
+         (methods (named-methods function method-names))
+         (form (with-keyword-check
+                   function methods
+                 (call-pcl "COMPUTE-EFFECTIVE-METHOD" function
+                           (c2mop:generic-function-method-combination function) methods)))
          (kept (pcl-symbol "*FGENS*"))
          (before (symbol-value kept))
          (generated (make-hash-table :test #'equal)))
@@ -59,7 +117,8 @@ classes: lists of key, variables and lambda expression."
                 (call-pcl "MAKE-EFFECTIVE-METHOD-FUNCTION-INTERNAL" function form
                           method-alist-p wrappers-p))
       (setf (symbol-value kept) before))
-    (loop for key being the hash-keys of generated using (hash-value generator)
+    (loop for used-key being the hash-keys of generated using (hash-value generator)
+          for key = (key-for-file used-key)
           when (made-of-names-p key)
             collect (list key (call-pcl "FGEN-GENSYMS" generator)
                           (call-pcl "FGEN-GENERATOR-LAMBDA" generator)))))
@@ -70,7 +129,7 @@ classes: lists of key, variables and lambda expression."
     (values (apply #'call-pcl generator arguments))))
 
 (defun give-effective-method (key variables function lambda)
-  (call-pcl "ENSURE-FGEN" key variables function lambda 'mcclim))
+  (call-pcl "ENSURE-FGEN" (key-from-file key) variables function lambda 'mcclim))
 
 (defun give-dispatch (generator arguments function)
   (let* ((generator (pcl-symbol generator))

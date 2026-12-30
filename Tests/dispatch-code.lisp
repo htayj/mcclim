@@ -3,7 +3,8 @@
 
 (in-package "CLIM-INTERNALS")
 
-(defvar *effective* '() "Lists of function, methods and the two flags.")
+(defvar *effective* '() "Lists of function, methods, the two flags and classes of arguments.")
+(defvar *classes* '() "The function that looks for its methods, and the classes of its arguments.")
 (defvar *dispatch* '() "Lists of generator and arguments.")
 
 (defun methods-in-form (form)
@@ -16,10 +17,16 @@
     (nreverse methods)))
 
 (defun start-recording ()
+  (sb-int:encapsulate (pcl-symbol "CACHE-MISS-VALUES-INTERNAL") 'record
+                      (lambda (original function information wrappers classes &rest arguments)
+                        (let ((*classes* (cons function classes)))
+                          (apply original function information wrappers classes arguments))))
   (sb-int:encapsulate (pcl-symbol "MAKE-EFFECTIVE-METHOD-FUNCTION-INTERNAL") 'record
                       (lambda (original function form method-alist-p wrappers-p)
                         (push (list function (methods-in-form form)
-                                    (and method-alist-p t) (and wrappers-p t))
+                                    (and method-alist-p t) (and wrappers-p t)
+                                    (when (eq function (first *classes*))
+                                      (rest *classes*)))
                               *effective*)
                         (funcall original function form method-alist-p wrappers-p)))
   (sb-int:encapsulate (pcl-symbol "GET-DFUN-CONSTRUCTOR") 'record
@@ -40,20 +47,39 @@
                   (alexandria:starts-with-subseq "ASDF" package)
                   (alexandria:starts-with-subseq "LOG4CL" package))))
 
-(defun recorded-effective-method (function methods method-alist-p wrappers-p)
-  "The arguments of EFFECTIVE-METHOD-CODE, if they lead to a key that SBCL has used."
+(defun leads-to-used-key-p (arguments)
+  (let ((code (ignore-errors (apply #'effective-method-code arguments))))
+    (and code
+         (loop for (key) in code
+               always (gethash (key-from-file key) (symbol-value (pcl-symbol "*FGENS*")))))))
+
+(defun recorded-effective-method (function methods method-alist-p wrappers-p classes)
+  "The arguments of EFFECTIVE-METHOD-CODE, if they lead to a key that SBCL has used, with the
+classes of the call if these are enough."
   (ignore-errors
-   (let ((name (name-of-symbol (c2mop:generic-function-name function)))
-         (methods (loop for method in methods
-                        collect (cons (method-qualifiers method)
-                                      (loop for class in (c2mop:method-specializers method)
-                                            collect (name-of-symbol (class-name class)))))))
-     (when (and (loaded-with-mcclim-p (cons name (mapcar #'rest methods)))
-                (loop with code = (effective-method-code name methods method-alist-p wrappers-p)
-                      for (key) in code
-                      always (gethash key (symbol-value (pcl-symbol "*FGENS*")))
-                      finally (return code)))
-       (list name methods method-alist-p wrappers-p)))))
+   (let ((name (name-of-symbol (c2mop:generic-function-name function))))
+     (flet ((try (names list-of-names)
+              (let ((arguments (list name names method-alist-p wrappers-p)))
+                (when (and (loaded-with-mcclim-p (cons name list-of-names))
+                           (leads-to-used-key-p arguments))
+                  arguments))))
+       (or (ignore-errors
+            (when (and classes
+                       (alexandria:set-equal methods (methods-for-classes function classes)))
+              (let ((names (mapcar #'name-of-specializer classes)))
+                (try (cons :classes names) names))))
+           (let ((names (loop for method in methods
+                              collect (cons (method-qualifiers method)
+                                            (mapcar #'name-of-specializer
+                                                    (c2mop:method-specializers method))))))
+             (try names (remove-if #'consp (mapcan (lambda (name) (copy-list (rest name)))
+                                                   names)))))))))
+
+(defun one-of-each-method-list (effective)
+  "Calls with different classes can have the same methods; one of them is enough."
+  (remove-duplicates (stable-sort (copy-list effective) (lambda (one other)
+                                                          (and (null (fifth one)) (fifth other))))
+                     :test #'equal :key (lambda (entry) (subseq entry 0 4))))
 
 (defun recorded-lists ()
   (flet ((in-order (list)
@@ -61,7 +87,7 @@
                  :key (lambda (entry) (with-standard-io-syntax (prin1-to-string entry))))))
     (values (in-order (remove-if-not (lambda (entry) (made-of-names-p (second entry)))
                                      *dispatch*))
-            (in-order (loop for entry in *effective*
+            (in-order (loop for entry in (one-of-each-method-list *effective*)
                             for recorded = (apply #'recorded-effective-method entry)
                             when recorded collect recorded)))))
 
