@@ -299,6 +299,7 @@ interface management system."
                               :components ((:file "documents")
                                            (:file "redisplay")
                                            (:file "layouts")
+                                           (:file "own-records")
                                            (:file "planted")
                                            (:file "regressions")))
                              (:module "formatting"
