@@ -17,7 +17,7 @@
   (:layouts (default out))
   (:geometry :left 0 :top 0 :width 500 :height 300))
 
-(define-many-lines-command (com-write) ()
+(define-many-lines-command (com-write :keystroke (#\w :control)) ()
   (dotimes (i 50)
     (format t "~D~%" i))
   (setf *scroll-bar* 0
@@ -27,13 +27,7 @@
   (gui-log:note "50 LINES: ~D REPAINTS OF THE SCROLL BAR, ~D OF NOTHING" *scroll-bar* *empty*)
   (frame-exit *application-frame*))
 
-(let* ((frame (make-application-frame 'many-lines :frame-manager (find-frame-manager)))
-       (sheet (frame-top-level-sheet frame)))
-  (schedule-event sheet
-                  (make-instance 'climi::execute-command-event
-                                 :sheet sheet :frame frame :command '(com-write))
-                  1)
-  (run-frame-top-level frame))
+(run-frame-top-level (make-application-frame 'many-lines :frame-manager (find-frame-manager)))
 
 (gui-log:note "LINES WRITTEN")
 (gui-log:leave :code (if (and (<= 1 *scroll-bar* 40) (zerop *empty*)) 0 1))
