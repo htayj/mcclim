@@ -80,102 +80,120 @@ SVG, and raster images are output-only backends.
 ## Redisplay and output records
 
 - **`:cache-test` without `:cache-value` in `updating-output`.** (G, S)
-  - Before: the old output could stay for ever.
-  - Now: the body runs each time.
-  - Do: add a `:cache-value`, or the program draws more than it needs to.
-- **A record that you change in place, below a cache value that stays the same.** (G, F, S)
-  - Before: the next `redisplay` showed the change by accident.
-  - Now: it does not.
-  - Do: give the body a new `:cache-value`, or report the change with
+  - Before: The old output could remain forever.
+  - Now: The body runs every time.
+  - Do: Add a `:cache-value`, or the program draws more than necessary.
+- **Mutating a record in place under an unchanged `:cache-value`.** (G, F, S)
+  - Before: The next `redisplay` showed the change by accident.
+  - Now: It does not.
+  - Do: Give the body a new `:cache-value`, report the change with
     `note-output-record-child-changed`, or repaint with `dispatch-repaint`.
-- **A redisplay without `:incremental-redisplay` scrolls the pane back.** (G, F)
-  - Before: a pane whose display function only draws, or writes its text in tables and borders, could
-    stay where the reader had scrolled it to.
-  - Now: it goes to its top, after each command. A pane that writes lines of text goes to their end,
-    as before, or to its top with `:end-of-page-action :allow`.
-  - Do: give `:incremental-redisplay t` to keep the place of the reader. If the picture does not
-    change with each command, `:display-time t` displays it once, and `:display-time nil` leaves the
-    drawing to your commands. `:end-of-page-action :allow` alone does not keep the place.
-- **A pane that nothing displays keeps its output.** (G, F)
-  - Before: an `:application` pane without a display function was cleared before each command, unless it
-    had `:display-time nil`. Now also `redisplay-frame-pane` with `:force-p` leaves its output there.
-  - Do: call `window-clear` in a command that wants an empty pane. A pane with a display function, or
-    with a method of the program on `redisplay-frame-pane`, is cleared as before.
-  - `pane-display-function` of such a pane is `nil`, no longer a function that does nothing.
-- **An incremental redisplay leaves the pane where the reader has scrolled it to.** (G, F) It went to
-  the end of the text. With `:force-p t` the pane begins again at the end, or with
-  `:end-of-page-action :allow` at the top. Do: call `scroll-extent` after the redisplay if new lines
-  at the end shall be seen.
-- **The body of `formatting-table` starts at the insertion point.** Before,
-  `stream-cursor-position` returned 0,0 on entry to the table, row and cell bodies.
-  Now, with the cursor at 50,30 before the table, it reads 50,30 at the start of
-  the table body and still reads 0,0 at the start of each `formatting-row` and
-  `formatting-cell` body. This holds with `:move-cursor nil` too. Outside the
-  rows, add the position at entry to any coordinates you draw at or set the
-  cursor to. Otherwise a drawing at 0,0 can leave an extra gap before the rows.
-  For example, to draw a box at the start of the table:
+- **Redisplay without `:incremental-redisplay` resets the scroll position.** (G, F)
+  - Before: A pane whose display function only draws, or writes its text inside tables and borders,
+    could stay where the user scrolled it.
+  - Now: It scrolls back to the top after each command. A pane that writes lines of text scrolls to
+    their end as before, or to the top with `:end-of-page-action :allow`.
+  - Do: Pass `:incremental-redisplay t` to preserve the user's scroll position. If the display does
+    not change with every command, use `:display-time t` to display it once, or `:display-time nil`
+    to leave drawing to your commands. Passing `:end-of-page-action :allow` alone does not preserve
+    the scroll position.
+- **An `:application` pane without a display function keeps its output.** (G, F)
+  - Before: An `:application` pane without a display function was cleared before each command,
+    unless it had `:display-time nil`. Its `pane-display-function` was a no-op function.
+  - Now: Its output stays, even when `redisplay-frame-pane` is called with `:force-p`. Its
+    `pane-display-function` is now `nil`. A pane with a display function, or with an application
+    method on `redisplay-frame-pane`, is cleared as before.
+  - Do: Call `window-clear` in any command that needs an empty pane.
+- **Incremental redisplay keeps the user's scroll position.** (G, F)
+  Previously, it scrolled to the end of the text. With `:force-p t`, the pane still resets to the
+  end, or to the top with `:end-of-page-action :allow`. Do: Call `scroll-extent` after redisplay if
+  newly added lines at the end should be visible.
+- **The body of `formatting-table` starts at the table's insertion point.**
+  - Before: `stream-cursor-position` returned `0, 0` on entry to the table, row, and cell bodies.
+  - Now: If the cursor is at `50, 30` before the table, `stream-cursor-position` returns `50, 30` at
+    the start of the table body, while still returning `0, 0` at the start of each `formatting-row`
+    and `formatting-cell` body. This also holds with `:move-cursor nil`.
+  - Do: Outside the rows, add the entry cursor position to any coordinates you draw at or move the
+    cursor to; otherwise drawing at `0, 0` can leave an extra gap before the rows. For example, to
+    draw a box at the start of the table:
 
-      (multiple-value-bind (x y) (stream-cursor-position stream)
-        (draw-rectangle* stream x y (+ x 5) (+ y 5)))
+        (multiple-value-bind (x y) (stream-cursor-position stream)
+          (draw-rectangle* stream x y (+ x 5) (+ y 5)))
 
-- **An item list stays in place when a cell changes.** It used to jump to the
-  top left of the pane. When the number of columns is automatic, an item list
-  or a table with `:multiple-columns t` now measures the space from its own
-  left edge, not from wherever the cursor happens to be at the time.
-- **After a table the text goes on at its last row.** (G, S) This holds for `formatting-table`,
-  `formatting-item-list` and several lines inside `surrounding-output-with-border`.
-  - Before: the cursor stayed on the line of the first row. A line break in the same text passed the
-    whole table, but one inside `updating-output` or a presentation passed one row only, and the text
-    was drawn over the table.
-  - Now: the cursor is at the right edge, on a line that ends where the table ends.
-  - Do: nothing if a line break or `fresh-line` follows the table. A program that sets only the x of
-    the cursor to begin a new line now writes over the last row: use `fresh-line`. Text that shall stand beside the
-    first row needs a cell of its own, or `:move-cursor nil` and a cursor that you set.
-- **Text stands on the baseline of its line, also in a presentation or an `updating-output` body.** (G)
-  - Before: such text began a baseline of its own. Behind something higher on the same line, such as
-    larger letters, a border or a drawing in `with-room-for-graphics`, it hung at the top of the line.
-    Without the presentation or the body it stood on the baseline.
-  - Now: it stands on the baseline in both cases, so it can be lower than before.
-    CLIM on Genera draws it there too, but moves text behind a presentation of larger letters up
-    again when the window is repainted. Here a repaint changes nothing.
-    Text that is on the line already moves down when something higher follows it, also out of a
-    presentation or a body. That is a step beyond CLIM on Genera, where such text stays.
-  - Do: nothing if your lines have one text size. If you moved the cursor up or down to correct the
-    place of such text, take the correction out. Text that shall hang at the top needs a cell of a
-    table with `:align-y :top`.
-- **An arc drawer gets the objects of the two nodes,** not their output records. (G, S, F) This is the
-  `:arc-drawer` of `format-graph-from-roots`. Do: use the arguments as they are where you called
-  `graph-node-object` on them. If you need the records, for the edges of a node say, call
-  `(clim-extensions:graph-arc-nodes)` in the drawer; it returns both. A drawer of `mcclim-dot` keeps
-  its records: this holds for the methods of `draw-dot-arc`, `draw-dot-edge` and `draw-dot-label`.
-  Such a drawer asks for the records itself, so calling it as a function outside of a graph is an
-  error now. Do: call `mcclim-dot:draw-dot-arc` there, with the drawer first and with the two records.
-  With `:store-objects nil` an arc that is drawn again after the graph was laid out gets `nil` for both
-  objects.
-- **After a graph the text goes on at its last line,** as after a table. (G) This holds for
-  `format-graph-from-roots` and `format-graph-from-root`.
-  - Before: the cursor was at the lower right corner. Text written at once stood below the graph, and
-    `fresh-line` left an empty line.
-  - Do: nothing if a line break or `fresh-line` follows the graph. Otherwise add `fresh-line`.
-- **`replay` does not record what it draws.** (S, F) Do: add the record to the history yourself if
-  you used `replay` to copy it.
-- **A record whose edges you set yourself.** Before, the parent found the new size by a walk over all
-  its children. Now it may miss it. Do: call `recompute-extent-for-changed-child` or
-  `tree-recompute-extent` afterwards. `(setf output-record-position)` and adding or deleting a
-  record need nothing.
-- **A record class with its own `add-output-record`.** (own) A table cell keeps the height of its last
-  line, and `compound-output-record` tells it when a record in it is added, deleted or cleared. If your
-  class keeps its children itself and is no `compound-output-record`, the cell around it does not hear of
-  that, and the text after the table can stand too high or too low. Do: inherit from
-  `standard-sequence-output-record`, or display the table again.
-- **A table does not move a cell that is at its place.** (own) This holds for item lists too.
-  - Before: each layout, also in a redisplay without a change, called `(setf output-record-position)`
-    for each cell, with the place that the cell had.
-  - Now: it calls it only for a cell whose place changes.
-  - Do: nothing, unless your method on `(setf output-record-position)` for a class of cells counts on
-    being called each time. Do that work where the contents are drawn.
-- **`cache-output-record` signals a continuable error** if the cache has another record with that
-  `:unique-id`. (G)
+- **An item list stays in place when a cell changes.**
+  Previously, it jumped to the top left of the pane. When the column count is automatic, an item
+  list or a table with `:multiple-columns t` now measures available space from its own left edge
+  rather than from the current cursor position.
+- **Text after a table continues on its last row.** (G, S)
+  This applies to `formatting-table`, `formatting-item-list`, and multi-line output inside
+  `surrounding-output-with-border`.
+  - Before: The cursor remained on the line of the first row. A line break in the same text moved
+    past the whole table, whereas one inside `updating-output` or a presentation moved past only one
+    row and drew over the table.
+  - Now: The cursor sits at the right edge, on a line that ends where the table ends.
+  - Do: Nothing is needed if a newline or `fresh-line` follows the table. If your program sets only
+    the cursor's x coordinate to start a new line, it now writes over the last row; use `fresh-line`
+    instead. To place text beside the first row, put it in its own cell, or use `:move-cursor nil`
+    and position the cursor yourself.
+- **Text aligns to the line's baseline, even inside a presentation or an `updating-output` body.** (G)
+  - Before: Text inside a presentation or an `updating-output` body started its own baseline. After
+    something taller on the same line—such as larger text, a border, or a drawing in
+    `with-room-for-graphics`—it hung at the top of the line instead of sitting on the baseline as
+    plain text did.
+  - Now: It sits on the baseline in both cases, so it can appear lower than before. CLIM on Genera
+    also draws it there, but moves text after a presentation of larger letters back up on repaint;
+    here a repaint changes nothing. Text already on the line also moves down when something taller
+    follows it, including from a presentation or an `updating-output` body; this goes beyond CLIM on
+    Genera, where such text stays in place.
+  - Do: Nothing is needed if your lines use a single text size. Remove any manual cursor adjustment
+    you added to compensate for the old placement. To align text to the top of the line, put it in a
+    table cell with `:align-y :top`.
+- **The `:arc-drawer` of `format-graph-from-roots` receives the two node objects instead of their
+  output records.** (G, S, F)
+  - Before: `:arc-drawer` received the two node output records, and an `mcclim-dot` drawer could be
+    called directly as a function outside a graph.
+  - Now: `:arc-drawer` receives the two node objects directly. With `:store-objects nil`, an arc
+    redrawn after graph layout receives `nil` for both objects. An `mcclim-dot` drawer still
+    receives its records (this holds for methods on `draw-dot-arc`, `draw-dot-edge`, and
+    `draw-dot-label`), because it fetches the records itself; calling it directly as a function
+    outside a graph now signals an error.
+  - Do: Use the arguments directly where you previously called `graph-node-object`. If your drawer
+    needs the output records (for example, to inspect a node's edges), call
+    `(clim-extensions:graph-arc-nodes)` inside the drawer to retrieve both records. To invoke an
+    `mcclim-dot` drawer outside a graph, call `mcclim-dot:draw-dot-arc` with the drawer first and
+    the two records.
+- **Text after a graph continues on its last line, as after a table.** (G)
+  This applies to `format-graph-from-roots` and `format-graph-from-root`.
+  - Before: The cursor was placed at the lower-right corner, so text written immediately appeared
+    below the graph and `fresh-line` left a blank line.
+  - Now: Text continues on the graph's last line, as after a table.
+  - Do: Nothing is needed if a newline or `fresh-line` follows the graph. Otherwise, add
+    `fresh-line`.
+- **`replay` does not record what it draws.** (S, F)
+  Output drawn by `replay` is no longer added to the output history. Do: Add the record to the
+  history yourself if you used `replay` to copy it.
+- **Parent records may miss bounds changed directly on a child record.**
+  - Before: The parent found the new size by walking all of its children.
+  - Now: If you modify a record's edges directly, its parent may miss the change. Using
+    `(setf output-record-position)` and adding or deleting a record still update the parent
+    automatically.
+  - Do: Call `recompute-extent-for-changed-child` or `tree-recompute-extent` after setting a
+    record's edges yourself.
+- **Custom record classes with their own `add-output-record` must notify enclosing table cells.** (own)
+  A table cell tracks the height of its last line via notifications from `compound-output-record`
+  when children are added, deleted, or cleared. If your class stores its own children without being
+  a `compound-output-record`, the enclosing cell is not notified and text after the table can be
+  placed too high or too low. Do: Inherit from `standard-sequence-output-record`, or redisplay the
+  table.
+- **Tables and item lists no longer reposition cells that have not moved.** (own)
+  - Before: Every layout, even an unchanged redisplay, called `(setf output-record-position)` on
+    every cell with its existing position.
+  - Now: `(setf output-record-position)` is called only for cells whose position changes.
+  - Do: Nothing is needed unless your `(setf output-record-position)` method on a cell class relies
+    on being called every time; move that work to where the cell contents are drawn.
+- **`cache-output-record` signals a continuable error on duplicate `:unique-id`.** (G)
+  If the cache already contains another record with the same `:unique-id`, `cache-output-record`
+  signals a continuable error.
 
 ## Commands and dialogs
 
