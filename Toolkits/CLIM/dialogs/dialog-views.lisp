@@ -24,20 +24,12 @@
 
 (macrolet
     ((define-gadget-view (name)
-       ;; The gadget class stores the information required to make an
-       ;; instances of its corresponding gadget class: the name of the
-       ;; gadget class and a list of initargs. The INITIALIZE-INSTANCE
-       ;; method ensures that the view only accepts initargs also
-       ;; accepted by the gadget class.
-       (let* ((class-name (alexandria:symbolicate name '-view))
-              (variable-name (alexandria:symbolicate '+ name '-view+))
-              (class (c2mop:ensure-finalized (find-class name)))
-              (slots (c2mop:class-slots class))
-              (slot-initargs (mappend #'c2mop:slot-definition-initargs slots))
-              (default-initargs (mapcar #'car (c2mop:class-default-initargs class)))
-              (allowed-initargs (union slot-initargs default-initargs))
-              (parameters (map 'list (alexandria:compose #'intern #'string)
-                               allowed-initargs)))
+       ;; The view class stores the information required to make an
+       ;; instance of its corresponding gadget class: the name of the
+       ;; gadget class and a list of initargs. They are not checked, as
+       ;; the frame manager chooses the class of the gadget later.
+       (let ((class-name (alexandria:symbolicate name '-view))
+             (variable-name (alexandria:symbolicate '+ name '-view+)))
          `(progn
             (defclass ,class-name (gadget-view)
               ((gadget-name :allocation :class :reader view-gadget-name
@@ -45,8 +37,7 @@
                (gadget-initargs :accessor view-gadget-initargs)))
             (defmethod initialize-instance :after
                 ((instance ,class-name)
-                 &rest initargs &key ,@parameters)
-              (declare (ignore ,@parameters))
+                 &rest initargs &key &allow-other-keys)
               (setf (view-gadget-initargs instance) initargs))
             (defvar ,variable-name (make-default-view ',class-name))
             ',name))))
@@ -63,6 +54,9 @@
 
 (defmethod slider-decimal-places ((view slider-view))
   (getf (view-gadget-initargs view) :decimal-places 1))
+
+(defmethod gadget-show-value-p ((view slider-view))
+  (getf (view-gadget-initargs view) :show-value-p t))
 
 (defun slider-orientation (view)
   (getf (view-gadget-initargs view) :orientation :horizontal))
@@ -410,7 +404,7 @@ records are made at once, as the gadget asks for them when no dialog is displaye
    :value default
    :max-value high ; presentation parameter
    :min-value low  ; presentation parameter
-   :show-value-p t
+   :show-value-p (gadget-show-value-p view)
    :decimal-places (slider-decimal-places view)
    :orientation (slider-orientation view)
    :value-changed-callback (%standard-value-changed-callback present-p)))
@@ -420,7 +414,7 @@ records are made at once, as the gadget asks for them when no dialog is displaye
    :value default
    :max-value high ; presentation parameter
    :min-value low  ; presentation parameter
-   :show-value-p t
+   :show-value-p (gadget-show-value-p view)
    :number-of-quanta (1+ (- high low))
    :orientation (slider-orientation view)
    :value-changed-callback (%standard-value-changed-callback present-p #'round)))
@@ -442,12 +436,14 @@ records are made at once, as the gadget asks for them when no dialog is displaye
             (values right (- bottom (stream-line-height stream)))))))
 
 (define-dialog-accept-methods (string text-field-view :gadget-default "")
-  (let* ((width (or (getf (view-gadget-initargs view) :width) 200))
+  (let* ((width (getf (view-gadget-initargs view) :width))
+         (columns (and width (getf (view-gadget-initargs view) :ncolumns 1)))
          (callback (%standard-value-changed-callback present-p))
-         (gadget (make-gadget-pane-from-view view stream
-                  :width width
-                  :value default
-                  :value-changed-callback callback)))
+         (gadget (apply #'make-gadget-pane-from-view view stream
+                        :width (or width 200)
+                        :value default
+                        :value-changed-callback callback
+                        (and columns (list :ncolumns columns)))))
     (output-bordered-gadget stream gadget)))
 
 
