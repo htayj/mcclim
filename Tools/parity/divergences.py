@@ -215,8 +215,18 @@ notes for applications are in `../../reports/missing-names.md`.
   follows shall begin on a new line. See `filled-tabs.lisp` in `Tests/properties/render/genera/`.
 - **`command-callback` waits** until the frame reads its next command. In Franz the gadget beeps
   when the frame is busy.
-- **`display-invalid-queries` does nothing by default;** the fields turn red. Franz shows a
-  window.
+- **`display-invalid-queries` shows a line in the dialog by default,** above the buttons, with the first
+  field that is wrong, and that field gets the keyboard. Franz shows a window that lists all of them.
+- **A field of a dialog without `:default` must be filled** before the dialog can end. In Franz it can
+  stay empty, and its value is `nil`. With `:default nil` it can stay empty in both. That is from the
+  source of Franz. Genera was not asked, as that needs an open dialog. See
+  `ledger.accepting-values.nothing-in-a-field`.
+- **Wrong text in a field of a dialog is handled as in an input line,** also in a text field: the text is
+  read when the user leaves or finishes the field, it stays there in case it is not of the type, and the
+  prompt turns red. The reason is shown when the user wants to end the dialog. In Franz a dialog pane
+  shows it at once, and `accepting-values` at the end. Neither keeps the user in the field.
+- **A text field in a dialog is made for `text-field-view` only,** or for a string. In Franz the usual view
+  of a dialog also gives one to numbers, pathnames and sequences, which have an input line here.
 - **A closed window gives up the keyboard and the pointer.** On Genera the port keeps the sheet
   that had them, and with it the frame. A pane that is taken out of an open window keeps them, as
   on Genera.
