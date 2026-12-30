@@ -179,3 +179,9 @@
   (lambda (low high super-low super-high integerp)
     (call-original low high (alexandria:ensure-car super-low)
                    (alexandria:ensure-car super-high) integerp)))
+
+(define-planted-defect presentations.type-argument-is-called-type
+    (:suite :mcclim.properties.presentations :function climi::bind-parameters-and-options)
+  (lambda (gf lambda-list body type-key-arg type-var type-spec type-name)
+    (declare (ignore type-var))
+    (call-original gf lambda-list body type-key-arg 'type type-spec type-name)))

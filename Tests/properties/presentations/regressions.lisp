@@ -250,3 +250,7 @@
   (:ptyped (:ptype-or (:ptype :keyword)
                       (:ptype-choice :member-alist (:pentry :listed "one more" 2)))
    2))
+
+(define-regression presentations.method.type-argument-has-any-name.kind
+    presentations.method.type-argument-has-any-name
+  kind "inch" "-")
