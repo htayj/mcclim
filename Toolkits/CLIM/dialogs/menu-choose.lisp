@@ -27,14 +27,6 @@
 (in-package #:clim-internals)
 
 ;; Spec function.
-(define-keyword-generic menu-choose
-    (items
-     &key associated-window printer presentation-type default-item
-     text-style label cache unique-id id-test cache-value cache-test
-     max-width max-height n-rows n-columns x-spacing y-spacing row-wise
-     cell-align-x cell-align-y scroll-bars pointer-documentation))
-
-;; Spec function.
 (define-keyword-generic frame-manager-menu-choose
     (frame-manager items
      &key associated-window printer presentation-type default-item

@@ -20,7 +20,9 @@
     (cffi:foreign-funcall "XSendEvent" :pointer display :pointer x11-window :int 0 :long 0
                                        :pointer event :int))
   (call-x11 "XSync" display)
-  (multiple-value-list (x11-window-state display x11-window)))
+  (if (some #'identity (multiple-value-list (x11-window-state display x11-window)))
+      :there
+      :gone))
 
 (define-sdl2-request sdl2-lost-window::send-event-in-loop (display x11-window)
   (sdl2-lost-window::send-event display x11-window))

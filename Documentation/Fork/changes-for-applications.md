@@ -69,9 +69,8 @@ SVG, and raster images are output-only backends.
   - Before: SBCL emitted a compile-time warning and signaled an error at run time.
   - Now: Only a run-time `program-error` is signaled. The first window opens sooner because SBCL no
     longer compiles keyword checks for each method combination. Some invalid keywords are not caught
-    at all: those passed via `apply`, those passed via `funcall` of a function in a variable,
-    non-constant keywords, and keywords accepted by another method on the same generic function even
-    for a different class. Methods with their own keywords still work as before and do not need
+    at all: those passed via `apply`, those passed via `funcall` of a function in a variable, and
+    non-constant keywords. Methods with their own keywords still work as before and do not need
     `&allow-other-keys`.
   - Do: To restore all of SBCL's warnings and checks, run
     `(pushnew :mcclim-strict-keywords *features*)` before compiling McCLIM. Recompile both McCLIM
@@ -852,6 +851,15 @@ SVG, and raster images are output-only backends.
     is created. `:show-value-p` on a slider view takes effect, and `:width` on a text-field view can
     be `(4 :character)` or fewer than 20 characters.
 - **Radio boxes and check boxes accept `:rows` and `:columns`.** (F) The buttons fill row by row.
+- **Panes of type `:accept-values` have a border, a vertical scroll bar, and an optional label.** (G, F)
+  - Before: `:label`, `:scroll-bars`, and `:borders` had no effect. A dialog taller than its pane opened
+    at its last questions.
+  - Now: These options work as they do for `:application` panes, and the pane opens at its first question.
+  - Do: Pass `:scroll-bars nil :borders nil` for the old look. A pane made with
+    `(make-pane 'accept-values-pane)` still has neither.
+- **`accept-values-pane-displayer` aligns its prompts with `:align-prompts`,** as in Franz and as in
+  `accepting-values`. (F) The values are `t` or `:right`, `:left`, and `nil`; the option had no effect.
+  Each question now gets its own table row, even without line breaks between the questions.
 - **Closing the window of `accepting-values` with `:own-window t` cancels the dialog.** (F)
   Previously, the call returned `nil` as if that were the result.
 - A command that fails while redirecting output to a file now leaves the existing file intact;
