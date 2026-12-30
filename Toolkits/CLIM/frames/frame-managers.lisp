@@ -563,7 +563,7 @@ UNDO and show LAYOUT with the panes that the frame has then, in a window of the 
               (unless top
                 (multiple-value-setq (left top)
                   (sheet-pointer-position graft (port-pointer port))))
-              (move-and-resize-sheet t-l-s left top ws hs))))))))
+              (move-and-resize-sheet t-l-s left top (ceiling ws) (ceiling hs)))))))))
 
 (defmethod disown-frame
     ((fm standard-frame-manager) (frame menu-frame))

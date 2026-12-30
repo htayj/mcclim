@@ -186,6 +186,17 @@
   "The pointer of the port that MIRROR belongs to."
   (port-pointer (port (sdl2-mirror-sheet mirror))))
 
+(defun call-with-living-window (function window)
+  "Call FUNCTION with WINDOW, or with a hidden window if another client has destroyed WINDOW."
+  (multiple-value-bind (display x11-window) (find-x11-window window)
+    (if (or (null display) (nth-value 2 (x11-window-state display x11-window)))
+        (funcall function window)
+        (let ((other (sdl2-ffi.functions:sdl-create-window
+                      "" 0 0 1 1 (autowrap:mask-apply 'sdl-window-flags '(:hidden)))))
+          (unwind-protect (funcall function other)
+            (sdl2-ffi.functions:sdl-destroy-window other)
+            (autowrap:invalidate other))))))
+
 ;;; When a window goes while a button is held in it, the X server gives the release to what is
 ;;; then under the pointer, perhaps to no window of ours. SDL2 would take the button for held
 ;;; and ignore the next press. So the release comes before the window goes.
@@ -198,10 +209,13 @@
                (or (eq mirror (first (last-position pointer)))
                    (cffi:pointer-eq (autowrap:ptr window)
                                     (cffi:foreign-funcall "SDL_GetMouseFocus" :pointer))))
-      (loop for button from 1 to (integer-length held)
-            when (logbitp (1- button) held)
-              do (send-button-release window button))
-      (cffi:foreign-funcall "SDL_PumpEvents" :void)
+      (call-with-living-window
+       (lambda (window)
+         (loop for button from 1 to (integer-length held)
+               when (logbitp (1- button) held)
+                 do (send-button-release window button))
+         (cffi:foreign-funcall "SDL_PumpEvents" :void))
+       window)
       (setf (held-buttons pointer) 0))))
 
 (define-sdl2-request release-buttons-in (x11-window hidden-p)
