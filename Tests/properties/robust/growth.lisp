@@ -144,7 +144,7 @@
   (gen-member -400 -150 -30 -7 -1 0.5 1 7 30 150 400))
 
 (define-generator gen-growth-length () #'realp
-  (gen-member 40 60 100.7 119.3 150 200 260))
+  (gen-member 40 60 100 100.7 119.3 150 200 260))
 
 (define-generator gen-growth-place () #'realp
   (gen-member 0 0 -20 10.4 30.7))
@@ -155,8 +155,9 @@
    (2 (tuple :below (gen-growth-amount)))
    (2 (tuple :scroll (gen-growth-distance)))
    (1 (tuple :view (gen-growth-length)))
+   ;; The board may leave the window, but not cover the pane beside it.
    (2 (tuple :board (gen-growth-place) (gen-growth-place)
-             (gen-growth-length) (gen-growth-length)))))
+             (gen-member 40 60 100 100.7 119.3 150) (gen-growth-length)))))
 
 (define-generator gen-growth-operation () (constantly t)
   (frequency
@@ -223,23 +224,26 @@
   (growth-run kind operations))
 
 (defproperty repaint.growth-out-of-sight-is-not-painted
-    ((transformation (gen-member :move :fraction :left))
-     (board (tuple (gen-growth-place) (gen-growth-place) (gen-growth-length)
+    ((place (tuple (gen-member 0 0 -7 -20.25 10.4) (gen-member 0 0 -7 -20.25 10.4)))
+     (board (tuple (gen-member 0 5 -20 10.4) (gen-member 0 5 -20 10.4) (gen-growth-length)
                    (gen-growth-length)))
-     (width (gen-growth-length)) (height (gen-growth-length))
+     (wider (gen-member 0 10 40 40 -30.5)) (higher (gen-member 0 10 40 40 -30.5))
      (right (gen-growth-amount)) (bottom (gen-growth-amount)))
     (:suite :mcclim.properties.repaint :cost :heavy)
-  "What the board does not show of the grown pane needs no paint, to the last pixel."
+  "What the board does not show of the grown pane needs no paint, to the last pixel. Before it
+grows, the pane is WIDER and HIGHER than the board."
   (growth-call-with-pane
    :plain
    (lambda (session)
      (growth-perform session (cons :board board))
-     (growth-perform session (list :transform transformation))
-     (growth-perform session (list :resize width height))
+     (setf (sheet-transformation (growth-session-pane session))
+           (make-translation-transformation (first place) (second place)))
+     (growth-perform session (list :resize (+ (third board) wider) (+ (fourth board) higher)))
      (robust-repaint-differences (growth-session-window session))
      (let* ((pane (growth-session-pane session))
             (old (sheet-region pane))
-            (new (make-rectangle* 0 0 (+ width right) (+ height bottom)))
+            (new (with-bounding-rectangle* (x1 y1 x2 y2) old
+                   (make-rectangle* x1 y1 (+ x2 right) (+ y2 bottom))))
             (native (sheet-native-transformation pane)))
        (flet ((pixels (transformation region outwards)
                 (with-bounding-rectangle* (x1 y1 x2 y2) (transform-region transformation region)
@@ -663,10 +667,10 @@ and near zero rounding decides whether they meet."
           (:board 0 0 200 200)))
 
 (define-regression repaint.growth-out-of-sight-is-not-painted.below
-  repaint.growth-out-of-sight-is-not-painted :move (0 0 60 60) 60 60 0 60)
+  repaint.growth-out-of-sight-is-not-painted (0 0) (0 0 60 60) 0 0 0 60)
 
 (define-regression repaint.growth-out-of-sight-is-not-painted.last-pixel
-  repaint.growth-out-of-sight-is-not-painted :move (0 0 100.7 100.7) 70.5 80.25 7 0)
+  repaint.growth-out-of-sight-is-not-painted (0 0) (0 0 100.7 60) -0.7 10 7 0)
 
 (define-planted-defect repaint.growth-misses-the-old-edge
     (:suite :mcclim.properties.repaint :function climi::sheet-growth)
