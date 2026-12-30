@@ -881,19 +881,21 @@ SVG, and raster images are output-only backends.
 
 ## Input and gestures
 
-- `immediate-sheet-input-mixin` has an event queue. Dispatch still handles events at once. (S)
-- Without multiprocessing, `event-read-with-timeout` delivers a timer due before the time limit.
-- A wait with a time limit and a timer never end before their time. They could end up to a tick of
-  the kernel early, 1 to 4 ms, and the clock of the event queues lost precision while the program ran:
-  after ten days a timer of 7 ms came at once, and a wait of 7 ms took up to 66 ms.
-- Counts such as Meta-5 repeat motion and deletion. (G)
-- The input cursor is as high as its line.
-- A cursor whose `cursor-visibility` is `:off` is not drawn. It was dark grey before, for example in
-  the fields of a dialog that you are not typing in. (G, S)
-- A pointer gesture of the type `:pointer-button` also matches a click and a hold.
-- During a drag the pointer has the cursor `:move`.
-- Bind or push accelerator gestures: a change in place (`nconc`, `(setf car)`) to the list in
-  `*accelerator-gestures*` is not seen before the next `with-accelerator-gestures`.
+- `immediate-sheet-input-mixin` now has an event queue, while event dispatch still handles events
+  immediately. (S)
+- Without multiprocessing, `event-read-with-timeout` delivers any timer that becomes due before the
+  timeout expires.
+- Timed waits and timers never expire early. Previously, they could end up to one kernel tick
+  early (1 to 4 ms), and the event-queue clock lost precision over time: after ten days, a 7 ms
+  timer fired immediately and a 7 ms wait took up to 66 ms.
+- Numeric arguments such as Meta-5 repeat motion and deletion commands. (G)
+- The input cursor is as tall as its line.
+- A cursor whose `cursor-visibility` is `:off` is no longer drawn; previously, it appeared in dark
+  gray (for example in inactive dialog fields). (G, S)
+- A pointer gesture of type `:pointer-button` also matches a click and a hold.
+- During a drag, the pointer uses the `:move` cursor.
+- In-place mutations (`nconc`, `(setf car)`) to `*accelerator-gestures*` are not seen until the
+  next `with-accelerator-gestures`. Do: Bind or push onto `*accelerator-gestures*` instead.
 
 ## Drawing and text
 
