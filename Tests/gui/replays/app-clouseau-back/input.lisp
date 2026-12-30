@@ -26,6 +26,7 @@
   (key "alt+l")
   (check-root "MIDDLE")
   (xd "type" "Eval")
+  (key "ctrl+alt+shift+BackSpace")
   (key "alt+l")
   (check-root "OUTER")
   (key "alt+l")
