@@ -195,3 +195,13 @@
                             places)))
       (is (equal '(:white :red) (colors '((40 30) (40 47)) :line-thickness 5)))
       (is (equal '(:red :white) (colors '((40 30) (40 52)) :filled t))))))
+
+(test ledger.dashed-outline-of-one-point
+  "A box that the user begins to pull open has no size yet."
+  (dolist (thickness '(1 8))
+    (with-output-to-drawing-stream (stream :raster :pattern :width 40 :height 40)
+      (finishes
+        (draw-rectangle* stream 20 20 20 20
+                         :filled nil :line-dashes t :line-thickness thickness)
+        (draw-polygon* stream '(10 10 10 10 10 10)
+                       :filled nil :line-dashes '(4 2) :line-thickness thickness)))))
