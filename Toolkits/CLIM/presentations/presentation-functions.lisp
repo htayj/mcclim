@@ -303,10 +303,7 @@
       (with-current-source-form (type-arg)
         (unless (consp type-arg)
           (error "Type argument in presentation method must be ~
-                 specialized"))
-        (unless (eq (car type-arg) 'type)
-          (error "Type argument mismatch with presentation generic ~
-                 function definition")))
+                 specialized")))
       (destructure-type-arg (type-var type-spec type-name) type-arg
         ;; The semantics of the presentation method
         ;; PRESENTATION-SUBTYPEP are truly weird; method combination is

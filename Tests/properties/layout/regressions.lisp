@@ -769,3 +769,12 @@
 (define-regression layout.dialog.choices-in-rows-and-columns.two-rows
     layout.dialog.choices-in-rows-and-columns
   (subset-completion climi::check-box-view) 5 2 nil 0)
+
+(define-regression layout.gadget.box-starts-with-the-named-buttons.radio-box
+  layout.gadget.box-starts-with-the-named-buttons :radio-box 3 (1))
+
+(define-regression layout.gadget.box-starts-with-the-named-buttons.check-box
+  layout.gadget.box-starts-with-the-named-buttons :check-box 3 (0 2))
+
+(define-regression layout.gadget.box-refuses-an-unknown-name.radio-box
+  layout.gadget.box-refuses-an-unknown-name :radio-box 2)

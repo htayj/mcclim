@@ -315,3 +315,21 @@
       (check-presentations-any-text
        (first (realize typed-a))
        (with-presentations-syntax () (presentations-print value type))))))
+
+;;; Methods
+
+(define-presentation-type measured-thing (&optional (unit "mm")) :options ((mark "+")))
+
+(defproperty presentations.method.type-argument-has-any-name
+    ((argument (gen-member 'type 'kind 'typep 'ptype)) (unit (gen-member "mm" "inch"))
+     (mark (gen-member "+" "-")))
+    (:suite :mcclim.properties.presentations :cost :heavy)
+  "A method calls the argument with the type as it likes, and gets the parameters and options."
+  (handler-bind ((warning #'muffle-warning))
+    (funcall (compile nil `(lambda ()
+                             (define-presentation-method present
+                                 (object (,argument measured-thing) stream (view textual-view) &key)
+                               (format stream "~A~D ~A ~(~A~)" mark object unit
+                                       (presentation-type-name ,argument)))))))
+  (holds (equal (format nil "~A7 ~A measured-thing" mark unit)
+                (present-to-string 7 `((measured-thing ,unit) :mark ,mark)))))
