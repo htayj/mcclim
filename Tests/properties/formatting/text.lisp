@@ -899,16 +899,23 @@ CHARACTER-STYLE."
                (loop for word in words
                      for face = :roman then (if (eq face :roman) :bold :roman)
                      do (with-text-face (stream face)
-                          (write-string word stream))))))
+                          (write-string word stream)))))
+           (pages (function)
+             (formatting-count-calls 'climi::recompute-page-region (constantly t) function)))
       (draw)
       (let ((measured (formatting-count-calls 'climb:text-bounding-rectangle*
                                               (lambda (medium &rest arguments)
                                                 (declare (ignore arguments))
                                                 (typep medium 'medium))
-                                              #'draw))
-            (pages (formatting-count-calls 'climi::recompute-page-region (constantly t) #'draw)))
-        (holds (<= measured (1+ (* 2 (length words)))) "~D for ~D pieces" measured (length words))
-        (holds (<= pages 2) "the page was computed ~D times" pages)))))
+                                              #'draw)))
+        (holds (<= measured (1+ (* 2 (length words)))) "~D for ~D pieces" measured (length words)))
+      (setf (climi::stream-text-margins stream) '(:left (:absolute 3)))
+      (let ((other-margins (pages #'draw)) (same-margins 0))
+        (with-output-to-output-record (stream)
+          (stream-cursor-position stream)
+          (setf same-margins (pages #'draw)))
+        (holds (<= other-margins 2) "the page was computed ~D times" other-margins)
+        (holds (zerop same-margins) "the page was computed ~D times again" same-margins)))))
 
 ;;; Where a long text is broken, and the work for it
 

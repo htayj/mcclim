@@ -91,11 +91,11 @@
                                                         :sheet button :button +pointer-left-button+))))
               (holds (eq default (push-button-show-as-default button))))))))))
 
-(defun turn-wheel (pane distance)
+(defun turn-wheel (pane distance &optional (sideways 0))
   (handle-event pane (make-instance 'climi::pointer-scroll-event
                                     :sheet pane :pointer nil :x 5 :y 5
                                     :button +pointer-wheel-up+ :modifier-state 0
-                                    :delta-x 0 :delta-y distance)))
+                                    :delta-x sideways :delta-y distance)))
 
 (defun gen-wheel-distances ()
   "Distances in tenths of a step, each with the type of number that a backend reports."
@@ -177,6 +177,99 @@
                        (holds (= expected (rational value)) "~S is not the end ~S" value expected)
                        (holds (< (abs (- expected (rational value))) 1/10000)
                               "~S is not ~S" value expected))))))))
+
+;;; The wheel over a pane in a scroller
+
+(defun wheel-scrolled-place (pane)
+  (mapcar #'rational (multiple-value-list
+                      (bounding-rectangle-position (climi::pane-viewport-region pane)))))
+
+(defun wheel-scrolled-ends (pane)
+  "The first and the last place of the viewport from top to bottom."
+  (with-bounding-rectangle* (nil top nil bottom) (sheet-region pane)
+    (list (rational top)
+          (- (rational bottom)
+             (rational (bounding-rectangle-height (climi::pane-viewport-region pane)))))))
+
+(defun call-with-wheel-scrolled-pane (function top width height lines)
+  "Call FUNCTION with a pane, whose region goes from TOP to HEIGHT, and the distance of one step.
+A stream pane rounds the edges of its output, but other panes and programs do not."
+  (layout-with-wrapped (frame :application :width 200 :height 200 :scroll-bars t)
+    (layout-frame frame 240 240)
+    (let ((pane (layout-wrapped-pane frame 'clim-stream-pane))
+          (climi::*mouse-scroll-distance* lines))
+      (setf (sheet-region pane) (make-rectangle* 0 top width height))
+      (holds (region-equal (sheet-region pane) (make-rectangle* 0 top width height)))
+      (funcall function pane (* lines (rational (climi::scroll-quantum pane)))))))
+
+(defun wheel-model (place rest distance ends)
+  "The place after DISTANCE, a whole pixel between ENDS, and what is left of a pixel."
+  (let ((exact (+ place distance (if (minusp (* rest distance)) 0 rest)))
+        (first (ceiling (first ends)))
+        (last (floor (second ends))))
+    (cond ((<= exact first) (list first 0))
+          ((>= exact last) (list last 0))
+          ((minusp (if (zerop distance) rest distance)) (multiple-value-list (ceiling exact)))
+          (t (multiple-value-list (floor exact))))))
+
+(defun gen-wheel-lines ()
+  (gen-member 4 19/5 1/3 73/48))
+
+(defproperty layout.scroller.wheel-goes-by-whole-pixels
+    ((above (gen-integer-in 0 5)) (quarters (gen-integer-in 0 3)) (lines (gen-wheel-lines))
+     (operations (list (frequency
+                        (6 (tuple :wheel (gen-integer-in -25 25)
+                                  (gen-member :rational :single :double)))
+                        (2 (tuple :program (gen-integer-in 0 4000)))
+                        (1 (tuple :bar (gen-member -1 1))))
+                       :min-length 1 :max-length 12)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  "What is left of a pixel goes to the next step in the same direction, and is dropped when
+something else scrolls the pane."
+  (call-with-wheel-scrolled-pane
+   (lambda (pane step)
+     (let ((ends (wheel-scrolled-ends pane))
+           (bar (slot-value (climi::pane-scroller pane) 'climi::vscrollbar))
+           (rest 0))
+       (loop for (kind amount type) in operations
+             for before = (second (wheel-scrolled-place pane))
+             do (classify kind)
+                (ecase kind
+                  (:wheel
+                   (turn-wheel pane (wheel-distance amount type))
+                   (destructuring-bind (expected left)
+                       (wheel-model before rest (* step (/ amount 10)) ends)
+                     (setf rest left)
+                     (let ((place (second (wheel-scrolled-place pane))))
+                       (holds (integerp place) "The pane stands at ~S" place)
+                       (holds (= expected place) "At ~S, not at ~S" place expected))))
+                  (:program (scroll-extent pane 0 (/ amount 4)))
+                  (:bar (climi::scroll-line-callback bar amount)))
+                (unless (or (eq kind :wheel) (= before (second (wheel-scrolled-place pane))))
+                  (setf rest 0)))))
+   (- (/ above 4)) 300 (+ 1000 (/ quarters 4)) lines))
+
+(defproperty layout.scroller.small-steps-of-the-wheel-go-as-far-as-a-large-one
+    ((lines (gen-wheel-lines)) (start (gen-integer-in 300 700))
+     (tenths (list (gen-integer-in 0 6) :min-length 2 :max-length 10))
+     (up (gen-boolean)) (type (gen-member :rational :single :double)) (sideways (gen-boolean)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (call-with-wheel-scrolled-pane
+   (lambda (pane step)
+     (declare (ignore step))
+     (flet ((place-after (steps)
+              (scroll-extent pane 0 0)
+              (scroll-extent pane start start)
+              (dolist (step steps)
+                (let ((distance (wheel-distance (if up (- step) step) type)))
+                  (if sideways
+                      (turn-wheel pane 0 distance)
+                      (turn-wheel pane distance))))
+              (wheel-scrolled-place pane)))
+       (let ((small (place-after tenths))
+             (large (place-after (list (reduce #'+ tenths)))))
+         (holds (equal small large) "~S by small steps and ~S by one" small large))))
+   0 1500 1500 lines))
 
 (defproperty layout.gadget.wheel-turns-pages-by-whole-steps
     ((distances (gen-wheel-distances)))
@@ -498,3 +591,87 @@ part does not go past the end."
               (holds (eq foreground (pane-foreground button))))
             (when style
               (holds (climi::text-style-equalp style (pane-text-style button))))))))))
+
+(defproperty layout.dialog.panes-of-choices
+    ((box (gen-member '(completion climi::option-pane-view) '(completion climi::list-pane-view)
+                      '(subset-completion climi::list-pane-view)))
+     (names (gen-member '("a") '("a" "bcd") '(1 22 333) '(:solid :dashed)))
+     (printer-p (gen-boolean)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (destructuring-bind (type view) box
+    (when (and printer-p (notevery #'stringp names))
+      (discard))
+    (let ((*layout-choices* (list `((,type ,names)
+                                    :name-key identity
+                                    ,@(when printer-p '(:printer layout-draw-choice)))
+                                  (list view))))
+      (layout-with-wrapped
+          (frame 'climi::accept-values-pane
+                 :display-time :command-loop
+                 :display-function '(climi::accept-values-pane-displayer
+                                     :displayer layout-display-choices))
+        (layout-frame frame 400 300)
+        (redisplay-frame-pane frame (layout-wrapped-pane frame 'climi::accept-values-pane)
+                              :force-p t)
+        (let* ((pane (layout-wrapped-pane frame 'climi::meta-list-pane))
+               (space (compose-space pane))
+               (labels (if (typep pane 'climi::generic-list-pane)
+                           (coerce (climi::generic-list-pane-item-strings pane) 'list)
+                           (climi::generic-option-pane-labels pane))))
+          (loop for name in names
+                for label in labels
+                for (width height) = (multiple-value-list (climi::label-picture-size label))
+                do (cond (printer-p
+                          (holds (and width (= width (* 10 (length name))) (= height 30))
+                                 "The label of ~S is ~S" name label)
+                          (holds (< width (space-requirement-width space)))
+                          (holds (< height (space-requirement-height space))))
+                         (t
+                          (holds (equal label (princ-to-string name)))))))))))
+
+(defun layout-place (sheet)
+  "The upper left corner of SHEET in its parent."
+  (bounding-rectangle* (transform-region (sheet-transformation sheet) (sheet-region sheet))))
+
+(defproperty layout.dialog.choices-in-rows-and-columns
+    ((box (gen-member '(completion climi::radio-box-view)
+                      '(subset-completion climi::check-box-view)))
+     (count (gen-integer-in 1 9))
+     (rows (gen-member nil 1 2 3 9)) (columns (gen-member nil 1 2 3 9))
+     (spacing (gen-member 0 1 7)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (unless (or rows columns)
+    (discard))
+  (destructuring-bind (type view) box
+    (let ((*layout-choices*
+            (list `(,type ,(loop for index below count
+                                 collect (format nil "~V@{~D~:*~}" (1+ (mod index 4)) index)))
+                  `(,view :spacing ,spacing ,@(and rows (list :rows rows))
+                          ,@(and columns (list :columns columns)))))
+          (width (min count (or columns (ceiling count rows))))
+          (buttons '()))
+      (layout-with-wrapped
+          (frame 'climi::accept-values-pane
+                 :display-time :command-loop
+                 :display-function '(climi::accept-values-pane-displayer
+                                     :displayer layout-display-choices))
+        (layout-frame frame 400 300)
+        (let ((pane (layout-wrapped-pane frame 'climi::accept-values-pane)))
+          (redisplay-frame-pane frame pane :force-p t)
+          (map-over-sheets (lambda (sheet)
+                             (when (typep sheet '(or radio-box check-box))
+                               (setf buttons (climi::box-buttons sheet))))
+                           pane)
+          (holds (= count (length buttons)))
+          (loop for (button . rest) on buttons
+                for index from 0
+                for below = (nth (1- width) rest)
+                do (with-bounding-rectangle* (x1 nil x2 y2)
+                       (transform-region (sheet-transformation button) (sheet-region button))
+                     (when (and rest (plusp (mod (1+ index) width)))
+                       (holds (< (abs (- (+ x2 spacing) (layout-place (first rest)))) 1/100)
+                              "Button ~D ends at ~S" index x2))
+                     (when below
+                       (multiple-value-bind (x y) (layout-place below)
+                         (holds (and (< (abs (- x x1)) 1/100) (< (abs (- y y2 spacing)) 1/100))
+                                "Button ~D is above ~S, ~S" index x y))))))))))

@@ -57,6 +57,18 @@ and raster images are for output.
 
 - **Presentation methods have the names of Genera.** (G) The internal functions with `%` in their
   names are gone. Do: use `define-presentation-method`, or `present-method` and the like.
+- **SBCL no longer warns of a wrong keyword in calls of CLIM's generic functions,** such as
+  `(compose-space pane :widht 10)`. (own)
+  - Before: a warning when the call is compiled, and an error when it runs.
+  - Now: only the error when it runs, a `program-error`. The first window opens sooner for it, since
+    SBCL compiled a check of the keywords for each combination of methods.
+  - Not seen at all: a wrong keyword in `apply`, in `funcall` of a function in a variable, one that is
+    not a constant, and one that another method of the same function has, also for a class that is
+    not that of your object.
+  - Do, to have all warnings and checks of SBCL back:
+    `(pushnew :mcclim-strict-keywords *features*)` before McCLIM is compiled. Compile McCLIM and your
+    program again after a change of this feature.
+  - Methods with keywords of their own work as before, and need no `&allow-other-keys`.
 
 ## Redisplay and output records
 
@@ -221,10 +233,13 @@ and raster images are for output.
     `accept-from-string` still leaves the rest and returns its position.
 - **The message about a wrong input is visible in a full pane, and there is a beep.** (F) So are the
   possibilities, the help and what a program writes in `with-input-editor-typeout`: the pane scrolls to
-  them, but the line with the cursor stays visible. They were below the visible part. SDL2 has no beep.
+  them, but the line with the cursor stays visible. They were below the visible part. SDL2 beeps under X11.
+  `beep` did nothing before for a stream pane, on CLX too.
 - **Messages in `with-input-editor-typeout` fit the visible width and break between words.** (own) In a
   narrow pane the last letters of each line were hidden, and words were split. Only a word that is longer
   than a line is still split. Do: give `with-end-of-line-action` in the body if lines shall not break.
+- **The record of a line with a sharp corner is not larger than what is drawn.** (own) It could reach far
+  beyond the corner, and the scroll bars and the highlighting with it.
 - **A typed blank does not finish a choice or a command name if a longer one begins with it.** (own)
   With `red` and `red wine`, `red wine` can be typed now. The next prompt comes when the next
   characters show that `red` was meant; Return, Tab and a click finish as before. Blanks behind `red`
@@ -308,6 +323,16 @@ and raster images are for output.
   method matches modifiers alone on motion and the full gesture on a button press.
 - **`pointer-position` counts in the sheet under the pointer,** and so does its setter. (G) Before, it
   counted from the corner of the screen. A backend implements `climb:pointer-screen-position`.
+- **`read-gesture` with `:peek-p t` waits.** (F)
+  - Before: on a pane, not in an input editor, it returned at once, `nil` if there was nothing, and
+    did not look at `:timeout`. A program that waited that way kept the processor busy.
+  - Now: it waits as without `:peek-p`, for ever or for the `:timeout`, and returns `nil` and
+    `:timeout` after that. The gesture stays for the next read. You get a character, not the event of its
+    key, and a click on a presentation selects it for the `with-input-context` around the call.
+  - Do: say `:timeout 0` where you want an answer at once. Add `:pointer-button-press-handler nil` if
+    a click is not to be handled yet.
+- **`read-gesture` waits for the key after a dead key.** Before, it returned an internal hash table for the
+  dead key itself. Now you get only the composed character.
 - **`read-gesture` returns only characters, keys and presses of a pointer button.** (G)
   - Before: it also returned each motion of the pointer and the release after a click.
   - Now: it skips them, and the `:timeout` goes on meanwhile.
@@ -561,6 +586,10 @@ and raster images are for output.
   If only the baseline of its line changes, a body that writes nothing but text moves and does not
   run. A body runs again if it draws, sets the cursor or the baseline, holds a presentation, a
   table or another body, or if its lines would not all move by the same distance.
+- An `updating-output` body runs again, also with the same `:cache-value`, if a body inside of it has
+  been redisplayed by itself and ends somewhere else since. Before, its next redisplay kept the text
+  behind the inner body where it was, or moved a new second line sideways. A body around a table does
+  not run again for a body inside a cell.
 - A line break in `updating-output` or in a presentation passes all that is on the line, also a border,
   graphics or larger text. It passed one line of text, and the next line was drawn over the rest.
 - After `indenting-output`, text goes on where it was, also if it ended exactly at the indentation. It
@@ -661,6 +690,19 @@ and raster images are for output.
   of its frame, and the window grows if the dialog does. It was 480 by 360 unless you gave a size.
   Your `:width`, `:height`, `:x-position` and `:y-position` stay. The body runs before the window
   opens. (F)
+- **The questions of an `:accept-values` pane do not depend on the command that the frame reads.** Their
+  prompts changed from `Name:` to `(Name)` when the pane was displayed again meanwhile. What a user
+  types there now goes to the history of its type, as in `accepting-values`. (own)
+- **A field of an `:accept-values` pane leaves a half typed command alone.** Return in the field
+  also counted for the interactor, and ended its line. A part of the old text stayed in the field, as long
+  as the half command. (own)
+- **A gadget view takes every option for its gadget,** as in Franz, such as `(radio-box-view :columns 2)`.
+  An option that the abstract gadget class does not know was an error. A misspelled one is no longer
+  reported when the view is made. `:show-value-p` of a slider view counts, and the `:width` of a text
+  field view can be `(4 :character)`, or less than 20 characters. (F)
+- **Radio boxes and check boxes take `:rows` and `:columns`.** The buttons fill row after row. (F)
+- **To close the window of `accepting-values` with `:own-window t` is to cancel the dialog.** The call
+  returned `nil`, as if that was the answer. (F)
 - A command that fails while its output goes to a file leaves the file as it was. The file was gone
   before.
 
@@ -688,6 +730,9 @@ and raster images are for output.
 - Escape closes the open list of an option pane and keeps the value. Before, no key closed it. (own)
 - A slider and an option pane count the small steps of the wheel. With `:number-of-quanta` a step goes
   to the next quantum; without, it is 1, or a tenth of the range if that is less.
+- The wheel scrolls a pane by whole pixels, as its scroll bars do, and what is left of a pixel goes to the
+  next step. What stays in view is then copied and not drawn again. If a program has scrolled the pane to
+  a part of a pixel, the first step ends that. `scroll-extent` still goes where you say. (own)
 - The head of an unfilled arrow has the size of `:head-length` and `:head-width`. (S, F) It grew with the
   thickness of the line. Do: give larger values if you want the old size with thick lines.
 - Twenty columns of a text field are up to 20 pixels narrower with TrueType fonts.
@@ -923,6 +968,20 @@ All are in `CLIM` unless a package is named.
   `(setf pane-text-style)`, `(setf stream-output-history)`, `(setf gadget-active-p)`,
   `(setf gadget-orientation)`, `(setf displayed-output-record-ink)`, `(setf clim-silica:gadget-editable-p)`,
   `(setf clim-silica:gadget-columns)`, `(setf clim-silica:gadget-lines)`. (own; Genera stores the value)
+- **A text editor can wrap its lines:** give the gadget `:end-of-line-action :wrap*`. It is off by default. (own)
+  - A line that is wider than the view is shown in several rows. They end behind spaces and tabs, and inside
+    a word only if the word is wider than the view. The text gets no line ends from it: `gadget-value` and
+    copied text are without them.
+  - The keys for up and down go by rows and keep the column. The keys for the start and the end of a line
+    and for deleting its rest go by the line of the text.
+  - `:row-count-changed-callback` is called with the gadget and the new number whenever the text is shown in
+    another number of rows: after a key, a paste, a new value, width or text style. As for the other
+    callbacks, a method on the generic function `clim-extensions:row-count-changed-callback` also gets the
+    client and the id. `(clim-extensions:gadget-row-count gadget)` returns the number.
+  - A gadget with this callback does not ask for more space by itself. The program sets the height, also
+    in the callback, and the cursor stays in view. Do: set the first height yourself, because an empty text
+    has one row and nothing is told for it, and set it again when you change the text style, because the
+    rows are higher then even if their number is the same.
 - **The first window opens sooner on SBCL,** because McCLIM keeps the dispatch code that SBCL would
   compile then. It uses internal functions of SBCL. Do, if you do not want that:
   `(pushnew :mcclim-without-kept-dispatch-code *features*)` before you load McCLIM. (own)
@@ -997,7 +1056,9 @@ All are in `CLIM` unless a package is named.
 - **Radio boxes and check boxes in a dialog show what the `:printer` of their type draws,** as in Franz,
   also a drawing. They showed the names. The printer draws in the foreground of the button. Their
   buttons also have the `:background`, `:foreground` and `:text-style` that you give the view; only
-  the space around them had these. Option panes and list panes still show the names. (F)
+  the space around them had these. (F) Option panes (F) and list panes (own) show the drawings too.
+- **An option pane shows a name that is no string as it is printed,** like a list pane. With
+  `:name-key identity` and numbers or symbols as choices, the layout and each repaint failed.
 - **A dialog can end with a default that is not of the type of its field,** as long as the user leaves it
   alone, like `accept` outside of a dialog. That includes `:default nil`, as in Franz. The label turned
   red and the dialog could only be cancelled. A program that needs a value checks for `nil`, or leaves
@@ -1033,6 +1094,18 @@ All are in `CLIM` unless a package is named.
 - **`palette-full-palette` and `palette-full-color`** read the condition `palette-full`. (F)
 - **Focus:** `:focus-in-callback` and `:focus-out-callback` of text fields and editors,
   `note-sheet-gain-focus`, `note-sheet-lose-focus`. (F)
+- **Timers of commands:** `(clime:make-command-timer frame command :delay 1 :interval 5)` executes a
+  command of a running frame after a delay and then again after each interval, and returns a timer
+  that `clime:delete-timer` stops. (G, F) Name and arguments are as on Genera and in Franz CLIM. The
+  rules are our own: a timer that is stopped runs nothing more, also no command that waits already;
+  the end of the frame stops its timers; at most one command of a timer waits at a time; and a
+  disabled command is left out while the timer goes on.
+- **A command that arrives while the user types a line waits** until the line has been read or is
+  empty again, if it comes from a timer or if another process sent it with `execute-command-in-frame`
+  or `execute-frame-command`. (F) Before, it ended the line, and the typed text was lost. What the
+  user does with a menu, a button or a key acts as before. So a clock stands still while a line is
+  begun and not finished.
+- **A method on `read-frame-command` may have `&key` alone,** without `stream`. (F) It did not load.
 - **Package `CLIM-SILICA`,** nickname `SILICA`: 49 names for ported code, such as
   `silica:standard-sheet`, `silica:pane-contents` and `silica:viewport-contents-extent`. (G, F)
 - **Progress:** `noting-progress`, `note-progress`, `dolist-noting-progress`. (G)
