@@ -316,45 +316,52 @@ SVG, and raster images are output-only backends.
 
 ## Panes, layout and gadgets
 
-- **A stream pane with a `:width` or a `:height` alone is at least that large.** (G)
-  - Before: it grew and shrank with the window.
-  - Now: the size is the preferred and the least size, and the pane grows in a larger window. With
-    scroll bars the box around it can shrink down to the scroll bars, so in a window that is too
-    small such panes share what is there, each giving up in proportion to what it has above its
-    least size. Without scroll bars the pane keeps its size and what does not fit is cut off.
-  - Do: for a pane that never changes its size, give all three: `:height 60 :min-height 60
-    :max-height 60`. For a pane that may shrink without scroll bars, add `:min-height 0`. A pane
-    with `:height :compute` grows too; `:height :compute :max-height :compute` keeps it as high
-    as its output. A minimum that you give holds, also with scroll bars.
-  - A scrolled pane that gets room for all of its output shows it from the top, and stays there
-    when it gets smaller again. This can happen now when a layout with fewer panes is shown.
-- **A gadget or a box with a `:width` or a `:height` alone keeps that size.** (S, own)
-  - Before: it grew and shrank with the window.
-  - Do: add `:max-width +fill+` or `:min-width 0`, the same for the height, or write `(+fill+ pane)`.
-- **A stream pane without scroll bars does not grow with its output.** (G, F)
-  - Before: the pane got larger.
-  - Now: what does not fit is cut off.
-  - Do: `:height :compute` for text, a number, or scroll bars. With `:width :compute` add
-    `:end-of-line-action :allow`.
-- **Named panes stay when the layout changes.** (F, S)
-  - Before: each change of `frame-current-layout` made new, empty panes.
-  - Now: the same panes come back, with their output, scroll position and values.
-  - Do: call `window-clear` if you want an empty one.
-- **`:foreground`, `:background` and `:text-style` are options of a frame.** (S, F)
-  - Before: if your frame class had a slot with one of these initargs, only the slot got the value.
-  - Now: the panes of the frame get it too. A value that is no ink, or no text style, is an error when
-    the frame is made, and so are `+flipping-ink+`, `+foreground-ink+` and `+background-ink+`.
-  - Do: give your slot another initarg if it is for something else.
-- **A display function can run before the window opens,** for a pane with `:compute`. (G, F) Do: make
-  its data in `initialize-instance` and not in a method on `note-frame-enabled`.
-- **`adopt-frame` on a frame that has a frame manager, `enable-frame` on a disowned frame, and a
-  second `sheet-adopt-child` by the same parent** are errors. (G, F)
-- **`window-viewport` and `clime:window-inside-edges`** give the part of the pane that is visible. (G, F)
-  Before, `window-viewport` always started at 0,0.
-- **Command buttons in dialogs are cached.** (S) If the prompt of a button changes, give it a
-  `:cache-value`.
-- **Sizes that are set in a batch take effect.** A size that `change-space-requirements` gave inside
-  `changing-space-requirements` was lost. Now the layout at the end of the batch uses it.
+- **Stream panes with only `:width` or `:height` treat that size as a minimum.** (G)
+  - Before: The pane grew and shrank with the window.
+  - Now: `:width` or `:height` sets both the preferred and minimum size, and the pane grows in a
+    larger window. With scroll bars, the box around it can shrink down to the scroll bars; in a
+    window that is too small, scrolled panes share the available space, each giving up space in
+    proportion to how much it exceeds its minimum. Without scroll bars, the pane keeps its size and
+    anything that does not fit is clipped. An explicit minimum still holds, even with scroll bars. A
+    pane with `:height :compute` grows too. A scrolled pane that gains enough room for all of its
+    output shows it from the top and stays there when it shrinks again; this can now happen when
+    switching to a layout with fewer panes.
+  - Do: To keep a pane at a fixed size, pass all three options: `:height 60 :min-height 60
+    :max-height 60`. To allow an unscrolled pane to shrink, add `:min-height 0`. To keep a
+    `:height :compute` pane as tall as its output, add `:max-height :compute`.
+- **A gadget or box pane with only `:width` or `:height` keeps that size.** (S, own)
+  Previously, it grew and shrank with the window. Do: Add `:max-width +fill+` or `:min-width 0`
+  (and likewise for height), or wrap the pane in `(+fill+ pane)`.
+- **A stream pane without scroll bars no longer grows with its output.** (G, F)
+  - Before: The pane expanded to fit its output.
+  - Now: Output that does not fit is clipped.
+  - Do: Use `:height :compute` for text, specify a numeric size, or add scroll bars. With
+    `:width :compute`, also pass `:end-of-line-action :allow`.
+- **Named panes are preserved across layout changes.** (F, S)
+  - Before: Changing `frame-current-layout` created new, empty panes.
+  - Now: The same panes return with their output, scroll position, and values intact.
+  - Do: Call `window-clear` if you want an empty pane.
+- **`:foreground`, `:background`, and `:text-style` are now frame options.** (S, F)
+  - Before: If your frame class had a slot using one of these initargs, only that slot received the
+    value.
+  - Now: The frame's panes receive the value as well. Passing a value that is not an ink or text
+    style signals an error when the frame is created; `+flipping-ink+`, `+foreground-ink+`, and
+    `+background-ink+` also signal an error.
+  - Do: Give your slot a different initarg if it serves another purpose.
+- **A display function can run before the window opens on a pane with `:compute`.** (G, F)
+  Do: Initialize the data it needs in `initialize-instance` rather than in a method on
+  `note-frame-enabled`.
+- **Invalid frame adoption and sheet parenting now signal errors.** (G, F)
+  Calling `adopt-frame` on a frame that already has a frame manager, calling `enable-frame` on a
+  disowned frame, or calling `sheet-adopt-child` a second time with the same parent now signals an
+  error.
+- **`window-viewport` and `clime:window-inside-edges` return the visible portion of the pane.** (G, F)
+  Previously, `window-viewport` always started at `0, 0`.
+- **Command buttons in dialogs are cached.** (S)
+  Do: Pass a `:cache-value` if a button's prompt changes.
+- **Space changes batched inside `changing-space-requirements` now take effect.**
+  Previously, a size passed to `change-space-requirements` inside `changing-space-requirements` was
+  lost. Now the layout performed at the end of the batch uses it.
 
 ## Input and gestures
 
