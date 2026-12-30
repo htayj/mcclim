@@ -25,7 +25,8 @@
 
    #:start-own-process
    #:join-own-process
-   #:call-in-own-process))
+   #:call-in-own-process
+   #:count-after-collection))
 
 (cl:in-package #:clim-test-util)
 

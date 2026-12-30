@@ -57,6 +57,18 @@ and raster images are for output.
 
 - **Presentation methods have the names of Genera.** (G) The internal functions with `%` in their
   names are gone. Do: use `define-presentation-method`, or `present-method` and the like.
+- **SBCL no longer warns of a wrong keyword in calls of CLIM's generic functions,** such as
+  `(compose-space pane :widht 10)`. (own)
+  - Before: a warning when the call is compiled, and an error when it runs.
+  - Now: only the error when it runs, a `program-error`. The first window opens sooner for it, since
+    SBCL compiled a check of the keywords for each combination of methods.
+  - Not seen at all: a wrong keyword in `apply`, in `funcall` of a function in a variable, one that is
+    not a constant, and one that another method of the same function has, also for a class that is
+    not that of your object.
+  - Do, to have all warnings and checks of SBCL back:
+    `(pushnew :mcclim-strict-keywords *features*)` before McCLIM is compiled. Compile McCLIM and your
+    program again after a change of this feature.
+  - Methods with keywords of their own work as before, and need no `&allow-other-keys`.
 
 ## Redisplay and output records
 
@@ -674,6 +686,19 @@ and raster images are for output.
   of its frame, and the window grows if the dialog does. It was 480 by 360 unless you gave a size.
   Your `:width`, `:height`, `:x-position` and `:y-position` stay. The body runs before the window
   opens. (F)
+- **The questions of an `:accept-values` pane do not depend on the command that the frame reads.** Their
+  prompts changed from `Name:` to `(Name)` when the pane was displayed again meanwhile. What a user
+  types there now goes to the history of its type, as in `accepting-values`. (own)
+- **A field of an `:accept-values` pane leaves a half typed command alone.** Return in the field
+  also counted for the interactor, and ended its line. A part of the old text stayed in the field, as long
+  as the half command. (own)
+- **A gadget view takes every option for its gadget,** as in Franz, such as `(radio-box-view :columns 2)`.
+  An option that the abstract gadget class does not know was an error. A misspelled one is no longer
+  reported when the view is made. `:show-value-p` of a slider view counts, and the `:width` of a text
+  field view can be `(4 :character)`, or less than 20 characters. (F)
+- **Radio boxes and check boxes take `:rows` and `:columns`.** The buttons fill row after row. (F)
+- **To close the window of `accepting-values` with `:own-window t` is to cancel the dialog.** The call
+  returned `nil`, as if that was the answer. (F)
 - A command that fails while its output goes to a file leaves the file as it was. The file was gone
   before.
 
@@ -939,6 +964,20 @@ All are in `CLIM` unless a package is named.
   `(setf pane-text-style)`, `(setf stream-output-history)`, `(setf gadget-active-p)`,
   `(setf gadget-orientation)`, `(setf displayed-output-record-ink)`, `(setf clim-silica:gadget-editable-p)`,
   `(setf clim-silica:gadget-columns)`, `(setf clim-silica:gadget-lines)`. (own; Genera stores the value)
+- **A text editor can wrap its lines:** give the gadget `:end-of-line-action :wrap*`. It is off by default. (own)
+  - A line that is wider than the view is shown in several rows. They end behind spaces and tabs, and inside
+    a word only if the word is wider than the view. The text gets no line ends from it: `gadget-value` and
+    copied text are without them.
+  - The keys for up and down go by rows and keep the column. The keys for the start and the end of a line
+    and for deleting its rest go by the line of the text.
+  - `:row-count-changed-callback` is called with the gadget and the new number whenever the text is shown in
+    another number of rows: after a key, a paste, a new value, width or text style. As for the other
+    callbacks, a method on the generic function `clim-extensions:row-count-changed-callback` also gets the
+    client and the id. `(clim-extensions:gadget-row-count gadget)` returns the number.
+  - A gadget with this callback does not ask for more space by itself. The program sets the height, also
+    in the callback, and the cursor stays in view. Do: set the first height yourself, because an empty text
+    has one row and nothing is told for it, and set it again when you change the text style, because the
+    rows are higher then even if their number is the same.
 - **The first window opens sooner on SBCL,** because McCLIM keeps the dispatch code that SBCL would
   compile then. It uses internal functions of SBCL. Do, if you do not want that:
   `(pushnew :mcclim-without-kept-dispatch-code *features*)` before you load McCLIM. (own)
@@ -1013,7 +1052,9 @@ All are in `CLIM` unless a package is named.
 - **Radio boxes and check boxes in a dialog show what the `:printer` of their type draws,** as in Franz,
   also a drawing. They showed the names. The printer draws in the foreground of the button. Their
   buttons also have the `:background`, `:foreground` and `:text-style` that you give the view; only
-  the space around them had these. Option panes and list panes still show the names. (F)
+  the space around them had these. (F) Option panes (F) and list panes (own) show the drawings too.
+- **An option pane shows a name that is no string as it is printed,** like a list pane. With
+  `:name-key identity` and numbers or symbols as choices, the layout and each repaint failed.
 - **A dialog can end with a default that is not of the type of its field,** as long as the user leaves it
   alone, like `accept` outside of a dialog. That includes `:default nil`, as in Franz. The label turned
   red and the dialog could only be cancelled. A program that needs a value checks for `nil`, or leaves
