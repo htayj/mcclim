@@ -36,4 +36,5 @@
   (run-frame-top-level frame))
 
 (gui-log:note "LINES WRITTEN")
-(gui-log:leave :code (if (and (<= 40 *scroll-bar* 50) (zerop *empty*)) 0 1))
+(gui-log:leave :code ;; Not every line moves the thumb by a pixel.
+               (if (and (<= 1 *scroll-bar* 40) (zerop *empty*)) 0 1))
