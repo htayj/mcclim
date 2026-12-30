@@ -132,7 +132,7 @@
                    (typecase record
                      (displayed-output-record
                       (return-from presentation-refined-position-test t))
-                     (compound-output-record
+                     (output-record
                       (map-over-output-records-containing-position
                        #'tester record x y))
                      (t nil))))

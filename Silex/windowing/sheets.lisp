@@ -279,17 +279,46 @@ to ANCESTOR, which is one of them."
   (declare (ignore transformation))
   (error "Attempting to set the TRANSFORMATION of a SHEET that doesn't contain one"))
 
+(defun exact-sum (a b)
+  "The sum of the offsets A and B. Two single floats of different size have another rounding error at
+each place, so floats are added as doubles."
+  (cond ((and (rationalp a) (rationalp b)) (+ a b))
+        ((eql a 0) b)
+        ((eql b 0) a)
+        (t (+ (float a 1d0) (float b 1d0)))))
+
+(defun whole-step (from to)
+  "The way from the coordinate FROM to TO. What misses a whole number, also zero, by no more than the
+rounding error of a single float is that number. So a sheet that is scrolled by whole pixels keeps
+the part of a pixel at which it stands, and is never further than that error from where it should be."
+  (let* ((step (- to from))
+         (whole (if (integerp step) step (round step))))
+    (if (and (not (rationalp step))
+             (<= (abs (- step whole)) (max #.(expt 2f0 -10)
+                                           (* (max (abs from) (abs to)) #.(expt 2f0 -22)))))
+        whole
+        step)))
+
+(defun no-step-p (from to)
+  "True if a sheet does not move on its way from the coordinate FROM to TO."
+  (zerop (whole-step from to)))
+
+(defun translate-exactly (transformation dx dy)
+  "TRANSFORMATION followed by the translation by DX and DY."
+  (if (typep transformation '(or standard-translation standard-identity-transformation))
+      (multiple-value-bind (x y) (transform-position transformation 0 0)
+        (make-translation-transformation (exact-sum x dx) (exact-sum y dy)))
+      (compose-transformation-with-translation transformation dx dy)))
+
 (defmethod move-sheet ((sheet basic-sheet) x y)
   (let ((transf (sheet-transformation sheet))
         (region (sheet-region sheet)))
     (multiple-value-bind (old-x old-y)
         (bounding-rectangle-position (transform-region transf region))
-      (unless (and (coordinate= old-x x)
-                   (coordinate= old-y y))
-        (let ((dx (- x old-x))
-              (dy (- y old-y)))
-         (setf (sheet-transformation sheet)
-               (compose-transformation-with-translation transf dx dy)))))))
+      (let ((dx (whole-step old-x x))
+            (dy (whole-step old-y y)))
+        (unless (and (zerop dx) (zerop dy))
+          (setf (sheet-transformation sheet) (translate-exactly transf dx dy)))))))
 
 ;;; RESIZE-SHEET dimensions WIDTH and HEIGHT are expressed in the device
 ;;; coordinates, or in sheet coordinates if the sheet is not grafted. When we resize the sheet its region is scaled without changing
@@ -521,11 +550,18 @@ to ANCESTOR, which is one of them."
           (cache-geometry (sheet native-region)
             (call-next-method)))))
 
+(defun native-transformation-of-child (native transformation)
+  "The transformation to the window of a sheet with TRANSFORMATION, whose parent has NATIVE."
+  (if (typep transformation '(or standard-translation standard-identity-transformation))
+      (if (typep native '(or standard-translation standard-identity-transformation))
+          (multiple-value-call #'translate-exactly native (transform-position transformation 0 0))
+          (compose-transformations native transformation))
+      (compose-transformations native transformation)))
+
 (defmethod sheet-native-transformation ((sheet basic-sheet))
   (if-let ((parent (sheet-parent sheet)))
-    (compose-transformations
-     (sheet-native-transformation parent)
-     (sheet-transformation sheet))
+    (native-transformation-of-child (sheet-native-transformation parent)
+                                    (sheet-transformation sheet))
     +identity-transformation+))
 
 (defmethod sheet-native-region ((sheet basic-sheet))

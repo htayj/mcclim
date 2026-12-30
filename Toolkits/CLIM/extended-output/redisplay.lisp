@@ -702,7 +702,7 @@ because every record that is drawn sets its own."
                     (class (and (typep specializer 'class) (class-name specializer)))
                     (qualifiers (method-qualifiers method)))
                (cond ((equal qualifiers '(:after))
-                      (eq class 'basic-output-record))
+                      (eq class 'output-record))
                      ((equal qualifiers '(:around))
                       (if container-p
                           (eq class 'gs-ink-mixin)
@@ -755,7 +755,7 @@ records inside of another UPDATING-OUTPUT record."
              (let ((kind (alexandria:ensure-gethash (class-of record) kinds
                                                     (replay-kind record stream))))
                (funcall function record kind)
-               (when (and (typep record 'compound-output-record)
+               (when (and (holds-records-p record)
                           (not (updating-body-p record)))
                  (map-over-output-records #'visit record)))))
     (declare (dynamic-extent #'visit))
@@ -864,15 +864,45 @@ the UPDATING-OUTPUT records among them if RUNS-P."
 (defmethod clear-output-record :before ((record output-record))
   (open-bodies-around record))
 
+(defmacro moving-in-redisplay ((record nx ny) &body body)
+  "Run BODY, which moves RECORD to NX and NY. The bodies around it have to be compared then."
+  `(cond ((or (null *redisplay-comparison*) *moving-with-its-parent*)
+          ,@body)
+         (t
+          (multiple-value-bind (x y) (output-record-position ,record)
+            (unless (and (= x ,nx) (= y ,ny))
+              (open-bodies-around (output-record-parent ,record))))
+          (let ((*moving-with-its-parent* t))
+            ,@body))))
+
+;;; BODY calls the next method. A function object for that would cost time and memory for each record
+;;; that moves, also for our own, so these are macros.
+
+(defmacro moving-own-record ((record nx ny) &body body)
+  "Run BODY, which moves the RECORD of a program to NX and NY, with all that follows from it."
+  `(let ((*record-that-moves* ,record))
+     (if (placed-p ,record)
+         (moving-in-redisplay (,record ,nx ,ny)
+           (moving-placed-record (,record ,nx ,ny)
+             ,@body))
+         (progn ,@body))
+     (values ,nx ,ny)))
+
 (defmethod* (setf output-record-position) :around (nx ny (record output-record))
-  (cond ((or (null *redisplay-comparison*) *moving-with-its-parent*)
+  (cond ((not (of-a-program-p record))
+         (moving-in-redisplay (record nx ny)
+           (call-next-method)))
+        ((eq record *record-that-moves*)
          (call-next-method))
         (t
-         (multiple-value-bind (x y) (output-record-position record)
-           (unless (and (= x nx) (= y ny))
-             (open-bodies-around (output-record-parent record))))
-         (let ((*moving-with-its-parent* t))
+         (moving-own-record (record nx ny)
            (call-next-method)))))
+
+(defmethod output-record-set-position :around ((record output-record) x y)
+  (if (and (of-a-program-p record) (not (eq record *record-that-moves*)))
+      (moving-own-record (record x y)
+        (call-next-method))
+      (call-next-method)))
 
 (defun shown-places (root stream old)
   "The place and the number in the drawing order of each record below ROOT that draws or that is
@@ -920,7 +950,7 @@ known kind."
       place
       (let ((edges '()))
         (labels ((visit (inner)
-                   (cond ((typep inner 'compound-output-record)
+                   (cond ((holds-records-p inner)
                           (map-over-output-records #'visit inner))
                          ((not (invisible-record-p inner))
                           (push (record-place inner) edges)))))
@@ -1025,7 +1055,7 @@ LEFT-OUTLINES, and those of them that are still shown."
                                       old)
                                 (when new
                                   (push (list record outline (record-place record)) shown)))
-                              (when (typep record 'compound-output-record)
+                              (when (holds-records-p record)
                                 (map-over-output-records #'visit record))))
                      (map-over-output-records #'visit unit)))))
     (values old shown)))
@@ -1354,14 +1384,16 @@ is not where a new display would put it. A cell is laid out by its table, whatev
 
 (defmethod* (setf output-record-position) :around
   (nx ny (record displayed-output-record))
-  (with-bounding-rectangle* (x1 y1) record
-    (multiple-value-prog1 (call-next-method)
-      (unless (and (coordinate= x1 nx) (coordinate= y1 ny))
-        (when-let* ((stream (and (slot-exists-p record 'stream)
-                                 (slot-value  record 'stream)))
-                    (parent (output-record-parent record)))
-          (when (stream-redisplaying-p stream)
-            (propagate-to-updating-output parent record :move)))))))
+  ;; Without a parent there is nobody to tell, and the record may have no place yet.
+  (if-let ((parent (output-record-parent record)))
+    (with-bounding-rectangle* (x1 y1) record
+      (multiple-value-prog1 (call-next-method)
+        (unless (and (coordinate= x1 nx) (coordinate= y1 ny))
+          (when-let ((stream (and (slot-exists-p record 'stream)
+                                  (slot-value  record 'stream))))
+            (when (stream-redisplaying-p stream)
+              (propagate-to-updating-output parent record :move))))))
+    (call-next-method)))
 
 (defun paint-redisplayed-region (stream region)
   "Show what changed in REGION, or leave it to the flush of STREAM that follows."

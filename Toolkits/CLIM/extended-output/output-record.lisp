@@ -328,9 +328,15 @@ the associated sheet can be determined."
     (multiple-value-bind (x0 y0) (output-record-origin self)
       (set-output-record-origin self (+ x0 dx) (+ y0 dy)))))
 
+(defgeneric of-a-program-p (record)
+  (:documentation "Whether the class of RECORD is made from the names of the specification alone, and
+not from BASIC-OUTPUT-RECORD. This is asked for each record that moves; TYPEP takes longer.")
+  (:method ((record output-record)) t)
+  (:method ((record basic-output-record)) nil))
+
 ;;; 16.2.1. The Basic Output Record Protocol
 
-(defmethod output-record-position ((record basic-output-record))
+(defmethod output-record-position ((record output-record))
   (bounding-rectangle-position record))
 
 (defmethod* (setf output-record-position) (nx ny (self basic-output-record))
@@ -344,6 +350,33 @@ the associated sheet can be determined."
 children just now."
   (and (typep record 'compound-output-record)
        (slot-value record 'in-moving-p)))
+
+;;; A program may move its records with the setter or with OUTPUT-RECORD-SET-POSITION. The one that
+;;; it leaves out calls the other, and what follows from a move is done by the outer of the two.
+
+(defvar *record-that-moves* nil
+  "The record of a program that is being moved.")
+
+(defun placed-p (record)
+  "Whether the RECORD of a program has a place. It may get its first one when it is moved, before it
+has a parent."
+  (and (output-record-parent record) t))
+
+(defun tell-parent-of-move (record old-x1 old-y1 old-x2 old-y2)
+  (let ((parent (output-record-parent record)))
+    (unless (moves-its-children-p parent)
+      (recompute-extent-for-changed-child parent record old-x1 old-y1 old-x2 old-y2))))
+
+(defmacro moving-placed-record ((record nx ny) &body body)
+  "Run BODY, which moves the RECORD of a program to NX and NY, and take its highlighting and the
+extents of its ancestors along."
+  (alexandria:with-gensyms (x1 y1 x2 y2 x y)
+    `(with-bounding-rectangle* (,x1 ,y1 ,x2 ,y2) ,record
+       (multiple-value-bind (,x ,y) (output-record-position ,record)
+         ,@body
+         (when (get-property ,record :highlight)
+           (carry-highlight ,record (- ,nx ,x) (- ,ny ,y))))
+       (tell-parent-of-move ,record ,x1 ,y1 ,x2 ,y2))))
 
 (defmethod* (setf output-record-position)
     :around (nx ny (record basic-output-record))
@@ -359,41 +392,62 @@ children just now."
                                             min-x min-y max-x max-y)))
     (values nx ny)))
 
-(defmethod bounding-rectangle-set-position ((record basic-output-record) x y)
-  (output-record-set-position record x y)
-  record)
+(defun moves-by-function-p (record x y)
+  "Whether a program has written a method on OUTPUT-RECORD-SET-POSITION for RECORD."
+  (loop for method in (compute-applicable-methods #'output-record-set-position (list record x y))
+          thereis (and (null (method-qualifiers method))
+                       (not (eq (first (c2mop:method-specializers method)) (find-class 't))))))
 
-(defmethod output-record-start-cursor-position ((record basic-output-record))
+(defmethod* (setf output-record-position) (nx ny (record output-record))
+  (unless (moves-by-function-p record nx ny)
+    (error "~S has no method that sets its position." record))
+  (output-record-set-position record nx ny)
+  (values nx ny))
+
+(macrolet ((define-setter (class)
+             `(defmethod bounding-rectangle-set-position ((record ,class) x y)
+                (output-record-set-position record x y)
+                record)))
+  (define-setter output-record)
+  ;; STANDARD-BOUNDING-RECTANGLE has a method that comes before the one for OUTPUT-RECORD.
+  (define-setter basic-output-record))
+
+(defmethod output-record-start-cursor-position ((record output-record))
   (values nil nil))
 
 (defmethod* (setf output-record-start-cursor-position)
-    (x y (record basic-output-record))
+    (x y (record output-record))
   (values x y))
 
-(defmethod output-record-end-cursor-position ((record basic-output-record))
+(defmethod output-record-end-cursor-position ((record output-record))
   (values nil nil))
 
 (defmethod* (setf output-record-end-cursor-position)
-    (x y (record basic-output-record))
+    (x y (record output-record))
   (values x y))
 
-(defmethod output-record-hit-detection-rectangle* ((record basic-output-record))
+(defmethod output-record-hit-detection-rectangle* ((record output-record))
   (bounding-rectangle* record))
 
-(defmethod output-record-refined-position-test ((record basic-output-record) x y)
+(defmethod output-record-refined-position-test ((record output-record) x y)
   (declare (ignore x y))
   t)
 
-(defmethod note-output-record-lost-sheet ((record basic-output-record) sheet)
-  (declare (ignore record sheet))
+(defmethod note-output-record-lost-sheet ((record output-record) sheet)
+  (when (of-a-program-p record)
+    (map-over-output-records #'note-output-record-lost-sheet record 0 0 sheet))
   (values))
 
-(defmethod note-output-record-got-sheet ((record basic-output-record) sheet)
-  (declare (ignore record sheet))
+(defmethod note-output-record-got-sheet ((record output-record) sheet)
+  (when (of-a-program-p record)
+    (map-over-output-records #'note-output-record-got-sheet record 0 0 sheet))
   (values))
 
-(defmethod output-record-children ((record basic-output-record))
+(defmethod output-record-children ((record output-record))
   nil)
+
+(defmethod map-over-output-records-1 (function (record output-record) function-args)
+  (map nil (lambda (child) (apply function child function-args)) (output-record-children record)))
 
 (defmethod add-output-record (child (record basic-output-record))
   (declare (ignore child))
@@ -425,7 +479,7 @@ children just now."
   (print-unreadable-object (design stream :type t :identity t)
     (prin1 (output-record-design-record design) stream)))
 
-(defmethod make-design-from-output-record ((self basic-output-record))
+(defmethod make-design-from-output-record ((self output-record))
   (make-instance 'output-record-design :record self))
 
 (defmethod bounding-rectangle* ((design output-record-design))
@@ -456,9 +510,17 @@ no port for images."
                         &key &allow-other-keys)
   (apply #'draw-design medium (output-record-design-record design) drawing-options))
 
-(defmethod draw-design (medium (self basic-output-record) &rest drawing-options)
+;;; Our own records are rectangles too, and have to come before those.
+
+(defun draw-output-record (medium record drawing-options)
   (with-drawing-options* (medium drawing-options)
-    (replay-output-record self medium +everywhere+)))
+    (replay-output-record record medium +everywhere+)))
+
+(defmethod draw-design (medium (self basic-output-record) &rest drawing-options)
+  (draw-output-record medium self drawing-options))
+
+(defmethod draw-design (medium (self output-record) &rest drawing-options)
+  (draw-output-record medium self drawing-options))
 
 
 ;;; 16.2 Output Records: COMPOUND-OUTPUT-RECORD
@@ -468,6 +530,15 @@ no port for images."
    (height-kept-p :initform nil :accessor output-record-height-kept-p
                   :documentation "Whether a cell may keep a height that was found in this record."))
   (:documentation "Implementation class for output records with children."))
+
+(defgeneric holds-records-p (record)
+  (:documentation "Whether RECORD can have children that are records of their own. A program may make
+the class of such a record from OUTPUT-RECORD alone.")
+  (:method (record) (declare (ignore record)) nil)
+  (:method ((record output-record)) t)
+  (:method ((record displayed-output-record)) nil)
+  (:method ((record basic-output-record)) nil)
+  (:method ((record compound-output-record)) t))
 
 (defmethod* (setf output-record-position)
     :before (nx ny (self compound-output-record))
@@ -509,7 +580,19 @@ sheet it is one rectangle of the mirror: uniting many slanted ones takes too lon
 (defvar *replayed-region* '(nil nil nil)
   "The stream and the region of the replay that runs, and the region to choose records with.")
 
+(defvar *records-may-fail* nil
+  "Whether a stream is painted again after an error. The error was reported then.")
+
+(defun map-over-records-that-may-fail (function record)
+  (map-over-output-records (lambda (child)
+                             (handler-case (funcall function child)
+                               (error () nil)))
+                           record))
+
 (defun map-over-records-to-replay (function record stream region x-offset y-offset)
+  (when *records-may-fail*
+    (return-from map-over-records-to-replay
+      (map-over-records-that-may-fail function record)))
   (destructuring-bind (known-stream known-region chosen) *replayed-region*
     (unless (and (eq stream known-stream) (eq region known-region))
       (setf chosen (if (and (typep stream 'basic-sheet) (sheet-mirrored-ancestor stream))
@@ -570,6 +653,9 @@ sheet it is one rectangle of the mirror: uniting many slanted ones takes too lon
   (values 0 0))
 
 (defmethod add-output-record :before (child (record compound-output-record))
+  ;; An error in a method of a program has to come before CHILD is in RECORD.
+  (when (of-a-program-p child)
+    (bounding-rectangle* child))
   (let ((parent (output-record-parent child)))
     (cond (parent
            (restart-case
@@ -682,6 +768,9 @@ sheet it is one rectangle of the mirror: uniting many slanted ones takes too lon
 (defmethod recompute-extent-for-changed-child
     ((record compound-output-record) changed-child
      old-min-x old-min-y old-max-x old-max-y)
+  ;; A group of a program tells of each of its children that moves, also when RECORD moves them all.
+  (when (slot-value record 'in-moving-p)
+    (return-from recompute-extent-for-changed-child record))
   (with-bounding-rectangle* (ox1 oy1 ox2 oy2) record
     (with-bounding-rectangle* (cx1 cy1 cx2 cy2) changed-child
       ;; If record is currently empty, use the child's bbox directly. Else..
@@ -2579,7 +2668,14 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
                               record)
      nil)
     (gs-line-style-mixin
-     (not (and (slot-exists-p record 'filled) (slot-value record 'filled))))))
+     (not (and (slot-exists-p record 'filled) (slot-value record 'filled))))
+    (output-record
+     (block nil
+       (map-over-output-records (lambda (child)
+                                  (when (strokes-p child)
+                                    (return t)))
+                                record)
+       nil))))
 
 ;;; The place of a line is rounded, a half goes up. With an odd thickness its bounds end on a whole
 ;;; pixel then, and its ink is in the next one.
@@ -2930,7 +3026,10 @@ shape that covers it in part if the center of the pixel is in the clipping regio
       (declare (dynamic-extent #'mapper))
       (map-over-output-records #'mapper record)))
   (:method (function record use-old-records)
-    (declare (ignore function record use-old-records))
+    (when (holds-records-p record)
+      (map-over-output-records (lambda (child)
+                                 (map-over-updating-output function child use-old-records))
+                               record))
     nil))
 
 ;;; This function is different from the above in that it maps over all records
@@ -2948,8 +3047,11 @@ shape that covers it in part if the center of the pixel is in the clipping regio
       (declare (dynamic-extent #'mapper))
       (map-over-output-records #'mapper record)))
   (:method (function record use-old-records)
-    (declare (ignore use-old-records))
-    (funcall function record)))
+    (funcall function record)
+    (when (holds-records-p record)
+      (map-over-output-records (lambda (child)
+                                 (map-over-updating-output* function child use-old-records))
+                               record))))
 
 ;;; Encode an important invariant that updating output record has at most one
 ;;; child.

@@ -979,17 +979,28 @@ keyword is not among KEYS, the call asks the methods whether they take it."
 (defmacro ref-property (self indicator)
   `(getf (slot-value ,self 'properties) ,indicator))
 
+;;; An object of a program does not have the mixin.
+(defvar *properties*
+  (trivial-garbage:make-weak-hash-table :weakness :key :test #'eq :synchronized t))
+
 (defgeneric get-property (self indicator &optional default)
+  (:method (self indicator &optional default)
+    (getf (gethash self *properties*) indicator default))
   (:method ((self properties-mixin) indicator &optional default)
     (with-slots (properties) self
       (getf properties indicator default))))
 
 (defgeneric set-property (self indicator value)
+  (:method (self indicator value)
+    (setf (getf (gethash self *properties*) indicator) value))
   (:method ((self properties-mixin) indicator value)
     (with-slots (properties) self
       (setf (getf properties indicator) value))))
 
 (defgeneric rem-property (self indicator)
+  (:method (self indicator)
+    (when (gethash self *properties*)
+      (remf (gethash self *properties*) indicator)))
   (:method ((self properties-mixin) indicator)
     (with-slots (properties) self
       (remf properties indicator))))
