@@ -1,0 +1,85 @@
+(in-package "GUI-DRIVER")
+
+(defvar *wrong* 0)
+
+(defparameter *places* '((:plain 75) (:button 225) (:tracked 375)))
+
+(defun log-lines (start)
+  (remove-if-not (lambda (line)
+                   (some (lambda (prefix) (uiop:string-prefix-p prefix line))
+                         '("PRESS" "RELEASE" "ACTIVATED")))
+                 (uiop:split-string (subseq (app-log) start) :separator '(#\Newline))))
+
+(defun lines-of (function)
+  (let ((start (length (app-log))))
+    (funcall function)
+    (pause .3)
+    (log-lines start)))
+
+(defun click-lines (pane)
+  (remove nil (list (format nil "PRESS ~A." pane)
+                    (format nil "RELEASE ~A." pane)
+                    (when (eq pane :button) "ACTIVATED BUTTON."))))
+
+(defun to (x &optional (y 75))
+  (list "mousemove" "--window" *win* x y))
+
+(defun leave-and-return (pane release-at slowly-p &key (outside '(700 500)) (what ""))
+  "Press the button in PANE, take the pointer out of the window and back, and release it in PANE, in
+the pane beside it or outside. Then click in PANE."
+  (let* ((x (second (assoc pane *places*)))
+         (beside (if (eq pane :tracked) 225 (+ x 150)))
+         (steps (append (list (to x) '("mousedown" 1) (apply #'to outside))
+                        (ecase release-at
+                          (:same (list (to x) '("mouseup" 1)))
+                          (:same-moved (list (to (- x 10)) (to x) '("mouseup" 1)))
+                          (:beside (list (to beside) '("mouseup" 1)))
+                          (:outside (list '("mouseup" 1) (to x)))))))
+    (flet ((carry-out (steps)
+             (if slowly-p
+                 (dolist (step steps)
+                   (apply #'xd step)
+                   (settle))
+                 (apply #'xd (reduce #'append steps)))))
+      (let ((gesture (lines-of (lambda () (carry-out steps))))
+            (click (lines-of (lambda ()
+                               (carry-out (list (to x) '("mousedown" 1) '("mouseup" 1))))))
+            (expected (click-lines pane)))
+        (format t "~&~:[WRONG~;ok   ~] ~(~A, released ~A~), ~:[at once~;slowly~]~A ~S, then ~S~%"
+                (equal click expected) pane release-at slowly-p what gesture click)
+        (unless (equal click expected)
+          (incf *wrong*))
+        ;; The next check begins without anything left over.
+        (carry-out (list (to x) '("mousedown" 1) '("mouseup" 1)))
+        (pause .3)))))
+
+(defun check-pane (pane)
+  (let* ((x (second (assoc pane *places*)))
+         (click (lines-of (lambda () (move x 75) (xd "click" 1)))))
+    (unless (equal click (click-lines pane))
+      (error "A click in ~A gives ~S" pane click)))
+  (dolist (release-at '(:same :same-moved :beside :outside))
+    (dolist (slowly-p '(t nil))
+      (leave-and-return pane release-at slowly-p))))
+
+(defun turn-wheel (text)
+  (move 75 75)
+  (xd "click" 4)
+  (wait-for-log text)
+  (settle))
+
+(defun exercise ()
+  (settle)
+  (check-pane :plain)
+  (check-pane :button)
+  (dolist (slowly-p '(t nil))
+    (leave-and-return :plain :same slowly-p :outside '(2390 1190) :what ", past the edge of the screen"))
+  (turn-wheel "FORGET")
+  (dolist (release-at '(:same :same-moved :outside))
+    (dolist (slowly-p '(t nil))
+      (leave-and-return :plain release-at slowly-p :what ", press forgotten")))
+  (turn-wheel "TRACK")
+  (check-pane :tracked)
+  (xd "click" 2)
+  (unless (zerop *wrong*)
+    (error "~D clicks went wrong" *wrong*)))
