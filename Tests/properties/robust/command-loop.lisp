@@ -264,10 +264,16 @@ function of an incremental pane runs in an UPDATING-OUTPUT, so nothing is shown 
   (when (listp *loop-requests*)
     (push (cons sheet region) *loop-requests*)))
 
+(defun loop-scroll-bar (pane)
+  (climi::scroller-pane-vertical-scroll-bar (climi::pane-scroller pane)))
+
+(defun loop-thumb (pane)
+  (climi::scroll-bar-thumb-region (loop-scroll-bar pane)))
+
 (defproperty repaint.a-new-line-paints-the-scroll-bar-once
     ((lines (gen-integer-in 1 40)))
     (:suite :mcclim.properties.repaint :cost :heavy)
-  "Laying out and scrolling both move the thumb."
+  "Laying out and scrolling both move the thumb. When it is where it was, nothing is painted."
   (robust-call-with-port
    '(:robust-raster)
    (lambda (port)
@@ -280,14 +286,16 @@ function of an incremental pane runs in an UPDATING-OUTPUT, so nothing is shown 
                   (pane (find-pane-named frame 'log)))
               (redisplay-frame-panes frame :force-p t)
               (dotimes (line lines)
-                (let ((*loop-requests* '()))
+                (let ((*loop-requests* '())
+                      (thumb (loop-thumb pane)))
                   (format pane "line ~D~%" line)
                   (force-output pane)
                   (let ((bars (count-if (lambda (sheet) (typep sheet 'climi::scroll-bar-pane))
                                         *loop-requests* :key #'car))
                         (empty (count +nowhere+ *loop-requests* :key #'cdr :test #'region-equal)))
                     (classify (if (zerop bars) :the-bar-stays :the-bar-changes))
-                    (holds (<= bars 1) "line ~D paints the scroll bar ~D times" line bars)
+                    (holds (= bars (if (region-equal thumb (loop-thumb pane)) 0 1))
+                           "line ~D paints the scroll bar ~D times" line bars)
                     (holds (zerop empty) "line ~D asks ~D times to paint nothing" line empty)))
                 (robust-check-differences window (robust-repaint-differences window))))
          (disown-frame manager frame))))))
@@ -306,24 +314,66 @@ function of an incremental pane runs in an UPDATING-OUTPUT, so nothing is shown 
        (unwind-protect
             (let* ((window (sheet-mirror (frame-top-level-sheet frame)))
                    (pane (find-pane-named frame 'log))
-                   (bar (climi::scroller-pane-vertical-scroll-bar (climi::pane-scroller pane))))
+                   (bar (loop-scroll-bar pane)))
               (setf (loop-lines frame) 30)
               (redisplay-frame-panes frame :force-p t)
               (loop for (thirds dragged) in steps
                     for value = (min (/ thirds 3) (gadget-max-value bar))
-                    do (let ((*loop-requests* '()))
+                    do (let ((*loop-requests* '())
+                             (thumb (loop-thumb pane)))
                          (cond (dragged
                                 (setf (gadget-value bar) value)
                                 (climi::drag-callback bar (gadget-client bar) (gadget-id bar) value))
                                (t
                                 (setf (gadget-value bar :invoke-callback t) value)))
-                         (holds (= 1 (count bar *loop-requests* :key #'car))
+                         (holds (= (if (region-equal thumb (loop-thumb pane)) 0 1)
+                                   (count bar *loop-requests* :key #'car))
                                 "the bar is painted ~D times for ~A"
                                 (count bar *loop-requests* :key #'car) value))
                        (holds (< (abs (- (gadget-value bar)
                                          (bounding-rectangle-min-y (pane-viewport-region pane))))
                                  1/1000))
                        (robust-check-differences window (robust-repaint-differences window))))
+         (disown-frame manager frame))))))
+
+(defproperty repaint.a-scroll-bar-shows-its-values
+    ((rounds (list (list (frequency (3 (tuple (gen-member :values) (gen-integer-in 0 60)
+                                              (gen-integer-in 1 60)))
+                                    (2 (tuple (gen-member :strip) (gen-integer-in 0 110)
+                                              (gen-integer-in 1 60)))
+                                    (1 (tuple (gen-member :button) (gen-integer-in 0 2)
+                                              (gen-integer-in 0 0))))
+                         :min-length 1 :max-length 5)
+                   :min-length 1 :max-length 5)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  "In a round the values of the bar change some times and strips of it are painted meanwhile, as
+another process does it for a window that comes to the front."
+  (robust-call-with-port
+   '(:robust-raster)
+   (lambda (port)
+     (let* ((manager (find-frame-manager :port port))
+            (frame (make-application-frame 'loop-log-frame :frame-manager manager))
+            (*application-frame* frame))
+       (enable-frame frame)
+       (unwind-protect
+            (let ((window (sheet-mirror (frame-top-level-sheet frame)))
+                  (bar (loop-scroll-bar (find-pane-named frame 'log))))
+              (redisplay-frame-panes frame :force-p t)
+              (dolist (round rounds)
+                (climi::invoke-with-scroll-bars-painted-once
+                 (lambda ()
+                   (loop for (kind place size) in round
+                         do (ecase kind
+                              (:values
+                               (setf (climi::scroll-bar-values bar)
+                                     (values 0 60 size place)))
+                              (:strip
+                               (repaint-sheet bar (make-rectangle* 0 place 100 (+ place size))))
+                              (:button
+                               (setf (slot-value bar 'climi::event-state)
+                                     (nth place '(nil :up-armed :dn-armed)))
+                               (climi::scroll-bar/update-display bar))))))
+                (robust-check-differences window (robust-repaint-differences window))))
          (disown-frame manager frame))))))
 
 (defproperty repaint.command-loop-shows-what-a-repaint-shows
@@ -396,6 +446,36 @@ function of an incremental pane runs in an UPDATING-OUTPUT, so nothing is shown 
 (define-regression repaint.a-new-line-paints-the-scroll-bar-once.pin-1
   repaint.a-new-line-paints-the-scroll-bar-once 14)
 
+(define-regression repaint.a-new-line-paints-the-scroll-bar-once.many-lines
+  repaint.a-new-line-paints-the-scroll-bar-once 40)
+
+(define-regression repaint.a-scroll-bar-shows-its-values.strip-between
+  repaint.a-scroll-bar-shows-its-values (((:values 0 10)) ((:values 60 10) (:strip 0 20))))
+
+(define-regression repaint.a-scroll-bar-shows-its-values.there-and-back
+  repaint.a-scroll-bar-shows-its-values
+  (((:values 0 10)) ((:values 60 10) (:strip 0 110) (:values 0 10))))
+
+(define-regression repaint.a-scroll-bar-shows-its-values.button
+  repaint.a-scroll-bar-shows-its-values (((:button 1 0)) ((:button 0 0))))
+
+(define-planted-defect repaint.a-strip-counts-as-the-scroll-bar
+    (:suite :mcclim.properties.repaint :function climi::picture-shown-in-full)
+  (lambda (scroll-bar picture shown region)
+    (declare (ignore scroll-bar shown region))
+    picture))
+
+(define-planted-defect repaint.a-thumb-of-another-size-looks-the-same
+    (:suite :mcclim.properties.repaint :function climi::scroll-bar-picture)
+  (lambda (scroll-bar)
+    (list (climi::scroll-bar/map-value-to-coordinate scroll-bar (gadget-value scroll-bar))
+          (slot-value scroll-bar 'climi::event-state))))
+
+(define-planted-defect repaint.a-button-of-the-scroll-bar-is-forgotten
+    (:suite :mcclim.properties.repaint :function climi::scroll-bar-picture)
+  (lambda (scroll-bar)
+    (butlast (call-original scroll-bar) 5)))
+
 (define-planted-defect repaint.scroll-bar-is-painted-for-each-change
     (:suite :mcclim.properties.repaint :function climi::invoke-with-scroll-bars-painted-once)
   (lambda (continuation)
@@ -418,6 +498,8 @@ function of an incremental pane runs in an UPDATING-OUTPUT, so nothing is shown 
   repaint.a-moved-thumb-is-painted-once ((100 t) (61 t)))
 (define-regression repaint.a-moved-thumb-is-painted-once.set
   repaint.a-moved-thumb-is-painted-once ((100 nil)))
+(define-regression repaint.a-moved-thumb-is-painted-once.rounded
+  repaint.a-moved-thumb-is-painted-once ((67 nil)))
 
 (define-planted-defect repaint.thumb-is-painted-before-it-is-rounded
     (:suite :mcclim.properties.repaint :function climi::scroll-bar-place)

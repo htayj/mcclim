@@ -509,4 +509,5 @@
   (define make-clim-interactor-pane interactor-pane :vertical)
   (define make-clim-application-pane application-pane t)
   (define make-clim-pointer-documentation-pane pointer-documentation-pane nil)
-  (define make-clim-command-menu-pane command-menu-pane t))
+  (define make-clim-command-menu-pane command-menu-pane t)
+  (define make-clim-accept-values-pane accept-values-pane :vertical))
