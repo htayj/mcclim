@@ -197,6 +197,14 @@ SVG, and raster images are output-only backends.
 
 ## Commands and dialogs
 
+- **The command loop displays the panes each time around.** (F)
+  - Before: it did so only after a command or an abort. When `read-frame-command` returned `nil`, panes with
+    `:display-time :command-loop` kept their old contents.
+  - Now: it displays them in every case. A frame can wait in its `read-frame-command` with a `:timeout`, return
+    `nil`, and show what is new. Return on an empty line also displays the panes. A key or a motion of the
+    pointer does not.
+  - Do: if your `read-frame-command` often returns `nil`, give panes that are slow to display
+    `:incremental-redisplay t`.
 - **Canceling `accepting-values` invokes the `abort` restart.** (G)
   - Before: `accepting-values` returned to its caller.
   - Now: The command that opened the dialog is aborted, and code after `accepting-values` does not
