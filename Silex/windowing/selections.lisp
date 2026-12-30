@@ -57,6 +57,13 @@
     (setf (gethash sheet actions)
           (delete action (gethash sheet actions)))))
 
+(define-keyword-generic port-cancel-selection-request (port box request &key failure cause)
+  (:method ((port basic-port) (box symbol) request
+            &key (failure :aborted) cause)
+    (distribute-terminal-selection-event port box request
+                                         'selection-abort-event
+                                         :failure failure :cause cause)))
+
 (defun port-release-sheet-selection-actions (port sheet)
   (let (sheet-actions)
     (with-port-locked (port)
@@ -297,13 +304,6 @@
                                                'selection-paste-event
                                                :value lisp-object
                                                :format lisp-format))))))
-
-(define-keyword-generic port-cancel-selection-request (port box request &key failure cause)
-  (:method ((port basic-port) (box symbol) request
-            &key (failure :aborted) cause)
-    (distribute-terminal-selection-event port box request
-                                         'selection-abort-event
-                                         :failure failure :cause cause)))
 
 ;;; Consumer API
 

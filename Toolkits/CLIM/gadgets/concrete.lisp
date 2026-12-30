@@ -260,7 +260,10 @@
                            3D-border-mixin
                            scroll-bar)
   ((event-state :initform nil)
-   (drag-dy :initform nil))
+   (drag-dy :initform nil)
+   (shown-picture :initform nil
+                  :documentation "The picture that all of the pane shows, or NIL if a
+part may differ."))
   (:default-initargs :border-width 2
                      :border-style :inset))
 
@@ -421,10 +424,29 @@
                                        :style :outset
                                        :border-width 2)))))))))
 
+(defun scroll-bar-picture (scroll-bar)
+  "All that the values, the size and the buttons of SCROLL-BAR change in what is drawn."
+  (multiple-value-bind (y1 y2 y3) (scroll-bar/thumb-bed* scroll-bar)
+    (declare (ignore y1))
+    (with-bounding-rectangle* (left top right bottom) scroll-bar
+      (let ((state (slot-value scroll-bar 'event-state)))
+        (list (scroll-bar/map-value-to-coordinate scroll-bar (gadget-value scroll-bar))
+              (- y3 y2)
+              (if (eq state :dragging) nil state)
+              left top right bottom)))))
+
+(defun picture-shown-in-full (scroll-bar picture shown region)
+  "What all of SCROLL-BAR shows once PICTURE is painted in REGION and SHOWN is in the rest."
+  (when (or (equal picture shown)
+            (region-contains-region-p region (sheet-region scroll-bar)))
+    picture))
+
 (defun scroll-bar/update-display (scroll-bar)
-  (if *changed-scroll-bars*
-      (pushnew scroll-bar (first *changed-scroll-bars*))
-      (dispatch-repaint scroll-bar +everywhere+)))
+  "Paint SCROLL-BAR, unless it already shows its values."
+  (cond (*changed-scroll-bars*
+         (pushnew scroll-bar (first *changed-scroll-bars*)))
+        ((not (equal (slot-value scroll-bar 'shown-picture) (scroll-bar-picture scroll-bar)))
+         (dispatch-repaint scroll-bar +everywhere+))))
 
 ;;;; SETF :after methods
 
@@ -535,8 +557,11 @@
                           pane (gadget-client pane) (gadget-id pane)))))))
 
 (defmethod handle-repaint ((pane scroll-bar-pane) region)
-  (declare (ignore region))
-  (%scroll-bar/update-display pane))
+  (with-slots (shown-picture) pane
+    (let ((picture (scroll-bar-picture pane))
+          (shown (shiftf shown-picture nil)))
+      (%scroll-bar/update-display pane)
+      (setf shown-picture (picture-shown-in-full pane picture shown region)))))
 
 
 ;;; ---------------------------------------------------------------------------
@@ -1672,11 +1697,10 @@ if INVOKE-CALLBACK is given."))
                  (in-menu (window x y)
                    (in-window topmost-pane window x y))
                  (compute-double-clicked ()
-                   (let ((time (get-internal-real-time)))
+                   (let ((time (clock-time)))
                      (prog1 (and last-click-time
-                                 (< (/ (- time last-click-time)
-                                       internal-time-units-per-second)
-                                    *double-click-delay*))
+                                 (< (- time last-click-time)
+                                    (clock-units *double-click-delay*)))
                        (setf last-click-time time))))
                  (end-it ()
                    (throw 'popup-list-box-done nil)))

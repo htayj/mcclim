@@ -6,7 +6,18 @@
 (defconstant +icccm-normal-state+ 1)
 (defconstant +icccm-iconic-state+ 3)
 
-(defclass clx-window (clx-mirror)
+(defclass clx-window-mirror (clx-mirror)
+  ((shown-p
+    :initform nil
+    :accessor shown-p
+    :documentation "Whether the window has appeared, so that its place is that of its inside.")
+   (margins
+    :initform '(0 0)
+    :accessor margins
+    :documentation "What WINDOW-FRAME-MARGINS gave before the window was hidden."))
+  (:documentation "The mirror of a window on the screen, however a port draws in it."))
+
+(defclass clx-window (clx-window-mirror)
   ((mirror
     :reader window)
    (sheet
@@ -21,15 +32,7 @@
    (last-move
     :initform nil
     :accessor last-move
-    :documentation "The number of the last request that moved pixels of the window.")
-   (shown-p
-    :initform nil
-    :accessor shown-p
-    :documentation "Whether the window has appeared, so that its place is that of its inside.")
-   (margins
-    :initform '(0 0)
-    :accessor margins
-    :documentation "What WINDOW-FRAME-MARGINS gave before the window was hidden."))
+    :documentation "The number of the last request that moved pixels of the window."))
   (:default-initargs :sheet (alexandria:required-argument :sheet)
                      :pixmap nil
                      :buffering-p nil))
