@@ -1004,6 +1004,11 @@ SVG, and raster images are output-only backends.
     if its letters should also be scaled. If you define a `medium-draw-text*` method on a stream
     class, handle `nil` for `toward-x` and `toward-y` when text has no target; methods on a medium
     class always receive numbers.
+- **An arrow that is shorter than its two unfilled heads stays inside its `:head-width`.** (own)
+  Previously, half of the line around it lay outside.
+- **`draw-text` and `draw-text*` also accept `:towards-point`, `:towards-x` and `:towards-y`,** the
+  names in older CLIMs, for the same target. (G, F) Previously, they were ignored without an error, and
+  the text was horizontal. Passing both spellings of an argument signals an error.
 - **All lines of rotated text run in the same direction—that of the first line.** (own) Previously,
   each line rounded its own direction, so lines could cross.
 - `filling-output` fills to 80 characters by default and does not split long words. (G)

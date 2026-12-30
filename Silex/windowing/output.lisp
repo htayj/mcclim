@@ -382,18 +382,27 @@ loses its port then."
                         radius 0 0 radius
                         start-angle end-angle filled))
 
+(defun toward-or-towards (toward towards)
+  "The value of two spellings of an argument: that of the specification, and that of the older
+CLIMs, whose programs write TOWARDS."
+  (when (and toward towards)
+    (error "The target of a text is given twice, by TOWARD and by TOWARDS: ~S and ~S."
+           toward towards))
+  (or toward towards))
+
 (define-drawing-function (draw-text sheet string point)
     ((start 0)
      (end nil)
      (align-x :left)
      (align-y :baseline)
      toward-point
+     towards-point
      transform-glyphs)
   (multiple-value-bind (x y) (point-position point)
     (multiple-value-bind (toward-x toward-y)
-        (if toward-point
-            (point-position toward-point)
-            (values nil nil))
+        (if-let ((target (toward-or-towards toward-point towards-point)))
+          (point-position target)
+          (values nil nil))
       (medium-draw-text* sheet string x y
                          start end
                          align-x align-y
@@ -406,11 +415,15 @@ loses its port then."
      (align-y :baseline)
      toward-x
      toward-y
+     towards-x
+     towards-y
      transform-glyphs)
   (medium-draw-text* sheet string x y
                      start end
                      align-x align-y
-                     toward-x toward-y transform-glyphs))
+                     (toward-or-towards toward-x towards-x)
+                     (toward-or-towards toward-y towards-y)
+                     transform-glyphs))
 
 (define-drawing-function (draw-pattern* sheet pattern x y)
     ()
@@ -474,15 +487,24 @@ loses its port then."
               (cond ((not headed)
                      (draw-line* sheet q 0 p 0))
                     ((and to-head from-head (< start (* 2 head-length)))
-                     (let ((half-width (* width/2 (/ start (* 2 head-length)))))
+                     ;; Both heads make a diamond. Its edge is a band inside of it, one unit wide.
+                     (let* ((middle (/ start 2))
+                            (half-width (* middle (/ width/2 head-length)))
+                            (hole (- middle (/ (sin slope))))
+                            (half-hole (* hole (/ width/2 head-length))))
                        (draw-polygon* sheet
-                                      (list end 0
-                                            (/ start 2) half-width
-                                            start 0
-                                            (/ start 2) (- half-width))
-                                      :filled head-filled
-                                      :line-thickness 0
-                                      :line-joint-shape :bevel)))
+                                      (append (list end 0
+                                                    middle half-width
+                                                    start 0
+                                                    middle (- half-width))
+                                              (when (and (not head-filled) (plusp hole))
+                                                (list end 0
+                                                      (- middle hole) 0
+                                                      middle (- half-hole)
+                                                      (+ middle hole) 0
+                                                      middle half-hole
+                                                      (- middle hole) 0)))
+                                      :filled t)))
                     (t
                      (when to-head
                        (draw-head end 1)
