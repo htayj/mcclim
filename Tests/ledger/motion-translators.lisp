@@ -109,7 +109,7 @@
         (append-events)
         (is (null (stream-listen pane)))
         (append-events)
-        (is (null (read-gesture :stream pane :peek-p t)))
+        (is (null (read-gesture :stream pane :peek-p t :timeout 0)))
         (append-events)
         (is (equal '(nil :timeout)
                    (multiple-value-list (read-gesture :stream pane :timeout 0))))
