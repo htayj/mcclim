@@ -440,7 +440,7 @@
     (:suite :mcclim.properties.layout :function climi::context-medium-class)
   (lambda (stream)
     (declare (ignore stream))
-    (find-class 'climi::basic-medium)))
+    (find-class 'climi::recording-context-medium)))
 
 (define-planted-defect layout.media-of-programs-are-copied
     (:suite :mcclim.properties.layout :function climi::context-medium-class)
