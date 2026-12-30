@@ -80,6 +80,9 @@ notes for applications are in `../../reports/missing-names.md`.
   all the same. Here `:toward-x` and `:toward-y` are followed, as the specification says and Franz
   does: a program that gives a target wants it. Without a target text is level in all coordinates, as
   on Genera. See `text-direction.lisp` in `Tests/properties/render/genera/`.
+  Open: a record of text that `write-string` or `format` has written still turns its letters when it is
+  replayed in turned coordinates, while text of `draw-text` without a target is level there. How such
+  text runs in Franz has to be read first.
 - **A word wider than the line does not end the line in `filling-output`.** On Genera the cursor is
   at the start of the next line behind such a word, so what follows the body begins there. Here it
   stays behind the word, as in the source of Franz. Do: call `fresh-line` after the body if what
