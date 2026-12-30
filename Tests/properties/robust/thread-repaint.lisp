@@ -200,7 +200,7 @@ Another one scrolls the pane meanwhile."
      (let ((frame (growth-session-frame session))
            (meeting (make-writer-meeting)))
        (climi::invalidate-cached-transformations (sheet-parent pane))
-       (sb-int:encapsulate 'compose-transformations 'writer-stop
+       (sb-int:encapsulate 'climi::native-transformation-of-child 'writer-stop
                            (lambda (function &rest arguments)
                              (writer-stop meeting)
                              (apply function arguments)))
@@ -215,7 +215,7 @@ Another one scrolls the pane meanwhile."
                  (sb-thread:wait-on-semaphore (writer-meeting-reached meeting) :timeout 5)
                  (growth-scroll pane distance)
                  (sb-thread:signal-semaphore (writer-meeting-done meeting)))))
-         (sb-int:unencapsulate 'compose-transformations 'writer-stop))
+         (sb-int:unencapsulate 'climi::native-transformation-of-child 'writer-stop))
        (growth-check session)))))
 
 (define-regression threads.repaint.place-is-computed-while-scrolling.pin-1
