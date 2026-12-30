@@ -178,6 +178,77 @@ drawing. Nothing is recorded, and stream and window keep their options."
               (output-record-count (stream-output-history stream)))
        (holds (kept-window-plain-p stream) "The window keeps the options")))))
 
+(defvar *kept-resolution* 72)
+
+(defclass kept-graft (sheets-graft) ())
+
+(defmethod graft-width ((graft kept-graft) &key (units :device))
+  (if (eq units :inches)
+      (/ (graft-width graft) *kept-resolution*)
+      (call-next-method)))
+
+(defun kept-inked-bounds (sheet)
+  "The least box around the pixels of SHEET that are not white, or NIL."
+  (let ((pixels (copy-sheet-pixels sheet))
+        (white nil) (left nil) (top nil) (right nil) (bottom nil))
+    (setf white (aref pixels 79 79))
+    (dotimes (y 80 (and left (list left top right bottom)))
+      (dotimes (x 80)
+        (unless (= white (aref pixels y x))
+          (setf left (min x (or left x)) top (min y (or top y))
+                right (max (1+ x) (or right 0)) bottom (max (1+ y) (or bottom 0))))))))
+
+(defproperty robust.raster.a-line-in-points-is-recorded-as-it-is-drawn
+    ((points (gen-integer-in 1 12)) (resolution (gen-member 144 96 36))
+     (upright (gen-boolean)) (rectangle (gen-boolean)))
+    (:suite :mcclim.properties.robust :cost :heavy)
+  "A point is a 72nd of an inch of the graft, whether the line is recorded or not. The record holds
+all that the window shows, also after a repaint."
+  (classify resolution)
+  (copy-call-with-frames
+   (lambda (frame other-frame)
+     (declare (ignore other-frame))
+     (let* ((stream (find-pane-named frame 'stream))
+            (other (find-pane-named frame 'other-stream))
+            (width (/ (* points resolution) 72)))
+       (flet ((draw (pane)
+                (if rectangle
+                    (draw-rectangle* pane 25 25 50 50 :filled nil :line-unit :point
+                                                      :line-thickness points)
+                    (draw-line* pane 30 30 (if upright 30 50) (if upright 50 30)
+                                :line-unit :point :line-thickness points)))
+              (check (bounds when)
+                (with-bounding-rectangle* (left top right bottom) (stream-output-history stream)
+                  (holds (and bounds
+                              (<= (floor left) (first bounds)) (<= (floor top) (second bounds))
+                              (>= (ceiling right) (third bounds))
+                              (>= (ceiling bottom) (fourth bounds)))
+                         "~A: ~S is drawn, the record has ~S" when bounds
+                         (list left top right bottom)))))
+         (change-class (graft stream) 'kept-graft)
+         (let ((*kept-resolution* resolution))
+           (draw stream)
+           (finish-output stream)
+           (with-output-recording-options (other :record nil)
+             (draw other))
+           (medium-finish-output other)
+           (let ((shown (kept-inked-bounds stream)))
+             (check shown "at first")
+             (holds (equalp (copy-sheet-pixels stream) (copy-sheet-pixels other))
+                    "~D points: ~S recorded, ~S unrecorded" points shown
+                    (kept-inked-bounds other))
+             (unless rectangle
+               (let ((thickness (if upright
+                                    (- (third shown) (first shown))
+                                    (- (fourth shown) (second shown)))))
+                 (holds (<= (abs (- thickness (max 1 width))) 2)
+                        "~D pixels, not ~F" thickness width)))
+             (repaint-sheet stream +everywhere+)
+             (medium-finish-output stream)
+             (check (kept-inked-bounds stream) "after a repaint")
+             (holds (equalp shown (kept-inked-bounds stream)) "A repaint draws ~S, not ~S"
+                    (kept-inked-bounds stream) shown))))))))
+
 (define-regression robust.raster.a-kept-medium-draws-like-an-unrecorded-body.polygon
     robust.raster.a-kept-medium-draws-like-an-unrecorded-body
   :polygon (10 10) :identity nil #.+red+ nil nil nil)
@@ -220,6 +291,15 @@ drawing. Nothing is recorded, and stream and window keep their options."
 
 (define-regression robust.raster.a-display-function-draws-on-a-kept-medium.polygon
     robust.raster.a-display-function-draws-on-a-kept-medium :polygon t)
+
+(define-regression robust.raster.a-line-in-points-is-recorded-as-it-is-drawn.level
+    robust.raster.a-line-in-points-is-recorded-as-it-is-drawn 6 144 nil nil)
+
+(define-regression robust.raster.a-line-in-points-is-recorded-as-it-is-drawn.outline
+    robust.raster.a-line-in-points-is-recorded-as-it-is-drawn 6 96 nil t)
+
+(define-regression robust.raster.a-line-in-points-is-recorded-as-it-is-drawn.coarse
+    robust.raster.a-line-in-points-is-recorded-as-it-is-drawn 12 36 t nil)
 
 (define-planted-defect robust.a-kept-medium-draws-with-the-options-of-the-window
     (:suite :mcclim.properties.robust :function climi::window-options)
@@ -264,3 +344,9 @@ drawing. Nothing is recorded, and stream and window keep their options."
      :method (medium-draw-polygon* (climi::recording-context-medium t t t)))
   (lambda (medium points closed filled)
     (medium-draw-polygon* (medium-sheet medium) points closed filled)))
+
+(define-planted-defect robust.recorded-points-are-pixels
+    (:suite :mcclim.properties.robust :function climi::fix-line-style-unit)
+  (lambda (graphic medium)
+    (let ((*kept-resolution* 72))
+      (call-original graphic medium))))
