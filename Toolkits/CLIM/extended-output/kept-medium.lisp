@@ -23,14 +23,12 @@ that has a history defers its repaints, so this would only wait for that of STRE
                  (not (region-equal (stream-dirty-region stream) +nowhere+))))
     (force-output stream)))
 
-(defun call-with-colors-of (medium window-medium function)
-  (let ((foreground (medium-foreground medium))
-        (background (medium-background medium)))
-    (if (and (eq foreground (medium-foreground window-medium))
-             (eq background (medium-background window-medium)))
+(defun call-with-background-of (medium window-medium function)
+  "An area is cleared with the background of the medium. Inks find both colors by themselves."
+  (let ((background (medium-background medium)))
+    (if (eq background (medium-background window-medium))
         (funcall function window-medium)
-        (letf (((medium-foreground window-medium) foreground)
-               ((medium-background window-medium) background))
+        (letf (((medium-background window-medium) background))
           (funcall function window-medium)))))
 
 (defun call-with-window-medium (function medium)
@@ -43,7 +41,7 @@ stream does not record then, because the window asks it for the transformation a
       (let ((window-medium (window-medium-of stream)))
         (flet ((draw ()
                  (with-stream-context stream ((draw-p t) (save-p nil))
-                   (call-with-colors-of medium window-medium function))))
+                   (call-with-background-of medium window-medium function))))
           (declare (dynamic-extent #'draw))
           (if (and (plain-window-options-p medium stream)
                    (plain-window-options-p window-medium stream)
