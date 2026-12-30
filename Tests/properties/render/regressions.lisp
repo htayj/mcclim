@@ -274,3 +274,6 @@
 
 (define-regression render.towards-is-toward.point
   render.towards-is-toward (0 1) t)
+
+(define-regression render.a-lacking-character-is-a-box.emoji
+  render.a-lacking-character-is-a-box :sans-serif 14 #x1F680)
