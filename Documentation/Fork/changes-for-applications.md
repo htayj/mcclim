@@ -458,78 +458,92 @@ SVG, and raster images are output-only backends.
 
 ## Drawing and text
 
-- **A font whose file cannot be opened is replaced.** (own)
-  - Before: drawing or measuring text in it signalled an error.
-  - Now: another face of the same family is used, then the default family, then any other font. One
-    warning for each file names the file and the face. `text-style-mapping-exists-p` returns `nil`. This also
-    holds for a font that a program names by its file.
-  - A text style keeps its replacement. When the file is back, a style or a size that was not used before gets
-    its own font. `port-all-font-families` with `:invalidate-cache t` looks again for all.
-- **A function given as a spacing gets the stream.** (S) This is for `:x-spacing`, `:y-spacing` and
-  `:multiple-columns-x-spacing` of tables and item lists, the separations of graphs, and margins.
-  - Before: it was called without arguments, so one that takes the stream was an error.
-  - Now: it is called on the stream, and the space is what its output takes.
-  - Do: give a function without arguments a parameter for the stream.
-- **`make-rgb-color` makes a new color each time.** (G)
-  - Before: `(eq (make-rgb-color 1 0 0) +red+)` was true.
-  - Now: it is false, also in `case`, `member` and `assoc`.
-  - Do: compare with `clime:design-equalp`. Give `:cache-test #'clime:design-equalp` if a color is
-    the cache value of `updating-output`.
-- **Stream text ignores the transformation.** (G, F) `write-string` and `format` inside
-  `with-translation` or `with-scaling` write at the cursor. Do: use `draw-text*`, or move the cursor.
-- **Output with `:record nil` follows the drawing options around it.** (G) Inside
-  `with-output-recording-options` with `:record nil`, ink, line style, text style, transformation and
-  clipping region of an outer `with-drawing-options` were lost, so text also moved the cursor by
-  another size. Do: remove options that you repeat inside for this reason; a repeated translation or
-  scaling now counts twice. If a body needs the plain options in spite of those around it, set them
-  inside. What such a body sets on the medium is undone at its end, as with `:record t`.
-- **A repaint does not take over the drawing options of the program.** A `handle-repaint` method of
-  your own for a recording stream starts with the default ink and line style, the text style of the
-  stream, no transformation, and the region of the repaint as its clipping region. Nothing it draws
-  is recorded, also if you call `handle-repaint` yourself. Do: set the options that it needs in the
-  method.
-- **The highlighting of a presentation moves and goes with it.** It stayed where it was when the
-  presentation moved or was deleted, by a redisplay or by the program. What your own
-  `highlight-presentation` method draws for a presentation with `:single-box` now moves as a whole,
-  also a part that points somewhere else, and is taken out with the presentation. Do: remove code
-  that ends the highlighting before a move, or that erases it afterwards.
-- **What the body of `with-drawing-options` sets on the medium is undone at its end.** Do: set it
-  outside if it shall last.
+- **A font whose file cannot be opened is replaced instead of signaling an error.** (own)
+  - Before: Drawing or measuring text in that font signaled an error.
+  - Now: Another face of the same family is used, then the default family, and finally any other
+    font. One warning per file names the file and face, and `text-style-mapping-exists-p` returns
+    `nil`. This also holds for a font named by its file. A text style keeps its replacement; when
+    the file returns, only a style or size not previously used gets its own font.
+  - Do: Call `port-all-font-families` with `:invalidate-cache t` to look again for all styles.
+- **Functions passed as spacing options now receive the stream.** (S)
+  This applies to `:x-spacing`, `:y-spacing`, and `:multiple-columns-x-spacing` on tables and item
+  lists, graph separations, and margins.
+  - Before: The function was called without arguments, so a function taking the stream signaled an
+    error.
+  - Now: The function is called with the stream, and the spacing is the space taken by its output.
+  - Do: Add a stream parameter to any zero-argument spacing function.
+- **`make-rgb-color` returns a fresh color object each time.** (G)
+  - Before: `(eq (make-rgb-color 1 0 0) +red+)` returned true.
+  - Now: It returns false, including in `case`, `member`, and `assoc`.
+  - Do: Compare colors with `clime:design-equalp`, and pass `:cache-test #'clime:design-equalp` when
+    a color is the `:cache-value` of `updating-output`.
+- **Stream text ignores the current transformation.** (G, F)
+  `write-string` and `format` inside `with-translation` or `with-scaling` write at the cursor. Do:
+  Use `draw-text*`, or move the cursor explicitly.
+- **Output with `:record nil` now follows surrounding drawing options.** (G)
+  - Before: Inside `with-output-recording-options` with `:record nil`, the ink, line style, text
+    style, transformation, and clipping region from an outer `with-drawing-options` were lost, so
+    text also advanced the cursor by a different size.
+  - Now: Outer drawing options apply, and anything the body sets on the medium is undone at its end,
+    as with `:record t`.
+  - Do: Remove drawing options you previously repeated inside the body; a repeated translation or
+    scaling now counts twice. If a body needs plain options despite outer ones, set them inside.
+- **A repaint does not inherit the application's drawing options.**
+  A custom `handle-repaint` method on a recording stream starts with the default ink and line style,
+  the stream's text style, no transformation, and the repaint region as its clipping region. Nothing
+  it draws is recorded, even when you call `handle-repaint` yourself. Do: Set any drawing options
+  the method needs inside the method.
+- **Presentation highlighting now moves and is removed along with the presentation.**
+  Previously, highlighting stayed behind when a presentation moved or was deleted by redisplay or by
+  the program. Anything your `highlight-presentation` method draws for a presentation with
+  `:single-box` now moves as a whole—including parts drawn elsewhere—and is removed with the
+  presentation. Do: Remove code that ends highlighting before a move or erases it afterward.
+- **Medium changes made inside `with-drawing-options` are undone on exit.**
+  Do: Set medium properties outside `with-drawing-options` if they should last.
 - **`draw-design` applies `:transformation` after the design's own transformation.** (S)
-  Moving a design right by 3 and drawing it at twice the scale now moves it right by 6, not 3.
-  The drawing option also transforms `:clipping-region`; the design's own transformation does not.
-  Do: remove any adjustment that compensated for the old order.
-- **A transformed masked pattern moves and scales with its mask.** (S) `draw-design` used to
-  transform the mask alone. Do not move the pattern separately to compensate. SVG now also
-  renders a transformed composite used as ink instead of substituting pink.
-- **`draw-oval*` draws a shorter oval.** (G, F) The radii are half of the whole width and height; the
-  round ends came on top before. Do: do not make up for the ends any more.
-- **Graphs without separations are laid out with 20 and 10 units.** (G) They depended on the text
-  style before. Do: give `:generation-separation` and `:within-generation-separation`.
-- **Table cells are aligned at the top.** (G, F) It was the baseline. Do: `:align-y :baseline`.
-- **Crossing lines do not intersect as regions.** (G) `region-intersection` gives `+nowhere+`, not a
-  point.
-- **`medium-clear-area` follows the transformation of the medium.** Do: do not transform the corners
-  yourself.
-- **`copy-area` moves the target with the transformation, too.** (S)
-  - Before: inside `with-translation` or `with-scaling`, `copy-area` on a pane or its medium transformed
-    the position of the source, but not that of the target. So did `medium-copy-area` within one medium.
-  - Now: both positions are transformed. Width and height are not.
-  - Do: do not add the transformation to the position of the target yourself.
-- **Copies on a stream that records follow the drawing options.** (S)
-  - Before: `copy-area`, `copy-from-pixmap`, `copy-to-pixmap` and `medium-copy-area` ignored the
-    transformation and the clipping region while the stream recorded, which is the normal state of an
+  Translating a design right by 3 and drawing it at twice the scale now moves it right by 6 instead
+  of 3. The `:transformation` drawing option also transforms `:clipping-region`, whereas the
+  design's own transformation does not. Do: Remove any adjustment that compensated for the old
+  order.
+- **A transformed masked pattern now moves and scales with its mask.** (S)
+  Previously, `draw-design` transformed only the mask. SVG now also renders a transformed composite
+  used as ink instead of substituting pink. Do: Do not move the pattern separately to compensate.
+- **`draw-oval*` draws a shorter oval.** (G, F)
+  The radii are half of the total width and height; previously, the rounded ends extended beyond
+  them. Do: Stop compensating for the rounded ends.
+- **Graphs without explicit separations default to 20 and 10 units.** (G)
+  Previously, default separations depended on the text style. Do: Pass `:generation-separation` and
+  `:within-generation-separation`.
+- **Table cells default to top vertical alignment.** (G, F)
+  Previously, they defaulted to `:baseline`. Do: Pass `:align-y :baseline` to restore baseline
+  alignment.
+- **Crossing lines do not intersect as regions.** (G)
+  `region-intersection` returns `+nowhere+` instead of a point.
+- **`medium-clear-area` now applies the medium's transformation.**
+  Do: Do not transform the corners yourself.
+- **`copy-area` now transforms the destination position as well.** (S)
+  - Before: Inside `with-translation` or `with-scaling`, `copy-area` on a pane or its medium
+    transformed the source position but not the target position; the same held for
+    `medium-copy-area` within one medium.
+  - Now: Both positions are transformed, while width and height are not.
+  - Do: Stop adding the transformation to the target position yourself.
+- **Area copies on a recording stream now follow drawing options.** (S)
+  - Before: `copy-area`, `copy-from-pixmap`, `copy-to-pixmap`, and `medium-copy-area` ignored the
+    transformation and clipping region while the stream recorded, which is the normal state of an
     application pane.
-  - Now: both positions are transformed, and only what is inside the clipping region of the target changes.
-  - Do: remove what you added to the positions for this reason.
-  - From Genera or Franz: `copy-area` takes its positions there as they are and ignores the clipping
-    region. Do: copy outside of `with-translation`, `with-scaling` and clipping regions, or give
-    positions in user coordinates.
-- **A raster image begins at 0,0 and has the `:width` and `:height` that you give.** Output at negative
-  coordinates made it larger before. Do: move such output, or it is cut off.
-- **`make-design-from-output-record` returns a design that replays the record at its place.** (S, G)
-  It was a pattern that began at 0,0. Do: do not move it to the place of the record any more. The design
-  keeps the record, not a copy: do not change the record while you use the design.
+  - Now: Both positions are transformed, and only what lies inside the target's clipping region
+    changes.
+  - Do: Remove any adjustment you added to the positions for this reason. If you are porting from
+    Genera or Franz—where `copy-area` uses positions as given and ignores the clipping region—copy
+    outside `with-translation`, `with-scaling`, and clipping regions, or pass positions in user
+    coordinates.
+- **A raster image starts at `0, 0` with the `:width` and `:height` you specify.**
+  Previously, output at negative coordinates enlarged the image. Do: Move output at negative
+  coordinates, or it is clipped.
+- **`make-design-from-output-record` returns a design that replays the record at its own position.** (S, G)
+  Previously, it returned a pattern starting at `0, 0`. The design keeps the record itself rather
+  than a copy. Do: Stop moving the design to the record's position, and do not modify the record
+  while using the design.
 
 ## SDL2
 
