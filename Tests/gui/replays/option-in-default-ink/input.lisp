@@ -1,0 +1,11 @@
+(in-package "GUI-DRIVER")
+(load (merge-pathnames "../fuzz-examples/input.lisp" *load-truename*))
+
+(defun exercise ()
+  (settle)
+  (snap "opened")
+  (cover-window)
+  (settle)
+  (snap "repainted")
+  (assert (zerop (diff "opened" "repainted")) () "A repaint changes the choice")
+  (key "ctrl+q"))
