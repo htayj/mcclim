@@ -146,11 +146,6 @@ stream, it returns a function that makes this ACCEPT return the default.")
           text
           trimmed))))
 
-(define-keyword-generic complete-input (stream function &key partial-completers
-                                                             allow-any-input
-                                                             possibility-printer
-                                                             help-displays-possibilities))
-
 (defmethod complete-input (stream function &rest args &key allow-any-input
                            &allow-other-keys)
   (if (interactive-stream-p stream)
