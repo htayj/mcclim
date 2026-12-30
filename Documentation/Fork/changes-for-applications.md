@@ -185,6 +185,22 @@ and raster images are for output.
     without one it waits for a click on an object of that type.
   - Do: to run at once, give the arguments in the item, as in `:command (com-save "name")`, or make
     them keyword arguments.
+- **With text in the line, an accelerator key belongs to the line first.** (F) A menu item no longer
+  does nothing while an argument is typed. (own)
+  - Before: a key ran its command at once wherever the user was in the line, and the text was lost,
+    also if the key was a letter of the word. The command of a menu item was lost in an argument.
+  - Now:
+
+  | With text in the line | While the command name is typed | While an argument is typed |
+  |---|---|---|
+  | menu item, button | runs at once, the text is lost | runs after the line, the text stays |
+  | key that writes a character or has a command in the input editor | goes to the editor | goes to the editor |
+  | other key, such as F5 | as a menu item | as a menu item |
+
+  - On an empty line each runs at once, as before. Control-J is a key of the editor: it makes a new
+    line.
+  - Do: give a command that must be at hand in the middle of a line a key that the editor does not
+    use.
 - **A click can run another translator.** (G, F)
   - Before: the innermost input context came first, and the identity translator had the priority 100.
   - Now: the smallest presentation under the pointer comes first, then the highest priority, then the
@@ -1084,9 +1100,9 @@ All are in `CLIM` unless a package is named.
   disabled command is left out while the timer goes on.
 - **A command that arrives while the user types a line waits** until the line has been read or is
   empty again, if it comes from a timer or if another process sent it with `execute-command-in-frame`
-  or `execute-frame-command`. (F) Before, it ended the line, and the typed text was lost. What the
-  user does with a menu, a button or a key acts as before. So a clock stands still while a line is
-  begun and not finished.
+  or `execute-frame-command`. (F) Before, it ended the line, and the typed text was lost. Part 1
+  says what a menu item, a button or a key does. So a clock stands still while a line is begun and
+  not finished.
 - **A method on `read-frame-command` may have `&key` alone,** without `stream`. (F) It did not load.
 - **Package `CLIM-SILICA`,** nickname `SILICA`: 49 names for ported code, such as
   `silica:standard-sheet`, `silica:pane-contents` and `silica:viewport-contents-extent`. (G, F)

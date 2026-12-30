@@ -1357,6 +1357,11 @@ the user does, such as a click on a button, does not wait.")
     (deliver-command-event sheet frame event
                            `(command :command-table ,(frame-command-table frame)))))
 
+(defun input-context-accepts-p (ptype)
+  (some (lambda (context)
+          (presentation-subtypep ptype (input-context-type context)))
+        *input-context*))
+
 (defun note-command-ready (frame ptype)
   (if-let ((waiting (assoc frame *suspended-command-readers*)))
     (pushnew ptype (cdr waiting) :test #'equal)
@@ -1364,9 +1369,7 @@ the user does, such as a click on a button, does not wait.")
                (or (typed-line-empty-p frame)
                    (queue-peek-if (complement #'waits-for-typed-line-p)
                                   (frame-command-queue frame)))
-               (some (lambda (context)
-                       (presentation-subtypep ptype (input-context-type context)))
-                     *input-context*))
+               (input-context-accepts-p ptype))
       (signal 'frame-command-queued :frame frame))))
 
 (defun note-typed-line-empty (frame)
@@ -1395,6 +1398,18 @@ the user does, such as a click on a button, does not wait.")
                   (process (frame-process frame)))
         (unless (eq process (current-process))
           (wake-command-reader frame reader (list ptype))))))
+
+(defun typing-argument-p (frame)
+  "Whether the user types a line for FRAME that takes no command now, such as an argument."
+  (and *input-editing-stream*
+       (eq frame *input-editing-frame*)
+       (typep frame 'standard-application-frame)
+       (not (input-context-accepts-p `(command :command-table ,(frame-command-table frame))))))
+
+(defun queue-command-after-line (frame command)
+  "Queue COMMAND, which the user gave while TYPING-ARGUMENT-P is true of FRAME."
+  (queue-frame-command frame (expand-partial-command command)
+                       `(command :command-table ,(frame-command-table frame))))
 
 (defgeneric deliver-command (sheet frame command ptype)
   (:method (sheet (frame standard-application-frame) command ptype)
