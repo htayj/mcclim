@@ -1459,6 +1459,44 @@ nothing scrolls it before it is too high for the first time."
      0)
     (holds checked)))
 
+(defproperty robust.null.wheel-over-a-closed-menu
+    ((count (gen-integer-in 60 120)) (index (gen-integer-in 0 59))
+     (turned-before (gen-integer-in 0 3)) (delta (gen-member -1 1)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  "The wheel can turn just before a menu that does not fit closes. Its event then comes to an item
+that is in no window any more, and nothing happens."
+  (let ((*bar-choices* '()) (checked nil) (rack nil) (pane nil))
+    (call-with-long-bar-menu
+     (lambda (port frame)
+       (list (paced-step port (lambda ()
+                                (move-to-bar-item port frame 0 0)
+                                (click-at-pointer port)))
+             (paced-step port (lambda ()
+                                (setf rack (second (open-racks frame))
+                                      pane (climi::menu-scroll-pane-of rack))
+                                (holds pane)
+                                (climi::scroll-menu pane :down turned-before)
+                                (robust-send-key
+                                 port (sheet-mirror (frame-top-level-sheet frame)) :escape)))
+             (paced-step port (lambda ()
+                                (holds (null (port pane)))
+                                (let ((button (nth index (rack-buttons rack)))
+                                      (transformation (sheet-transformation rack)))
+                                  (handle-event
+                                   button (make-instance 'pointer-scroll-event
+                                                         :sheet button :pointer (port-pointer port)
+                                                         :x 1 :y 1 :delta-x 0 :delta-y delta
+                                                         :modifier-state 0))
+                                  (holds (eq transformation (sheet-transformation rack))))
+                                (setf checked t)))))
+     `((:branch ,(make-list count :initial-element :leaf)))
+     0)
+    (holds checked)
+    (holds (null *bar-choices*))))
+
+(define-regression robust.null.wheel-over-a-closed-menu.pin
+  robust.null.wheel-over-a-closed-menu 100 0 1 1)
+
 (define-regression robust.null.bar-menu-follows-its-height.lower-and-higher
   robust.null.bar-menu-follows-its-height 20 (900 100 900 100))
 
