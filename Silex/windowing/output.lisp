@@ -393,7 +393,7 @@ loses its port then."
     (multiple-value-bind (toward-x toward-y)
         (if toward-point
             (point-position toward-point)
-            (text-target sheet x y nil nil transform-glyphs))
+            (values nil nil))
       (medium-draw-text* sheet string x y
                          start end
                          align-x align-y
@@ -407,12 +407,10 @@ loses its port then."
      toward-x
      toward-y
      transform-glyphs)
-  (multiple-value-bind (toward-x toward-y)
-      (text-target sheet x y toward-x toward-y transform-glyphs)
-    (medium-draw-text* sheet string x y
-                       start end
-                       align-x align-y
-                       toward-x toward-y transform-glyphs)))
+  (medium-draw-text* sheet string x y
+                     start end
+                     align-x align-y
+                     toward-x toward-y transform-glyphs))
 
 (define-drawing-function (draw-pattern* sheet pattern x y)
     ()
