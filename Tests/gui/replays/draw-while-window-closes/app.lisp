@@ -38,9 +38,7 @@
          '(:showing :leaving))
         (t
          (hold-before :showing "COPY-AREA" "XLIB")
-         (hold-before :drawing "DRAW-RECTANGLE" "XLIB")
-         (hold-before :writing "RENDER-COMPOSITE-GLYPHS" "XLIB")
-         '(:showing :leaving :drawing :writing))))
+         '(:showing :leaving))))
 
 (defun open-frame ()
   (let ((frame (make-application-frame 'painted-frame)))

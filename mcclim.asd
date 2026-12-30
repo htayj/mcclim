@@ -390,6 +390,7 @@ interface management system."
                                            (:file "menus")
                                            (:file "processes")
                                            (:file "timers")
+                                           (:file "typed-lines")
                                            (:file "keyboard")))
                              (:module "backend"
                               :serial t
