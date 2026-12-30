@@ -369,3 +369,8 @@ for a dashed line, rendered on MEDIUM with the style LINE-STYLE."))
 ;;; this and the preceding chapter will be documented later. This will allow for
 ;;; programmer-defined design classes. This also needs to describe how to decode
 ;;; designs into inks. --- SWM
+
+;;; The size of a graft is needed for line styles.
+
+(define-keyword-generic graft-width (graft &key units))
+(define-keyword-generic graft-height (graft &key units))

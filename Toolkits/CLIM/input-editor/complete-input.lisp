@@ -146,11 +146,6 @@ stream, it returns a function that makes this ACCEPT return the default.")
           text
           trimmed))))
 
-(define-keyword-generic complete-input (stream function &key partial-completers
-                                                             allow-any-input
-                                                             possibility-printer
-                                                             help-displays-possibilities))
-
 (defmethod complete-input (stream function &rest args &key allow-any-input
                            &allow-other-keys)
   (if (interactive-stream-p stream)
@@ -390,7 +385,11 @@ the end of the input. Return the same values as COMPLETE-INPUT."
                             (finish-input-string nil nil so-far))
                            (t
                             (accept-try-input action))))
+                   (other-editor-p ()
+                     (not (member *input-editing-stream* (list nil stream))))
                    (handle-accelerator (c)
+                     (when (other-editor-p)
+                       (return-from handle-accelerator))
                      ;; When we transfer control, the gesture is not processed
                      ;; by the editing stream and is not inserted in a buffer.
                      (let ((gesture (accelerator-gesture-event c)))
@@ -450,7 +449,7 @@ the end of the input. Return the same values as COMPLETE-INPUT."
                    ;; We conditionally interrupt a rescan if the accelerator
                    ;; yielded successful completion.
                    (handle-rescan (c)
-                     (when activated
+                     (when (and activated (eq stream (editing-stream c)))
                        (return-from complete-input
                          (apply #'values activated)))
                      (signal c)))

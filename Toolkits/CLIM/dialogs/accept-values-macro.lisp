@@ -586,17 +586,6 @@ before it runs would only be disabled."
         (apply #'values result))
       (call-next-method)))
 
-(defmethod display-av-queries :around ((frame accept-values) stream view)
-  (declare (ignore stream view))
-  (let ((alignment (shiftf (align-prompts frame) nil)))
-    (unwind-protect
-         (invoke-with-aligned-prompts frame
-                                      (lambda (stream)
-                                        (declare (ignore stream))
-                                        (call-next-method))
-                                      :align-prompts alignment)
-      (setf (align-prompts frame) alignment))))
-
 (define-keyword-generic invoke-with-aligned-prompts (stream continuation &key align-prompts)
   (:method (stream continuation &key align-prompts)
     (declare (ignore align-prompts))
@@ -617,6 +606,17 @@ before it runs would only be disabled."
                 (run-aligned)))
             (run-aligned)))
       (values-list result))))
+
+(defmethod display-av-queries :around ((frame accept-values) stream view)
+  (declare (ignore stream view))
+  (let ((alignment (shiftf (align-prompts frame) nil)))
+    (unwind-protect
+         (invoke-with-aligned-prompts frame
+                                      (lambda (stream)
+                                        (declare (ignore stream))
+                                        (call-next-method))
+                                      :align-prompts alignment)
+      (setf (align-prompts frame) alignment))))
 
 (defmacro with-aligned-prompts ((stream &rest args) &body body)
   (with-stream-designator (stream '*standard-input*)

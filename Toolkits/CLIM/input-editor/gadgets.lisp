@@ -509,6 +509,15 @@ PRE-EDIT are the extents of these slides."
   (:method ((gadget text-editing-gadget))
     (values 20 1)))
 
+(defmethod spacing-value-to-device-units ((gadget text-editing-gadget) x)
+  (let ((unit (and (consp x) (second x))))
+    (flet ((size (function)
+             (* (first x) (funcall function (medium-text-style gadget) gadget))))
+      (case unit
+        (:character (size #'text-style-width))
+        (:line (size #'text-style-height))
+        (t (call-next-method))))))
+
 (defmethod compose-space ((sheet text-editing-gadget) &key width height)
   (declare (ignore width height))
   (multiple-value-bind (buffer-w buffer-h)
