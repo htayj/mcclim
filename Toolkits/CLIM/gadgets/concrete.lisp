@@ -427,6 +427,7 @@ part may differ."))
 (defun scroll-bar-picture (scroll-bar)
   "All that the values, the size and the buttons of SCROLL-BAR change in what is drawn."
   (multiple-value-bind (y1 y2 y3) (scroll-bar/thumb-bed* scroll-bar)
+    (declare (ignore y1))
     (with-bounding-rectangle* (left top right bottom) scroll-bar
       (let ((state (slot-value scroll-bar 'event-state)))
         (list (scroll-bar/map-value-to-coordinate scroll-bar (gadget-value scroll-bar))
