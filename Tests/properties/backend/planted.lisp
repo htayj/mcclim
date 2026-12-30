@@ -296,3 +296,44 @@
     (:suite :mcclim.properties.backend :function mcclim-svg::output-server-path)
   (lambda (type args)
     (list* type args)))
+
+(define-planted-defect backend.copies-begin-a-pixel-too-low
+    (:suite :mcclim.properties.backend.raster :function mcclim-render::%combine-images)
+  (lambda (target source x y width height to-x to-y &optional clip)
+    (call-original target source x (if (plusp y) (1- y) y) width height to-x to-y clip)))
+
+(define-planted-defect backend.a-cut-at-the-left-moves-only-the-target
+    (:suite :mcclim.properties.backend.raster :function mcclim-render::%combine-images)
+  (lambda (target source x y width height to-x to-y &optional clip)
+    (if (minusp to-x)
+        (call-original target source x y (+ width to-x) height 0 to-y clip)
+        (call-original target source x y width height to-x to-y clip))))
+
+(define-planted-defect backend.copies-fill-the-box-around-the-clip
+    (:suite :mcclim.properties.backend.raster :function mcclim-render::%combine-images)
+  (lambda (target source x y width height to-x to-y &optional clip)
+    (call-original target source x y width height to-x to-y
+                   (and clip (bounding-rectangle clip)))))
+
+(define-planted-defect backend.copies-ignore-the-clip
+    (:suite :mcclim.properties.backend.raster
+     :method (medium-copy-area (mcclim-render::image-pixmap-mixin
+                                t t t t mcclim-render:render-medium-mixin t t)))
+  (lambda (source from-x from-y width height target to-x to-y)
+    (climi::letf (((medium-clipping-region target) +everywhere+))
+      (call-original source from-x from-y width height target to-x to-y))))
+
+(define-planted-defect backend.copies-take-the-target-for-the-source
+    (:suite :mcclim.properties.backend.raster :function mcclim-render::%combine-pixels)
+  (lambda (function &rest arguments)
+    (apply #'call-original
+           (cond ((eql function boole-andc1) boole-andc2)
+                 ((eql function boole-orc2) boole-orc1)
+                 (t function))
+           arguments)))
+
+(define-planted-defect backend.pixmaps-have-sides-exchanged
+    (:suite :mcclim.properties.backend.raster
+     :method (allocate-pixmap (mcclim-render:render-medium-mixin t t)))
+  (lambda (medium width height)
+    (call-original medium height width)))

@@ -112,6 +112,14 @@
   (climi::when-medium-is-connected (to-drawable)
     (call-next-method)))
 
+(defmacro with-copy-gcontext ((gcontext medium) &body body)
+  "Run BODY with the graphics context for copies to MEDIUM. A copy has no use for the ink, but
+only a color sets the clip; the background of a pixmap is transparent."
+  `(let* ((^cleanup nil)
+          (,gcontext (medium-gcontext ,medium +black+)))
+     (unwind-protect (progn ,@body)
+       (mapc #'funcall ^cleanup))))
+
 (defmethod medium-copy-area ((from-drawable clx-medium) from-x from-y width height
                              (to-drawable clx-medium) to-x to-y)
   (with-transformed-position
@@ -120,12 +128,12 @@
         ((medium-native-transformation to-drawable) to-x to-y)
       (multiple-value-bind (width height)
           (transform-distance (medium-transformation from-drawable) width height)
-        (%combine-area (clx-drawable from-drawable)
-                       (medium-gcontext to-drawable +background-ink+)
-                       (round-coordinate from-x) (round-coordinate from-y)
-                       (round-coordinate width) (round-coordinate height)
-                       (clx-drawable to-drawable)
-                       (round-coordinate to-x) (round-coordinate to-y))))))
+        (with-copy-gcontext (gcontext to-drawable)
+          (%combine-area (clx-drawable from-drawable) gcontext
+                         (round-coordinate from-x) (round-coordinate from-y)
+                         (round-coordinate width) (round-coordinate height)
+                         (clx-drawable to-drawable)
+                         (round-coordinate to-x) (round-coordinate to-y)))))))
 
 (defmethod medium-copy-area ((from-drawable clx-medium) from-x from-y width height
                              (to-drawable clx-mirror) to-x to-y)
@@ -147,12 +155,12 @@
 (defmethod medium-copy-area ((from-drawable clx-mirror) from-x from-y width height
                              (to-drawable clx-medium) to-x to-y)
   (with-transformed-position ((medium-native-transformation to-drawable) to-x to-y)
-    (%combine-area (clx-drawable from-drawable)
-                   (medium-gcontext to-drawable +background-ink+)
-                   (round-coordinate from-x) (round-coordinate from-y)
-                   (round-coordinate width) (round-coordinate height)
-                   (clx-drawable to-drawable)
-                   (round-coordinate to-x) (round-coordinate to-y))))
+    (with-copy-gcontext (gcontext to-drawable)
+      (%combine-area (clx-drawable from-drawable) gcontext
+                     (round-coordinate from-x) (round-coordinate from-y)
+                     (round-coordinate width) (round-coordinate height)
+                     (clx-drawable to-drawable)
+                     (round-coordinate to-x) (round-coordinate to-y)))))
 
 (defun %drawable-copy-area (from fx fy w h to tx ty)
   (let ((gcontext (ensure-clx-drawable-object (to :copy-area)

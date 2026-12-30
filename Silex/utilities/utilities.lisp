@@ -811,7 +811,8 @@ be forms containing FORM."
 ;;; and no other Lisp can find the compiled check again. With &ALLOW-OTHER-KEYS there is nothing
 ;;; to check, so DEFINE-KEYWORD-GENERIC adds that and has the calls with an unknown constant
 ;;; keyword ask when they run. With :MCCLIM-STRICT-KEYWORDS in *FEATURES* while McCLIM is
-;;; compiled it is DEFGENERIC, and all checks and warnings are those of the Lisp.
+;;; compiled it is DEFGENERIC, and all checks and warnings are those of the Lisp. scripts/test
+;;; hears of the calls that ask by CALL-THAT-ASKS, and fails if no method takes their keyword.
 
 (define-condition unknown-keyword (program-error)
   ((keyword :initarg :keyword :reader unknown-keyword)
@@ -819,6 +820,11 @@ be forms containing FORM."
   (:report (lambda (condition stream)
              (format stream "~S is not a keyword of ~S." (unknown-keyword condition)
                      (unknown-keyword-function condition)))))
+
+(define-condition call-that-asks ()
+  ((keywords :initarg :keywords :reader keywords-asked-for)
+   (function :initarg :function :reader function-asked))
+  (:documentation "Signaled when a call with constant keywords outside the lambda list is compiled."))
 
 (defun lambda-list-keys (lambda-list)
   (loop for item in (rest (member '&key lambda-list))
@@ -832,52 +838,107 @@ be forms containing FORM."
   (or (position-if (lambda (item) (member item lambda-list-keywords)) lambda-list)
       (length lambda-list)))
 
-(defun keyword-known-p (keyword function)
-  "Whether the generic FUNCTION or one of its methods has KEYWORD, also one that is not applicable."
-  (flet ((has-it-p (lambda-list)
-           (member keyword (lambda-list-keys lambda-list))))
-    (or (has-it-p (c2mop:generic-function-lambda-list function))
-        (some (lambda (method) (has-it-p (c2mop:method-lambda-list method)))
-              (c2mop:generic-function-methods function)))))
+(defun refused-keyword (function required arguments)
+  "Whether a generic function like FUNCTION without &ALLOW-OTHER-KEYS refuses a call with REQUIRED,
+the required arguments, and ARGUMENTS, the keywords and their values. The second value is the
+keyword. A function without a method for REQUIRED refuses the call for that reason."
+  (let ((methods (compute-applicable-methods function required)))
+    (flet ((takes-all-p (method)
+             (member '&allow-other-keys (c2mop:method-lambda-list method)))
+           (has-it-p (keyword lambda-list)
+             (member keyword (lambda-list-keys lambda-list))))
+      (unless (or (null methods) (getf arguments :allow-other-keys) (some #'takes-all-p methods))
+        (loop for (keyword) on arguments by #'cddr
+              unless (or (eq keyword :allow-other-keys)
+                         (has-it-p keyword (c2mop:generic-function-lambda-list function))
+                         (loop for method in methods
+                               thereis (has-it-p keyword (c2mop:method-lambda-list method))))
+                return (values t keyword))))))
 
-(defun check-keyword (keyword name place)
-  "PLACE is a cons for the methods with which this call has found KEYWORD before."
+(defun keyword-of-some-method-p (keyword name)
+  (some (lambda (method)
+          (let ((lambda-list (c2mop:method-lambda-list method)))
+            (or (member '&allow-other-keys lambda-list)
+                (member keyword (lambda-list-keys lambda-list)))))
+        (c2mop:generic-function-methods (fdefinition name))))
+
+(defun methods-by-class-p (methods)
+  (loop for method in methods
+        never (some (lambda (specializer) (typep specializer 'c2mop:eql-specializer))
+                    (c2mop:method-specializers method))))
+
+(defun check-keywords (name required arguments place)
+  "PLACE is NIL, or a cons that holds the methods and the classes with which this call was right."
   (let ((function (fdefinition name)))
     (when (typep function 'generic-function)
       (let ((methods (c2mop:generic-function-methods function)))
-        (unless (and methods (eq methods (car place)))
-          (unless (keyword-known-p keyword function)
-            (error 'unknown-keyword :keyword keyword :function name))
-          (setf (car place) methods))))))
+        (destructuring-bind (&optional checked-methods &rest classes) (car place)
+          (unless (and methods (eq methods checked-methods)
+                       (loop for argument in required
+                             for class in classes
+                             always (eq (class-of argument) class)))
+            (multiple-value-bind (refused keyword) (refused-keyword function required arguments)
+              (when refused
+                (error 'unknown-keyword :keyword keyword :function name)))
+            (when (and place (methods-by-class-p methods))
+              (setf (car place) (cons methods (mapcar #'class-of required))))))))))
 
-(defun unknown-constant-keys (keys arguments)
-  "The constant keywords in ARGUMENTS, the forms after the required ones, that are not in KEYS."
-  (when (and (evenp (length arguments))
-             (loop for (key) on arguments by #'cddr never (eq key :allow-other-keys)))
-    (loop for (key) on arguments by #'cddr
-          when (and (keywordp key) (not (member key keys)))
-            collect key)))
+(defun note-call-that-asks (name keywords)
+  (signal 'call-that-asks :function name :keywords keywords))
+
+(defun call-that-asks (name required keys form arguments)
+  "FORM, a call of NAME with ARGUMENTS, of which the first REQUIRED are required ones. If a constant
+keyword is not among KEYS, the call asks the methods whether they take it."
+  (flet ((keyword-place-p (index)
+           (and (>= index required) (evenp (- index required)))))
+    (let ((unknown (loop for argument in arguments
+                         for index from 0
+                         when (and (keyword-place-p index) (keywordp argument)
+                                   (not (member argument (list* :allow-other-keys keys))))
+                           collect argument)))
+      (if (or (null unknown) (oddp (- (length arguments) required)))
+          form
+          (let* ((bindings '())
+                 (values (loop for argument in arguments
+                               for index from 0
+                               collect (if (and (keyword-place-p index) (keywordp argument))
+                                           argument
+                                           (let ((variable (gensym "ARGUMENT")))
+                                             (push (list variable argument) bindings)
+                                             variable))))
+                 (keywords (nthcdr required values))
+                 (same-each-time-p (loop for (keyword) on keywords by #'cddr
+                                         always (and (keywordp keyword)
+                                                     (not (eq keyword :allow-other-keys))))))
+            (note-call-that-asks name unknown)
+            `(let ,(reverse bindings)
+               (check-keywords ',name (list ,@(subseq values 0 required)) (list ,@keywords)
+                               ,(when same-each-time-p '(load-time-value (list nil))))
+               (locally (declare (notinline ,name))
+                 (funcall #',name ,@values))))))))
+
+(defun apply-with-keywords (name required keywords)
+  "APPLY for a caller that takes any keyword and passes it on. APPLY alone would not tell of a wrong one."
+  (check-keywords name required keywords nil)
+  (apply (fdefinition name) (append required keywords)))
+
+(defmacro define-open-keyword-generic (name lambda-list &body options)
+  `(progn
+     (define-compiler-macro ,name (&whole form &rest arguments)
+       (call-that-asks ',name ,(count-required-arguments lambda-list)
+                       ',(lambda-list-keys lambda-list) form arguments))
+     (defgeneric ,name (,@lambda-list &allow-other-keys)
+       ,@options)))
+
+(defvar *keyword-generics* '()
+  "The names of the functions of DEFINE-KEYWORD-GENERIC.")
 
 (defmacro define-keyword-generic (name lambda-list &body options)
   "Define the generic function NAME as DEFGENERIC does. See above for what is different."
-  #+mcclim-strict-keywords
-  `(defgeneric ,name ,lambda-list ,@options)
-  #-mcclim-strict-keywords
-  (with-gensyms (form arguments unknown)
-    `(progn
-       (define-compiler-macro ,name (&whole ,form &rest ,arguments)
-         (let ((,unknown (unknown-constant-keys
-                          ',(lambda-list-keys lambda-list)
-                          (nthcdr ,(count-required-arguments lambda-list) ,arguments))))
-           (if ,unknown
-               `(progn
-                  ,@(loop for key in ,unknown
-                          collect `(check-keyword ,key ',',name (load-time-value (list nil))))
-                  (locally (declare (notinline ,',name))
-                    ,,form))
-               ,form)))
-       (defgeneric ,name (,@lambda-list &allow-other-keys)
-         ,@options))))
+  `(progn
+     (,(if (member :mcclim-strict-keywords *features*) 'defgeneric 'define-open-keyword-generic)
+      ,name ,lambda-list ,@options)
+     (pushnew ',name *keyword-generics* :test #'equal)))
 
 (defvar *level* 0)
 (defun invoke-with-xxx (cont fmt &rest args)
