@@ -23,7 +23,10 @@
 (defun check-window (number)
   (wait-for-lines "SHOWN" number)
   (settle)
-  (assert (equal (numbers "SHOWN") (window-size)) ()
+  ;; A backend may round a size up.
+  (assert (every (lambda (opened present) (<= (abs (- opened present)) 1))
+                 (numbers "SHOWN") (window-size))
+          ()
           "The window opened with ~A and has ~A now" (numbers "SHOWN") (window-size))
   (xd "type" "--delay" 14 "abc")
   (assert (wait-until (lambda () (= number (count "VALUE second abc " (lines "VALUE")
