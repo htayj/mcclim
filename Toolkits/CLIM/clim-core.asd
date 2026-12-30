@@ -27,6 +27,7 @@
                  (:file "output-record"    :depends-on ("protocol" "utilities" "text-cursor"))
                  (:file "output-buffer"    :depends-on ("protocol" "utilities" "text-cursor" "output-record"))
                  (:file "record-stream"    :depends-on ("protocol" "output-record" "output-buffer"))
+                 (:file "kept-medium"      :depends-on ("record-stream"))
                  (:file "recorded-pixmaps" :depends-on ("output-record" "record-stream"))
                  (:file "redisplay"        :depends-on ("protocol" "output-record" "record-stream"))
                  (:file "output-stream"    :depends-on ("protocol" "utilities" "views" "text-cursor" "record-stream"))

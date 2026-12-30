@@ -222,10 +222,12 @@ can lie a pixel outside of the bounds of its record; repaints allow for that. Sl
 smooth. The renderer scales the thickness with a scaled sheet, CLX does not.
 
 An output-recording stream answers `sheet-medium` with a medium of the core
-(`basic-medium`, or `output-copying-context-medium` on the document backends) while
-it records, not with the medium of the backend. `allocate-pixmap` and `text-size`
-have no method for that medium [run]; they work on the stream, and on the medium
-once recording is off.
+(`recording-context-medium`, or `output-copying-context-medium` on the document
+backends) while it records, not with the medium of the backend. The first passes
+what is drawn, copied, cleared or measured on it to the medium of the backend, with
+its own options, and records nothing. Its `medium-sheet` is the stream, but
+`medium-window-sheet` is NIL: options of recorded output do not touch the geometry
+that is kept for the window.
 
 ### 2.7 Text sizes and fonts
 
