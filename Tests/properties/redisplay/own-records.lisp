@@ -26,7 +26,7 @@
 
 (defclass own-record-with-setter (own-record) ())
 
-(defmethod* (setf output-record-position) (new-x new-y (record own-record-with-setter))
+(climi::defmethod* (setf output-record-position) (new-x new-y (record own-record-with-setter))
   (with-slots (x y) record
     (setf x new-x y new-y)
     (values x y)))
