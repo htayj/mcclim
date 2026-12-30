@@ -191,6 +191,10 @@
   render.text-with-tabs-is-its-pieces-at-the-stops
   ("" "W") (:fix :roman 6) :baseline :center :turned nil)
 
+(define-regression render.text-with-tabs-is-its-pieces-at-the-stops.another-last-digit
+  render.text-with-tabs-is-its-pieces-at-the-stops
+  ("" "" "AV") (:fix :roman 7) :baseline :bottom :turned t)
+
 (define-regression render.text-with-tabs-is-its-pieces-at-the-stops.mirrored
   render.text-with-tabs-is-its-pieces-at-the-stops
   ("W" "") (:fix :roman 6) :right :baseline :mirrored nil)
