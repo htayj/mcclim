@@ -650,9 +650,11 @@ SVG, and raster images are output-only backends.
 
 ## Saved images
 
-- **Close all SDL2 ports before you save,** or `save-lisp-and-die` stops with an error. (own)
-- **An image with the FreeType fonts of CLX loaded cannot open a FreeType port** after its start.
-  (own) Do: use `:clx-ttf`, or load `mcclim-fonts/clx-freetype` after the start.
+- **Close all SDL2 ports before saving an image.** (own)
+  Otherwise, `save-lisp-and-die` stops with an error. Do: Close every SDL2 port before calling
+  `save-lisp-and-die`.
+- **An image saved with CLX FreeType fonts loaded cannot open a FreeType port after startup.** (own)
+  Do: Use `:clx-ttf`, or load `mcclim-fonts/clx-freetype` after the saved image starts.
 
 # Part 2: what you may see
 
