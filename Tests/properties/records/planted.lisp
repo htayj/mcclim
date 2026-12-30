@@ -228,7 +228,7 @@
 (defvar *records-kept-media* (make-hash-table :weakness :key :synchronized t))
 
 (define-planted-defect records.one-medium-for-all-records
-    (:suite :mcclim.properties.records :method (climi::make-context-medium (t)))
+    (:suite :mcclim.properties.records :function climi::medium-for-body)
   (lambda (stream)
     (alexandria:ensure-gethash stream *records-kept-media* (call-original stream))))
 
