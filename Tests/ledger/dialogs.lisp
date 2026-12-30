@@ -725,7 +725,8 @@ that the user types to the frame."
     (let ((pane (find-pane-named frame 'dialog)) (signals '()))
       (redisplay-frame-pane frame pane :force-p t)
       (flet ((note-signal (condition) (push (type-of condition) signals)))
-        (handler-bind ((accelerator-gesture #'note-signal) (abort-gesture #'note-signal))
+        (handler-bind ((accelerator-gesture #'note-signal) (abort-gesture #'note-signal)
+                       (climi::editor-gesture #'note-signal))
           (climi::av-select-query (climi::find-av-query "Title" pane))
           (climi::av-select-query (climi::find-av-query "Graph type" pane))
           (climi::av-change-query (climi::find-av-query "Title" pane) "Three")
@@ -755,7 +756,7 @@ as a field of a dialog pane."
                            (let ((climi::*input-editing-stream* pane)
                                  (climi::*default-for-empty-input* (constantly nil)))
                              (with-activation-gestures (#\Newline)
-                               (signal 'accelerator-gesture :event gesture)))))
+                               (climi::signal-editor-gesture gesture)))))
           (run-in-reader (lambda () (throw 'reader :reading)))
           (is (eq :reading
                   (catch 'reader

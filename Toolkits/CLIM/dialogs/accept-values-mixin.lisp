@@ -521,7 +521,7 @@ dialog says what is wrong with the first of them, and that field gets the keyboa
 (defun av-accept-query (query)
   (let ((activator #\newline))
     (with-activation-gestures (activator)
-      (signal 'accelerator-gesture :event activator)))
+      (signal-editor-gesture activator)))
   ;; STREAM-READ-GESTURE may be blocked while waiting for the next event.
   (when-let* ((sheet (encapsulating-stream-stream* (query-stream query)))
               (port (port sheet))

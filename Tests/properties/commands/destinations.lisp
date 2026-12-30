@@ -72,8 +72,7 @@
       (holds (equal start (destination-file-start file (length start)))))))
 
 (defproperty commands.destination.image ((number (gen-integer-in 0 99)))
-    (:suite :mcclim.properties.commands
-     :known-failure "writing to an image file ends with: Invalid PNG size 0x0")
+    (:suite :mcclim.properties.commands)
   (with-destination-file (file "old")
     (destination-print number 'mcclim-raster-image::raster-image-destination nil
                        :file file :file-format "png")
@@ -89,8 +88,7 @@
 (defvar *typed-destination* (make-string-output-stream))
 
 (defproperty commands.destination.typed-in-a-command ((number (gen-integer-in 0 99)))
-    (:suite :mcclim.properties.commands
-     :known-failure "a command with a typed stream ends with: Extra input after the command")
+    (:suite :mcclim.properties.commands)
   (let ((command (accept-from-string
                   '(command :command-table destination-table)
                   (format nil "Print Number ~D :Output-Destination Stream ~
@@ -99,6 +97,47 @@
     (holds (equal (list 'com-destination-print number) (subseq command 0 2)))
     (holds (eq *typed-destination*
                (climb:destination-stream (getf (cddr command) :output-destination))))))
+
+(defparameter *typed-destinations*
+  '(("Stream clim-properties::*typed-destination*" climb:stream-destination)
+    ("PDF File b.pdf" clim-pdf::pdf-destination)
+    ("Raster Image File b.png" mcclim-raster-image::raster-image-destination)
+    ("None" null))
+  "Lists of a text and the type of its value.")
+
+(defun typed-command (text typed)
+  (let ((type '(command :command-table destination-table)))
+    (if typed
+        (let ((command nil))
+          (with-raster-image (pane :width 900 :height 200)
+            (input-type-text pane text)
+            (setf command (accept type :stream pane :prompt nil)))
+          command)
+        (values (accept-from-string type text)))))
+
+(defproperty commands.destination.typed-between-other-arguments
+    ((index (gen-integer-in 0 3)) (more (gen-boolean)) (typed (gen-boolean)))
+    (:suite :mcclim.properties.commands)
+  (destructuring-bind (text class) (nth index *typed-destinations*)
+    (destructuring-bind (name number &key output-destination fail)
+        (typed-command (format nil "Print Number 6 :Output-Destination ~A~:[~; :Fail Yes~]"
+                               text more)
+                       typed)
+      (holds (equal '(com-destination-print 6) (list name number)))
+      (holds (typep output-destination class))
+      (holds (eq more fail)))))
+
+(define-regression commands.destination.typed-between-other-arguments.stream
+    commands.destination.typed-between-other-arguments
+  0 t nil)
+
+(define-regression commands.destination.typed-between-other-arguments.typed-file
+    commands.destination.typed-between-other-arguments
+  1 t t)
+
+(define-planted-defect commands.destination-is-read-up-to-a-blank
+    (:suite :mcclim.properties.commands :function climi::reads-several-words-p)
+  (constantly nil))
 
 (define-regression commands.destination.stream.given commands.destination.stream 3 t nil)
 

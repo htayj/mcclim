@@ -479,18 +479,18 @@ keys read."))
     (if (null gesture)
         (return-from stream-read-gesture
           (values nil unavailable-reason))
-        (flet ((abort-gesture-p (gesture)
-                 (loop for gesture-name in *abort-gestures*
-                         thereis (event-matches-gesture-name-p gesture gesture-name)))
-               (accelerator-gesture-p (gesture)
-                 (loop for gesture-name in *accelerator-gestures*
+        (flet ((matches-one-of-p (gesture-names)
+                 (loop for gesture-name in gesture-names
                          thereis (event-matches-gesture-name-p gesture gesture-name))))
           (cond
-            ((abort-gesture-p gesture)
+            ((matches-one-of-p *abort-gestures*)
              (signal 'abort-gesture :event gesture))
-            ((accelerator-gesture-p gesture)
-             (signal 'accelerator-gesture :event gesture
-                                          :numeric-argument (numeric-argument stream))))
+            (t
+             (when (matches-one-of-p *editor-gestures*)
+               (signal-editor-gesture gesture))
+             (when (matches-one-of-p *accelerator-gestures*)
+               (signal 'accelerator-gesture :event gesture
+                                            :numeric-argument (numeric-argument stream)))))
           (return-from stream-read-gesture gesture)))))
 
 (defmethod stream-pointer-position ((stream standard-extended-input-stream)

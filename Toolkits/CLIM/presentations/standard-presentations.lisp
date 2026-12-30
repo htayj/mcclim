@@ -989,13 +989,23 @@
                       :for-context-type for-context-type)
              (loop-finish))))
 
+(defun reads-several-words-p (type)
+  "Does a text of TYPE have parts that blanks separate, such as a kind of file and its name?"
+  (eq 'output-destination
+      (presentation-type-name (expand-presentation-type-abbreviation type))))
+
+(defun read-again-from (stream position)
+  (reset-scan-pointer stream position)
+  (setf (stream-scan-pointer stream) position))
+
 (define-presentation-method accept ((type or)
                                     stream
                                     (view textual-view)
                                     &key (default nil defaultp) &allow-other-keys)
   (declare (ignore default))
-  (loop with string = (read-token stream)
-        for or-type in types
+  (loop with start = (stream-scan-pointer stream)
+        with string = (read-token stream)
+        for or-type in (remove-if #'reads-several-words-p types)
         for string-type-p = (reads-strings-p or-type)
         ;; As on Genera, the default comes before a type after the first one that
         ;; would take the empty input for a string.
@@ -1010,9 +1020,12 @@
                         :view view))
              (parse-error ()))
         finally
-           (if (every #'whitespace-character-p string)
-               (empty-input-for-type type)
-               (input-not-of-required-type string type))))
+           (when (every #'whitespace-character-p string)
+             (empty-input-for-type type))
+           (when-let ((or-type (find-if #'reads-several-words-p types)))
+             (read-again-from stream start)
+             (return (accept or-type :stream stream :view view :prompt nil)))
+           (input-not-of-required-type string type)))
 
 ;;; Standard presentation type `and'
 ;;;

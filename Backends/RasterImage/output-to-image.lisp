@@ -56,7 +56,8 @@
     (if (or recording-p (eq width :compute) (eq height :compute))
         (progn
           (with-output-recording-options (stream :record t :draw nil)
-            (funcall continuation stream))
+            (funcall continuation stream)
+            (finish-output stream))
           (setf recording-p (stream-output-history stream))
           (when (eq width :compute)
             (setf width (max 0 (ceiling (bounding-rectangle-max-x recording-p)))))

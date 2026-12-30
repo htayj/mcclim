@@ -296,6 +296,14 @@ SVG, and raster images are output-only backends.
     nothing on a stream pane (on CLX as well).
   - Now: The pane scrolls to show those messages while keeping the cursor line visible. `beep` now
     works on stream panes, and SDL2 beeps under X11.
+- **`accelerator-gesture` is signalled only for accelerators.** (S, F)
+  - Before: The input editor also signalled it for the Return that ends the input, for the blanks and
+    commas between arguments, for the completion keys, and for a value already in the input. A program
+    with its own handler took a finished line for a shortcut and lost the value.
+  - Now: It is signalled only for gestures in `*accelerator-gestures*`. If your program puts Return
+    there, Return is still signalled.
+  - Do: Remove any test for Return from your handler. If your handler waited for the end of the input,
+    use the return of `accept` instead.
 - **Messages about invalid input use plain words.** (own)
   - Before: A message named the Lisp type, such as `Input |12X| is not of required type INTEGER.`, or
     only said `Completion for "gren" failed.` It always ended with `issue a gesture :ABORT.`

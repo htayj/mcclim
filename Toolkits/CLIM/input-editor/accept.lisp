@@ -37,7 +37,7 @@
                   nil))
           (with-activation-gestures (,activators :override ,override-activators))
           (with-delimiter-gestures (,delimiters :override ,override-delimiters))
-          (with-accelerator-gestures ((append *activation-gestures* *delimiter-gestures*)))
+          (with-editor-gestures ((append *activation-gestures* *delimiter-gestures*)))
           (multiple-value-prog1 (progn ,@body)
             (unless *recursive-accept-p*
               (note-accept-end ,stream))
@@ -46,7 +46,7 @@
             ;; left to the next reader.
             (unless (or *recursive-accept-p*
                         (input-editing-stream-p ,stream)
-                        (typep ,stream 'string-stream)
+                        (typep ,stream '(or string-stream string-input-stream))
                         (not (accept-reads-input-p ,stream)))
               (when-let ((,gesture (waiting-gesture ,stream)))
                 (when (or (activation-gesture-p ,gesture)

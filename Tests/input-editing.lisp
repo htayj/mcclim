@@ -46,6 +46,28 @@
 
 ;;; `accept' tests
 
+(test accept-from-string.rest
+  "The rest is left behind a delimiter, a newline or a type that ends by itself."
+  (flet ((value-and-position (&rest arguments)
+           (multiple-value-bind (value type position)
+               (apply #'accept-from-string arguments)
+             (declare (ignore type))
+             (list value position))))
+    (is (equal '(1 1) (value-and-position 'integer "1,2" :delimiter-gestures '(#\,))))
+    (is (equal '(1 1) (value-and-position 'integer (format nil "1~%2"))))
+    (loop for (type text . expected) in '((integer "3 x" 3 1)
+                                          (string "one x" "one" 3)
+                                          ((member :small :large) "small x" :small 5)
+                                          (boolean "yes x" t 3)
+                                          ((sequence integer) "1,2 x" (1 2) 3))
+          do (is (equal expected (value-and-position type text :delimiter-gestures '(#\Space)))))
+    (let ((text "(a b) x"))
+      (destructuring-bind (value position) (value-and-position 'expression text)
+        (is (equal '("A" "B") (mapcar #'symbol-name value)))
+        (is (equal "x" (string-left-trim " " (subseq text position))))))
+    (signals parse-error (accept-from-string 'integer "1,2"))
+    (signals parse-error (accept-from-string 'integer "1 x"))))
+
 (test accept.smoke
   (dolist (test-case '(("1"       integer            1         integer)
                        ("1,2,3,4" (sequence integer) (1 2 3 4) (sequence integer))))
