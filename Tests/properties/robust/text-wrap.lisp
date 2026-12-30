@@ -149,7 +149,19 @@
    (8 (gen-editor-operation))
    (3 (tuple :text (gen-wrap-text)))
    (2 (tuple :width (gen-wrap-width)))
+   (2 (tuple :objects (gen-input-pieces)))
    (1 (tuple :style (gen-member :tiny :normal :huge)))))
+
+(defun wrap-yank-objects (pane pieces)
+  "Yank what PIECES describe, among it objects that an input editor can hold. The gadget takes
+their text."
+  (let ((items (coerce (alexandria:mappend #'input-piece-items pieces) 'vector)))
+    (when (plusp (length items))
+      (climi::edward-kill-object pane items nil)
+      (handle-event pane (input-command-event pane :yank))))
+  (climi::map-over-lines (lambda (line)
+                           (holds (every #'characterp (cluffer:items line))))
+                         (climi::editor-buffer pane)))
 
 (defun wrap-perform (pane window operation)
   (destructuring-bind (kind argument &rest more) operation
@@ -157,6 +169,7 @@
     (case kind
       (:text (setf (gadget-value pane) argument))
       (:width (wrap-resize pane argument))
+      (:objects (wrap-yank-objects pane argument))
       (:style (setf (pane-text-style pane) (make-text-style :sans-serif :roman argument)))
       (t (editor-perform pane window operation)))))
 
@@ -173,6 +186,18 @@
          (wrap-perform pane window operation)
          (robust-check-differences window (robust-repaint-differences window))))
      'wrap-frame)))
+
+(define-regression repaint.wrapped-text-equals-repaint.with-objects
+    repaint.wrapped-text-equals-repaint
+  "words of words" ((:objects ((:small 3) (:text 2) (:box 8) (:small 1))) (:drag 5 5 90 40)))
+
+(define-planted-defect input.gadget.keeps-objects-in-its-lines
+    (:suite :mcclim.properties.repaint
+     :method (climi::ie-yank-kill-ring (climi::text-editing-gadget cluffer:buffer t t)))
+  (lambda (gadget buffer event numarg)
+    (declare (ignore buffer event numarg))
+    (climi::find-slide gadget :yank (climi::edit-cursor gadget))
+    (climi::insert-gadget-text gadget (climi::edward-yank-kill gadget))))
 
 (defun wrap-check-cursor-is-seen (pane)
   (climi::place-edit-cursor pane)
@@ -191,6 +216,7 @@
                                                        :next-line :yank :clear)))
                         (3 (tuple :text (gen-wrap-text)))
                         (3 (tuple :width (gen-wrap-width)))
+                        (2 (tuple :objects (gen-input-pieces)))
                         (2 (tuple :style (gen-member :tiny :normal :huge))))
                        :min-length 1 :max-length 10)))
     (:suite :mcclim.properties.input :cost :heavy)
