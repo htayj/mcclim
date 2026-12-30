@@ -899,75 +899,83 @@ SVG, and raster images are output-only backends.
 
 ## Drawing and text
 
-- Filled rectangles cover exactly the pixels whose center is inside. One that is thinner than a pixel
-  can vanish: draw a line. (S)
-- An edge exactly on the center of a pixel goes to the next pixel to the right or below on SDL2 and in
-  raster images, as on CLX. This holds for filled shapes, cleared areas, clipping regions, patterns and the
-  origin of a text. So a rectangle from 0.5 to 8.5 has pixels 1 to 8. (G)
-- Level and upright lines and the outlines of upright rectangles have whole pixels on SDL2 and in raster
-  images, as on CLX. (G)
-  - Before: a line of thickness 1 at a whole place was two gray rows, and one of thickness 3 had a gray
-    row on each side.
-  - Now: it is one black row. The place is rounded, a half goes up, and a thickness that is not whole is
-    rounded too, to 1 at least. So are the lengths of dashes.
-  - A path with a slanted segment is smooth as before, and so is all in a pane with a scaling.
-  - A line that is drawn over in the color of the background is gone. It left a gray trace.
-- A pattern scaled to half its size shows the first of each two columns and rows on SDL2 and in raster
-  images, as on CLX, not the second. (own)
-- `medium-finish-output`, `medium-force-output` and `with-output-buffered` work on the medium of a pixmap.
-  They were errors.
-- Any pattern can be the icon of a frame, on SDL2 and CLX. An indexed pattern ended every SDL2 window
-  and had wrong colors on CLX, where a stencil was an error.
-- A `region-union` of areas is painted as one shape and is one output record. Translucent overlaps are
-  no longer darker. (S)
-- A polygon that crosses itself has holes on SDL2 and in raster images, as on CLX.
-- `draw-design` of an intersection or a complement of regions, and of `compose-out`, keeps to the
-  `:clipping-region` that is given with it. It was ignored. (S)
-- `text-size` gives the width by which the cursor moves. (G, S)
-- A tab goes to the next stop. (G, F) Stops are eight times the width of the digit `0` apart.
-  - Before: `write-string`, `write-char` and `format` wrote eight spaces for it. `draw-text*` and text gadgets
-    drew it as a letter of the font: a box or nothing.
-  - Now: `text-size` and `draw-text*` count from the start of the string. Text on a stream counts from its
-    left margin, so from the indentation in `indenting-output` and from the edge of the cell in a table.
-    The tab is one character in the text record, and copied text has a tab in it. Drei has the same
-    stops, unless its view was given others.
-  - `filling-output` breaks lines only after spaces. Do: give `:break-characters '(#\space #\tab)` if it
-    shall also break them after tabs. Text that wraps by itself with `:wrap*` breaks after both.
-  - Do: remove what you did to line up columns after a tab, or to turn eight copied spaces into a tab.
-- **Text is level in turned and mirrored coordinates** unless it has a target or `:transform-glyphs`. (G, S, F)
-  - Before: its direction was turned too, but in steps of 45 degrees, and it could change when the text
-    moved by a part of a pixel.
-  - Now: only the place is transformed. With `:toward-x` and `:toward-y` text runs exactly toward the
-    transformed target.
-  - Do, if text shall be slanted: give a target, or `:transform-glyphs t` if its letters shall also be
-    scaled.
-- **All lines of a turned text run in the same direction,** that of the first one. (own) Before, each line
-  rounded its own direction, so they could cross.
+- Filled rectangles cover exactly the pixels whose center lies inside; a rectangle thinner than one
+  pixel can vanish. (S) Do: Draw a line instead.
+- An edge lying exactly on a pixel center rounds to the next pixel to the right or below on SDL2
+  and in raster images, matching CLX. This applies to filled shapes, cleared areas, clipping
+  regions, patterns, and text origins, so a rectangle from 0.5 to 8.5 covers pixels 1 to 8. (G)
+- **Horizontal and vertical lines and axis-aligned rectangle outlines snap to whole pixels on SDL2
+  and in raster images, as on CLX.** (G)
+  - Before: A line of thickness 1 at an integer coordinate was two gray rows, a line of thickness 3
+    had a gray row on each side, and drawing over a line in the background color left a gray trace.
+  - Now: A thickness-1 line is one black row, and drawing over a line in the background color erases
+    it completely. Positions are rounded (half rounds up), and non-integer line thicknesses and dash
+    lengths are rounded too (to at least 1). A path with a slanted segment stays smooth as before,
+    as does everything in a scaled pane.
+- A pattern scaled to half its size shows the first of every two columns and rows on SDL2 and in
+  raster images, matching CLX, rather than the second. (own)
+- `medium-finish-output`, `medium-force-output`, and `with-output-buffered` now work on a pixmap's
+  medium instead of signaling an error.
+- Any pattern can now be used as a frame icon on SDL2 and CLX. Previously, an indexed pattern ended
+  every SDL2 window and had wrong colors on CLX, where a stencil signaled an error.
+- A `region-union` of areas is painted as one shape and recorded as one output record, so
+  translucent overlaps are no longer darker. (S)
+- Self-intersecting polygons have holes on SDL2 and in raster images, as on CLX.
+- `draw-design` on a region intersection, region complement, or `compose-out` now respects the given
+  `:clipping-region` instead of ignoring it. (S)
+- `text-size` returns the width by which the cursor advances. (G, S)
+- **Tabs advance to the next tab stop.** (G, F)
+  Tab stops are spaced eight times the width of the digit `0` apart.
+  - Before: `write-string`, `write-char`, and `format` wrote eight spaces for a tab, while
+    `draw-text*` and text gadgets drew it as a glyph of the font (a box or nothing).
+  - Now: `text-size` and `draw-text*` measure from the start of the string. Text on a stream
+    measures from its left margin, including from the indentation in `indenting-output` and from the
+    cell edge in a table. The tab stays one character in the text record and in copied text. Drei
+    uses the same stops unless its view specifies others. `filling-output` still breaks lines only
+    after spaces, whereas text wrapping with `:wrap*` breaks after both spaces and tabs.
+  - Do: Remove any workaround that aligned columns after a tab or turned eight copied spaces into a
+    tab. Pass `:break-characters '(#\space #\tab)` to `filling-output` if it should also break lines
+    after tabs.
+- **Text stays horizontal under rotated and mirrored transformations unless given a target or
+  `:transform-glyphs`.** (G, S, F)
+  - Before: Text direction also rotated, in 45-degree steps, and could change when text moved by a
+    fraction of a pixel.
+  - Now: Only the text position is transformed. With `:toward-x` and `:toward-y`, text runs
+    directly toward the transformed target.
+  - Do: To slant text, pass a target (`:toward-x` and `:toward-y`), or pass `:transform-glyphs t`
+    if its letters should also be scaled.
+- **All lines of rotated text run in the same direction—that of the first line.** (own) Previously,
+  each line rounded its own direction, so lines could cross.
 - `filling-output` fills to 80 characters by default and does not split long words. (G)
-- The `:fill-width` of `filling-output` is the width of the lines. (G, S, F)
-  - Before: it was the place of the right edge. Lines in an indentation were narrower by it, and all lines
-    by the left margin of the pane, which is 5 pixels by default.
-  - Now: it counts from where the lines begin, also if `indenting-output` is inside `filling-output`.
-  - Do: if you gave the width of a pane, give `(clim-extensions:stream-line-width pane)`. If you added
-    an indentation to the width, take it out.
-  It now also works on ordinary character output streams, including string streams. (F)
-  Width there is in characters, not pixels. A stream wrapped around a pane still uses
-  the pane's font metrics. `indenting-output`, `formatting-table`, `formatting-item-list`
-  and `format-items` require an output recording stream; passing an ordinary stream now
-  signals a `type-error` that names `output-recording-stream`.
+- **`:fill-width` in `filling-output` specifies the line width rather than the right-edge
+  coordinate.** (G, S, F)
+  - Before: `:fill-width` specified the right edge, so indented lines were narrower by the
+    indentation and all lines were narrower by the pane's left margin (5 pixels by default).
+  - Now: `:fill-width` is measured from where the lines start, even when `indenting-output` is
+    inside `filling-output`. `filling-output` now also works on ordinary character output streams,
+    including string streams, where width is in characters rather than pixels; a stream wrapped
+    around a pane still uses the pane's font metrics. (F) `indenting-output`, `formatting-table`,
+    `formatting-item-list`, and `format-items` require an output recording stream and now signal a
+    `type-error` naming `output-recording-stream` for an ordinary stream.
+  - Do: If you previously passed the width of a pane, pass
+    `(clim-extensions:stream-line-width pane)` instead. If you added an indentation to `:fill-width`,
+    remove it.
 - `:end-of-page-action :wrap` scrolls. (G; S goes back to the top)
-- Slanted ellipses on CLX are round, also small ones, so their pixels change, as do those of clipping regions
-  made of them. They had sides of up to ten pixels.
-- Bezier curves are smooth and drawn whole, so their pixels change. The lines that they are drawn with were
-  up to six pixels beside the curve. One that goes beyond its end, or out and back on one line, could lose
-  its tip or vanish. PostScript, PDF and SVG have the curves themselves.
-- `:smaller` never makes a small text style larger, nor `:larger` a large one smaller. Without another size
-  they are relative to the default text style.
-- PDF, PostScript and SVG draw patterns and translucent inks. `:point` lines in PDF and PostScript are
-  half as thick again, which is their right thickness. SVG text has the size it is measured in.
-- **`cursor-visibility` is `:off` in a window of `open-window-stream`** unless you pass
-  `:initial-cursor-visibility`, which had no effect before. McCLIM draws only the cursors of input
-  lines and text fields, so you see no difference. (G)
+- Slanted ellipses on CLX are now round, even small ones, so their pixels and those of clipping
+  regions made from them change; previously, they had sides up to ten pixels long.
+- **Bezier curves are now smooth and drawn completely, changing their pixels.**
+  - Before: The line segments used to draw them were up to six pixels from the curve, and a curve
+    going past its endpoint—or out and back along one line—could lose its tip or vanish.
+  - Now: Curves are drawn smoothly and completely, and PostScript, PDF, and SVG emit the curves
+    themselves.
+- `:smaller` never makes a small text style larger, and `:larger` never makes a large one smaller;
+  without another size, both are relative to the default text style.
+- PDF, PostScript, and SVG now draw patterns and translucent inks. `:point` lines in PDF and
+  PostScript are 1.5 times as thick as before, which is their correct thickness, and SVG text now
+  renders at the size it is measured in.
+- **`cursor-visibility` defaults to `:off` in a window of `open-window-stream`** unless you pass
+  `:initial-cursor-visibility`, which had no effect before. Because McCLIM draws only the cursors of
+  input lines and text fields, you see no difference. (G)
 
 ## Fonts
 
