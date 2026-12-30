@@ -26,7 +26,7 @@ SVG, and raster images are output-only backends.
   - Before: A package that used `CLIM` could define its own `viewport`, `palette`, `activity`,
     `windowp`, `draw-triangle`, `menu-bar`, `present-method`, or `history-length`.
   - Now: Those symbols belong to `CLIM`. Defining them in your package either signals an error or
-    overwrites CLIM's definition and breaks CLIM. No previously exported symbol was removed.
+    overwrites CLIM's definition and can break CLIM. No previously exported symbol was removed.
   - Do: Shadow any conflicting symbol in your `defpackage`, or rename it.
 - **`streamp` in `CLIM` and `CLIM-LISP` is no longer `cl:streamp`.** (S)
   Packages that use both `CLIM` and `COMMON-LISP` already had to resolve a few conflicts, such as
