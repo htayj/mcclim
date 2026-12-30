@@ -1320,7 +1320,10 @@ of the frame follow.
 ### Differences
 
 - Menus and dialogs take the colours of the frame that calls them. In Franz they do not.
-- A pane does not take colours from the panes around it, only from its frame.
+- A pane does not take colours or a text style from the panes around it, only from its frame. In Franz it
+  does. Measured on Genera, where an application pane in a `vertically` or `spacing` with a foreground and
+  a background is drawn in the usual colours, and one with options of its own in those. For buttons it is
+  only known that the options of the box are not stored in them.
 
 ### Edges
 

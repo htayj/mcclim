@@ -380,6 +380,44 @@ something else scrolls the pane."
                 (holds (equal (list button) (check-box-current-selection box))))
             (holds (equal (list button) (remove nil buttons :key #'gadget-value)))))))))
 
+(defproperty layout.gadget.box-starts-with-the-named-buttons
+    ((type (gen-member :radio-box :check-box)) (count (gen-integer-in 1 5))
+     (indices (list (gen-natural) :max-length 3)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  "A string among the choices is a button with that label and id, and a string selects its button."
+  (classify type)
+  (let* ((radiop (eq type :radio-box))
+         (choices (loop for i below count collect (format nil "choice ~D" i)))
+         (names (remove-duplicates (loop for index in (if radiop (alexandria:ensure-list (first indices))
+                                                          indices)
+                                         collect (copy-seq (nth (mod index count) choices)))
+                                   :test #'equal)))
+    (layout-with-wrapped (frame type :choices choices
+                                     :current-selection (if radiop (first names) names))
+      (layout-frame frame 300 300)
+      (let* ((box (layout-wrapped-pane frame (if radiop 'radio-box 'check-box)))
+             (buttons (if radiop (radio-box-selections box) (check-box-selections box)))
+             (selection (alexandria:ensure-list (gadget-value box))))
+        (holds (equal choices (mapcar #'gadget-label buttons)))
+        (holds (equal choices (mapcar #'gadget-id buttons)))
+        (dolist (button buttons)
+          (holds (eq (if radiop :one-of :some-of) (climi::gadget-indicator-type button))))
+        (holds (same-set-p selection (remove nil buttons :key #'gadget-value)))
+        (holds (null (set-exclusive-or names (mapcar #'gadget-label selection) :test #'equal)))))))
+
+(defproperty layout.gadget.box-refuses-an-unknown-name
+    ((type (gen-member :radio-box :check-box)) (count (gen-integer-in 0 3)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  "The value of a box is made of its buttons, so a string that is no choice is an error."
+  (let ((choices (loop for i below count collect (format nil "choice ~D" i))))
+    (holds (handler-case
+               (layout-with-wrapped (frame type :choices choices
+                                                :current-selection (if (eq type :radio-box)
+                                                                       "another"
+                                                                       '("another")))
+                 (progn frame nil))
+             (error () t)))))
+
 ;;; Ranges
 
 (defun gen-range-step ()

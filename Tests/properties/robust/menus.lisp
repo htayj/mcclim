@@ -1231,6 +1231,10 @@ highlighted and open, all of it on the screen, and every way out leaves no windo
 (define-regression robust.null.menu-bars-follow-the-model.disabled-while-open
   robust.null.menu-bars-follow-the-model ((:branch (:leaf))) 0 0 ((:disable)))
 
+(define-regression robust.null.menu-bars-follow-the-model.disabled-submenu-closes
+  robust.null.menu-bars-follow-the-model ((:branch ((:branch (:leaf))))) 0 0
+  ((:key :down) (:disable) (:key :return) (:hover 3 0)))
+
 (define-regression robust.null.menu-bars-follow-the-model.destroyed-while-open
   robust.null.menu-bars-follow-the-model ((:branch (:leaf (:branch (:leaf))))) 0 0
   ((:hover 1 1) (:destroy)))
@@ -1297,7 +1301,7 @@ highlighted and open, all of it on the screen, and every way out leaves no windo
 
 (defun button-shown-p (button)
   "Whether the middle of BUTTON is in the part of its menu that shows."
-  (multiple-value-bind (top bottom) (climi::shown-menu-lines (climi::menu-scroll-pane-of button))
+  (multiple-value-bind (top bottom) (climi::shown-menu-lines (sheet-parent button))
     (multiple-value-bind (y1 y2) (climi::menu-line-edges button)
       (< top (/ (+ y1 y2) 2) bottom))))
 
@@ -1315,9 +1319,10 @@ highlighted and open, all of it on the screen, and every way out leaves no windo
 
 (defun check-menu-arrows (pane)
   "An arrow is there if and only if items are hidden somewhere."
-  (let ((hidden (or (climi::menu-items-hidden-p pane :up) (climi::menu-items-hidden-p pane :down))))
-    (holds (eq hidden (and (climi::menu-scroll-pane-arrows pane)
-                           (every #'sheet-enabled-p (climi::menu-scroll-pane-arrows pane)))))))
+  (when pane
+    (let ((hidden (or (climi::menu-items-hidden-p pane :up)
+                      (climi::menu-items-hidden-p pane :down))))
+      (holds (eq hidden (every #'sheet-enabled-p (climi::menu-scroll-pane-arrows pane)))))))
 
 (defun point-at-sheet (port sheet)
   (let ((position (multiple-value-call #'window-position-at port sheet
@@ -1414,6 +1419,52 @@ chosen. After the wheel the item under the pointer is highlighted."
      top)
     (holds clicked)
     (holds (equal (list path) *bar-choices*))))
+
+(defproperty robust.null.bar-menu-follows-its-height
+    ((count (gen-integer-in 1 40)) (heights (list (gen-integer-in 80 900) :min-length 1 :max-length 5)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  "Whatever heights a menu gets one after the other, its first and last item can be shown, and
+nothing scrolls it before it is too high for the first time."
+  (let ((*bar-choices* '()) (checked nil))
+    (call-with-long-bar-menu
+     (lambda (port frame)
+       (list (paced-step port (lambda ()
+                                (move-to-bar-item port frame 0 0)
+                                (click-at-pointer port)))
+             (paced-step port (lambda ()
+                                (let* ((rack (second (open-racks frame)))
+                                       (needed (bounding-rectangle-height rack))
+                                       (window (sheet-mirrored-ancestor rack))
+                                       (border (- (bounding-rectangle-height window) needed))
+                                       (width (bounding-rectangle-width window))
+                                       (small nil))
+                                  (holds (null (climi::menu-scroll-pane-of rack)))
+                                  (dolist (height heights)
+                                    (climi::place-menu-window window 0 0 width height)
+                                    (when (< height (+ needed border))
+                                      (setf small t))
+                                    (classify (if small :scrolls :fits))
+                                    (let ((pane (climi::menu-scroll-pane-of rack))
+                                          (buttons (rack-buttons rack)))
+                                      (holds (eq small (and pane t)))
+                                      (check-menu-arrows pane)
+                                      (dolist (button (list (alexandria:lastcar buttons)
+                                                            (first buttons)))
+                                        (climi::show-menu-button button)
+                                        (holds (button-shown-p button)))))
+                                  (setf checked t)
+                                  (robust-send-key
+                                   port (sheet-mirror (frame-top-level-sheet frame)) :escape))))))
+     `((:branch ,(make-list count :initial-element :leaf)))
+     0)
+    (holds checked)))
+
+(define-regression robust.null.bar-menu-follows-its-height.lower-and-higher
+  robust.null.bar-menu-follows-its-height 20 (900 100 900 100))
+
+(define-planted-defect robust.menus-always-fit
+    (:suite :mcclim.properties.robust :function climi::menu-fits-p)
+  (constantly t))
 
 (define-regression robust.null.long-bar-menus-reach-every-item.wheel
   robust.null.long-bar-menus-reach-every-item 100 99 nil 0 :wheel)

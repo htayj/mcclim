@@ -624,3 +624,16 @@
 (define-planted-defect layout.boxes-stay-in-one-column
     (:suite :mcclim.properties.layout :function climi::button-box-table)
   (constantly nil))
+
+(define-planted-defect layout.gadget.box-selects-its-first-button
+    (:suite :mcclim.properties.layout :function climi::chosen-button)
+  (lambda (selection choices buttons)
+    (if (and (stringp selection) buttons)
+        (first buttons)
+        (call-original selection choices buttons))))
+
+(define-planted-defect layout.gadget.radio-buttons-look-like-check-buttons
+    (:suite :mcclim.properties.layout :function climi::box-choice-buttons)
+  (lambda (choices indicator-type)
+    (declare (ignore indicator-type))
+    (call-original choices :some-of)))
