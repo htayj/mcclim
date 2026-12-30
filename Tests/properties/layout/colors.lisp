@@ -520,6 +520,36 @@
                         '(nil nil nil))
     (call-with-body-steps steps frame (color-frame-pane frame 0))))
 
+(defclass own-medium (climi::basic-medium)
+  ((notes :reader own-medium-notes)))
+
+(defmethod initialize-instance :after ((medium own-medium) &key)
+  (setf (slot-value medium 'notes) (list medium)))
+
+(defclass own-medium-pane (application-pane) ())
+
+(defmethod climi::make-context-medium ((pane own-medium-pane))
+  (make-instance 'own-medium :port (port pane) :stream pane))
+
+(defproperty layout.colors.a-medium-of-a-program-is-made-for-each-body
+    ((bodies (list (gen-boolean) :min-length 1 :max-length 5)))
+    (:suite :mcclim.properties.layout)
+  "The bodies are recorded one in the other, some of them are drawn too."
+  (with-color-frame (frame '(((own-medium-pane :height 200) nil nil nil)
+                             ((push-button :label "abc") nil nil nil)
+                             ((push-button :label "abc") nil nil nil))
+                        '(nil nil nil))
+    (let ((stream (color-frame-pane frame 0)))
+      (labels ((run (bodies)
+                 (let ((medium (sheet-medium stream)))
+                   (holds (typep medium 'own-medium))
+                   (holds (eq medium (first (own-medium-notes medium)))
+                          "The medium has the notes of another one"))
+                 (when bodies
+                   (with-output-recording-options (stream :record t :draw (first bodies))
+                     (run (rest bodies))))))
+        (run bodies)))))
+
 ;;; Programs that use the names of the options for something of their own.
 
 (define-application-frame own-accessors-frame ()

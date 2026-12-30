@@ -228,6 +228,13 @@ options around BODY."
   (:method (stream)
     (make-instance 'basic-medium :port (port stream) :stream stream)))
 
+(defgeneric context-medium-class (stream)
+  (:documentation "The class of the medium that our own methods of MAKE-CONTEXT-MEDIUM make. A
+medium of any other class belongs to a program and is not copied.")
+  (:method (stream)
+    (declare (ignore stream))
+    (find-class 'basic-medium)))
+
 (defmethod slot-unbound ((class standard-class)
                          (self tls-record-context)
                          (slot-name (eql 'medium)))
@@ -243,7 +250,8 @@ options around BODY."
 and the background are those of STREAM, also where a program has set others for the medium."
   (let ((outer (sheet-medium stream)))
     #+sbcl
-    (when (and (stream-recording-p stream) (typep outer 'basic-medium))
+    (when (and (stream-recording-p stream)
+               (eq (class-of outer) (context-medium-class stream)))
       (return-from medium-for-body (copy-recording-medium outer stream)))
     (let ((medium (make-context-medium stream)))
       (setf (graphics-state medium) outer)

@@ -436,6 +436,11 @@
             (medium-background copy) (medium-background medium))
       copy)))
 
+(define-planted-defect layout.media-of-programs-are-copied
+    (:suite :mcclim.properties.layout :function climi::context-medium-class)
+  (lambda (stream)
+    (class-of (sheet-medium stream))))
+
 (define-planted-defect layout.media-lose-the-colors-of-the-program
     (:suite :mcclim.properties.layout :function climi::follow-colors)
   (lambda (medium stream)
