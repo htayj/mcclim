@@ -92,6 +92,12 @@ notes for applications are in `../../reports/missing-names.md`.
   stay empty, and its value is `nil`. With `:default nil` it can stay empty in both. That is from the
   source of Franz. Genera was not asked, as that needs an open dialog. See
   `ledger.accepting-values.nothing-in-a-field`.
+- **Wrong text in a field of a dialog is handled as in an input line,** also in a text field: the text is
+  read when the user leaves or finishes the field, it stays there in case it is not of the type, and the
+  prompt turns red. The reason is shown when the user wants to end the dialog. In Franz a dialog pane
+  shows it at once, and `accepting-values` at the end. Neither keeps the user in the field.
+- **A text field in a dialog is made for `text-field-view` only,** or for a string. In Franz the usual view
+  of a dialog also gives one to numbers, pathnames and sequences, which have an input line here.
 - **A closed window gives up the keyboard and the pointer.** On Genera the port keeps the sheet
   that had them, and with it the frame. A pane that is taken out of an open window keeps them, as
   on Genera.

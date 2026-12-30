@@ -688,6 +688,11 @@ and raster images are for output.
 - **A field of an `:accept-values` pane leaves a half typed command alone.** Return in the field
   also counted for the interactor, and ended its line. A part of the old text stayed in the field, as long
   as the half command. (own)
+- **`text-field-view` gives a text field to every type,** as in Franz, such as `integer`, `pathname` or
+  `(member :red :blue)`. Another gadget or an input line was shown. The text is read when the user leaves
+  the field, presses Return or OK, or opens another field; until then `accept` returns the old value. The
+  field of a string gives its value after each key, as before. A value without a text that can be read, or
+  with a text of several lines, has an input line. (F)
 - **A gadget view takes every option for its gadget,** as in Franz, such as `(radio-box-view :columns 2)`.
   An option that the abstract gadget class does not know was an error. A misspelled one is no longer
   reported when the view is made. `:show-value-p` of a slider view counts, and the `:width` of a text
