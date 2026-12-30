@@ -1175,6 +1175,8 @@ SVG, and raster images are output-only backends.
 ## Threads
 
 - Frames may be started and ended concurrently in multiple processes.
+- `clim-sys:destroy-process` does nothing if the process has already ended, or ends at that moment.
+  Previously, it signaled an error.
 - A predicate passed to `event-peek` may itself access the queue. If the head changes, the predicate
   may run again.
 - An input history no longer holds its lock while comparing entries or testing what to yank. The
