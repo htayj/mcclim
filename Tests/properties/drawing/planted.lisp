@@ -101,6 +101,17 @@
     (apply #'call-original sheet x1 y1 (+ x2 (* 1/2 (- x2 x1))) (+ y2 (* 1/2 (- y2 y1)))
            options)))
 
+(define-planted-defect drawing.short-arrow-is-always-filled
+    (:suite :mcclim.properties.drawing :function draw-arrow*)
+  (lambda (sheet x1 y1 x2 y2 &rest options &key &allow-other-keys)
+    (apply #'call-original sheet x1 y1 x2 y2 :head-filled t options)))
+
+(define-planted-defect drawing.short-arrow-does-not-reach-its-ends
+    (:suite :mcclim.properties.drawing :function draw-arrow*)
+  (lambda (sheet x1 y1 x2 y2 &rest options)
+    (apply #'call-original sheet (+ x1 (* 1/10 (- x2 x1))) (+ y1 (* 1/10 (- y2 y1)))
+           (- x2 (* 1/10 (- x2 x1))) (- y2 (* 1/10 (- y2 y1))) options)))
+
 (define-planted-defect drawing.arrow-heads-grow-with-the-line
     (:suite :mcclim.properties.drawing :function draw-arrow*)
   (lambda (sheet x1 y1 x2 y2 &rest options
