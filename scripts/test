@@ -67,6 +67,10 @@ if [ "$count" -gt "$allowed" ]; then
   echo "FAIL: warning count grew from $allowed to $count"
   exit 1
 fi
+if grep 'compiled before a compiler-macro was defined' "$MCCLIM_WARNINGS"; then
+  echo "FAIL: nobody looks at the keywords of these calls; define the function in an earlier file"
+  exit 1
+fi
 if [ "$status" -ne 0 ]; then
   echo "FAIL: tests failed (sbcl exit $status)"
   exit 1

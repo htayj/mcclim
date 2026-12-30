@@ -61,10 +61,6 @@
     :initarg :modify-initial-query
     :reader modify-initial-query
     :initform nil)
-   (align-prompts
-    :initarg :align-prompts
-    :accessor align-prompts
-    :initform nil)
    ;; Frame options
    (own-window
     :initarg :own-window
@@ -393,6 +389,9 @@ caller has given a place or that frame is on another display."
   (with-av-focus-manager (av av-cancel-query t t)
     (funcall action)))
 
+(defmethod leave-closed-frame ((frame accept-values))
+  (leave-dialog frame #'av-macro-cancel))
+
 (defun dialog-key-function (av command-table)
   "A function that does what the keys for the end of the dialog AV say, also while a query is edited.
 A command of the program on the same key is not touched."
@@ -536,10 +535,10 @@ before it runs would only be disabled."
   "Whether the output of the dialog goes to a row that is not one of its aligned prompts.")
 
 (defmethod invoke-with-output-to-output-record :around
-    ((stream accept-values) continuation record-type &rest initargs)
+    ((stream accept-values-mixin) continuation record-type &rest initargs)
   (declare (ignore continuation initargs))
   (let ((*in-row-of-program*
-          (cond ((null record-type) *in-row-of-program*)
+          (cond ((or (null record-type) (null (align-prompts stream))) *in-row-of-program*)
                 ((subtypep record-type '(or row-output-record column-output-record)) t)
                 ((subtypep record-type 'table-output-record) nil)
                 (t *in-row-of-program*))))
@@ -548,7 +547,7 @@ before it runs would only be disabled."
 ;;; A table lays out the rows below it, but not those inside of a cell. The table around the
 ;;; aligned prompts does not reach a field in a row of the program, so that gets its own table.
 (defmethod stream-accept :around
-    ((stream accept-values) ptype &key (prompt t) &allow-other-keys)
+    ((stream accept-values-mixin) ptype &key (prompt t) &allow-other-keys)
   (declare (ignore ptype))
   (let (result)
     (flet ((run ()
@@ -562,7 +561,7 @@ before it runs would only be disabled."
              (formatting-row (stream) (run)))))
     (values-list result)))
 
-(defmethod prompt-for-accept :around ((stream accept-values) ptype view &rest args)
+(defmethod prompt-for-accept :around ((stream accept-values-mixin) ptype view &rest args)
   (declare (ignore ptype view args))
   (if (align-prompts stream)
       (let (result)
@@ -574,7 +573,7 @@ before it runs would only be disabled."
         (apply #'values result))
       (call-next-method)))
 
-(defmethod query-for-accept :around ((stream accept-values) query &rest args)
+(defmethod query-for-accept :around ((stream accept-values-mixin) query &rest args)
   (declare (ignore query args))
   (if (align-prompts stream)
       (let (result)
@@ -583,22 +582,11 @@ before it runs would only be disabled."
         (apply #'values result))
       (call-next-method)))
 
-(defmethod display-av-queries :around ((frame accept-values) stream view)
-  (declare (ignore stream view))
-  (let ((alignment (shiftf (align-prompts frame) nil)))
-    (unwind-protect
-         (invoke-with-aligned-prompts frame
-                                      (lambda (stream)
-                                        (declare (ignore stream))
-                                        (call-next-method))
-                                      :align-prompts alignment)
-      (setf (align-prompts frame) alignment))))
-
-(defgeneric invoke-with-aligned-prompts (stream continuation &key align-prompts)
+(define-keyword-generic invoke-with-aligned-prompts (stream continuation &key align-prompts)
   (:method (stream continuation &key align-prompts)
     (declare (ignore align-prompts))
     (funcall continuation stream))
-  (:method ((stream accept-values) continuation &key (align-prompts t))
+  (:method ((stream accept-values-mixin) continuation &key (align-prompts t))
     (check-type align-prompts (member t nil :left :right))
     (let ((result '()))
       (labels ((run ()
@@ -614,6 +602,19 @@ before it runs would only be disabled."
                 (run-aligned)))
             (run-aligned)))
       (values-list result))))
+
+(defun call-with-queries-aligned (av function)
+  "Call FUNCTION with AV, whose prompts are aligned as AV says, and not as in a table around it."
+  (let ((alignment (shiftf (align-prompts av) nil)))
+    (unwind-protect
+         (invoke-with-aligned-prompts av function :align-prompts alignment)
+      (setf (align-prompts av) alignment))))
+
+(defmethod display-av-queries :around ((frame accept-values) stream view)
+  (declare (ignore stream view))
+  (call-with-queries-aligned frame (lambda (stream)
+                                     (declare (ignore stream))
+                                     (call-next-method))))
 
 (defmacro with-aligned-prompts ((stream &rest args) &body body)
   (with-stream-designator (stream '*standard-input*)

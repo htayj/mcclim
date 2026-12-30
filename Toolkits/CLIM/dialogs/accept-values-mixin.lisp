@@ -54,6 +54,10 @@
    (resynchronize-every-pass
     :initarg :resynchronize-every-pass
     :accessor resynchronize-every-pass
+    :initform nil)
+   (align-prompts
+    :initarg :align-prompts
+    :accessor align-prompts
     :initform nil)))
 
 (defvar *accepting-values-stream* nil)
@@ -83,19 +87,42 @@
   (setf (fill-pointer (queries stream)) 0)
   (setf (fill-pointer (buttons stream)) 0))
 
+(defun call-outside-of-accept (function)
+  "Call FUNCTION, which displays or answers the questions of a dialog. They are no part of an ACCEPT
+that waits meanwhile, such as the one that reads the next command of the frame."
+  (let ((*recursive-accept-p* nil)
+        (*recursive-accept-1-p* nil)
+        (*input-ends-with-object-p* nil)
+        (*accept-inside-editor-p* nil)
+        (*active-type-history* nil)
+        (*active-type-stream* nil)
+        (*active-type-buffer-start* nil)
+        (*accept-help* '())
+        (*rescan-loop-start-position* 0)
+        (*default-for-empty-input* (constantly nil))
+        (*activation-gestures* '())
+        (*delimiter-gestures* '()))
+    (funcall function)))
+
+(defmacro outside-of-accept (() &body body)
+  `(call-outside-of-accept (lambda () ,@body)))
+
 (defmethod accept-values-resynchronize ((stream accept-values-mixin))
   (when-let ((query (selected-query stream)))
-    (av-accept-query query))
+    (when (av-query-executed-p query)
+      (av-accept-query query)))
   (when (and (av-record stream) (sheet-grafted-p stream))
     (fresh-queries stream)
-    (redisplay-output-record (av-record stream) stream)))
+    (outside-of-accept ()
+      (redisplay-output-record (av-record stream) stream))))
 
 (defun accept-values-redisplay-queries (stream &rest queries)
   (when-let ((av-record (and (sheet-grafted-p stream) (av-record stream))))
     (let ((av-old-br  (copy-bounding-rectangle av-record)))
-      (dolist (query (remove-duplicates queries))
-        (when query
-          (redisplay-output-record (query-record query) stream)))
+      (outside-of-accept ()
+        (dolist (query (remove-duplicates queries))
+          (when query
+            (redisplay-output-record (query-record query) stream))))
       (dispatch-repaint (encapsulating-stream-stream* stream)
                         (region-union av-old-br av-record)))))
 
@@ -104,16 +131,22 @@
                        resynchronize-every-pass
                        align-prompts
                   &allow-other-keys)
-  (declare (ignore align-prompts))
   (fresh-queries stream)
   (setf (resynchronize-every-pass stream) resynchronize-every-pass)
   (let ((*accepting-values-stream* stream)
-        (av stream))
+        (av stream)
+        (dialog-frame-p (eq frame stream)))
+    (unless dialog-frame-p
+      (setf (align-prompts stream) align-prompts))
     (setf (av-record stream)
-          (updating-output (stream)
-            (funcall displayer frame stream)
-            (display-refusal av)
-            (display-command-buttons av))))
+          (outside-of-accept ()
+            (updating-output (stream)
+              (if dialog-frame-p
+                  (funcall displayer frame stream)
+                  (call-with-queries-aligned stream
+                                             (lambda (stream) (funcall displayer frame stream))))
+              (display-refusal av)
+              (display-command-buttons av)))))
   (with-output-recording-options (stream :record nil)
     (fresh-line stream)))
 
@@ -555,7 +588,9 @@ now, nor does its layout. What is asked of the dialog of that one is done after 
                  (appendf (rest waiting) (list action)))
                 (t
                  (appendf *av-queued-actions* (list action))
-                 (when (and exit-fn (typep *av-active-query* 'accept-values-query))
+                 (when (and exit-fn
+                            (typep *av-active-query* 'accept-values-query)
+                            (av-query-executed-p *av-active-query*))
                    (funcall exit-fn *av-active-query*)))))
         ;; FIXME when cells are redisplayed, then we try to change space
         ;; requirements to contain the pristine viewport. -- jd 2026-03-20
@@ -565,8 +600,9 @@ now, nor does its layout. What is asked of the dialog of that one is done after 
                 (*av-updated-queries* '())
                 (*av-resynchronize-p* modifyp)
                 (*av-forced-resync-p* resyncp))
-            (funcall continuation)
-            (do-queued-av-actions)
+            (outside-of-accept ()
+              (funcall continuation)
+              (do-queued-av-actions))
             (let ((stream (av-query-dialog query)))
               (if (or *av-forced-resync-p* *av-resynchronize-p*)
                   (progn

@@ -356,7 +356,7 @@ others as long as they write."
                           (funcall continuation))
           (dolist (scroll-bar (first changed))
             (when (sheet-grafted-p scroll-bar)
-              (dispatch-repaint scroll-bar +everywhere+)))))))
+              (scroll-bar/update-display scroll-bar)))))))
 
 (defgeneric seos-finish-output (stream)
   (:documentation "A process flushing any stream or holding a mirror or history leaves work for

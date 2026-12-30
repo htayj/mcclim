@@ -58,8 +58,8 @@ CURSOR-ACTIVE, CURSOR-STATE and CURSOR-FOCUS, has changed from OLD to NEW.")
 (defgeneric stream-character-width (stream character &rest text-style)
   (:documentation "The text style is given after the character or as the
 keyword argument :TEXT-STYLE."))
-(defgeneric stream-string-width (stream character &key start end text-style))
-(defgeneric stream-string-output-size (stream string &key start end text-style)
+(define-keyword-generic stream-string-width (stream character &key start end text-style))
+(define-keyword-generic stream-string-output-size (stream string &key start end text-style)
   (:documentation "Five values: the x position after the last character, the
 width of the widest line, the y position of the last line, the height of all
 lines and the baseline.")
@@ -133,6 +133,7 @@ argument :TEXT-STYLE."))
   (:method (record x y)
     (setf (output-record-end-cursor-position record) (values x y))))
 
+(declfun scroll-bar/update-display (scroll-bar))
 (declfun convert-from-relative-to-absolute-coordinates (stream record))
 (declfun convert-from-absolute-to-relative-coordinates (stream record))
 (declfun convert-from-ancestor-to-descendant-coordinates (ancestor descendant))
@@ -346,7 +347,7 @@ corresponding to a table cell within the column."))
 (define-protocol-class updating-output-record (output-record))
 
 ;;;; 21.2
-(defgeneric invoke-updating-output
+(define-keyword-generic invoke-updating-output
     (stream continuation record-type unique-id id-test cache-value cache-test
      &key fixed-position all-new parent-cache))
 
@@ -384,7 +385,7 @@ corresponding to a table cell within the column."))
 
 ;;; The following operators are stubs and need work. -- jd 2025-03-04
 
-(defgeneric find-child-output-record
+(define-keyword-generic find-child-output-record
     (record use-old-elements record-type
      &key unique-id unique-id-test))
 (defgeneric output-record-contents-ok (record))

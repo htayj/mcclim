@@ -27,15 +27,7 @@
 (in-package #:clim-internals)
 
 ;; Spec function.
-(defgeneric menu-choose
-    (items
-     &key associated-window printer presentation-type default-item
-     text-style label cache unique-id id-test cache-value cache-test
-     max-width max-height n-rows n-columns x-spacing y-spacing row-wise
-     cell-align-x cell-align-y scroll-bars pointer-documentation))
-
-;; Spec function.
-(defgeneric frame-manager-menu-choose
+(define-keyword-generic frame-manager-menu-choose
     (frame-manager items
      &key associated-window printer presentation-type default-item
      text-style label cache unique-id id-test cache-value cache-test
@@ -43,12 +35,12 @@
      cell-align-x cell-align-y scroll-bars pointer-documentation))
 
 ;; Spec function.
-(defgeneric menu-choose-from-drawer
+(define-keyword-generic menu-choose-from-drawer
     (menu presentation-type drawer
      &key x-position y-position cache unique-id id-test cache-value cache-test
      leave-menu-visible default-presentation pointer-documentation menu-type))
 
-(defgeneric adjust-menu-size-and-position (menu &key x-position y-position)
+(define-keyword-generic adjust-menu-size-and-position (menu &key x-position y-position)
   (:documentation "Adjust the size of the menu so it fits
   properly on the screen with regards to the menu entries. `menu'
   should be the menu pane. This is an internal,

@@ -30,7 +30,7 @@
 (defgeneric sheet-children (instance))
 (defgeneric sheet-child (instance))
 (defgeneric sheet-adopt-child (sheet child))
-(defgeneric sheet-disown-child (sheet child &key errorp))
+(define-keyword-generic sheet-disown-child (sheet child &key errorp))
 (defgeneric sheet-siblings (sheet))
 (defgeneric sheet-enabled-children (sheet))
 (defgeneric sheet-ancestor-p (sheet putative-ancestor))
@@ -89,7 +89,7 @@
 
 ;;; 8.1.1 Input Protocol Functions
 (defgeneric sheet-event-queue (sheet))
-(defgeneric process-next-event (port &key wait-function timeout))
+(define-keyword-generic process-next-event (port &key wait-function timeout))
 (define-accessor port-keyboard-input-focus (new-value instance))
 (defgeneric note-input-focus-changed (sheet state)
   (:documentation "Called when a sheet receives or loses the keyboard input
@@ -115,10 +115,10 @@ sets the focus.")
 (defgeneric event-peek (client &optional event-type))
 (defgeneric event-unread (client event))
 (defgeneric event-listen (client))
-(defgeneric event-read-with-timeout (client &key timeout wait-function) (:documentation "Reads event from the event queue. Function returns when event is succesfully
+(define-keyword-generic event-read-with-timeout (client &key timeout wait-function) (:documentation "Reads event from the event queue. Function returns when event is succesfully
 read, timeout expires or wait-function returns true. Time of wait-function call
 depends on a port."))
-(defgeneric event-listen-or-wait (client &key timeout wait-function) (:documentation "When wait-function is nil then function waits for available event. Otherwise
+(define-keyword-generic event-listen-or-wait (client &key timeout wait-function) (:documentation "When wait-function is nil then function waits for available event. Otherwise
 function returns when wait-function predicate yields true. Time of wait-function
 call depends on a port."))
 
@@ -322,9 +322,9 @@ and button states of the pointer."))
 (defgeneric note-sheet-degrafted-internal (port sheet))
 
 ;;; 8.5.2 Sheet Geometry Notifications
-(defgeneric note-sheet-region-changed (sheet &key port-did-it)
+(define-keyword-generic note-sheet-region-changed (sheet &key port-did-it)
   (:documentation "PORT-DID-IT is true when the change follows one of the mirror."))
-(defgeneric note-sheet-transformation-changed (sheet &key port-did-it)
+(define-keyword-generic note-sheet-transformation-changed (sheet &key port-did-it)
   (:documentation "PORT-DID-IT is true when the change follows one of the mirror."))
 
 ;;; 9 Ports, Grafts and Mirrored Sheets
@@ -406,15 +406,13 @@ size.  If size is nil, the resulting text style does not specify a size."))
 ;;; 9.3 Grafts
 (pledge :class graft nil)
 (declfun graftp (graft))
-(defgeneric make-graft (port &key orientation units))
+(define-keyword-generic make-graft (port &key orientation units))
 (defgeneric sheet-grafted-p (sheet))
 (declfun find-graft (&key (port nil) (server-path *default-server-path*) (orientation :default) (units :device)))
 (defgeneric map-over-grafts (fun port))
 (pledge :macro with-graft-locked ((graft) &body body))
 (defgeneric graft-orientation (instance))
 (defgeneric graft-units (instance))
-(defgeneric graft-width (graft &key units))
-(defgeneric graft-height (graft &key units))
 (declfun graft-pixels-per-millimeter (graft &key orientation))
 (declfun graft-pixels-per-inch (graft &key orientation))
 (defgeneric graft-pixel-aspect-ratio (graft))
@@ -505,7 +503,7 @@ there is none."))
 (pledge :macro with-pointer-grabbed ((sheet &rest options) &body body))
 (defgeneric port-force-output (port)
   (:documentation "Flush the output buffer of PORT, if there is one."))
-(defgeneric port-grab-pointer (port pointer sheet &key multiple-window)
+(define-keyword-generic port-grab-pointer (port pointer sheet &key multiple-window)
   (:documentation "Grab the specified pointer."))
 (defgeneric port-ungrab-pointer (port pointer sheet)
   (:documentation "Ungrab the specified pointer."))
