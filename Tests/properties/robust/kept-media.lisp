@@ -198,6 +198,29 @@ drawing. Nothing is recorded, and stream and window keep their options."
           (setf left (min x (or left x)) top (min y (or top y))
                 right (max (1+ x) (or right 0)) bottom (max (1+ y) (or bottom 0))))))))
 
+(defproperty robust.raster.a-kept-medium-clears-with-its-background
+    ((color (gen-member +red+ +blue+ +white+)) (left (gen-integer-in 0 30))
+     (top (gen-integer-in 0 30)))
+    (:suite :mcclim.properties.robust :cost :heavy)
+  "MEDIUM-CLEAR-AREA paints the background of the medium that it gets, and the window keeps its own."
+  (copy-call-with-frames
+   (lambda (frame other-frame)
+     (declare (ignore other-frame))
+     (let* ((stream (find-pane-named frame 'stream))
+            (other (find-pane-named frame 'other-stream))
+            (medium (sheet-medium stream))
+            (background (medium-background (climi::%sheet-medium stream))))
+       (setf (medium-background medium) color)
+       (medium-clear-area medium left top (+ left 20) (+ top 10))
+       (medium-finish-output medium)
+       (with-output-recording-options (other :record nil)
+         (draw-rectangle* other left top (+ left 20) (+ top 10) :ink color))
+       (medium-finish-output other)
+       (holds (equalp (copy-sheet-pixels stream) (copy-sheet-pixels other))
+              "~S is not what is cleared" color)
+       (holds (eq background (medium-background (climi::%sheet-medium stream)))
+              "The window has another background")))))
+
 (defproperty robust.raster.a-line-in-points-is-recorded-as-it-is-drawn
     ((points (gen-integer-in 1 12)) (resolution (gen-member 144 96 36))
      (upright (gen-boolean)) (rectangle (gen-boolean)))
@@ -249,6 +272,36 @@ all that the window shows, also after a repaint."
              (holds (equalp shown (kept-inked-bounds stream)) "A repaint draws ~S, not ~S"
                     (kept-inked-bounds stream) shown))))))))
 
+(defproperty robust.raster.a-recorded-line-in-points-keeps-its-unit
+    ((points (gen-integer-in 2 12)) (recorded (gen-member 144 96 36))
+     (shown (gen-member 144 72 36)) (dashes (gen-member nil '(200 1))))
+    (:suite :mcclim.properties.robust :cost :heavy)
+  "A line recorded on a window is as many points thick on paper, and on a window of another resolution."
+  (classify (list recorded shown))
+  (copy-call-with-frames
+   (lambda (frame other-frame)
+     (declare (ignore other-frame))
+     (let ((stream (find-pane-named frame 'stream))
+           (*kept-resolution* recorded))
+       (change-class (graft stream) 'kept-graft)
+       (let ((record (with-new-output-record (stream)
+                       (draw-line* stream 0 40 79 40 :line-unit :point :line-thickness points
+                                                     :line-dashes dashes))))
+         (finish-output stream)
+         (dolist (backend '(:pdf :ps))
+           (let ((found (drawing-line-width
+                         backend (lambda (paper) (replay-output-record record paper)))))
+             (holds (<= (abs (- points found)) (/ points 100))
+                    "~A draws ~F units, expected ~D" backend found points)))
+         (let ((*kept-resolution* shown))
+           (repaint-sheet stream +everywhere+)
+           (medium-finish-output stream)
+           (let* ((bounds (kept-inked-bounds stream))
+                  (thickness (- (fourth bounds) (second bounds)))
+                  (expected (max 1 (/ (* points shown) 72))))
+             (holds (<= (abs (- thickness expected)) 2)
+                    "~D pixels at ~D per inch, expected ~F" thickness shown expected))))))))
+
 (define-regression robust.raster.a-kept-medium-draws-like-an-unrecorded-body.polygon
     robust.raster.a-kept-medium-draws-like-an-unrecorded-body
   :polygon (10 10) :identity nil #.+red+ nil nil nil)
@@ -292,6 +345,15 @@ all that the window shows, also after a repaint."
 (define-regression robust.raster.a-display-function-draws-on-a-kept-medium.polygon
     robust.raster.a-display-function-draws-on-a-kept-medium :polygon t)
 
+(define-regression robust.raster.a-recorded-line-in-points-keeps-its-unit.on-paper
+    robust.raster.a-recorded-line-in-points-keeps-its-unit 6 96 72 nil)
+
+(define-regression robust.raster.a-recorded-line-in-points-keeps-its-unit.coarse
+    robust.raster.a-recorded-line-in-points-keeps-its-unit 12 36 144 (200 1))
+
+(define-regression robust.raster.a-kept-medium-clears-with-its-background.red
+    robust.raster.a-kept-medium-clears-with-its-background #.+red+ 10 10)
+
 (define-regression robust.raster.a-line-in-points-is-recorded-as-it-is-drawn.level
     robust.raster.a-line-in-points-is-recorded-as-it-is-drawn 6 144 nil nil)
 
@@ -308,8 +370,8 @@ all that the window shows, also after a repaint."
         (climi::plain-window-options)
         (call-original medium stream))))
 
-(define-planted-defect robust.a-kept-medium-draws-with-the-colors-of-the-window
-    (:suite :mcclim.properties.robust :function climi::call-with-colors-of)
+(define-planted-defect robust.a-kept-medium-clears-with-the-background-of-the-window
+    (:suite :mcclim.properties.robust :function climi::call-with-background-of)
   (lambda (medium window-medium function)
     (declare (ignore medium))
     (funcall function window-medium)))
@@ -344,6 +406,14 @@ all that the window shows, also after a repaint."
      :method (medium-draw-polygon* (climi::recording-context-medium t t t)))
   (lambda (medium points closed filled)
     (medium-draw-polygon* (medium-sheet medium) points closed filled)))
+
+(define-planted-defect robust.recorded-points-lose-their-unit
+    (:suite :mcclim.properties.robust :function climi::fix-line-style-unit)
+  (lambda (graphic medium)
+    (prog1 (call-original graphic medium)
+      (setf (climi::graphics-state-line-style graphic)
+            (climi::line-style-in-device-units (climi::graphics-state-line-style graphic)
+                                               medium)))))
 
 (define-planted-defect robust.recorded-points-are-pixels
     (:suite :mcclim.properties.robust :function climi::fix-line-style-unit)

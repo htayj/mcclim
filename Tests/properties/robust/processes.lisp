@@ -48,6 +48,34 @@
       (holds (equal '((:ended)) (threads-join (list worker))))
       (holds (every (lambda (place) (eq place process)) where)))))
 
+(defproperty threads.processes.destroying-ends-or-does-nothing
+    ((moment (gen-member :running :just-before-its-end :ended)))
+    (:suite :mcclim.properties.threads)
+  (let* ((endp nil)
+         (process (start-own-process
+                   (lambda () (clim-sys:process-wait "test" (lambda () endp))))))
+    (flet ((finish ()
+             (setf endp t)
+             (sb-thread:join-thread process :timeout 10 :default :none)))
+      (unwind-protect
+           (progn
+             (ecase moment
+               (:running (clim-sys:destroy-process process))
+               (:just-before-its-end
+                (sb-int:encapsulate 'bt:destroy-thread 'end-first
+                                    (lambda (function process)
+                                      (finish)
+                                      (funcall function process)))
+                (unwind-protect (clim-sys:destroy-process process)
+                  (sb-int:unencapsulate 'bt:destroy-thread 'end-first)))
+               (:ended (finish)
+                (clim-sys:destroy-process process)
+                (clim-sys:destroy-process process)))
+             (holds (eq (eq moment :running)
+                        (eq :none (sb-thread:join-thread process :timeout 10 :default :none))))
+             (holds (not (clim-sys:process-state process))))
+        (finish)))))
+
 (define-regression threads.processes.timeouts-are-exact.two
     threads.processes.timeouts-are-exact
   (30 30))
@@ -59,6 +87,29 @@
 (define-regression threads.processes.interrupt-runs-in-the-process.once
     threads.processes.interrupt-runs-in-the-process
   1)
+
+(define-regression threads.processes.destroying-ends-or-does-nothing.running
+    threads.processes.destroying-ends-or-does-nothing
+  :running)
+
+(define-regression threads.processes.destroying-ends-or-does-nothing.ended
+    threads.processes.destroying-ends-or-does-nothing
+  :ended)
+
+(define-regression threads.processes.destroying-ends-or-does-nothing.just-before-its-end
+    threads.processes.destroying-ends-or-does-nothing
+  :just-before-its-end)
+
+(define-planted-defect threads.destroying-an-ended-process-fails
+    (:suite :mcclim.properties.threads :function clim-sys:destroy-process)
+  (lambda (process)
+    (bt:destroy-thread process)))
+
+(define-planted-defect threads.destroying-asks-only-before
+    (:suite :mcclim.properties.threads :function clim-sys:destroy-process)
+  (lambda (process)
+    (when (clim-sys:process-state process)
+      (bt:destroy-thread process))))
 
 (define-planted-defect threads.timeouts-count-whole-seconds
     (:suite :mcclim.properties.threads :function clim-sys:process-wait-with-timeout)
