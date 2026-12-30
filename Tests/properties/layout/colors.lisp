@@ -550,6 +550,52 @@
                      (run (rest bodies))))))
         (run bodies)))))
 
+(defparameter *recording-stream-kinds*
+  '(application-pane interactor-pane title-pane pointer-documentation-pane :raster :ps :pdf :svg))
+
+(defun call-with-recording-stream (kind function)
+  (ecase kind
+    (:raster (with-raster-image (stream) (funcall function stream)))
+    (:ps (with-output-to-drawing-stream (stream :ps (make-broadcast-stream))
+           (funcall function stream)))
+    (:pdf (flexi-streams:with-output-to-sequence (output)
+            (with-output-to-drawing-stream (stream :pdf output)
+              (funcall function stream))))
+    (:svg (with-output-to-drawing-stream (stream :svg nil :width 100 :height 80)
+            (funcall function stream)))
+    ((application-pane interactor-pane title-pane pointer-documentation-pane)
+     (with-color-frame (frame `(((,kind) nil nil nil)
+                                ((push-button :label "abc") nil nil nil)
+                                ((push-button :label "abc") nil nil nil))
+                           '(nil nil nil))
+       (funcall function (color-frame-pane frame 0))))))
+
+(defproperty layout.colors.our-recording-media-are-copied
+    ((kind (apply #'gen-member *recording-stream-kinds*)))
+    (:suite :mcclim.properties.layout)
+  "A medium of another class than the one that is named is made anew for each body."
+  (call-with-recording-stream
+   kind
+   (lambda (stream)
+     (let ((made (class-of (climi::make-context-medium stream)))
+           (named (climi::context-medium-class stream)))
+       (holds (eq made named) "~S makes ~S and names ~S" kind made named)))))
+
+(defproperty layout.colors.each-way-to-make-a-recording-medium-is-tested
+    ((kinds (gen-member *recording-stream-kinds*)))
+    (:suite :mcclim.properties.layout)
+  (let ((classes (loop for method in (c2mop:generic-function-methods #'climi::make-context-medium)
+                       for class = (first (c2mop:method-specializers method))
+                       unless (eq (symbol-package (class-name class))
+                                  (find-package '#:clim-properties))
+                         collect class)))
+    (dolist (kind kinds)
+      (call-with-recording-stream
+       kind
+       (lambda (stream)
+         (setf classes (remove-if (lambda (class) (typep stream class)) classes)))))
+    (holds (null classes) "No kind of stream here is a ~S" classes)))
+
 ;;; Programs that use the names of the options for something of their own.
 
 (define-application-frame own-accessors-frame ()
