@@ -1,74 +1,81 @@
 # Changes for applications
 
-You have a program that runs with upstream McCLIM and want to run it with this fork. This text says
-what the program can notice. It compares with upstream at `c6dc3cef`.
+This guide describes what changes when you port an application from upstream McCLIM (at `c6dc3cef`)
+to this fork.
 
-- **Part 1** has the changes that can break a working program. Read this part.
-- **Part 2** has changes that you may see, but that seldom need work.
+- **Part 1** lists changes that can break a working program. Read this part first.
+- **Part 2** lists visible behavior changes that rarely require code changes.
 - **Part 3** lists new functions and options.
 
-The letters say which side a change follows: **G** CLIM 2 on Genera, **S** the CLIM 2 specification,
-**F** Franz CLIM 2, **own** a choice of this fork. If they disagree, Genera comes first. Entries
-without a letter correct a plain fault.
+Labels in parentheses show which source a change follows: **G** for CLIM 2 on Genera, **S** for the
+CLIM 2 specification, **F** for Franz CLIM 2, and **own** for a choice specific to this fork. When
+sources disagree, Genera takes precedence. Entries without a label fix bugs.
 
-The fork is developed and tested on SBCL only, with the backends CLX and SDL2. PDF, PostScript, SVG
-and raster images are for output.
+This fork is developed and tested on SBCL only, using the CLX and SDL2 backends. PDF, PostScript,
+SVG, and raster images are output-only backends.
 
 # Part 1: what can break a program
 
 ## Loading and compiling
 
-- **CLX no longer loads `mcclim-bidi:directions`.** The backend did not use it. If your program
-  calls it, add `mcclim-bidi` to its ASDF dependencies. If it uses `cl-unicode` or `cl-ppcre`
-  directly, declare those dependencies too.
-- **`CLIM` exports about 200 more names.** (G, F)
-  - Before: your package could use `CLIM` and define `viewport`, `palette`, `activity`, `windowp`,
-    `draw-triangle`, `menu-bar`, `present-method` or `history-length` itself.
-  - Now: it is the symbol of CLIM. Your definition replaces that of CLIM, which can break CLIM, or it
-    is an error.
-  - Do: shadow the name in your `defpackage`, or use another name. No exported name is gone.
-- **`streamp` of `CLIM` and `CLIM-LISP` is not `cl:streamp`.** (S) A package that uses `CLIM` and
-  `COMMON-LISP` together had to choose between two symbols for a few names before, such as
-  `interactive-stream-p`. Now `streamp` is one more. Do: add it to your `:shadowing-import-from`, or
-  use `CLIM-LISP` in place of `COMMON-LISP`.
-- **Other arguments.** Change the calls:
+- **CLX no longer loads `mcclim-bidi:directions`.**
+  The CLX backend never used it and no longer pulls it in. Do: Add `mcclim-bidi` to your ASDF
+  dependencies if your program calls it, and declare `cl-unicode` or `cl-ppcre` if your program uses
+  them directly.
+- **`CLIM` exports about 200 additional symbols.** (G, F)
+  - Before: A package that used `CLIM` could define its own `viewport`, `palette`, `activity`,
+    `windowp`, `draw-triangle`, `menu-bar`, `present-method`, or `history-length`.
+  - Now: Those symbols belong to `CLIM`. Defining them in your package either signals an error or
+    overwrites CLIM's definition and breaks CLIM. No previously exported symbol was removed.
+  - Do: Shadow any conflicting symbol in your `defpackage`, or rename it.
+- **`streamp` in `CLIM` and `CLIM-LISP` is no longer `cl:streamp`.** (S)
+  Packages that use both `CLIM` and `COMMON-LISP` already had to resolve a few conflicts, such as
+  `interactive-stream-p`. Now `streamp` is another conflict. Do: Add `streamp` to your
+  `:shadowing-import-from` clause, or use `CLIM-LISP` instead of `COMMON-LISP`.
+- **Changed function and macro signatures.**
+  The following operators have different parameter lists, macro forms, or return values. Do: Update
+  your calls to match the signatures below.
 
-  | Name | Now | Side |
+  | Name | Now | Source |
   |---|---|---|
-  | `read-bitmap-file` | `(type pathname ...)`, the type is first | S |
+  | `read-bitmap-file` | `(type pathname ...)`, with the type first | S |
   | `climb:with-pointer-grabbed` | `((sheet ...) ...)`, without the port | G |
-  | `highlight-presentation` | `(record type stream state)`, the type is new | G |
+  | `highlight-presentation` | `(record type stream state)`, with the new `type` argument | G |
   | `with-graft-locked` | `((graft) ...)` | S |
-  | `clim-sys:atomic-incf`, `clim-sys:atomic-decf` | macros that take a place; no `funcall` | G |
-  | `compute-difference-set` | returns five values, not a list | S |
+  | `clim-sys:atomic-incf`, `clim-sys:atomic-decf` | macros taking a place; cannot be used with `funcall` | G |
+  | `compute-difference-set` | returns five values instead of a list | S |
 
-- **`accepting-values` warns if its stream is not a variable.** (own) It takes a stream that exists and
-  does not make one. The compiler reported only an undefined variable. Do: name a stream you have,
-  such as `*query-io*`, or give `t`.
-- **Your methods need more arguments,** or they do not load:
+- **`accepting-values` warns if its stream argument is not a known variable.** (own)
+  `accepting-values` takes an existing stream rather than creating a new one; previously, the
+  compiler only reported an undefined variable. Do: Pass a variable holding an existing stream, such
+  as `*query-io*`, or pass `t`.
+- **Custom methods on several generic functions must accept additional arguments.**
+  Methods that do not match the updated lambda lists below will fail to load. Do: Update your
+  `defmethod` lambda lists to accept the arguments listed below.
 
-  | Method on | Must accept | Side |
+  | Method on | Must accept | Source |
   |---|---|---|
   | `note-sheet-region-changed`, `note-sheet-transformation-changed` | `&key &allow-other-keys` | G |
   | `text-style-mapping` and its setter | `&optional character-set window` | G |
   | `menu-choose-from-drawer` | `:leave-menu-visible`, `:menu-type` | G |
-  | `note-output-record-child-changed`, `propagate-output-record-changes` | the five lists as optional arguments, no `:difference-set` | G |
-  | `clim-backend:make-frame-manager` | `&key &allow-other-keys`; `:palette` is the palette of the manager | G, F |
+  | `note-output-record-child-changed`, `propagate-output-record-changes` | the five lists as optional arguments, with no `:difference-set` | G |
+  | `clim-backend:make-frame-manager` | `&key &allow-other-keys`; `:palette` specifies the manager's palette | G, F |
 
-- **Presentation methods have the names of Genera.** (G) The internal functions with `%` in their
-  names are gone. Do: use `define-presentation-method`, or `present-method` and the like.
-- **SBCL no longer warns of a wrong keyword in calls of CLIM's generic functions,** such as
+- **Presentation methods now use Genera's names.** (G)
+  The internal functions with `%` in their names have been removed. Do: Use
+  `define-presentation-method`, or `present-method` and the like.
+- **SBCL no longer warns about unknown keywords in calls to CLIM generic functions,** such as
   `(compose-space pane :widht 10)`. (own)
-  - Before: a warning when the call is compiled, and an error when it runs.
-  - Now: only the error when it runs, a `program-error`. The first window opens sooner for it, since
-    SBCL compiled a check of the keywords for each combination of methods.
-  - Not seen at all: a wrong keyword in `apply`, in `funcall` of a function in a variable, one that is
-    not a constant, and one that another method of the same function has, also for a class that is
-    not that of your object.
-  - Do, to have all warnings and checks of SBCL back:
-    `(pushnew :mcclim-strict-keywords *features*)` before McCLIM is compiled. Compile McCLIM and your
-    program again after a change of this feature.
-  - Methods with keywords of their own work as before, and need no `&allow-other-keys`.
+  - Before: SBCL emitted a compile-time warning and signaled an error at run time.
+  - Now: Only a run-time `program-error` is signaled. The first window opens sooner because SBCL no
+    longer compiles keyword checks for each method combination. Some invalid keywords are not caught
+    at all: those passed via `apply`, those passed via `funcall` of a function in a variable,
+    non-constant keywords, and keywords accepted by another method on the same generic function even
+    for a different class. Methods with their own keywords still work as before and do not need
+    `&allow-other-keys`.
+  - Do: To restore all of SBCL's warnings and checks, run
+    `(pushnew :mcclim-strict-keywords *features*)` before compiling McCLIM. Recompile both McCLIM
+    and your program after changing this feature.
 
 ## Redisplay and output records
 
