@@ -1181,13 +1181,16 @@ b a" 5 (nil t nil t t) t)
      (classify (if (every #'equal words (rest words)) :all-equal :different)))))
 
 (defun input-call-with-selection (value function)
-  "Call FUNCTION while each request for a selection returns VALUE."
-  (let ((request (fdefinition 'clime:request-selection)))
+  "Call FUNCTION while each request for a selection returns VALUE and none is published."
+  (let ((request (fdefinition 'clime:request-selection))
+        (publish (fdefinition 'clime:publish-selection)))
     (unwind-protect
          (progn
-           (setf (fdefinition 'clime:request-selection) (constantly value))
+           (setf (fdefinition 'clime:request-selection) (constantly value)
+                 (fdefinition 'clime:publish-selection) (constantly nil))
            (funcall function))
-      (setf (fdefinition 'clime:request-selection) request))))
+      (setf (fdefinition 'clime:request-selection) request
+            (fdefinition 'clime:publish-selection) publish))))
 
 (defproperty input.editor.yank-prefers-a-foreign-clipboard
     ((foreign (gen-boolean)))
