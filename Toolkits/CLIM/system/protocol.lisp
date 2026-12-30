@@ -17,3 +17,10 @@
 (defgeneric mark-visibility (mark))
 (defgeneric attach-mark (mark target))
 (defgeneric detach-mark (mark))
+
+;;; 29.3.4 The Layout Protocol
+
+(define-keyword-generic change-space-requirements (pane &rest space-req-keys
+                                                        &key resize-frame
+                                                             width min-width min-height
+                                                             height max-width max-height))
