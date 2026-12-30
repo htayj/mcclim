@@ -864,29 +864,30 @@ the UPDATING-OUTPUT records among them if RUNS-P."
 (defmethod clear-output-record :before ((record output-record))
   (open-bodies-around record))
 
-(defun call-moving-in-redisplay (function record nx ny)
-  "Call FUNCTION, which moves RECORD to NX and NY. The bodies around it have to be compared then."
-  (cond ((or (null *redisplay-comparison*) *moving-with-its-parent*)
-         (funcall function))
-        (t
-         (multiple-value-bind (x y) (output-record-position record)
-           (unless (and (= x nx) (= y ny))
-             (open-bodies-around (output-record-parent record))))
-         (let ((*moving-with-its-parent* t))
-           (funcall function)))))
+(defmacro moving-in-redisplay ((record nx ny) &body body)
+  "Run BODY, which moves RECORD to NX and NY. The bodies around it have to be compared then."
+  `(cond ((or (null *redisplay-comparison*) *moving-with-its-parent*)
+          ,@body)
+         (t
+          (multiple-value-bind (x y) (output-record-position ,record)
+            (unless (and (= x ,nx) (= y ,ny))
+              (open-bodies-around (output-record-parent ,record))))
+          (let ((*moving-with-its-parent* t))
+            ,@body))))
 
 (defun call-moving-own-record (function record nx ny)
   "Call FUNCTION, which moves the RECORD of a program to NX and NY, with all that follows from it.
 A record without a parent may get its first place now, so it is not asked for the old one."
   (let ((*record-that-moves* record))
     (if (output-record-parent record)
-        (call-moving-in-redisplay (lambda () (call-moving-record function record nx ny))
-                                  record nx ny)
+        (moving-in-redisplay (record nx ny)
+          (call-moving-record function record nx ny))
         (funcall function))))
 
 (defmethod* (setf output-record-position) :around (nx ny (record output-record))
   (cond ((typep record 'basic-output-record)
-         (call-moving-in-redisplay #'call-next-method record nx ny))
+         (moving-in-redisplay (record nx ny)
+           (call-next-method)))
         ((eq record *record-that-moves*)
          (call-next-method))
         (t

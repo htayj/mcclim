@@ -360,7 +360,7 @@ children just now."
 
 (defun call-moving-record (function record nx ny)
   "Call FUNCTION, which moves RECORD to NX and NY, and take its highlighting and the extents of its
-ancestors along."
+ancestors along. The method for our own records does the same without a function, which costs less."
   (with-bounding-rectangle* (min-x min-y max-x max-y) record
     (if (get-property record :highlight)
         (multiple-value-bind (x y) (output-record-position record)
@@ -373,8 +373,17 @@ ancestors along."
 
 (defmethod* (setf output-record-position)
     :around (nx ny (record basic-output-record))
-  (call-moving-record #'call-next-method record nx ny)
-  (values nx ny))
+  (with-bounding-rectangle* (min-x min-y max-x max-y) record
+    (if (get-property record :highlight)
+        (multiple-value-bind (x y) (output-record-position record)
+          (call-next-method)
+          (carry-highlight record (- nx x) (- ny y)))
+        (call-next-method))
+    (when-let ((parent (output-record-parent record)))
+      (unless (moves-its-children-p parent)
+        (recompute-extent-for-changed-child parent record
+                                            min-x min-y max-x max-y)))
+    (values nx ny)))
 
 (defun moves-by-function-p (record x y)
   "Whether a program has written a method on OUTPUT-RECORD-SET-POSITION for RECORD."
