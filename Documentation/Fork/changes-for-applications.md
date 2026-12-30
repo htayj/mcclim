@@ -1058,6 +1058,9 @@ SVG, and raster images are output-only backends.
 
 ## SDL2
 
+- **A click arrives after the pointer has jumped back into a window with a button held.**
+  Previously, the next press was lost if the button was released without another motion, as
+  `xdotool` and remote desktops can do. The pane now hears one motion at the new position.
 - `pointer-button-state` of an event now includes all held buttons, matching CLX; previously, it
   held only one.
 - A character pressed with Super or Hyper now produces key press and release events rather than text
