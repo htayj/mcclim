@@ -114,45 +114,60 @@ stays here."))
 
 (defclass menu-scroll-pane (multiple-child-composite-pane)
   ((rack :initarg :rack :reader menu-scroll-pane-rack)
-   (scroller :initform nil :reader menu-scroll-pane-scroller)
-   (arrows :initform '() :reader menu-scroll-pane-arrows))
-  (:documentation "The items of a menu. What scrolls them is made when they do not fit for the first
-time, since most menus never need it."))
+   (scroller :reader menu-scroll-pane-scroller)
+   (arrows :reader menu-scroll-pane-arrows))
+  (:documentation "Scrolls the items of a menu that have been higher than their place."))
 
 (defmethod initialize-instance :after ((pane menu-scroll-pane) &key)
-  (sheet-adopt-child pane (menu-scroll-pane-rack pane)))
-
-(defun make-menu-scroller (pane)
   (with-slots (rack scroller arrows) pane
-    (sheet-disown-child pane rack)
-    (with-look-and-feel-realization ((frame-manager (pane-frame pane)) (pane-frame pane))
-      (setf scroller (scrolling (:scroll-bars nil) rack)
-            arrows (loop for direction in '(:up :down)
-                         collect (make-pane 'menu-arrow-pane :direction direction))))
+    (setf scroller (scrolling (:scroll-bars nil) rack)
+          arrows (loop for direction in '(:up :down)
+                       collect (make-pane 'menu-arrow-pane :direction direction)))
     (dolist (child (cons scroller arrows))
       (sheet-adopt-child pane child))))
 
-(defmethod compose-space ((pane menu-scroll-pane) &key width height)
-  (declare (ignore width height))
+(defun menu-fits-p (contents height)
+  (<= (space-requirement-height (compose-space contents)) (+ height 1/100)))
+
+(defun lower-menu-requirement (requirement)
+  "REQUIREMENT for a menu that may be lower than its items."
   (multiple-value-bind (width min-width max-width height)
-      (space-requirement-components (compose-space (menu-scroll-pane-rack pane)))
+      (space-requirement-components requirement)
     (make-space-requirement :width width :min-width min-width :max-width max-width
                             :height height :max-height height
                             :min-height (min height (* 4 *menu-arrow-height*)))))
 
+(defmethod compose-space ((pane menu-scroll-pane) &key width height)
+  (declare (ignore width height))
+  (lower-menu-requirement (compose-space (menu-scroll-pane-rack pane))))
+
 (defmethod allocate-space ((pane menu-scroll-pane) width height)
-  (let* ((needed (space-requirement-height (compose-space (menu-scroll-pane-rack pane))))
-         (scrollsp (< (+ height 1/100) needed))
+  (let* ((scrollsp (not (menu-fits-p (menu-scroll-pane-rack pane) height)))
          (edge (if scrollsp *menu-arrow-height* 0)))
-    (when (and scrollsp (null (menu-scroll-pane-scroller pane)))
-      (make-menu-scroller pane))
     (loop for arrow in (menu-scroll-pane-arrows pane)
           for y in (list 0 (- height edge))
           do (when scrollsp
                (move-and-resize-sheet arrow 0 y width edge))
              (setf (sheet-enabled-p arrow) scrollsp))
-    (layout-child (or (menu-scroll-pane-scroller pane) (menu-scroll-pane-rack pane))
+    (layout-child (menu-scroll-pane-scroller pane)
                   :expand :expand 0 edge width (- height (* 2 edge)))))
+
+(defclass menu-border-pane (raised-pane) ()
+  (:documentation "The border of the items of a menu. Most menus fit, so what scrolls the items
+is put around them when they do not fit for the first time."))
+
+(defmethod compose-space ((pane menu-border-pane) &key width height)
+  (declare (ignore width height))
+  (lower-menu-requirement (call-next-method)))
+
+(defmethod allocate-space :before ((pane menu-border-pane) width height)
+  (declare (ignore width))
+  (let ((contents (sheet-child pane)))
+    (unless (or (typep contents 'menu-scroll-pane)
+                (menu-fits-p contents (- height (* 2 (border-pane-width pane)))))
+      (sheet-disown-child pane contents)
+      (with-look-and-feel-realization ((frame-manager (pane-frame pane)) (pane-frame pane))
+        (sheet-adopt-child pane (make-pane 'menu-scroll-pane :rack contents))))))
 
 (defun menu-scroll-pane-of (sheet)
   "The pane that scrolls the menu that SHEET belongs to, or NIL."
@@ -161,10 +176,10 @@ time, since most menus never need it."))
         when (typep ancestor 'menu-scroll-pane)
           return ancestor))
 
-(defun shown-menu-lines (pane)
+(defun shown-menu-lines (rack)
   "The top and the bottom of the part of the items that shows."
   (with-bounding-rectangle* (:y1 top :y2 bottom)
-      (pane-viewport-region (menu-scroll-pane-rack pane))
+      (or (pane-viewport-region rack) (sheet-region rack))
     (values top bottom)))
 
 (defun menu-line-edges (line)
@@ -173,7 +188,7 @@ time, since most menus never need it."))
     (values top bottom)))
 
 (defun menu-items-hidden-p (pane direction)
-  (multiple-value-bind (top bottom) (shown-menu-lines pane)
+  (multiple-value-bind (top bottom) (shown-menu-lines (menu-scroll-pane-rack pane))
     (ecase direction
       (:up (< 1/2 top))
       (:down (< (+ bottom 1/2) (bounding-rectangle-height (menu-scroll-pane-rack pane)))))))
@@ -182,7 +197,7 @@ time, since most menus never need it."))
   "Move the submenus that are open to their items, which have moved. Close those whose item is gone."
   (dolist (button (sheet-children rack))
     (when (and (typep button 'menu-button-submenu-pane) (gadget-armed-p button))
-      (multiple-value-bind (top bottom) (shown-menu-lines (menu-scroll-pane-of button))
+      (multiple-value-bind (top bottom) (shown-menu-lines rack)
         (multiple-value-bind (y1 y2) (menu-line-edges button)
           (cond ((< (+ top 1/2) y2 (+ bottom (- y2 y1) -1/2))
                  (place-submenu button (frame-top-level-sheet (submenu-frame button)))
@@ -201,7 +216,7 @@ time, since most menus never need it."))
   "Show COUNT more items in DIRECTION, as far as there are any."
   (loop repeat count
         while (menu-items-hidden-p pane direction)
-        do (multiple-value-bind (top bottom) (shown-menu-lines pane)
+        do (multiple-value-bind (top bottom) (shown-menu-lines (menu-scroll-pane-rack pane))
              (let ((lines (sheet-children (menu-scroll-pane-rack pane))))
                (ecase direction
                  (:up
@@ -221,7 +236,7 @@ time, since most menus never need it."))
 (defun show-menu-button (button)
   "Scroll the menu of BUTTON as little as needed to show all of BUTTON."
   (when-let ((pane (menu-scroll-pane-of button)))
-    (multiple-value-bind (top bottom) (shown-menu-lines pane)
+    (multiple-value-bind (top bottom) (shown-menu-lines (menu-scroll-pane-rack pane))
       (multiple-value-bind (y1 y2) (menu-line-edges button)
         (cond ((< y1 (- top 1/2))
                (scroll-menu-to pane (floor y1)))
@@ -335,7 +350,7 @@ time, since most menus never need it."))
                               (disarm-gadget active-button)))
                            (t
                             (cond ((gadget-armed-p window)
-                                   (mapc #'disarm-gadget (menu-children window)))
+                                   (mapc #'disarm-gadget (menu-buttons window)))
                                   ((gadget-active-p window)
                                    (arm-gadget window))
                                   (t
@@ -350,7 +365,7 @@ time, since most menus never need it."))
                      (labels ((go-top ()
                                 (let ((client (gadget-client active-button)))
                                   (if (application-frame-p client)
-                                      (mapc #'disarm-gadget (menu-children active-button))
+                                      (mapc #'disarm-gadget (menu-buttons active-button))
                                       (progn
                                         (setf active-button client)
                                         (go-top)))))
@@ -360,7 +375,7 @@ time, since most menus never need it."))
                                   (unless (application-frame-p client)
                                     (setf active-button client)
                                     (arm-gadget client)
-                                    (mapc #'disarm-gadget (menu-children client))
+                                    (mapc #'disarm-gadget (menu-buttons client))
                                     (unless (eq (box-layout-orientation (sheet-parent active))
                                                 (box-layout-orientation (sheet-parent client)))
                                       (go-previous)))))
@@ -654,8 +669,7 @@ room, and on the screen. It is not higher than the place that it has there."
                            :armed-callback 'arm-menu-button-callback
                            :disarmed-callback 'disarm-menu-button-callback))
                 (rack (make-menu-bar value sub-pane 'vmenu-pane))
-                (border (make-pane 'raised-pane
-                                   :contents (list (make-pane 'menu-scroll-pane :rack rack))))
+                (border (make-pane 'menu-border-pane :contents (list rack)))
                 (active (remove-if-not (lambda (elt)
                                          (and (typep elt 'menu-button-pane)
                                               (gadget-active-p elt)))
