@@ -300,6 +300,31 @@ function of an incremental pane runs in an UPDATING-OUTPUT, so nothing is shown 
                 (robust-check-differences window (robust-repaint-differences window))))
          (disown-frame manager frame))))))
 
+(defproperty repaint.a-request-out-of-sight-paints-nothing
+    ((lines (gen-integer-in 1 40)) (place (gen-integer-in 0 600)) (height (gen-integer-in 1 60)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  "A program asks to repaint a part of a scrolled pane. The window is asked only if it shows it."
+  (robust-call-with-port
+   '(:robust-raster)
+   (lambda (port)
+     (let* ((manager (find-frame-manager :port port))
+            (frame (make-application-frame 'loop-log-frame :frame-manager manager))
+            (*application-frame* frame))
+       (enable-frame frame)
+       (unwind-protect
+            (let ((pane (find-pane-named frame 'log)))
+              (setf (loop-lines frame) lines)
+              (redisplay-frame-panes frame :force-p t)
+              (let* ((*loop-requests* '())
+                     (asked (make-rectangle* 0 place 20 (+ place height)))
+                     (seen (region-intersection asked (pane-viewport-region pane))))
+                (dispatch-repaint pane asked)
+                (let ((window (remove pane *loop-requests* :key #'car)))
+                  (classify (if (region-equal seen +nowhere+) :out-of-sight :in-sight))
+                  (holds (= (length window) (if (region-equal seen +nowhere+) 0 1))
+                         "~S is seen, the window is asked for ~S" seen window))))
+         (disown-frame manager frame))))))
+
 (defproperty repaint.a-moved-thumb-is-painted-once
     ((steps (list (tuple (gen-integer-in 0 400) (gen-boolean)) :min-length 1 :max-length 6)))
     (:suite :mcclim.properties.repaint :cost :heavy)
@@ -445,6 +470,12 @@ another process does it for a window that comes to the front."
 
 (define-regression repaint.a-new-line-paints-the-scroll-bar-once.pin-1
   repaint.a-new-line-paints-the-scroll-bar-once 14)
+
+(define-regression repaint.a-request-out-of-sight-paints-nothing.above
+  repaint.a-request-out-of-sight-paints-nothing 40 0 10)
+
+(define-regression repaint.a-request-out-of-sight-paints-nothing.below
+  repaint.a-request-out-of-sight-paints-nothing 1 590 10)
 
 (define-regression repaint.a-new-line-paints-the-scroll-bar-once.many-lines
   repaint.a-new-line-paints-the-scroll-bar-once 40)

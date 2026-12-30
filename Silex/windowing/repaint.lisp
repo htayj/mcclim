@@ -565,9 +565,29 @@ covered."
   (:method ((sheet basic-sheet))
     nil))
 
+(defun pixels-around* (sheet)
+  "The whole pixels of the mirror in which SHEET may show something, as four coordinates, or NIL
+if its region is no rectangle."
+  (let ((region (sheet-region sheet)))
+    (when (rectanglep region)
+      (with-bounding-rectangle* (x1 y1 x2 y2)
+          (transform-region (sheet-native-transformation sheet) region)
+        (values (floor x1) (floor y1) (ceiling x2) (ceiling y2))))))
+
+(defun growth-out-of-sight-p (parent grown x1 y1 x2 y2)
+  "Whether PARENT shows nothing of GROWN outside of the pixels from X1, Y1 to X2, Y2."
+  (multiple-value-bind (left top right bottom) (pixels-around* parent)
+    (when left
+      (with-bounding-rectangle* (u1 v1 u2 v2) grown
+        (let ((u1 (max u1 left)) (v1 (max v1 top)) (u2 (min u2 right)) (v2 (min v2 bottom)))
+          (or (>= u1 u2)
+              (>= v1 v2)
+              (and (<= x1 u1) (<= y1 v1) (<= u2 x2) (<= v2 y2))))))))
+
 (defun sheet-growth (sheet old-region new-region)
   "The part of NEW-REGION that OLD-REGION did not show, in the coordinates of the parent.
-NIL if SHEET must be repainted whole. Pixels at the old edges count as not shown."
+NIL if SHEET must be repainted whole. Pixels at the old edges count as not shown. A part that
+the parent does not show either is left out if there is no other."
   (let ((native (sheet-native-transformation sheet)))
     (when (and (sheet-shown-whole-p sheet)
                (rectanglep old-region)
@@ -578,11 +598,13 @@ NIL if SHEET must be repainted whole. Pixels at the old edges count as not shown
       (with-bounding-rectangle* (x1 y1 x2 y2) (transform-region native old-region)
         (let ((x1 (ceiling x1)) (y1 (ceiling y1)) (x2 (floor x2)) (y2 (floor y2)))
           (when (and (< x1 x2) (< y1 y2))
-            (untransform-region
-             (sheet-native-transformation (sheet-parent sheet))
-             (region-difference
-              (rounded-bounding-rectangle (transform-region native new-region))
-              (make-rectangle* x1 y1 x2 y2)))))))))
+            (let ((parent (sheet-parent sheet))
+                  (grown (rounded-bounding-rectangle (transform-region native new-region))))
+              (if (growth-out-of-sight-p parent grown x1 y1 x2 y2)
+                  +nowhere+
+                  (untransform-region
+                   (sheet-native-transformation parent)
+                   (region-difference grown (make-rectangle* x1 y1 x2 y2)))))))))))
 
 (defgeneric move-keeps-pixels-p (sheet)
   (:documentation "Whether what SHEET shows moves with it, and is only drawn by repaints.")
