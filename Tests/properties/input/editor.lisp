@@ -1429,8 +1429,9 @@ how the pane looks after each of them."
              "beeps")
       (holds (equal (first again) (first gone)) "the pane keeps its place"))))
 
-(defun input-message-rows (text width)
-  "The rows of the message TEXT in a pane of WIDTH, lists of their text and right edge."
+(defun input-message-rows (type typed width &optional (left-margin 0))
+  "The rows of the message about the text TYPED for TYPE in a pane of WIDTH, lists of their text
+and right edge."
   (let ((rows '()))
     (labels ((visit (record)
                (if (typep record 'climi::draw-text-output-record)
@@ -1439,14 +1440,16 @@ how the pane looks after each of them."
                      (push (list (slot-value record 'climi::string) right top) rows))
                    (map-over-output-records #'visit record))))
       (with-raster-image (pane :width width :height 400)
-        (input-type-text pane "a")
+        (setf (climi::stream-text-margins pane) `(:left (:absolute ,left-margin)))
+        (setf (stream-cursor-position pane) (values left-margin 0))
+        (input-type-text pane typed)
         (block typing
           (handler-bind ((climi::sheet-is-mute-for-input
                            (lambda (condition)
                              (declare (ignore condition))
                              (visit (climi::stream-typeout-record climi::*input-editing-stream*))
                              (return-from typing))))
-            (accept `(input-refused ,text) :stream pane :prompt nil)))))
+            (accept type :stream pane :prompt nil)))))
     (mapcar (lambda (row) (subseq row 0 2)) (sort (nreverse rows) #'< :key #'third))))
 
 (defproperty input.editor.a-message-fits-the-pane
@@ -1457,7 +1460,7 @@ how the pane looks after each of them."
   (let ((words (loop for length in lengths
                      for index from 0
                      collect (make-string length :initial-element (code-char (+ 65 index))))))
-    (let ((rows (input-message-rows (format nil "~{~A~^ ~}" words) width)))
+    (let ((rows (input-message-rows `(input-refused ,(format nil "~{~A~^ ~}" words)) "a" width)))
       (holds (not (null rows)))
       (loop for (nil right) in rows
             do (holds (<= right width)))
@@ -1480,6 +1483,90 @@ how the pane looks after each of them."
                                    when (string= text (first pieces))
                                      maximize right))
                           "~S was split though there was room" word)))))))))
+
+(defproperty input.editor.a-message-uses-the-width-beside-a-margin
+    ((lengths (list (gen-integer-in 1 12) :min-length 1 :max-length 20))
+     (width (gen-integer-in 160 400)) (margin (gen-integer-in 1 100)))
+    (:suite :mcclim.properties.input)
+  "Lines are broken as in a pane without the margin that is narrower by it."
+  (let ((type `(input-refused ,(format nil "~{~A~^ ~}"
+                                       (loop for length in lengths
+                                             collect (make-string length :initial-element #\m))))))
+    (flet ((lines (rows)
+             (mapcar #'first rows))
+           (right-edges (rows)
+             (mapcar #'second rows)))
+      (let ((rows (input-message-rows type "a" (+ width margin) margin))
+            (narrower (input-message-rows type "a" width)))
+        (holds (not (null rows)))
+        (holds (equal (lines rows) (lines narrower)))
+        (holds (every (lambda (right other)
+                        (< (abs (- right margin other)) 1))
+                      (right-edges rows) (right-edges narrower)))))))
+
+(defun input-message (type typed)
+  (format nil "~{~A~^ ~}" (mapcar #'first (input-message-rows type typed 3000))))
+
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (define-presentation-type input-described (kind)
+    :inherit-from t))
+
+(define-presentation-method accept ((type input-described) stream (view textual-view) &key)
+  (input-not-of-required-type (read-token stream) type))
+
+(define-presentation-method describe-presentation-type
+    ((type input-described) stream plural-count)
+  (declare (ignore plural-count))
+  (ecase kind
+    (:lines (format stream "~%a thing~%~%  of two lines~%"))
+    (:presentation (with-output-as-presentation (stream 1 'integer)
+                     (write-string "a presented thing" stream)))
+    (:drawing (draw-rectangle* stream 0 0 10 10))
+    (:nothing)
+    (:failure (error "This description fails."))))
+
+(defproperty input.editor.any-description-of-a-type-fits-into-the-message
+    ((description (gen-member '(:lines "a thing of two lines") '(:presentation "a presented thing")
+                              '(:drawing "of the type") '(:nothing "of the type")
+                              '(:failure "of the type")))
+     (text (gen-member "x" "12")))
+    (:suite :mcclim.properties.input :cost :light)
+  (destructuring-bind (kind words) description
+    (let ((lines (remove "" (mapcar #'first (input-message-rows `(input-described ,kind) text 3000))
+                         :test #'equal)))
+      (holds (= 2 (length lines)))
+      (holds (search (format nil "\"~A\" is not ~A" text words) (first lines))))))
+
+(define-condition input-own-error (parse-error) ())
+
+(define-presentation-type-abbreviation input-own () '(and string (satisfies input-own-p)))
+
+(defun input-own-p (object)
+  (declare (ignore object))
+  (error 'input-own-error))
+
+(defmethod climi::frame-manager-display-input-editor-error
+    (frame-manager frame stream (condition input-own-error))
+  (declare (ignore frame-manager frame))
+  (with-input-editor-typeout (stream :erase t)
+    (write-string "our own words" stream)))
+
+(defproperty input.editor.a-program-can-word-its-errors ((text (gen-member "a" "b c")))
+    (:suite :mcclim.properties.input :cost :light)
+  (holds (string= "our own words" (string-trim " " (input-message 'input-own text)))))
+
+(add-gesture-name :input-leave :keyboard '(#\x :control) :unique t)
+
+(defproperty input.editor.a-message-names-the-key-that-leaves
+    ((gestures (gen-member '(:input-leave "Control-X") '((:g :control :meta) "Control-Meta-G")
+                           '(:nothing nil))))
+    (:suite :mcclim.properties.input :cost :light)
+  (destructuring-bind (gesture key) gestures
+    (let* ((*abort-gestures* (if key (list gesture) '()))
+           (message (input-message 'integer "x")))
+      (if key
+          (holds (search key message))
+          (holds (not (search "press" message)))))))
 
 ;;; Help
 
@@ -1625,6 +1712,50 @@ how the pane looks after each of them."
                          (funcall function (make-instance 'standard-encapsulating-stream
                                                           :stream pane))))
                 (input-accept-lines lines (lambda (pane function) (funcall function pane))))))
+
+;;; The matchers are fast. Their models cut both texts into chunks and compare them.
+
+(defun completion-chunks (text)
+  (or (uiop:split-string text :separator '(#\Space #\-))
+      '("")))
+
+(defun model-prefix-p (chunk other)
+  (let ((end (mismatch chunk other :test #'char-equal)))
+    (or (null end) (= end (length chunk)))))
+
+(defun model-fuzzy-p (chunk other)
+  (loop with start = 0
+        for character across chunk
+        for position = (position character other :start start :test #'char-equal)
+        always position
+        do (setf start (1+ position))))
+
+(defun model-compound (text choice chunk-matches-p)
+  (let ((chunks (completion-chunks text))
+        (others (completion-chunks choice)))
+    (and (<= (length chunks) (length others))
+         (every chunk-matches-p chunks others)
+         others)))
+
+(defproperty input.completion.matchers-agree-with-their-models
+    ((text (list (gen-member #\a #\B #\b #\Space #\-) :max-length 5))
+     (rest (list (gen-member #\a #\B #\b #\Space #\-) :max-length 5))
+     (upcase (gen-boolean)) (own-text (gen-boolean)))
+    (:suite :mcclim.properties.input :cost :light)
+  (let* ((text (coerce text 'string))
+         (choice (concatenate 'string (if own-text (if upcase (string-upcase text) text) "")
+                              rest))
+         (typed (make-array (length text) :element-type 'character :adjustable t
+                                          :fill-pointer t :initial-contents text)))
+    (climi::with-partial-completion-gestures ('(#\Space #\-) :override t)
+      (classify (if (model-compound text choice #'model-prefix-p) :match :no-match))
+      (dolist (text (list text typed))
+        (holds (eq (and (climi::match-prefix text choice) t)
+                   (and (model-prefix-p text choice) t)))
+        (holds (equal (climi::match-prefix-compound text choice)
+                      (model-compound text choice #'model-prefix-p)))
+        (holds (equal (climi::match-fuzzy-compound text choice)
+                      (model-compound text choice #'model-fuzzy-p)))))))
 
 (defproperty input.completion.suggestions-pass-on-their-keywords
     ((text (gen-member "a" "ab" "b" "ba" "aa")) (allow-any-input (gen-boolean)))
