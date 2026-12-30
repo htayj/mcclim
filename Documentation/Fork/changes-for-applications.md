@@ -687,6 +687,9 @@ and raster images are for output.
   `:scroll-bars` count. They did nothing. A dialog that is higher than its pane can be scrolled, and it
   pushes no other pane out of the window. Do: give `:scroll-bars nil`, and `:borders nil`, for a pane as
   it was. `(make-pane 'accept-values-pane)` has neither, as before.
+- **`:align-prompts` of `accept-values-pane-displayer` counts,** as in Franz and as in `accepting-values`:
+  `t` and `:right`, `:left`, or `nil`. It did nothing, so questions without a line break between them
+  stood in one line. With it each question is the row of a table. (F)
 - **To close the window of `accepting-values` with `:own-window t` is to cancel the dialog.** The call
   returned `nil`, as if that was the answer. (F)
 - A command that fails while its output goes to a file leaves the file as it was. The file was gone
