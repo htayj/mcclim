@@ -329,6 +329,12 @@
    nil nil)
   5 (:tr 2 0 0 1 3 0) :design)
 
+(define-regression drawing.design.of-an-output-record.dashed-outline-of-one-point
+    drawing.design.of-an-output-record
+  (:scene ((:draw-rectangle (:rect 7 59 1 1) nil (:rgb 0 0 0) (:line-style 1 :butt :miter 0)))
+   (:tr 1 0 0 1 -1 1) (:rect 0 0 1 1))
+  0 (:tr 0 -1/2 -1/2 0 64 64) :record)
+
 (define-regression drawing.design.of-an-output-record.level-text-stays-level
     drawing.design.of-an-output-record
   (:scene ((:draw-text "]q>bM" -4 16 (:rgb 1 0 0) (:text-style :serif :italic 12)))

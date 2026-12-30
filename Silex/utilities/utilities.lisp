@@ -805,6 +805,80 @@ be forms containing FORM."
   (declare (ignore lambda-list))
   `(quote ,name))
 
+;;; Generic functions with keywords
+;;;
+;;; SBCL compiles a check of the keywords for each combination of methods that a program calls,
+;;; and no other Lisp can find the compiled check again. With &ALLOW-OTHER-KEYS there is nothing
+;;; to check, so DEFINE-KEYWORD-GENERIC adds that and has the calls with an unknown constant
+;;; keyword ask when they run. With :MCCLIM-STRICT-KEYWORDS in *FEATURES* while McCLIM is
+;;; compiled it is DEFGENERIC, and all checks and warnings are those of the Lisp.
+
+(define-condition unknown-keyword (program-error)
+  ((keyword :initarg :keyword :reader unknown-keyword)
+   (function :initarg :function :reader unknown-keyword-function))
+  (:report (lambda (condition stream)
+             (format stream "~S is not a keyword of ~S." (unknown-keyword condition)
+                     (unknown-keyword-function condition)))))
+
+(defun lambda-list-keys (lambda-list)
+  (loop for item in (rest (member '&key lambda-list))
+        until (member item lambda-list-keywords)
+        collect (let ((name (if (consp item) (first item) item)))
+                  (if (consp name)
+                      (first name)
+                      (intern (symbol-name name) "KEYWORD")))))
+
+(defun count-required-arguments (lambda-list)
+  (or (position-if (lambda (item) (member item lambda-list-keywords)) lambda-list)
+      (length lambda-list)))
+
+(defun keyword-known-p (keyword function)
+  "Whether the generic FUNCTION or one of its methods has KEYWORD, also one that is not applicable."
+  (flet ((has-it-p (lambda-list)
+           (member keyword (lambda-list-keys lambda-list))))
+    (or (has-it-p (c2mop:generic-function-lambda-list function))
+        (some (lambda (method) (has-it-p (c2mop:method-lambda-list method)))
+              (c2mop:generic-function-methods function)))))
+
+(defun check-keyword (keyword name place)
+  "PLACE is a cons for the methods with which this call has found KEYWORD before."
+  (let ((function (fdefinition name)))
+    (when (typep function 'generic-function)
+      (let ((methods (c2mop:generic-function-methods function)))
+        (unless (and methods (eq methods (car place)))
+          (unless (keyword-known-p keyword function)
+            (error 'unknown-keyword :keyword keyword :function name))
+          (setf (car place) methods))))))
+
+(defun unknown-constant-keys (keys arguments)
+  "The constant keywords in ARGUMENTS, the forms after the required ones, that are not in KEYS."
+  (when (and (evenp (length arguments))
+             (loop for (key) on arguments by #'cddr never (eq key :allow-other-keys)))
+    (loop for (key) on arguments by #'cddr
+          when (and (keywordp key) (not (member key keys)))
+            collect key)))
+
+(defmacro define-keyword-generic (name lambda-list &body options)
+  "Define the generic function NAME as DEFGENERIC does. See above for what is different."
+  #+mcclim-strict-keywords
+  `(defgeneric ,name ,lambda-list ,@options)
+  #-mcclim-strict-keywords
+  (with-gensyms (form arguments unknown)
+    `(progn
+       (define-compiler-macro ,name (&whole ,form &rest ,arguments)
+         (let ((,unknown (unknown-constant-keys
+                          ',(lambda-list-keys lambda-list)
+                          (nthcdr ,(count-required-arguments lambda-list) ,arguments))))
+           (if ,unknown
+               `(progn
+                  ,@(loop for key in ,unknown
+                          collect `(check-keyword ,key ',',name (load-time-value (list nil))))
+                  (locally (declare (notinline ,',name))
+                    ,,form))
+               ,form)))
+       (defgeneric ,name (,@lambda-list &allow-other-keys)
+         ,@options))))
+
 (defvar *level* 0)
 (defun invoke-with-xxx (cont fmt &rest args)
   (fresh-line *debug-io*)

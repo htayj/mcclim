@@ -13,10 +13,6 @@
 
 (in-package #:clim-internals)
 
-;;; The input context is a cons of a presentation type and a continuation
-;;; to call to return a presentation to that input context.
-(defvar *input-context* nil)
-
 (defun input-context-type (context-entry)
   (car context-entry))
 
