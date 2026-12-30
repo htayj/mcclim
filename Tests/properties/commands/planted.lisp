@@ -106,3 +106,34 @@
 (define-planted-defect commands.blank-behind-a-separator-is-read
     (:suite :mcclim.properties.commands :function climi::blank-behind-separator-p)
   (constantly nil))
+
+(define-planted-defect commands.errors-show-the-type-as-lisp
+    (:suite :mcclim.properties.commands :function climi::type-in-words)
+  (lambda (type)
+    (prin1-to-string type)))
+
+(define-planted-defect commands.errors-of-completion-name-no-choice
+    (:suite :mcclim.properties.commands :function climi::invalid-completion)
+  (lambda (function so-far)
+    (declare (ignore function))
+    (simple-parse-error "Completion for ~S failed." so-far)))
+
+(define-planted-defect commands.errors-name-one-word-of-the-rest
+    (:suite :mcclim.properties.commands :function climi::unread-keyword-text)
+  (lambda (stream start condition)
+    (declare (ignore stream start))
+    (climi::no-completion-unmatched condition)))
+
+(define-planted-defect commands.disabled-names-hide-inherited-ones
+    (:suite :mcclim.properties.commands :function climi::enabled-command-names)
+  (lambda (table)
+    (let ((disabled (climi::disabled-commands *application-frame*)))
+      (remove-if (lambda (name)
+                   (block hidden
+                     (climi::map-over-command-table-names
+                      (lambda (other command)
+                        (when (and (string= (car name) other) (member command disabled))
+                          (return-from hidden t)))
+                      table)
+                     nil))
+                 (call-original table)))))

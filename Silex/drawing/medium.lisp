@@ -160,6 +160,12 @@ neither this slot nor the transformation has an initarg: that is the place of th
   ;; in basic-medium makes hardware-based transformations hard. -- jd 2018-03-06
   ())
 
+(defgeneric medium-window-sheet (medium)
+  (:documentation "The sheet that MEDIUM draws on by itself, or NIL. The cached geometry of this
+sheet depends on the options of MEDIUM.")
+  (:method ((medium medium))
+    (medium-sheet medium)))
+
 (defclass basic-medium (transform-coordinates-mixin
                         multiline-medium-mixin
                         complete-medium-state
@@ -167,6 +173,7 @@ neither this slot nor the transformation has an initarg: that is the place of th
   ((sheet :initarg :sheet
           :initform nil ;; NIL means that medium is not linked to a sheet
           :reader medium-sheet
+          :reader medium-window-sheet
           :writer (setf %medium-sheet))
    (former-sheet :initform nil
                  :accessor medium-former-sheet)
@@ -286,7 +293,7 @@ saves no time; it is an error to nest it for one medium."
   (let* ((old-region (medium-clipping-region medium))
          (slanted (typecase medium
                     (sheet (sheet-slanted-p medium))
-                    (medium (sheet-slanted-p (medium-sheet medium))))))
+                    (medium (sheet-slanted-p (medium-window-sheet medium))))))
     (if (or (eq region +everywhere+)
             (eq region old-region)
             (and (or (not slanted) (rectanglep region))
