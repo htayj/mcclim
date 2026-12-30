@@ -373,6 +373,7 @@ interface management system."
                                            (:file "growth")
                                            (:file "covered")
                                            (:file "text-editor")
+                                           (:file "text-wrap")
                                            (:file "copies")
                                            (:file "command-loop")
                                            (:file "threads")
@@ -389,6 +390,7 @@ interface management system."
                                            (:file "menus")
                                            (:file "processes")
                                            (:file "timers")
+                                           (:file "typed-lines")
                                            (:file "keyboard")))
                              (:module "backend"
                               :serial t

@@ -579,3 +579,23 @@
     (if (climi::label-picture-size (gadget-label pane))
         (climi::draw-label* pane x1 y1 x2 y2)
         (call-original pane x1 y1 x2 y2))))
+
+(define-planted-defect layout.panes-of-choices-ignore-the-printer
+    (:suite :mcclim.properties.layout :function climi::choice-name-key)
+  (lambda (stream view choices name-key printer)
+    (declare (ignore stream view choices printer))
+    name-key))
+
+(define-planted-defect layout.names-stay-as-they-are
+    (:suite :mcclim.properties.layout :function climi::label-of-name)
+  #'identity)
+
+(define-planted-defect layout.pictures-as-high-as-a-line
+    (:suite :mcclim.properties.layout :function climi::highest-label)
+  (lambda (pane labels &optional space)
+    (declare (ignore labels space))
+    (text-style-height (climi::pane-text-style pane) pane)))
+
+(define-planted-defect layout.boxes-stay-in-one-column
+    (:suite :mcclim.properties.layout :function climi::button-box-table)
+  (constantly nil))

@@ -645,6 +645,122 @@ cursor and its selection. It was never taken off its pane, which would take the 
        (is (equal place (shown-gadget-place dialog))
            "~A moved from ~S to ~S" where place (shown-gadget-place dialog))))))
 
+(defvar *states-of-accept* '())
+
+(defun state-of-accept ()
+  "What the questions of a dialog must not take over from an ACCEPT around it."
+  (list climi::*recursive-accept-1-p* climi::*accept-help* climi::*active-type-history*
+        (funcall climi::*default-for-empty-input* nil) *delimiter-gestures*
+        (plusp climi::*rescan-loop-start-position*)))
+
+(defun display-states-of-accept (frame stream)
+  (declare (ignore frame))
+  (push (state-of-accept) *states-of-accept*)
+  (accept 'integer :stream stream :prompt "Graph type" :default 1)
+  (fresh-line stream)
+  (accept 'string :stream stream :prompt "Title" :default "One two")
+  (accept-values-command-button (stream) "Button"
+    (push (state-of-accept) *states-of-accept*)))
+
+(define-application-frame ledger-state-frame ()
+  ()
+  (:menu-bar nil)
+  (:command-table (ledger-state-frame :inherit-from (climi::accept-values-pane)))
+  (:panes (dialog climi::accept-values-pane
+                  :display-function '(climi::accept-values-pane-displayer
+                                      :displayer display-states-of-accept)))
+  (:layouts (default dialog)))
+
+(defun texts-of-record (record)
+  (let ((texts '()))
+    (labels ((visit (record)
+               (if (typep record 'text-displayed-output-record)
+                   (push (text-displayed-output-record-string record) texts)
+                   (map-over-output-records #'visit record))))
+      (visit record))
+    (nreverse texts)))
+
+(test ledger.accept-values-pane.asks-for-itself
+  "The questions of a dialog pane do not depend on an ACCEPT that waits while they are displayed or
+answered. It reads the next command of the frame."
+  (with-ledger-frame (frame 'ledger-state-frame)
+    (let* ((*states-of-accept* '())
+           (pane (find-pane-named frame 'dialog))
+           (history (stream-output-history pane)))
+      (redisplay-frame-pane frame pane :force-p t)
+      (let ((texts (texts-of-record history)))
+        (is (find "Graph type" texts :test #'search) "~S" texts)
+        (let ((climi::*recursive-accept-p* t) (climi::*recursive-accept-1-p* t)
+              (climi::*accept-help* (list "help")) (climi::*active-type-history* t)
+              (climi::*default-for-empty-input* (constantly t))
+              (climi::*rescan-loop-start-position* 6)
+              (*activation-gestures* '(:newline)) (*delimiter-gestures* '(#\Space)))
+          (loop for (how . function) in
+                (list (cons :forced (lambda () (redisplay-frame-pane frame pane :force-p t)))
+                      (cons :plain (lambda () (redisplay-frame-pane frame pane)))
+                      (cons :resynchronized (lambda () (climi::accept-values-resynchronize pane)))
+                      (cons :selected (lambda ()
+                                        (climi::av-select-query
+                                         (climi::find-av-query "Title" pane))))
+                      (cons :changed (lambda ()
+                                       (climi::av-change-query
+                                        (climi::find-av-query "Graph type" pane) 1)))
+                      (cons :button (lambda ()
+                                      (climi::av-execute-action
+                                       pane (lambda ()
+                                              (push (state-of-accept) *states-of-accept*))
+                                       t))))
+                do (funcall function)
+                   (is (equal texts (texts-of-record history))
+                       "~S: ~S, not ~S" how (texts-of-record history) texts)))
+        (is (every (lambda (state) (every #'null state)) *states-of-accept*)
+            "~S" (remove-duplicates *states-of-accept* :test #'equal))))))
+
+(test ledger.accept-values-pane.leaves-the-reader-alone
+  "A question that is not being edited has nothing to finish. The signal for that would end the line
+that the user types to the frame."
+  (with-ledger-frame (frame 'ledger-state-frame)
+    (let ((pane (find-pane-named frame 'dialog)) (signals '()))
+      (redisplay-frame-pane frame pane :force-p t)
+      (flet ((note-signal (condition) (push (type-of condition) signals)))
+        (handler-bind ((accelerator-gesture #'note-signal) (abort-gesture #'note-signal))
+          (climi::av-select-query (climi::find-av-query "Title" pane))
+          (climi::av-select-query (climi::find-av-query "Graph type" pane))
+          (climi::av-change-query (climi::find-av-query "Title" pane) "Three")
+          (climi::av-delete-query (climi::find-av-query "Graph type" pane))
+          (climi::av-execute-action
+           pane (lambda () (climi::av-change-query (climi::find-av-query "Title" pane) "Four")) t)
+          (climi::accept-values-resynchronize pane)))
+      (is (null signals) "~S" signals)
+      (is (equal "Four" (climi::query-current-value (climi::find-av-query "Title" pane)))))))
+
+(define-application-frame ledger-reader-frame ()
+  ()
+  (:menu-bar nil)
+  (:panes (interactor :interactor))
+  (:layouts (default interactor)))
+
+(test ledger.read-command.beside-another-editor
+  "The reader of a command name goes on when a gesture ends the line of another editor meanwhile, such
+as a field of a dialog pane."
+  (dolist (gesture '(#\Newline #\Space #\Tab))
+    (with-ledger-frame (frame 'ledger-reader-frame)
+      (let ((pane (find-pane-named frame 'interactor)))
+        (flet ((run-in-reader (function)
+                 (queue-event pane (make-instance 'climi::lambda-event
+                                                  :sheet pane :thunk function))))
+          (run-in-reader (lambda ()
+                           (let ((climi::*input-editing-stream* pane)
+                                 (climi::*default-for-empty-input* (constantly nil)))
+                             (with-activation-gestures (#\Newline)
+                               (signal 'accelerator-gesture :event gesture)))))
+          (run-in-reader (lambda () (throw 'reader :reading)))
+          (is (eq :reading
+                  (catch 'reader
+                    (handler-case (read-command (frame-command-table frame) :stream pane)
+                      (error (condition) condition))))
+              "~S" gesture))))))
+
 (defun prompt-inks (query)
   "The inks of the texts in the record of QUERY."
   (let ((inks '()))
@@ -678,6 +794,24 @@ cursor and its selection. It was never taken off its pane, which would take the 
              (accept 'integer :stream stream :prompt "Number" :default 1)))
         (is (member +dark-green+ open) "~S" open)
         (is (not (member +dark-green+ closed)) "~S" closed)))))
+
+(test ledger.accepting-values.dialog-ends-in-a-field
+  "A dialog that ends while its field is open leaves nothing, also when its pane reads on."
+  (with-ledger-frame (frame 'ledger-dialog-table-frame)
+    (let ((pane (find-pane-named frame 'pane)) (query nil))
+      (call-in-dialog
+       (lambda (dialog)
+         (setf query (climi::find-av-query "Number" dialog))
+         (queue-event pane (make-instance 'climi::lambda-event
+                                          :sheet pane
+                                          :thunk (lambda () (invoke-restart 'climi::cancel))))
+         (climi::av-invoke-query query))
+       pane
+       (lambda (stream) (accept 'integer :stream stream :prompt "Number" :default 1)))
+      (is (not (null query)))
+      (is (not (null (event-listen pane))) "The field has not asked for its redisplay")
+      (handle-queued-events pane)
+      (is (zerop (output-record-count (stream-output-history pane)))))))
 
 (test ledger.text-gadget.gone-after-a-key
   "A text gadget may be gone after its callback."
@@ -739,6 +873,153 @@ cursor and its selection. It was never taken off its pane, which would take the 
         do (is (equal '("Ada" "Lisp")
                       (call-with-choices (lambda (buttons) (mapcar #'gadget-label buttons))
                                          `(,type ("Ada" "Lisp")) (list view))))))
+
+(defun places-of-choices (names options)
+  "For each kind of box the places of its buttons, in the order of NAMES."
+  (loop for (type view) in *boxes-of-choices*
+        collect (ignore-errors
+                 (call-with-choices
+                  (lambda (buttons)
+                    (loop for button in buttons
+                          for region = (transform-region (sheet-transformation button)
+                                                         (sheet-region button))
+                          collect (mapcar #'round (multiple-value-list
+                                                   (bounding-rectangle* region)))))
+                  `(,type ,names) (list* view options)))))
+
+(test ledger.accepting-values.choices-in-rows-and-columns
+  "The boxes take :ROWS, :COLUMNS and :SPACING from their view. The choices fill row after row."
+  (loop with names = '("Ada" "Lisp" "C" "Cobol" "Forth")
+        for (options columns) in '(((:columns 2) 2) ((:rows 2) 3) ((:rows 9 :columns 2) 2)
+                                   ((:rows 1 :columns 3) 3) ((:columns 9) 5) ((:rows 9) 1)
+                                   ((:columns 2 :spacing 7) 2) ((:columns 1 :spacing 7) 1))
+        do (loop with gap = (getf options :spacing 0)
+                 for places in (places-of-choices names options)
+                 for rows = (loop for rest = places then (nthcdr columns rest)
+                                  while rest
+                                  collect (subseq rest 0 (min columns (length rest))))
+                 do (is (= 5 (length places)) "~S: ~S" options places)
+                    (is (every (lambda (row)
+                                 (loop for (left right) on row
+                                       always (or (null right)
+                                                  (and (= (second left) (second right))
+                                                       (= (+ gap (third left)) (first right))))))
+                               rows)
+                        "~S: ~S" options places)
+                    (is (loop for (upper lower) on rows
+                              always (every (lambda (above below)
+                                              (and (= (first above) (first below))
+                                                   (= (+ gap (fourth above)) (second below))))
+                                            upper lower))
+                        "~S: ~S" options places))))
+
+(defun width-of-field (options)
+  (call-with-pane-of-choices
+   (lambda (gadget)
+     (list (space-requirement-width (compose-space gadget))
+           (text-style-width (medium-text-style gadget) gadget)))
+   'string (list* 'climi::text-field-view options)))
+
+(test ledger.accepting-values.width-of-a-text-field
+  "The :WIDTH of a TEXT-FIELD-VIEW can be a number of characters, also a small one."
+  (dolist (count '(4 40))
+    (destructuring-bind (width character) (width-of-field `(:width (,count :character)))
+      (is (= width (* count character)) "~D: ~S of ~S" count width character)))
+  (is (= 60 (first (width-of-field '(:width 60)))))
+  (is (<= 200 (first (width-of-field '())))))
+
+(test ledger.accepting-values.slider-without-its-value
+  "The :SHOW-VALUE-P of a SLIDER-VIEW counts. Without one the value is shown."
+  (dolist (type '((integer 0 10) (real 0 10)))
+    (flet ((shown-p (&rest options)
+             (and (call-with-pane-of-choices #'climi::gadget-show-value-p
+                                             type (list* 'climi::slider-view options))
+                  t)))
+      (is (equal '(t nil t) (list (shown-p) (shown-p :show-value-p nil) (shown-p :show-value-p t)))
+          "~S" type))))
+
+(test ledger.gadget-views-keep-every-option
+  "A gadget view takes each option for its gadget. Which ones there are is known only to the gadget
+that the frame manager chooses."
+  (dolist (view '(climi::toggle-button-view climi::push-button-view climi::radio-box-view
+                  climi::check-box-view climi::slider-view climi::text-field-view
+                  climi::text-editor-view climi::list-pane-view climi::option-pane-view))
+    (is (equal '(:of-a-backend 1)
+               (ignore-errors
+                (climi::view-gadget-initargs (make-instance view :of-a-backend 1))))
+        "~S" view)))
+
+(defparameter *panes-of-choices*
+  '((completion climi::option-pane-view) (completion climi::list-pane-view)
+    (subset-completion climi::list-pane-view)))
+
+(defun call-with-pane-of-choices (function type view)
+  "Call FUNCTION with the option pane or the list pane of TYPE in a dialog."
+  (with-ledger-frame (frame 'ledger-dialog-table-frame)
+    (let ((fiveam:*test-dribble* (make-broadcast-stream))
+          (pane (find-pane-named frame 'pane)))
+      (call-in-dialog
+       (lambda (dialog)
+         (climi::accept-values-resynchronize dialog)
+         (let ((gadget (climi::query-gadget (climi::find-av-query "Kept" dialog))))
+           (dispatch-repaint gadget +everywhere+)
+           (handle-queued-events pane)
+           (funcall function gadget)))
+       pane
+       (lambda (stream) (accept type :stream stream :prompt "Kept" :view view))))))
+
+(defvar *choices-drawn* 0)
+
+(defun draw-counted-choice (name stream)
+  (incf *choices-drawn*)
+  (draw-choice name stream))
+
+(test ledger.accepting-values.printer-runs-once-for-each-choice
+  "The drawings of the choices are kept when another field changes and when the dialog is displayed
+again."
+  (loop for (type view) in (append *boxes-of-choices* *panes-of-choices*)
+        for *choices-drawn* = 0
+        do (with-ledger-frame (frame 'ledger-dialog-table-frame)
+             (call-in-dialog
+              (lambda (dialog)
+                (is (= 3 *choices-drawn*) "~S ~S: ~D" type view *choices-drawn*)
+                (climi::av-change-query (climi::find-av-query "Other" dialog) "Lisp")
+                (climi::accept-values-resynchronize dialog)
+                (is (= 3 *choices-drawn*) "~S ~S: ~D" type view *choices-drawn*))
+              (find-pane-named frame 'pane)
+              (lambda (stream)
+                (accept 'string :stream stream :prompt "Other" :default "Ada")
+                (accept `((,type ,(list "Ada" "Lisp" "Cobol")) :printer draw-counted-choice)
+                        :stream stream :prompt "Kept" :view (list view)))))))
+
+(defun name-of-choice (gadget)
+  (funcall (climi::list-pane-name-key gadget) (elt (climi::list-pane-items gadget) 1)))
+
+(test ledger.accepting-values.panes-with-a-printer
+  "An option pane and a list pane have the room that the :PRINTER needs for its choices."
+  (loop for (type view) in *panes-of-choices*
+        for (name width height) = (call-with-pane-of-choices
+                                   (lambda (gadget)
+                                     (let ((space (compose-space gadget)))
+                                       (list (multiple-value-list
+                                              (climi::label-picture-size (name-of-choice gadget)))
+                                             (space-requirement-width space)
+                                             (space-requirement-height space))))
+                                   `((,type ("Ada" "Lisp")) :printer draw-choice) (list view))
+        do (is (equal '(60 30) (mapcar (lambda (size) (and size (round size))) name))
+               "~S: ~S" view name)
+           (is (<= 60 width) "~S: ~S" view width)
+           (is (<= (if (eq view 'climi::list-pane-view) 60 30) height) "~S: ~S" view height)))
+
+(test ledger.accepting-values.panes-with-names-that-are-no-strings
+  "Choices whose names are numbers or symbols are shown as they are printed."
+  (loop for (type view) in *panes-of-choices*
+        do (dolist (choices '((1 22 3) (:solid :dashed)))
+             (let ((width (ignore-errors
+                           (call-with-pane-of-choices
+                            (lambda (gadget) (space-requirement-width (compose-space gadget)))
+                            `((,type ,choices) :name-key identity) (list view)))))
+               (is (integerp (and width (round width))) "~S ~S: ~S" view choices width)))))
 
 (test ledger.accepting-values.choices-with-the-options-of-their-view
   "The buttons have the :BACKGROUND, :FOREGROUND and :TEXT-STYLE of the view of their box."

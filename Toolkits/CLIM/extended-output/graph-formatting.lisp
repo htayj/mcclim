@@ -44,9 +44,9 @@
 
 (defgeneric graph-root-nodes (graph-output-record))
 (defgeneric (setf graph-root-nodes) (new-value graph-output-record))
-(defgeneric generate-graph-nodes (graph-output-record stream root-objects
-                                  object-printer inferior-producer
-                                  &key duplicate-key duplicate-test))
+(define-keyword-generic generate-graph-nodes (graph-output-record stream root-objects
+                                              object-printer inferior-producer
+                                              &key duplicate-key duplicate-test))
 
 (defgeneric layout-graph-nodes (graph-output-record stream arc-drawer arc-drawing-options))
 (defgeneric layout-graph-edges (graph-output-record stream arc-drawer arc-drawing-options))

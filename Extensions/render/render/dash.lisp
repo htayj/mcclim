@@ -14,7 +14,7 @@
         (visible t)
         (index 0)
         (missing (aref lengths 0)))
-    (when (path-closed path)
+    (when (and (path-closed path) (rest points))
       (setf points (append points (list (first points)))))
     (flet ((finish-dash ()
              (when visible

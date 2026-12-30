@@ -100,7 +100,7 @@
 ;;; won't actually use them.  Instead, output-record-equal will match two
 ;;; records, and find-child-record-equal will search for the equivalent record.
 
-(defgeneric match-output-records-1 (record &key)
+(define-keyword-generic match-output-records-1 (record &key)
   (:method-combination and :most-specific-last))
 
 (defgeneric output-record-equal (record1 record2)
@@ -1519,7 +1519,9 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
                (ecase (line-style-joint-shape line-style)
                  (:miter
                   ;; FIXME: Remove successive positively proportional segments
-                  (loop with sin-limit = (sin (* 0.5 miter-limit))
+                  ;; A port that draws a corner at the limit may round otherwise.
+                  (loop with sin-limit = (max single-float-epsilon
+                                              (* 0.99 (sin (* 0.5 miter-limit))))
                         and xn and yn
                         for i from initial-index to final-index by 2
                         for xp = initial-xp then x

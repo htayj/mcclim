@@ -187,8 +187,18 @@ stands for something inactive."
         (t
          (copy-from-pixmap label 0 0 (pixmap-width label) (pixmap-height label) sheet x y))))
 
-(defgeneric compose-label-space (gadget &key wider higher))
-(defgeneric draw-label* (pane x1 y1 x2 y2 &key ink))
+(defun fade-area (pane x1 y1 x2 y2 background)
+  "Make what was drawn in this area half BACKGROUND, as for an inactive gadget."
+  (draw-rectangle* pane x1 y1 x2 y2 :ink (compose-in background (make-opacity 1/2))))
+
+(defun label-of-name (name)
+  "NAME if it is a text or a picture, else the text that it prints."
+  (if (or (stringp name) (label-picture-size name))
+      name
+      (princ-to-string name)))
+
+(define-keyword-generic compose-label-space (gadget &key wider higher))
+(define-keyword-generic draw-label* (pane x1 y1 x2 y2 &key ink))
 
 (labels ((line-hnf (x1 y1 x2 y2)
            (values (- y2 y1) (- x1 x2) (- (* x1 y2) (* y1 x2))))
@@ -395,9 +405,7 @@ stands for something inactive."
   (defun draw-engraved-label* (pane x1 y1 x2 y2)
     (cond ((label-picture-size (gadget-label pane))
            (draw-label* pane x1 y1 x2 y2)
-           (draw-rectangle* pane x1 y1 x2 y2
-                            :ink (compose-in (effective-gadget-background pane)
-                                             (make-opacity 1/2))))
+           (fade-area pane x1 y1 x2 y2 (effective-gadget-background pane)))
           (t
            (draw-engraved pane
                           (lambda (distance ink)
