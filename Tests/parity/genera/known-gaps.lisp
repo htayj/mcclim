@@ -126,9 +126,6 @@
 ("Fonts are scaled to any size in the fork"
  "text.style-mapping-exists-p.size")
 
-("The medium of a stream that records output only records in the fork, so that no text can be drawn on it"
- "draw.medium-string")
-
 ("Genera places the bounding rectangle of the record of a pixmap at the origin instead of where the pixmap is drawn"
  "shape.pixmap")
 

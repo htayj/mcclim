@@ -69,8 +69,6 @@ In `Tests/parity/genera/known-gaps.lisp`:
 - `geometry.set-position.rectangle`: `make-rectangle*` returns a movable rectangle in the fork.
 - `record.set-start-cursor-position`: Genera moves the record too, against the specification.
 - `text.style-mapping-exists-p.size`: fonts are scaled to any size in the fork.
-- `draw.medium-string`: the medium of a stream that records only records, so
-  `medium-draw-string*` on it is an error in the fork and draws on Genera.
 - `shape.pixmap`: Genera puts the bounding rectangle of the record at the origin, not where
   the pixmap is.
 - `shape.bezier.filled`, `shape.bezier.moved`: the bounds hold the control points on Genera
