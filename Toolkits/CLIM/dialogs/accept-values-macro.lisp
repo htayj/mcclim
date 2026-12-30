@@ -589,19 +589,6 @@ before it runs would only be disabled."
         (apply #'values result))
       (call-next-method)))
 
-(defun call-with-queries-aligned (av function)
-  "Call FUNCTION with AV, whose prompts are aligned as AV says, and not as in a table around it."
-  (let ((alignment (shiftf (align-prompts av) nil)))
-    (unwind-protect
-         (invoke-with-aligned-prompts av function :align-prompts alignment)
-      (setf (align-prompts av) alignment))))
-
-(defmethod display-av-queries :around ((frame accept-values) stream view)
-  (declare (ignore stream view))
-  (call-with-queries-aligned frame (lambda (stream)
-                                     (declare (ignore stream))
-                                     (call-next-method))))
-
 (define-keyword-generic invoke-with-aligned-prompts (stream continuation &key align-prompts)
   (:method (stream continuation &key align-prompts)
     (declare (ignore align-prompts))
@@ -622,6 +609,19 @@ before it runs would only be disabled."
                 (run-aligned)))
             (run-aligned)))
       (values-list result))))
+
+(defun call-with-queries-aligned (av function)
+  "Call FUNCTION with AV, whose prompts are aligned as AV says, and not as in a table around it."
+  (let ((alignment (shiftf (align-prompts av) nil)))
+    (unwind-protect
+         (invoke-with-aligned-prompts av function :align-prompts alignment)
+      (setf (align-prompts av) alignment))))
+
+(defmethod display-av-queries :around ((frame accept-values) stream view)
+  (declare (ignore stream view))
+  (call-with-queries-aligned frame (lambda (stream)
+                                     (declare (ignore stream))
+                                     (call-next-method))))
 
 (defmacro with-aligned-prompts ((stream &rest args) &body body)
   (with-stream-designator (stream '*standard-input*)
