@@ -365,24 +365,9 @@ ancestors along."
         (recompute-extent-for-changed-child parent record min-x min-y max-x max-y)))))
 
 (defmethod* (setf output-record-position)
-    :around (nx ny (record output-record))
-  (flet ((move () (call-next-method)))
-    (declare (dynamic-extent #'move))
-    (cond ((typep record 'basic-output-record)
-           (call-moving-record #'move record nx ny))
-          ((eq record *record-that-moves*)
-           (move))
-          (t
-           (let ((*record-that-moves* record))
-             (call-moving-record #'move record nx ny)))))
+    :around (nx ny (record basic-output-record))
+  (call-moving-record #'call-next-method record nx ny)
   (values nx ny))
-
-(defmethod output-record-set-position :around ((record output-record) x y)
-  (if (or (typep record 'basic-output-record) (eq record *record-that-moves*))
-      (call-next-method)
-      (let ((*record-that-moves* record))
-        (call-moving-record #'call-next-method record x y)
-        (values x y))))
 
 (defun moves-by-function-p (record x y)
   "Whether a program has written a method on OUTPUT-RECORD-SET-POSITION for RECORD."

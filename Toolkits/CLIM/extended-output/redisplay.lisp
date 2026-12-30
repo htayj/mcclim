@@ -863,15 +863,37 @@ the UPDATING-OUTPUT records among them if RUNS-P."
 (defmethod clear-output-record :before ((record output-record))
   (open-bodies-around record))
 
-(defmethod* (setf output-record-position) :around (nx ny (record output-record))
+(defun call-moving-in-redisplay (function record nx ny)
+  "Call FUNCTION, which moves RECORD to NX and NY. The bodies around it have to be compared then."
   (cond ((or (null *redisplay-comparison*) *moving-with-its-parent*)
-         (call-next-method))
+         (funcall function))
         (t
          (multiple-value-bind (x y) (output-record-position record)
            (unless (and (= x nx) (= y ny))
              (open-bodies-around (output-record-parent record))))
          (let ((*moving-with-its-parent* t))
-           (call-next-method)))))
+           (funcall function)))))
+
+(defun call-moving-own-record (function record nx ny)
+  "Call FUNCTION, which moves the RECORD of a program to NX and NY, with all that follows from it."
+  (let ((*record-that-moves* record))
+    (call-moving-in-redisplay (lambda () (call-moving-record function record nx ny)) record nx ny)))
+
+(defmethod* (setf output-record-position) :around (nx ny (record output-record))
+  (cond ((typep record 'basic-output-record)
+         (call-moving-in-redisplay #'call-next-method record nx ny))
+        ((eq record *record-that-moves*)
+         (call-next-method))
+        (t
+         (call-moving-own-record #'call-next-method record nx ny)
+         (values nx ny))))
+
+(defmethod output-record-set-position :around ((record output-record) x y)
+  (cond ((or (typep record 'basic-output-record) (eq record *record-that-moves*))
+         (call-next-method))
+        (t
+         (call-moving-own-record #'call-next-method record x y)
+         (values x y))))
 
 (defun shown-places (root stream old)
   "The place and the number in the drawing order of each record below ROOT that draws or that is
