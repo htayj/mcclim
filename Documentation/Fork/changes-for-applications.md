@@ -1287,6 +1287,11 @@ All symbols are in `CLIM` unless another package is named.
   passing a character signaled an error. (F)
 - **Lines thinner than one device unit** are drawn one device unit wide, and their output records
   now match that width so redisplay leaves nothing behind. (F)
+- **A recorded line in the unit `:point` keeps its thickness in points.**
+  - Before: Its thickness became pixels of the window that recorded it, so a line of 6 points from a
+    window of 96 dots per inch was 8 units thick in PostScript and PDF.
+  - Now: It is 6 units thick there, and the line style of the record still has the unit `:point`.
+  - Do: Nothing, unless your program reads the thickness of recorded lines as pixels.
 - **`outlining` draws only its outline.**
   - Before: Any area inside `outlining`, `raising`, `lowering`, or `bordering` not filled by its
     child pane was drawn black or with the background given to `outlining`.
