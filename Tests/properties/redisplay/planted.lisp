@@ -482,11 +482,8 @@
   (constantly nil))
 
 (define-planted-defect redisplay.no-parent-hears-of-a-moved-record-of-a-program
-    (:suite :mcclim.properties.redisplay :function climi::call-moving-own-record)
-  (lambda (function record x y)
-    (declare (ignore x y))
-    (let ((climi::*record-that-moves* record))
-      (funcall function))))
+    (:suite :mcclim.properties.redisplay :function climi::tell-parent-of-move)
+  (constantly nil))
 
 (define-planted-defect redisplay.a-record-of-a-program-keeps-no-highlight
     (:suite :mcclim.properties.redisplay :method (climi::set-property (t t t)))
@@ -502,10 +499,8 @@
         (error "~S is no region." object))))
 
 (define-planted-defect redisplay.a-record-without-a-place-is-asked-for-it
-    (:suite :mcclim.properties.redisplay :function climi::call-moving-own-record)
-  (lambda (function record x y)
-    (bounding-rectangle* record)
-    (call-original function record x y)))
+    (:suite :mcclim.properties.redisplay :function climi::placed-p)
+  (constantly t))
 
 (define-planted-defect redisplay.a-group-of-a-program-seems-empty
     (:suite :mcclim.properties.redisplay

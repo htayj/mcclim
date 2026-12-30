@@ -358,18 +358,26 @@ children just now."
 (defvar *record-that-moves* nil
   "The record of a program that is being moved.")
 
-(defun call-moving-record (function record nx ny)
-  "Call FUNCTION, which moves RECORD to NX and NY, and take its highlighting and the extents of its
-ancestors along. The method for our own records does the same without a function, which costs less."
-  (with-bounding-rectangle* (min-x min-y max-x max-y) record
-    (if (get-property record :highlight)
-        (multiple-value-bind (x y) (output-record-position record)
-          (funcall function)
-          (carry-highlight record (- nx x) (- ny y)))
-        (funcall function))
-    (when-let ((parent (output-record-parent record)))
-      (unless (moves-its-children-p parent)
-        (recompute-extent-for-changed-child parent record min-x min-y max-x max-y)))))
+(defun placed-p (record)
+  "Whether the RECORD of a program has a place. It may get its first one when it is moved, before it
+has a parent."
+  (and (output-record-parent record) t))
+
+(defun tell-parent-of-move (record old-x1 old-y1 old-x2 old-y2)
+  (let ((parent (output-record-parent record)))
+    (unless (moves-its-children-p parent)
+      (recompute-extent-for-changed-child parent record old-x1 old-y1 old-x2 old-y2))))
+
+(defmacro moving-placed-record ((record nx ny) &body body)
+  "Run BODY, which moves the RECORD of a program to NX and NY, and take its highlighting and the
+extents of its ancestors along."
+  (alexandria:with-gensyms (x1 y1 x2 y2 x y)
+    `(with-bounding-rectangle* (,x1 ,y1 ,x2 ,y2) ,record
+       (multiple-value-bind (,x ,y) (output-record-position ,record)
+         ,@body
+         (when (get-property ,record :highlight)
+           (carry-highlight ,record (- ,nx ,x) (- ,ny ,y))))
+       (tell-parent-of-move ,record ,x1 ,y1 ,x2 ,y2))))
 
 (defmethod* (setf output-record-position)
     :around (nx ny (record basic-output-record))

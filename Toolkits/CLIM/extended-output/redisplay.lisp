@@ -875,14 +875,18 @@ the UPDATING-OUTPUT records among them if RUNS-P."
           (let ((*moving-with-its-parent* t))
             ,@body))))
 
-(defun call-moving-own-record (function record nx ny)
-  "Call FUNCTION, which moves the RECORD of a program to NX and NY, with all that follows from it.
-A record without a parent may get its first place now, so it is not asked for the old one."
-  (let ((*record-that-moves* record))
-    (if (output-record-parent record)
-        (moving-in-redisplay (record nx ny)
-          (call-moving-record function record nx ny))
-        (funcall function))))
+;;; BODY calls the next method. A function object for that would cost time and memory for each record
+;;; that moves, also for our own, so these are macros.
+
+(defmacro moving-own-record ((record nx ny) &body body)
+  "Run BODY, which moves the RECORD of a program to NX and NY, with all that follows from it."
+  `(let ((*record-that-moves* ,record))
+     (if (placed-p ,record)
+         (moving-in-redisplay (,record ,nx ,ny)
+           (moving-placed-record (,record ,nx ,ny)
+             ,@body))
+         (progn ,@body))
+     (values ,nx ,ny)))
 
 (defmethod* (setf output-record-position) :around (nx ny (record output-record))
   (cond ((typep record 'basic-output-record)
@@ -891,15 +895,14 @@ A record without a parent may get its first place now, so it is not asked for th
         ((eq record *record-that-moves*)
          (call-next-method))
         (t
-         (call-moving-own-record #'call-next-method record nx ny)
-         (values nx ny))))
+         (moving-own-record (record nx ny)
+           (call-next-method)))))
 
 (defmethod output-record-set-position :around ((record output-record) x y)
-  (cond ((or (typep record 'basic-output-record) (eq record *record-that-moves*))
-         (call-next-method))
-        (t
-         (call-moving-own-record #'call-next-method record x y)
-         (values x y))))
+  (if (or (typep record 'basic-output-record) (eq record *record-that-moves*))
+      (call-next-method)
+      (moving-own-record (record x y)
+        (call-next-method))))
 
 (defun shown-places (root stream old)
   "The place and the number in the drawing order of each record below ROOT that draws or that is
