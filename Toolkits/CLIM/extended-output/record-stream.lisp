@@ -1349,13 +1349,23 @@ the lock of the history keeps it out."
     (with-recording-context (stream :record nil :draw t)
       (call-next-method))))
 
-(defmethod medium-beep ((stream standard-output-recording-stream))
-  (with-metrics-medium (medium stream)
-    (medium-beep medium)))
+(defun call-with-drawing-medium (function stream)
+  "Call FUNCTION with the medium of the port that draws STREAM. Without a port, return NIL."
+  (block nil
+    (handler-bind ((sheet-is-not-grafted
+                     (lambda (condition)
+                       (when (eq stream (sheet-is-not-grafted-sheet condition))
+                         (return nil)))))
+      (invoke-with-metrics-medium function stream))))
 
+(defmethod medium-beep ((stream standard-output-recording-stream))
+  (call-with-drawing-medium #'medium-beep stream))
+
+;;; An image that is finished has no port, but its records can still be highlighted. The medium
+;;; that records allows the sharpest corners, so a record is rather too large than too small.
 (defmethod medium-miter-limit ((stream standard-output-recording-stream))
-  (with-metrics-medium (medium stream)
-    (medium-miter-limit medium)))
+  (or (call-with-drawing-medium #'medium-miter-limit stream)
+      (medium-miter-limit (recording-medium stream))))
 
 (defmethod text-bounding-rectangle*
     ((self standard-output-recording-stream) string &rest args &key text-style &allow-other-keys)
