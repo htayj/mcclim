@@ -812,6 +812,10 @@ SVG, and raster images are output-only backends.
   becomes "Cmd Show". (S, G)
 - An error in a display function now offers a restart that returns to the command loop. (G, F)
 - Input histories and the kill ring retain 40 elements. (G)
+- **A window that chooses its own size has whole pixels.** (own)
+  A frame without `:width` and `:height`, a notice, or a menu whose contents need 77.6 pixels opens
+  78 pixels high and is laid out once. Previously, the window system rounded the size, and the panes
+  were laid out again.
 - **`notify-user` centers over its window and supports keyboard exits and shorthand exit boxes.**
   (own; S for the window)
   - Before: `notify-user` opened in the corner of the screen, and an exit box given only as a name
