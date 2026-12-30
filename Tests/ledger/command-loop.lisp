@@ -13,8 +13,11 @@ the frame.")
   (push note *loop-notes*)
   nil)
 
+(defvar *loop-displays* 0)
+
 (defun loop-paint (frame pane)
   (declare (ignore frame))
+  (incf *loop-displays*)
   (write-line "painted" pane)
   (when (eq (first *loop-script*) :fail-in-display)
     (pop *loop-script*)
@@ -155,6 +158,53 @@ for a command."
     (setf (command-enabled 'com-loop-number frame) nil)
     (climi::deliver-command (frame-top-level-sheet frame) frame '(com-loop-number 7) 'command)
     (is (equal '(7) (run-loop-test frame '())))))
+
+;;; Turns without a command
+
+(defun displays-in-loop (frame script)
+  "How often the command loop displays a pane, and the notes."
+  (let* ((*loop-displays* 0)
+         (notes (run-loop-test frame script)))
+    (values *loop-displays* notes)))
+
+(defun queue-input (frame count)
+  "Let the user move the pointer and press keys that no command has, COUNT times each."
+  (let ((pane (find-pane-named frame 'one)))
+    (dotimes (i count)
+      (queue-event pane (make-instance 'pointer-motion-event
+                                       :sheet pane :pointer (port-pointer (port pane))
+                                       :x i :y i :modifier-state 0))
+      (queue-event pane (make-instance 'key-press-event
+                                       :sheet pane :key-name :f7 :key-character nil
+                                       :modifier-state 0)))))
+
+(test ledger.turn-without-command
+  "Each turn displays the panes, as in Franz CLIM, also if READ-FRAME-COMMAND returned NIL."
+  (with-loop-frames (frame)
+    (let ((commands (displays-in-loop frame (loop repeat 3 collect '(com-loop-number 1))))
+          (nothing (displays-in-loop frame (loop repeat 3 collect (constantly nil)))))
+      (is (<= 3 commands))
+      (is (= commands nothing)))))
+
+(test ledger.input-is-no-turn
+  "Motions and keys do not end the reading of a command, so they display nothing."
+  (with-loop-frames (frame)
+    (flet ((send (count)
+             (lambda (frame)
+               (queue-input frame count)
+               (execute-command-in-frame frame '(com-loop-number 7)))))
+      (let ((quiet (multiple-value-list (displays-in-loop frame (list (send 0) :read)))))
+        (is (equal '(7) (second quiet)))
+        (is (equal quiet
+                   (multiple-value-list (displays-in-loop frame (list (send 20) :read)))))))))
+
+(test ledger.empty-line-is-a-turn
+  "Return on an empty line gives no command, and one turn."
+  (with-loop-frames (frame)
+    (flet ((press-return (frame)
+             (climi::stream-append-gesture (find-pane-named frame 'talk) #\Return)))
+      (is (equal (multiple-value-list (displays-in-loop frame (list (constantly nil) (constantly nil))))
+                 (multiple-value-list (displays-in-loop frame (list #'press-return :read))))))))
 
 ;;; *ERROR-OUTPUT*
 

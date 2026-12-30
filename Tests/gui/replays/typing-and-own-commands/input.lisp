@@ -33,15 +33,24 @@
     (loop for (typed rest) in '(("Sa" "y hello") ("Say hel" "lo"))
           do (try-act "menu" (lambda () (apply #'click menu) (click 380 580)) typed rest)
              (try-act "button" (lambda () (apply #'click button) (click 380 580)) typed rest)
-             (try-act "key" (lambda () (xd "key" "ctrl+j")) typed rest)))
+             (try-act "key" (lambda () (xd "key" "F5")) typed rest)
+             (try-act "editor-key" (lambda () (xd "key" "ctrl+e")) typed rest)))
+  (xd "key" "ctrl+e")
+  (wait-for-log "ACT editor key")
+  (xd "key" "l")
+  (wait-for-log "ACT letter")
+  (settle)
   (enter "Leave")
   (wait-for-log "ENDED")
   (assert (equal '("ACT menu" "MARK"
                    "ACT button" "MARK"
                    "ACT key" "MARK"
                    "SAID \"hello\"" "MARK"
+                   "SAID \"hello\"" "ACT menu" "MARK"
                    "SAID \"hello\"" "ACT button" "MARK"
-                   "ACT key" "MARK")
+                   "SAID \"hello\"" "ACT key" "MARK"
+                   "SAID \"hello\"" "MARK"
+                   "ACT editor key" "ACT letter")
                  (remove-if-not (lambda (line)
                                   (some (lambda (prefix) (uiop:string-prefix-p prefix line))
                                         '("ACT" "SAID" "MARK")))
