@@ -833,9 +833,10 @@ SVG, and raster images are output-only backends.
   Previously, pressing Return in the field also applied to the interactor and ended its line, while
   part of the old text—as long as the half-typed command—remained in the field.
 - **`accept` in a dialog no longer returns text that is not of the type.** (F)
-  - Before: While a field held a wrong text, such as `12x` for an integer, `accept` returned that string.
-  - Now: It returns the last value of the field that was right, or the default. The text stays in the field
-    in red, and the dialog cannot end with it.
+  - Before: While a field held a wrong text, such as `12x` for an integer, `accept` returned that
+    string.
+  - Now: It returns the last value of the field that was right, or the default. The text stays in the
+    field in red, and the dialog cannot end with it.
   - Do: To see that the text is wrong, look at the second value, the type. It is `nil` then, as before.
 - **`text-field-view` gives a text field to every type,** as in Franz, such as `integer`, `pathname`,
   or `(member :red :blue)`. (F)
