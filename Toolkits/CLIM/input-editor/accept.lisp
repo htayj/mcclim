@@ -46,7 +46,7 @@
             ;; left to the next reader.
             (unless (or *recursive-accept-p*
                         (input-editing-stream-p ,stream)
-                        (typep ,stream 'string-stream)
+                        (typep ,stream '(or string-stream string-input-stream))
                         (not (accept-reads-input-p ,stream)))
               (when-let ((,gesture (waiting-gesture ,stream)))
                 (when (or (activation-gesture-p ,gesture)
