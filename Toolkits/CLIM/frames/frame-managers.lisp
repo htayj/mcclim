@@ -250,7 +250,8 @@ has PALETTE, unless that is NIL."
   (setf (frame-panes frame) nil)
   (setf (frame-panes-for-layout frame) nil)
   (setf (%frame-manager frame) nil)
-  (setf (slot-value frame 'state) :disowned)
+  (setf (slot-value frame 'state) :disowned
+        (frame-adopted-early-p frame) nil)
   (when (frame-top-level-sheet frame)
     (wake-ended-frame frame))
   frame)

@@ -338,6 +338,24 @@ SVG, and raster images are output-only backends.
 
 ## Panes, layout and gadgets
 
+- **A frame's window opens after the `:before` methods of `run-frame-top-level`.** (G)
+  - Before: The window was open and painted before these methods ran, so a display function could
+    meet slots that they had not set yet.
+  - Now: The window opens once, in its final size, between the `:before` methods and the primary
+    method, also if the program defines the primary method. In a `:before` method the frame is
+    `:disabled`, and its panes exist and are laid out. A pane with a `:compute` size has no output
+    there yet; if the frame has one, its places and those of its neighbors are not final. A frame
+    that is already enabled stays as it is.
+  - Do: Call `enable-frame` in the `:before` method if the window must be open there. It then opens
+    in its final size, and what its display functions read must be set before the call.
+- **The panes of a frame can be found while it is initialized.** (G)
+  - Before: In an `:after` or `:around` method of `initialize-instance`, `get-frame-pane` and
+    `find-pane-named` signaled an error and `frame-panes` returned `nil`.
+  - Now: The first such question in a frame that `make-application-frame` makes creates its panes.
+    Without `:frame-manager`, the default frame manager adopts the frame then; its state is
+    `:disabled` instead of `:disowned`, and it is disowned when its top level returns, as before.
+  - Do: Set what the pane options read before the first question. Pass `:frame-manager` if the frame
+    belongs to another one than the default.
 - **Stream panes with only `:width` or `:height` treat that size as a minimum.** (G)
   - Before: The pane grew and shrank with the window.
   - Now: `:width` or `:height` sets both the preferred and minimum size, and the pane grows in a
