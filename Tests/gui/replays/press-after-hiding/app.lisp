@@ -1,5 +1,7 @@
 (in-package "CLIM-USER")
 
+(require "sb-posix")
+
 (defclass press-pane (basic-pane) ()
   (:default-initargs :background +white+))
 
@@ -18,5 +20,13 @@
   (:layouts (default (horizontally () (150 left) (150 right))))
   (:geometry :left 0 :top 0 :width 300 :height 150)
   (:top-level (climi::simple-event-loop)))
+
+(gui-log:note "PID ~D" (sb-posix:getpid))
+
+(when (find-package "MCCLIM-SDL2")
+  (sb-int:encapsulate (find-symbol "SEND-BUTTON-RELEASE" "MCCLIM-SDL2") 'watch
+                      (lambda (function window button)
+                        (gui-log:note "SENT ~D" button)
+                        (funcall function window button))))
 
 (run-frame-top-level (make-application-frame 'press-after-hiding))

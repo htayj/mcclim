@@ -1378,6 +1378,14 @@ the lock of the history keeps it out."
     (with-recording-context (stream :record nil :draw t)
       (call-next-method))))
 
+(defmethod medium-beep ((stream standard-output-recording-stream))
+  (with-metrics-medium (medium stream)
+    (medium-beep medium)))
+
+(defmethod medium-miter-limit ((stream standard-output-recording-stream))
+  (with-metrics-medium (medium stream)
+    (medium-miter-limit medium)))
+
 (defmethod text-bounding-rectangle*
     ((self standard-output-recording-stream) string &rest args &key text-style &allow-other-keys)
   (let ((text-style (merge-text-styles text-style (medium-merged-text-style self))))

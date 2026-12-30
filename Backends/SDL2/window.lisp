@@ -199,6 +199,7 @@ the window manager. Without one, X would give the keyboard to nobody."
     (sdl2-ffi.functions:sdl-set-window-icon window (sdl2-image-surface object))))
 
 (defconstant +sdl-window-hidden+ #x8)
+(defconstant +sdl-window-full-screen+ #x1)
 (defconstant +sdl-window-minimized+ #x40)
 (defconstant +sdl-window-maximized+ #x80)
 
@@ -254,6 +255,9 @@ window belongs until then."
 (defun window-maximized-p (window)
   (logtest +sdl-window-maximized+ (window-flags window)))
 
+(defun window-full-screen-p (window)
+  (logtest +sdl-window-full-screen+ (window-flags window)))
+
 (defun window-only-minimized-p (window)
   (= +sdl-window-minimized+
      (logand (window-flags window) (logior +sdl-window-minimized+ +sdl-window-hidden+))))
@@ -279,9 +283,10 @@ window belongs until then."
             ((not (equal size (sdl2-mirror-size mirror)))
              (setf (sdl2-mirror-size mirror) size)
              (set-window-size window size)))
-      ;; SDL2 ignores a new geometry for a maximized window, as all windows are with i3, and
-      ;; sends no event. The sheet has the geometry that it asked for until it hears of another.
-      (when (window-maximized-p window)
+      ;; SDL2 ignores a new geometry for a full-screen window and for a maximized one, as all
+      ;; windows are with i3, and sends no event. The sheet has the geometry that it asked for until it hears of another.
+      (when (or (window-maximized-p window)
+                (window-full-screen-p window))
         (alx:when-let ((event (window-configuration (sdl2-mirror-sheet mirror))))
           (distribute-event *sdl2-port* event))))))
 

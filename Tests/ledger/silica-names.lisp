@@ -250,8 +250,7 @@
                 (setf pointer (sb-ext:make-weak-pointer frame))
                 (destroy-frame frame)
                 nil)))
-           (sb-ext:gc :full t)
-           (is (null (sb-ext:weak-pointer-value pointer))))
+           (is (eql 0 (count-after-collection (list pointer)))))
       (destroy-port port))))
 
 (test ledger.graph-lets-go-of-its-objects
@@ -268,7 +267,9 @@
                           (lambda (node) (if (eq node root) (cons root leaves) (list root)))
                           :stream stream :merge-duplicates t :store-objects store))))
          nil))
-      (sb-ext:gc :full t)
+      (if store
+          (sb-ext:gc :full t)
+          (is (eql 0 (count-after-collection pointers))))
       (is (typep graph 'graph-output-record))
       (is (equal (if store '((0) (1) (2)) '(nil nil nil))
                  (mapcar #'sb-ext:weak-pointer-value pointers))))))
@@ -310,9 +311,8 @@
              (setf record (stream-current-output-record stream))))
          (clear-output-record record))
        nil))
-    (sb-ext:gc :full t)
-    (is (typep record 'climi::clipping-output-record))
-    (is (null (sb-ext:weak-pointer-value pointer)))))
+    (is (eql 0 (count-after-collection (list pointer))))
+    (is (typep record 'climi::clipping-output-record))))
 
 (test ledger.gadget-readers
   (is (eql 3 (silica:gadget-visible-items (make-instance 'list-pane :visible-items 3))))

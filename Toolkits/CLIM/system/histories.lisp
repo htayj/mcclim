@@ -149,7 +149,7 @@ element.")
                             (setf (history-last-yanked history) chosen)
                             (nth chosen elements)))))))))))
 
-(defgeneric yank-from-history (history &key index test)
+(define-keyword-generic yank-from-history (history &key index test)
   (:documentation "Returns the element that YANK-NEXT-FROM-HISTORY came to, or the newest one, or
 with INDEX the one that is so many from the newest, which is 1.")
   (:method ((history basic-history) &key index test)
@@ -162,7 +162,7 @@ with INDEX the one that is so many from the newest, which is 1.")
                  (if test (position-if test elements :start place) place)))))
       (choose-history-element history #'choose nil))))
 
-(defgeneric yank-next-from-history (history &key index test)
+(define-keyword-generic yank-next-from-history (history &key index test)
   (:documentation "Returns the element that is INDEX older than the one yanked last. After
 the oldest comes the newest.")
   (:method ((history basic-history) &key (index 1) test)

@@ -49,20 +49,20 @@
                        record-type prompt query-identifier
                   &allow-other-keys))
 
-(defgeneric stream-present
+(define-keyword-generic stream-present
     (stream object type
      &key view modifier acceptably for-context-type single-box
        allow-sensitive-inferiors sensitive record-type))
 
 ;;; 23.5 Context-dependent (Typed) Input
 
-(defgeneric stream-accept
+(define-keyword-generic stream-accept
     (stream
      type &key view default default-type provide-default insert-default
      replace-input history active-p prompt prompt-mode display-default
      query-identifier activation-gestures additional-activation-gestures
      delimiter-gestures additional-delimiter-gestures))
-(defgeneric prompt-for-accept (stream type view &rest accept-args &key))
+(define-keyword-generic prompt-for-accept (stream type view &rest accept-args &key))
 
 ;;; 23.7 Presentation Translators
 (declfun highlight-applicable-presentation
@@ -159,7 +159,7 @@ be queued in any case.
 
 The returned value is the position in the input buffer."))
 
-(defgeneric presentation-replace-input
+(define-keyword-generic presentation-replace-input
     (stream object type view
             &key buffer-start rescan query-identifier for-context-type)
   (:documentation "Like `replace-input', except that the new
@@ -194,11 +194,11 @@ standardised form."))
 
 ;;; 27.3 Command Menus
 
-(defgeneric display-command-table-menu (command-table stream
-                                        &key max-width max-height
-                                          n-rows n-columns x-spacing
-                                          y-spacing initial-spacing row-wise
-                                          cell-align-x cell-align-y move-cursor)
+(define-keyword-generic display-command-table-menu (command-table stream
+                                                    &key max-width max-height
+                                                      n-rows n-columns x-spacing
+                                                      y-spacing initial-spacing row-wise
+                                                      cell-align-x cell-align-y move-cursor)
   (:documentation "Display a menu of the commands accessible in
 `command-table' to `stream'.
 
@@ -266,8 +266,8 @@ panes. If there is no such pane, signals an error, or returns nil when
 (defgeneric frame-exit-frame (condition))
 (defgeneric frame-exit (frame))
 (define-accessor pane-needs-redisplay (value pane))
-(defgeneric redisplay-frame-pane (frame pane &key force-p))
-(defgeneric redisplay-frame-panes (frame &key force-p))
+(define-keyword-generic redisplay-frame-pane (frame pane &key force-p))
+(define-keyword-generic redisplay-frame-panes (frame &key force-p))
 (defgeneric frame-replay (frame stream &optional region))
 (defgeneric notify-user (frame message &rest options))
 (defgeneric frame-properties (frame &optional property))
@@ -276,7 +276,7 @@ panes. If there is no such pane, signals an error, or returns nil when
 ;;; 28.3.1 Interface with Presentation Types
 
 (defgeneric frame-maintain-presentation-histories (frame))
-(defgeneric frame-find-innermost-applicable-presentation
+(define-keyword-generic frame-find-innermost-applicable-presentation
     (frame input-context stream x y &key event))
 (defgeneric frame-input-context-button-press-handler
     (frame stream button-press-event))
@@ -290,9 +290,9 @@ panes. If there is no such pane, signals an error, or returns nil when
     (frame presentation stream state))
 
 ;;;; 28.4
-(defgeneric default-frame-top-level
+(define-keyword-generic default-frame-top-level
     (frame &key command-parser command-unparser partial-command-parser prompt))
-(defgeneric read-frame-command (frame &key stream))
+(define-keyword-generic read-frame-command (frame &key))
 (defgeneric execute-frame-command (frame command))
 (defgeneric run-frame-top-level (frame &key &allow-other-keys))
 (defgeneric command-enabled (command-name frame &optional command-table))
@@ -347,7 +347,7 @@ FRAME, managed by FRAME-MANAGER, changed to NEW-ICON."))
   (:documentation "McCLIM extension: Notify client that the command-table of
 FRAME, managed by FRAME-MANAGER, changed to NEW-COMMAND-TABLE."))
 
-(defgeneric frame-manager-notify-user
+(define-keyword-generic frame-manager-notify-user
     (framem message-string
      &key frame associated-window title
        documentation exit-boxes name style text-style))
@@ -411,7 +411,7 @@ to computed distance to scroll in response to mouse wheel events."))
 ;;;; 29.3.4 The Layout Protocol
 
 
-(defgeneric compose-space (node &key width height)
+(define-keyword-generic compose-space (node &key width height)
   (:documentation "~
 During the space composition pass nodes are asked about their space requirements
 with optional proposed defaults WIDTH and HEIGHT. The returned space requirement
@@ -424,10 +424,10 @@ Returns a SPACE-REQUIREMENT object."))
 During the space allocation pass scions are informed about their new size. The
 caller ensures that each node has sufficient size to accomodate dimensions."))
 
-(defgeneric change-space-requirements (pane &rest space-req-keys
-                                            &key resize-frame
-                                                 width min-width min-height
-                                                 height max-width max-height))
+(define-keyword-generic change-space-requirements (pane &rest space-req-keys
+                                                        &key resize-frame
+                                                             width min-width min-height
+                                                             height max-width max-height))
 
 (defgeneric note-space-requirements-changed (sheet pane))
 
@@ -468,10 +468,15 @@ caller ensures that each node has sufficient size to accomodate dimensions."))
 (defgeneric note-gadget-activated (client gadget))
 (defgeneric note-gadget-deactivated (client gadget))
 (defgeneric gadget-value (gadget))
-(defgeneric (setf gadget-value) (value value-gadget &key invoke-callback))
+(define-keyword-generic (setf gadget-value) (value value-gadget &key invoke-callback))
 (define-accessor gadget-editable-p (value gadget))
 (define-accessor gadget-columns (columns gadget))
 (define-accessor gadget-lines (lines gadget))
+(defgeneric gadget-row-count (gadget)
+  (:documentation "The number of rows in which GADGET shows its text now."))
+(defgeneric gadget-row-count-changed-callback (gadget))
+(defgeneric row-count-changed-callback (gadget client gadget-id count)
+  (:documentation "Called when GADGET shows its text in another number of rows than before."))
 (define-accessor gadget-alignment (alignment gadget))
 (defgeneric gadget-visible-items (gadget)
   (:documentation "How many items GADGET shows at once, or NIL for all of them."))

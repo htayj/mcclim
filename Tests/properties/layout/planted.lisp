@@ -363,6 +363,43 @@
       (setf (climi::wheel-rest pane) rest)
       steps)))
 
+(define-planted-defect layout.wheel-over-a-pane-stops-within-a-pixel
+    (:suite :mcclim.properties.layout :function climi::wheel-place)
+  (lambda (place rest distance first last)
+    (declare (ignore rest))
+    (values (alexandria:clamp (+ (rational place) distance) first last) 0)))
+
+(define-planted-defect layout.wheel-counts-pixels-from-the-edge-of-the-contents
+    (:suite :mcclim.properties.layout :function climi::wheel-place)
+  (lambda (place rest distance first last)
+    (multiple-value-bind (whole rest)
+        (call-original (- place first) rest distance 0 (- last first))
+      (values (+ whole first) rest))))
+
+(define-planted-defect layout.wheel-over-a-pane-drops-the-rest
+    (:suite :mcclim.properties.layout :function climi::wheel-place)
+  (lambda (place rest distance first last)
+    (declare (ignore rest))
+    (values (call-original place 0 distance first last) 0)))
+
+(define-planted-defect layout.wheel-over-a-pane-ends-within-a-pixel
+    (:suite :mcclim.properties.layout :function climi::wheel-place)
+  (lambda (place rest distance first last)
+    (multiple-value-bind (whole rest) (call-original place rest distance first last)
+      (values (if (= whole (floor last)) last whole) rest))))
+
+(define-planted-defect layout.wheel-over-a-pane-keeps-the-rest-when-it-turns
+    (:suite :mcclim.properties.layout :function climi::wheel-place)
+  (lambda (place rest distance first last)
+    (call-original place 0 (+ rest distance) first last)))
+
+(define-planted-defect layout.wheel-keeps-the-rest-when-a-program-scrolls
+    (:suite :mcclim.properties.layout :function climi::move-viewport-child)
+  (lambda (child x y)
+    (let ((rests (climi::viewport-wheel-rests (climi::pane-viewport child))))
+      (call-original child x y)
+      (setf (climi::viewport-wheel-rests (climi::pane-viewport child)) rests))))
+
 (define-planted-defect layout.wheel-ignores-the-quanta
     (:suite :mcclim.properties.layout :function climi::slider-value-after-steps)
   (lambda (pane steps)
@@ -556,3 +593,23 @@
     (if (climi::label-picture-size (gadget-label pane))
         (climi::draw-label* pane x1 y1 x2 y2)
         (call-original pane x1 y1 x2 y2))))
+
+(define-planted-defect layout.panes-of-choices-ignore-the-printer
+    (:suite :mcclim.properties.layout :function climi::choice-name-key)
+  (lambda (stream view choices name-key printer)
+    (declare (ignore stream view choices printer))
+    name-key))
+
+(define-planted-defect layout.names-stay-as-they-are
+    (:suite :mcclim.properties.layout :function climi::label-of-name)
+  #'identity)
+
+(define-planted-defect layout.pictures-as-high-as-a-line
+    (:suite :mcclim.properties.layout :function climi::highest-label)
+  (lambda (pane labels &optional space)
+    (declare (ignore labels space))
+    (text-style-height (climi::pane-text-style pane) pane)))
+
+(define-planted-defect layout.boxes-stay-in-one-column
+    (:suite :mcclim.properties.layout :function climi::button-box-table)
+  (constantly nil))
