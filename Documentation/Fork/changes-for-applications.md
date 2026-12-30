@@ -547,8 +547,9 @@ SVG, and raster images are output-only backends.
 
 ## SDL2
 
-- **Only video and events are started.** (own) Before, audio and joysticks were started too. Do: call
-  `SDL_InitSubSystem` for what you need, and `SDL_QuitSubSystem` before the last port is destroyed.
+- **Only video and events are initialized.** (own)
+  Previously, audio and joysticks were initialized as well. Do: Call `SDL_InitSubSystem` for any
+  other subsystem you need, and call `SDL_QuitSubSystem` before the last port is destroyed.
 
 ## CLX
 
