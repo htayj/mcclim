@@ -32,3 +32,5 @@
 (defun read-events (frame)
   (clim-sys:make-process (lambda () (write-lines frame)) :name "Writer of the lines")
   (simple-event-loop frame))
+
+(run-frame-top-level (make-application-frame 'lines-of-a-process))
