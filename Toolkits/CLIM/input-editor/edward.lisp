@@ -32,6 +32,11 @@
     :initform nil
     :documentation "The text style that the lines were measured with, its width and its
 height. Another list makes the widths of the lines out of date.")
+   (row-goal
+    :accessor row-goal
+    :initform nil
+    :documentation "NIL, or after a move over rows the horizontal place to which such moves go
+back, and whether the last command was the move.")
    (last-kill-count
     :accessor last-kill-count
     :initform nil
@@ -65,6 +70,9 @@ height. Another list makes the widths of the lines out of date.")
                (detach-mark slide)))))
     (maybe-detach (find-slide editor :select) :motion :scroll)
     (maybe-detach (find-slide editor :yank) :yank))
+  (setf (row-goal editor)
+        (when (eq (cdr (row-goal editor)) :new)
+          (list (car (row-goal editor)))))
   ;; Update the selection (only when it is active).
   (let ((slide (find-slide editor :select)))
     (when (and (mark-attached-p slide)
@@ -233,14 +241,194 @@ height. Another list makes the widths of the lines out of date.")
             (measured-style editor)
             (setf (measured-style editor) (list text-style width height font)))))))
 
+(defstruct (line-shape (:constructor make-line-shape (measures)))
+  "What the text style MEASURES gives for a line: its width, and the places in it at which its
+rows start in a view of ROW-WIDTH."
+  measures
+  (width nil)
+  (row-width nil)
+  (rows nil))
+
+(defun line-shape (line measures)
+  "The shape of LINE, which it keeps as long as neither its items nor MEASURES change."
+  (let ((shape (cluffer-clim:line-measure line)))
+    (if (and shape (eq (line-shape-measures shape) measures))
+        shape
+        (setf (cluffer-clim:line-measure line) (make-line-shape measures)))))
+
 (defun edward-line-width (editor line measures)
-  "The width of LINE, which it keeps as long as neither its items nor MEASURES change."
-  (let ((measure (cluffer-clim:line-measure line)))
-    (if (and measure (eq (car measure) measures))
-        (cdr measure)
-        (let ((width (values (text-size editor (shown-line-string line)))))
-          (setf (cluffer-clim:line-measure line) (cons measures width))
-          width))))
+  (let ((shape (line-shape line measures)))
+    (or (line-shape-width shape)
+        (setf (line-shape-width shape)
+              (values (text-size editor (shown-line-string line)))))))
+
+;;; Rows. A line is shown in one row, or in several ones if the editor wraps its lines. The
+;;; functions here are the only ones that know where the rows of a line start.
+
+(defgeneric editor-row-width (editor)
+  (:documentation "The width at which EDITOR wraps its lines, or NIL if it does not.")
+  (:method ((editor edward-mixin))
+    nil))
+
+(defun row-blank-p (character)
+  (member character '(#\space #\tab)))
+
+(defun row-end (string start row-width advance)
+  "The place in STRING where the row from START ends. ADVANCE gives the width of a part."
+  (let ((length (length string)))
+    (flet ((fits-p (end)
+             (<= (funcall advance start end) row-width)))
+      (let* ((beyond (loop for distance = *line-break-step* then (* 2 distance)
+                           for end = (min length (+ start distance))
+                           unless (fits-p end)
+                             return end
+                           when (= end length)
+                             do (return-from row-end length)))
+             (end (search-line-end start beyond *line-break-step*
+                                   (lambda (end) (funcall advance start end)) row-width)))
+        (if (row-blank-p (char string end))
+            (or (position-if-not #'row-blank-p string :start end) length)
+            (let ((blank (position-if #'row-blank-p string :start start :end end :from-end t)))
+              (if blank
+                  (1+ blank)
+                  (max end (1+ start)))))))))
+
+(defun string-rows (string row-width advance)
+  "The places in STRING at which its rows start. A row ends behind blanks, which can be beyond
+ROW-WIDTH, or in a word that is wider than that."
+  (let ((starts (loop for start = 0 then end
+                      for end = (if (= start (length string))
+                                    start
+                                    (row-end string start row-width advance))
+                      collect start
+                      while (< end (length string)))))
+    (coerce starts 'simple-vector)))
+
+(defun line-rows (editor line measures)
+  "The places in LINE at which its rows start."
+  (let ((row-width (editor-row-width editor)))
+    (if (null row-width)
+        #(0)
+        (let ((shape (line-shape line measures)))
+          (unless (eql (line-shape-row-width shape) row-width)
+            (let ((string (shown-line-string line)))
+              (setf (line-shape-rows shape)
+                    (string-rows string row-width
+                                 (lambda (start end)
+                                   (values (text-size editor string :start start :end end))))
+                    (line-shape-row-width shape) row-width)))
+          (line-shape-rows shape)))))
+
+(defun map-over-rows (function editor &optional (first 0) end)
+  "Call FUNCTION with the line, the number, the start and the end of each row of EDITOR from
+row FIRST to before row END, and with the number of the line."
+  (if (editor-row-width editor)
+      (let ((measures (text-measures editor))
+            (number 0)
+            (line-number -1))
+        (map-over-lines
+         (lambda (line)
+           (incf line-number)
+           (loop with rows = (line-rows editor line measures)
+                 with count = (length rows)
+                 for index from (min count (max 0 (- first number))) below count
+                 do (when (and end (>= (+ number index) end))
+                      (return-from map-over-rows))
+                    (funcall function line (+ number index) (aref rows index)
+                             (if (< (1+ index) count)
+                                 (aref rows (1+ index))
+                                 (cluffer:item-count line))
+                             line-number)
+                 finally (incf number count)))
+         (editor-buffer editor)))
+      (map-over-numbered-lines
+       (lambda (line number)
+         (funcall function line number 0 (cluffer:item-count line) number))
+       (editor-buffer editor) first (or end (editor-row-count editor)))))
+
+(defun editor-row-count (editor)
+  "The number of rows in which the text of EDITOR is shown."
+  (if (editor-row-width editor)
+      (let ((measures (text-measures editor))
+            (count 0))
+        (map-over-lines (lambda (line) (incf count (length (line-rows editor line measures))))
+                        (editor-buffer editor))
+        count)
+      (cluffer:line-count (editor-buffer editor))))
+
+(defun find-row (editor number)
+  "The line, the start and the end of row NUMBER."
+  (map-over-rows (lambda (line number start end line-number)
+                   (declare (ignore number line-number))
+                   (return-from find-row (values line start end)))
+                 editor number (1+ number)))
+
+(defun position-in-row-p (line position start end)
+  "Whether a cursor at POSITION of LINE is shown in the row from START to END."
+  (and (<= start position)
+       (or (< position end)
+           (= position end (cluffer:item-count line)))))
+
+(defun cursor-row (editor cursor)
+  "The number and the start of the row in which CURSOR is shown."
+  (if (null (editor-row-width editor))
+      (values (cluffer:line-number cursor) 0)
+      (let* ((cursor-line (cluffer:line cursor))
+             (measures (text-measures editor))
+             (rows (line-rows editor cursor-line measures))
+             (index (position (cluffer:cursor-position cursor) rows :test #'>= :from-end t))
+             (count 0))
+        (block lines-before
+          (map-over-lines (lambda (line)
+                            (when (eq line cursor-line)
+                              (return-from lines-before))
+                            (incf count (length (line-rows editor line measures))))
+                          (editor-buffer editor)))
+        (values (+ count index) (aref rows index)))))
+
+(defun position-in-row (editor line start end x)
+  "The place in the row of LINE from START to END that is shown at X."
+  (let* ((string (shown-line-string line))
+         (breaks (and (< start end)
+                      (line-breaks string (lambda (string start end)
+                                            (text-size editor string :start start :end end))
+                                   :break-strategy nil
+                                   :start start :end end
+                                   ;; If the initial offset is 0, then the utility
+                                   ;; line-breaks breaks the line at least after
+                                   ;; the first character. To avoid that we add 1
+                                   ;; to both initial-offset and margin and in
+                                   ;; consequence "break" may occur at index 0).
+                                   :initial-offset 1
+                                   :margin (+ x 1)
+                                   :count 1)))
+         (last (if (= end (cluffer:item-count line)) end (1- end))))
+    (if breaks
+        (min (car breaks) last)
+        last)))
+
+(defun editor-cursor-place (editor cursor)
+  "Where CURSOR is shown."
+  (multiple-value-bind (row start) (cursor-row editor cursor)
+    (let ((x (nth-value 2 (text-size editor (shown-line-string (cluffer:line cursor))
+                                     :start start :end (cluffer:cursor-position cursor))))
+          (row-width (editor-row-width editor)))
+      (values (if row-width (min x row-width) x)
+              (* row (text-style-height (medium-text-style editor) editor))
+              x))))
+
+(defun move-cursor-over-rows (editor count)
+  "Move the edit cursor COUNT rows down, to the column in which such moves began."
+  (let ((cursor (edit-cursor editor)))
+    (if (null (editor-row-width editor))
+        (smooth-move-line (editor-buffer editor) cursor count)
+        (let ((x (or (car (row-goal editor))
+                     (nth-value 2 (editor-cursor-place editor cursor)))))
+          (multiple-value-bind (line start end)
+              (find-row editor (clamp (+ (cursor-row editor cursor) count)
+                                      0 (1- (editor-row-count editor))))
+            (smooth-set-position cursor line (position-in-row editor line start end x)))
+          (setf (row-goal editor) (cons x :new))))))
 
 (defun edward-buffer-extent (editor)
   "Computes the space requied to show all text in the buffer."
@@ -250,36 +438,22 @@ height. Another list makes the widths of the lines out of date.")
     (flet ((account-for-line (line)
              (maxf maximal-x (edward-line-width editor line measures))))
       (declare (dynamic-extent (function account-for-line)))
-      (map-over-lines #'account-for-line buffer))
+      (if-let ((row-width (editor-row-width editor)))
+        (setf maximal-x row-width)
+        (map-over-lines #'account-for-line buffer)))
     (values maximal-x
-            (* (cluffer:line-count buffer)
+            (* (editor-row-count editor)
                (text-style-height (medium-text-style editor) editor)))))
 
-;;; FIXME implement the soft line wrapping
 (defun edward-cursor-position-from-coordinates (editor rel-x rel-y)
   "Computes the cursor position based on the relative pointer coordinates."
-  (let* ((buffer (editor-buffer editor))
-         (lin-h (text-style-height (medium-text-style editor) editor))
-         (linum (truncate rel-y lin-h))
-         (licnt (cluffer:line-count buffer))
-         (line (cluffer:find-line buffer (clamp linum 0 (1- licnt)))))
-    (when (>= linum licnt)
-      (return-from edward-cursor-position-from-coordinates
-        (values line (cluffer:item-count line))))
-    (let* ((string (shown-line-string line))
-           (breaks (line-breaks string (lambda (string start end)
-                                         (text-size editor string :start start :end end))
-                                :break-strategy nil
-                                ;; If the initial offset is 0, then the utility
-                                ;; line-breaks breaks the line at least after
-                                ;; the first character. To avoid that we add 1
-                                ;; to both initial-offset and margin and in
-                                ;; consequence "break" may occur at index 0).
-                                :initial-offset 1
-                                :margin (+ rel-x 1)
-                                :count 1)))
+  (let ((row (truncate rel-y (text-style-height (medium-text-style editor) editor)))
+        (count (editor-row-count editor)))
+    (multiple-value-bind (line start end) (find-row editor (clamp row 0 (1- count)))
       (values line
-              (or (car breaks) (length string))))))
+              (if (>= row count)
+                  (cluffer:item-count line)
+                  (position-in-row editor line start end rel-x))))))
 
 ;;; editor function prototype
 
@@ -384,12 +558,12 @@ height. Another list makes the widths of the lines out of date.")
 (defmethod ie-next-line
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
   (declare (ignore event))
-  (smooth-move-line buffer (edit-cursor sheet) numeric-argument))
+  (move-cursor-over-rows sheet numeric-argument))
 
 (defmethod ie-previous-line
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
   (declare (ignore event))
-  (smooth-move-line buffer (edit-cursor sheet) (- numeric-argument)))
+  (move-cursor-over-rows sheet (- numeric-argument)))
 
 (defmethod ie-beginning-of-buffer
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
@@ -404,12 +578,12 @@ height. Another list makes the widths of the lines out of date.")
 (defmethod ie-scroll-forward
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-arg)
   (declare (ignore event))
-  (smooth-move-line buffer (edit-cursor sheet) (* 4 numeric-arg)))
+  (move-cursor-over-rows sheet (* 4 numeric-arg)))
 
 (defmethod ie-scroll-backward
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-arg)
   (declare (ignore event))
-  (smooth-move-line buffer (edit-cursor sheet) (- (* 4 numeric-arg))))
+  (move-cursor-over-rows sheet (- (* 4 numeric-arg))))
 
 ;;; Killing commands
 
@@ -823,7 +997,8 @@ that the input method does not tell."
   (end-pre-edit editor)
   (detach-mark (find-slide editor :select))
   (detach-mark (find-slide editor :yank))
-  (setf (last-command editor) nil))
+  (setf (last-command editor) nil
+        (row-goal editor) nil))
 
 (defmethod ie-ime-preedit-object
     ((sheet edward-mixin) (buffer cluffer:buffer)
