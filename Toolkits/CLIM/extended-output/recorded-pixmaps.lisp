@@ -28,6 +28,9 @@
 (defmethod make-context-medium ((stream output-copying-stream-mixin))
   (make-instance 'output-copying-context-medium :port (port stream) :stream stream))
 
+(defmethod context-medium-class ((stream output-copying-stream-mixin))
+  (find-class 'output-copying-context-medium))
+
 (defclass recorded-pixmap ()
   ((width :initarg :width :reader pixmap-width)
    (height :initarg :height :reader pixmap-height)

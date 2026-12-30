@@ -497,6 +497,16 @@ SVG, and raster images are output-only backends.
     as with `:record t`.
   - Do: Remove drawing options you previously repeated inside the body; a repeated translation or
     scaling now counts twice. If a body needs plain options despite outer ones, set them inside.
+- **Drawing on the medium that `sheet-medium` returns for a recording stream now works.** (S, F)
+  - Before: It signaled an error. `medium-sheet` and `graft` of this medium returned `nil`.
+  - Now: The drawing goes straight to the window with the options of this medium. It is not recorded,
+    so a repaint erases it. Output that the stream has recorded but not yet painted is painted first.
+    `medium-sheet` returns the stream. After the window is closed, drawing signals
+    `sheet-is-not-grafted`. Each process that calls `sheet-medium` gets a medium with its own options.
+    In Franz a stream has a single medium. Here, a medium you keep does not see options set on the
+    stream inside a body that has its own medium: `:record t` or `:record nil`,
+    `with-new-output-record`, a table cell, or a clipping region.
+  - Do: Set the options on the medium you draw on.
 - **Repainting a recording stream or stream pane starts with plain drawing options.** (own)
   - Before: A custom `handle-repaint` method saw any transformation, clipping region, ink, line
     style, or text style left on the window's medium by the program, including across threads.
