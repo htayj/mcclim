@@ -369,6 +369,12 @@
     layout.colors.a-body-has-a-medium-like-a-new-one
   ((:unrecorded t) (:default-style (:fix :bold 20)) (:ink #.+red+) (:body nil)))
 
+(define-regression layout.colors.our-recording-media-are-copied.pane
+  layout.colors.our-recording-media-are-copied application-pane)
+
+(define-regression layout.colors.our-recording-media-are-copied.document
+  layout.colors.our-recording-media-are-copied :ps)
+
 (define-regression layout.colors.a-medium-of-a-program-is-made-for-each-body.one-body
     layout.colors.a-medium-of-a-program-is-made-for-each-body
   (nil))

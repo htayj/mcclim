@@ -436,6 +436,12 @@
             (medium-background copy) (medium-background medium))
       copy)))
 
+(define-planted-defect layout.documents-name-the-medium-of-windows
+    (:suite :mcclim.properties.layout :function climi::context-medium-class)
+  (lambda (stream)
+    (declare (ignore stream))
+    (find-class 'climi::basic-medium)))
+
 (define-planted-defect layout.media-of-programs-are-copied
     (:suite :mcclim.properties.layout :function climi::context-medium-class)
   (lambda (stream)
