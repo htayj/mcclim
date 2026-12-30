@@ -192,26 +192,23 @@ kept code, so that is told and is no failure."
 
 #+sbcl
 (test kept-dispatch.compiling-finds-the-methods-of-now
-  "A list with the classes of a call needs no renewal when a method is added or removed."
-  (flet ((key ()
-           (climi::key-from-file
-            (first (first (climi::effective-method-code
-                           "CLIM-TESTS:KEPT-GROWING" '(:classes "COMMON-LISP:FIXNUM") nil t)))))
-         (used-p (key)
-           (let ((table (symbol-value (climi::pcl-symbol "*FGENS*"))))
-             (remhash key table)
-             (reinitialize-instance #'kept-growing)
-             (kept-growing 1)
-             (nth-value 1 (gethash key table)))))
-    (setf *growth* '())
-    (let ((method (compile nil '(lambda ()
-                                 (defmethod kept-growing :before ((first integer))
-                                   (push first *growth*))))))
-      (let ((added (funcall method)))
-        (unwind-protect
-             (progn (is (equal '(1) (kept-growing 1)))
-                    (is (equal '(1) *growth*))
-                    (is (not (null (key))))
-                    (is (used-p (key))))
-          (remove-method #'kept-growing added))
-        (is (equal '(1) (kept-growing 1)))))))
+  "A list with the classes of a call needs no renewal when a method is added or removed. SBCL asks
+for the code at the first call only."
+  (let ((table (symbol-value (climi::pcl-symbol "*FGENS*")))
+        (added (funcall (compile nil '(lambda ()
+                                       (defmethod kept-growing :before ((first integer))
+                                         (push first *growth*)))))))
+    (unwind-protect
+         (let ((key (climi::key-from-file
+                     (first (first (climi::effective-method-code
+                                    "CLIM-TESTS:KEPT-GROWING" '(:classes "COMMON-LISP:FIXNUM")
+                                    nil t))))))
+           (is (not (null key)))
+           (remhash key table)
+           (setf *growth* '())
+           (is (equal '(1) (kept-growing 1)))
+           (is (equal '(1) *growth*))
+           (is (not (null (gethash key table)))))
+      (remove-method #'kept-growing added))
+    (is (equal '(1) (kept-growing 1)))
+    (is (equal '(1) *growth*))))
