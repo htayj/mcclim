@@ -402,7 +402,7 @@ CLIMs, whose programs write TOWARDS."
     (multiple-value-bind (toward-x toward-y)
         (if-let ((target (toward-or-towards toward-point towards-point)))
           (point-position target)
-          (text-target sheet x y nil nil transform-glyphs))
+          (values nil nil))
       (medium-draw-text* sheet string x y
                          start end
                          align-x align-y
@@ -418,13 +418,12 @@ CLIMs, whose programs write TOWARDS."
      towards-x
      towards-y
      transform-glyphs)
-  (multiple-value-bind (toward-x toward-y)
-      (text-target sheet x y (toward-or-towards toward-x towards-x)
-                   (toward-or-towards toward-y towards-y) transform-glyphs)
-    (medium-draw-text* sheet string x y
-                       start end
-                       align-x align-y
-                       toward-x toward-y transform-glyphs)))
+  (medium-draw-text* sheet string x y
+                     start end
+                     align-x align-y
+                     (toward-or-towards toward-x towards-x)
+                     (toward-or-towards toward-y towards-y)
+                     transform-glyphs))
 
 (define-drawing-function (draw-pattern* sheet pattern x y)
     ()

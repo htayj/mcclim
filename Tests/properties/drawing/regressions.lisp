@@ -329,6 +329,71 @@
    nil nil)
   5 (:tr 2 0 0 1 3 0) :design)
 
+(define-regression drawing.design.of-an-output-record.level-text-stays-level
+    drawing.design.of-an-output-record
+  (:scene ((:draw-text "]q>bM" -4 16 (:rgb 1 0 0) (:text-style :serif :italic 12)))
+   (:tr 1 0 0 1 3 13) nil)
+  5 (:tr 0 -2 -1 0 79 66) :record)
+
+(define-regression drawing.design.of-an-output-record.mirrored-text-in-a-design
+    drawing.design.of-an-output-record
+  (:scene ((:draw-text "#" 20 20 (:rgb 0 0 0) (:text-style :fix :roman 24))) nil nil)
+  0 (:tr 0 1 1 0 0 0) :design)
+
+(define-regression drawing.design.of-an-output-record.turned-text-of-twice-the-size
+    drawing.design.of-an-output-record
+  (:scene ((:draw-text "!" 3 3 (:rgb 0 0 0) (:text-style :fix :roman 18))) nil nil)
+  0 (:tr 0 -2 2 0 64 0) :record)
+
+(define-regression drawing.design.of-an-output-record.text-mirrored-from-left-to-right
+    drawing.design.of-an-output-record
+  (:scene ((:draw-text "0" 8 0 (:rgb 0 0 0) (:text-style :fix :roman 24))) nil nil)
+  0 (:tr -1/2 0 0 2 64 2) :record)
+
+(define-regression drawing.record.text-is-drawn-as-if-recorded-there.from-left-to-right
+    drawing.record.text-is-drawn-as-if-recorded-there
+  "Wj" 20 nil :none :left-to-right)
+
+(define-regression drawing.record.text-is-drawn-as-if-recorded-there.level
+    drawing.record.text-is-drawn-as-if-recorded-there
+  "Wj" 20 nil :none :mirrored)
+
+(define-regression drawing.record.text-is-drawn-as-if-recorded-there.level-in-turned-coordinates
+    drawing.record.text-is-drawn-as-if-recorded-there
+  "Wj" 20 nil :quarter :turned)
+
+(define-regression drawing.record.text-is-drawn-as-if-recorded-there.with-a-target
+    drawing.record.text-is-drawn-as-if-recorded-there
+  "Wj" 20 (1 0) :none :quarter)
+
+(define-regression drawing.record.turned-text-stays-in-its-record.level
+    drawing.record.turned-text-stays-in-its-record
+  "Wj" 20 nil :quarter)
+
+(define-regression drawing.record.turned-text-stays-in-its-record.with-a-target
+    drawing.record.turned-text-stays-in-its-record
+  "Wj" 20 (1 0) :quarter)
+
+(define-regression drawing.record.text-with-another-target-is-another-text.level
+    drawing.record.text-with-another-target-is-another-text
+  nil nil :none)
+
+(define-regression drawing.record.text-with-another-target-is-another-text.one-with-a-target
+    drawing.record.text-with-another-target-is-another-text
+  nil (1 0) :none)
+
+(define-regression drawing.record.documents-draw-its-text-as-if-recorded-there.pdf
+    drawing.record.documents-draw-its-text-as-if-recorded-there
+  nil :quarter :pdf)
+
+(define-regression drawing.record.documents-draw-its-text-as-if-recorded-there.ps
+    drawing.record.documents-draw-its-text-as-if-recorded-there
+  nil :quarter :ps)
+
+(define-regression drawing.record.documents-draw-its-text-as-if-recorded-there.svg
+    drawing.record.documents-draw-its-text-as-if-recorded-there
+  nil :quarter :svg)
+
 (define-regression drawing.design.of-an-output-record-is-an-ink.two-rectangles
     drawing.design.of-an-output-record-is-an-ink
   (:rect 10 12 20 20) (:rect 20 20 30 10) (:rgb 0 0 0) (:rgb 1 0 0) 5 -3 1/2)

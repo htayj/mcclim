@@ -183,3 +183,11 @@
   (lambda (toward towards)
     (declare (ignore towards))
     toward))
+
+(define-planted-defect render.pieces-of-a-text-stand-one-pixel-off
+    (:suite :mcclim.properties.render :function climi::draw-multiline-text)
+  (lambda (draw &rest arguments)
+    (apply #'call-original
+           (lambda (string x y start end align-x align-y toward-x toward-y)
+             (funcall draw string (1+ x) y start end align-x align-y (1+ toward-x) toward-y))
+           arguments)))
