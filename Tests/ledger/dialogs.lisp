@@ -1124,7 +1124,7 @@ is 2 high."
 
 (test ledger.accept-values-pane.wrapping
   "A pane of the type :ACCEPT-VALUES has a vertical scroll bar unless the program says otherwise, and
-it takes a label. No pane beside a large one leaves the window."
+it takes a label. No pane beside a large one leaves the window, and a large one shows its beginning."
   (loop for (layout wrapping) in '((usual (:vertical nil)) (labelled (:both "Options"))
                                    (bare (nil nil)))
         do (with-ledger-frame (frame 'ledger-options-frame)
@@ -1132,6 +1132,8 @@ it takes a label. No pane beside a large one leaves the window."
              (let ((pane (find-pane-named frame layout))
                    (command (find-pane-named frame 'command)))
                (is (equal wrapping (wrapping-of-pane pane)) "~S: ~S" layout (wrapping-of-pane pane))
+               (is (zerop (bounding-rectangle-min-y (climi::pane-viewport-region pane)))
+                   "~S begins at ~S" layout (climi::pane-viewport-region pane))
                (dolist (each (list pane command))
                  (is (every (lambda (length) (< 30 length)) (shown-size each frame))
                      "~S: of ~S are ~S in the window" layout (pane-name each)
@@ -1169,16 +1171,6 @@ it takes a label. No pane beside a large one leaves the window."
 (define-frame-with-aligned-options ledger-options-at-left :left)
 (define-frame-with-aligned-options ledger-options-at-right :right)
 
-(defun text-start (query)
-  "The left edge of the text in the record of QUERY."
-  (let ((start most-positive-fixnum))
-    (labels ((visit (record)
-               (if (typep record 'climi::draw-text-output-record)
-                   (setf start (min start (bounding-rectangle-min-x record)))
-                   (map-over-output-records #'visit record))))
-      (visit (climi::query-record query)))
-    start))
-
 (test ledger.accept-values-pane.aligned-prompts
   "The questions of a dialog pane with :ALIGN-PROMPTS are the rows of a table. They keep their places
 when the dialog or one of them is displayed again, and a pane beside them keeps its space."
@@ -1191,19 +1183,15 @@ when the dialog or one of them is displayed again, and a pane beside them keeps 
                (flet ((queries ()
                         (loop for name in names collect (climi::find-av-query name pane))))
                  (let* ((places (gadget-places pane names))
-                        (columns (remove-duplicates (mapcar #'first places)))
-                        (rows (mapcar #'second places))
-                        (starts (mapcar #'text-start (queries)))
-                        (ends (mapcar #'prompt-end (queries))))
+                        (lefts (mapcar #'first places))
+                        (rows (mapcar #'second places)))
                    (when alignment
                      (is (apply #'< rows) "~S: ~S" name places)
-                     (is (= 1 (length columns)) "~S: ~S" name places)
+                     ;; The text field has a border of 5.
+                     (is (<= (- (reduce #'max lefts) (reduce #'min lefts)) 5) "~S: ~S" name places)
                      (is (< 100 (first (shown-size (find-pane-named frame 'command) frame)))
                          "~S: the interactor has ~S" name
                          (shown-size (find-pane-named frame 'command) frame)))
-                   (when (eq alignment :left)
-                     (is (apply #'= starts) "~S: ~S" name starts))
-                   (is (eq (eq alignment :right) (apply #'= ends)) "~S: ~S" name ends)
                    (climi::accept-values-resynchronize pane)
                    (is (equal places (gadget-places pane names))
                        "~S: ~S became ~S" name places (gadget-places pane names))

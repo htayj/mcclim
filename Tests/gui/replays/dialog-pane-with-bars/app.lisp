@@ -18,10 +18,10 @@
                                                :prompt (format nil "Number ~D" number))
                       do (terpri stream))))
 
-(defun note-field (frame name)
-  "Log where the field called NAME is in the window, or that it is out of sight."
+(defun note-field (frame number)
+  "Log where the field of NUMBER is in the window, or that it is out of sight."
   (let* ((pane (find-pane-named frame 'options))
-         (record (climi::query-record (climi::find-av-query name pane)))
+         (record (climi::query-record (climi::find-av-query (format nil "Number ~D" number) pane)))
          (viewport (climi::pane-viewport pane))
          (to-top (climi::sheet-delta-transformation viewport (frame-top-level-sheet frame))))
     (with-bounding-rectangle* (nil y1 x2 y2) record
@@ -32,8 +32,8 @@
                         (region-contains-position-p (sheet-region viewport) x y)
                         (round top-x) (round top-y)))))))
 
-(define-barred-dialog-command (com-where :name t) ((name 'string))
-  (note-field *application-frame* name))
+(define-barred-dialog-command (com-where :name t) ((number 'integer))
+  (note-field *application-frame* number))
 
 (define-barred-dialog-command (com-leave :name t) ()
   (frame-exit *application-frame*))

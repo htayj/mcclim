@@ -4,10 +4,11 @@
   (remove prefix (uiop:split-string (app-log) :separator '(#\Newline))
           :test-not #'uiop:string-prefix-p))
 
-(defun place-of-field (name)
-  "The place of the field in the window, or NIL if it is out of sight."
+(defun place-of-field (number)
+  "The place of the field of NUMBER in the window, or NIL if it is out of sight."
   (let ((count (length (log-lines "FIELD"))))
-    (enter (format nil "Where ~A" name))
+    (click 200 270 .3)
+    (enter (format nil "Where ~D" number))
     (wait-until (lambda () (< count (length (log-lines "FIELD"))))))
   (let ((words (rest (uiop:split-string (first (last (log-lines "FIELD")))))))
     (unless (equal words '("hidden"))
@@ -21,13 +22,13 @@
 (defun exercise ()
   (settle)
   (snap "opened")
-  (unless (place-of-field "Number 0")
+  (unless (place-of-field 0)
     (error "The first field is out of sight"))
-  (when (place-of-field "Number 29")
+  (when (place-of-field 29)
     (error "The last field is in sight, so nothing scrolls"))
   (wheel "5" 60)
   (snap "scrolled")
-  (let ((place (place-of-field "Number 29")))
+  (let ((place (place-of-field 29)))
     (unless place
       (error "The wheel has not reached the last field"))
     (apply #'click place)
