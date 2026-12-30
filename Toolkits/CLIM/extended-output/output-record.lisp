@@ -404,9 +404,13 @@ extents of its ancestors along."
   (output-record-set-position record nx ny)
   (values nx ny))
 
-(defmethod bounding-rectangle-set-position ((record output-record) x y)
-  (output-record-set-position record x y)
-  record)
+(macrolet ((define-setter (class)
+             `(defmethod bounding-rectangle-set-position ((record ,class) x y)
+                (output-record-set-position record x y)
+                record)))
+  (define-setter output-record)
+  ;; STANDARD-BOUNDING-RECTANGLE has a method that comes before the one for OUTPUT-RECORD.
+  (define-setter basic-output-record))
 
 (defmethod output-record-start-cursor-position ((record output-record))
   (values nil nil))
