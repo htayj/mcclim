@@ -720,95 +720,119 @@ SVG, and raster images are output-only backends.
 
 ## Commands and dialogs
 
-- `open-window-stream` with the input buffer of a frame: the process of that frame also reads the
-  events of the window, so the window is painted again and the user can close it. Nobody read them.
-  (F) When the frame ends, the window stays open and nobody reads its events until the frame runs
-  again, as in Franz CLIM. A program that does not want this closes the window with `close`.
-- Prompts are longer, because types name their range or choices. Lists print as `a, b`; keywords print
-  without the colon; `nil` prints as `None`. (G)
-- An emptied field keeps its value; an emptied string field is `""`. (G)
-- A command from `execute-command-in-frame` asks for the arguments that are missing, and a disabled one
-  is executed at once and does not wait for the next command. (G)
-- Panes with the display time `:command-loop` are displayed again also after an aborted command. They
-  showed the old state until the next command.
-- `destroy-frame` does nothing for a frame without a frame manager. It was an error.
-- `notify-user`, `frame-manager-select-file` and `accepting-values` with a `:frame-manager` leave no
-  frame behind. Each call kept its closed window for as long as the program ran.
-- `reset-frame` with `:width`, `:height` or `:title` changes the window at once, within the limits of
-  the layout: a pane with a `:width` and no `:max-width` can keep the window at that width. Nothing was
-  to be seen of it. Before the frame has a frame manager, and for every other setting, the value is
-  only stored. (S)
+- **A window opened by `open-window-stream` using a frame's input buffer has its events handled by
+  that frame's process.** (F)
+  - Before: Nobody read events for such a window.
+  - Now: The frame's process reads the window's events, so the window repaints and can be closed by
+    the user. When the frame ends, the window stays open and its events go unread until the frame
+    runs again, as in Franz CLIM.
+  - Do: Close the window with `close` if you do not want it to stay open after the frame ends.
+- Prompts are longer because presentation types name their range or choices. Lists print as `a, b`,
+  keywords print without the colon, and `nil` prints as `None`. (G)
+- An emptied field keeps its previous value; an emptied string field becomes `""`. (G)
+- A command from `execute-command-in-frame` prompts for missing arguments, and a disabled one runs
+  immediately rather than waiting for the next command. (G)
+- Panes with `:display-time :command-loop` are redisplayed even after an aborted command;
+  previously, they kept showing the old state until the next command.
+- `destroy-frame` now does nothing for a frame without a frame manager instead of signaling an
+  error.
+- `notify-user`, `frame-manager-select-file`, and `accepting-values` with a `:frame-manager` no
+  longer leave a frame behind; previously, each call kept its closed window for the life of the
+  program.
+- `reset-frame` with `:width`, `:height`, or `:title` updates the window immediately, within layout
+  limits: a pane with a `:width` and no `:max-width` can keep the window at that width. Previously,
+  there was no visible effect. Before the frame has a frame manager, and for every other setting,
+  the value is only stored. (S)
 - The menu bar does nothing while a dialog in its own window is open. (F)
-- A dialog that a button of a dialog opens can be left with OK and Cancel. A click in the outer dialog
-  meanwhile is done after the inner one has ended. (S, F)
-- `menu-choose` puts the pointer on the `:default-item`. A press beside the menu closes it. (own; on
-  Genera the menu stays) A press in the menu on no item, a label, a divider or an inactive item
-  does nothing. It closed the menu. (own)
-- `hierarchical-menu-choose` keeps a menu open while the menu of one of its items is, and opens that
-  beside it. The title stays with the first menu. It was the same as `menu-choose`. (F)
-- `menu-choose` and `hierarchical-menu-choose` have keys: the arrow keys, Home, End and first letters go to an
-  item, Return and Space choose it. In `hierarchical-menu-choose` Right opens and Left closes the menu of an
-  item. The event that is returned is a pointer event also then. A menu that opens
-  under the pointer highlights an item only when the pointer moves. (own)
-- In a frame without an interactor the abort gesture, Control-c, leaves a command that waits for a click on
-  an argument. There was no key for it. (F)
-- The abort gesture leaves only the field while one is edited, and a second press leaves the dialog, as Cancel
-  does. It had no effect outside of a field. (S, F)
-- The keys of OK and Cancel in a dialog, Control-[ and Control-], work while a field is edited too, also
-  in a text gadget. They did nothing there. OK takes the text of the field first, and the dialog is
-  refused if it cannot be read. Cancel throws the text away. A command of yours on the same key comes
-  first and works as before. Any other key that a text gadget does not use goes to its dialog.
-- With `:align-prompts`, a field in a cell of a table of your own has its prompt beside it. The prompt and
-  the field were drawn over each other.
-- A dialog field with the view `pop-up-menu-view` took no completion with a `:value-key`. A field without a
-  value, or with one that is no choice, is blank and no longer shows the first choice. Its menu can be closed
-  without a choice, and the field keeps its value. (own)
-- `menu-choose-command-from-command-table` shows the menu in the order of the table, with its dividers and
-  its `:function` items. All submenus came last, below headings that could be chosen. A disabled command is
-  inactive. The answer is always a command, `(com-plain)` and no longer `com-plain`, and arguments that are
-  missing are marked in it. (S, F)
-- `:n-rows`, `:max-width` and `:max-height` of `menu-choose` had no effect. Now `:n-rows` sets the number
-  of rows, and the other two limit the whole window, which scrolls if need be. `:n-columns nil` is the same as no
-  `:n-columns`: one column, unless `:n-rows` or `:max-height` is given. (S, G) Several columns are filled
-  column by column; for rows give `:row-wise t`. (G; the specification has `t` as the default)
-- A menu has a scroll bar only if there is something to scroll, whatever `:scroll-bars` says. A short menu
-  is narrower by that. (own)
-- A menu is painted when the window system shows it, no longer already when it is enabled. A program that
-  draws in a menu itself sees one repaint. A highlighted presentation is repainted once. (own)
-- A menu of a menu bar that is higher than its place on the screen scrolls: by the wheel, by staying on the
-  arrow at its edge, and by the arrow keys. The parent of the pane with the buttons is no longer the border
-  of the menu, and it is a viewport in a menu that has scrolled. (own)
-- A submenu of a menu bar opens on the other side of its item when the screen ends there. An item is
-  highlighted only while a release or Return would choose it, and a key closes the menus before the
-  command runs. (own)
-- `disarm-gadget` also disarms a gadget that is not active, and calls its disarmed callback. (own)
-- An empty line takes the default for most types. (G)
-- Only `COM-` is removed when a command gets its name from a symbol. `cmd-show` is "Cmd Show". (S, G)
-- An error in a display function offers a restart that returns to the command loop. (G, F)
-- Input histories and the kill ring keep 40 elements. (G)
-- `notify-user` opens over the middle of its `:associated-window`, else of its frame. It opened in the
-  corner of the screen. Return and End answer with the first exit box that is not `:abort`, Escape and
-  Abort with `:abort` if there is that box. (own; S for the window) An exit box may be only a name, such
-  as `:exit`. (F) It was an error.
-- `accepting-values` with `:own-window t` opens its window as large as the dialog and over the middle
-  of its frame, and the window grows if the dialog does. It was 480 by 360 unless you gave a size.
-  Your `:width`, `:height`, `:x-position` and `:y-position` stay. The body runs before the window
-  opens. (F)
-- **The questions of an `:accept-values` pane do not depend on the command that the frame reads.** Their
-  prompts changed from `Name:` to `(Name)` when the pane was displayed again meanwhile. What a user
-  types there now goes to the history of its type, as in `accepting-values`. (own)
-- **A field of an `:accept-values` pane leaves a half typed command alone.** Return in the field
-  also counted for the interactor, and ended its line. A part of the old text stayed in the field, as long
-  as the half command. (own)
-- **A gadget view takes every option for its gadget,** as in Franz, such as `(radio-box-view :columns 2)`.
-  An option that the abstract gadget class does not know was an error. A misspelled one is no longer
-  reported when the view is made. `:show-value-p` of a slider view counts, and the `:width` of a text
-  field view can be `(4 :character)`, or less than 20 characters. (F)
-- **Radio boxes and check boxes take `:rows` and `:columns`.** The buttons fill row after row. (F)
-- **To close the window of `accepting-values` with `:own-window t` is to cancel the dialog.** The call
-  returned `nil`, as if that was the answer. (F)
-- A command that fails while its output goes to a file leaves the file as it was. The file was gone
-  before.
+- A dialog opened by a button inside another dialog can be exited with OK and Cancel. A click in the
+  outer dialog meanwhile is processed after the inner dialog ends. (S, F)
+- `menu-choose` places the pointer on `:default-item`, and a click outside the menu closes it. (own;
+  on Genera the menu stays) A click inside the menu on empty space, a label, a divider, or an
+  inactive item now does nothing instead of closing the menu. (own)
+- `hierarchical-menu-choose` keeps a parent menu open while one of its submenus is open, displays
+  the submenu beside it, and keeps the title on the first menu; previously, it behaved like
+  `menu-choose`. (F)
+- **`menu-choose` and `hierarchical-menu-choose` support keyboard navigation.** (own)
+  The arrow keys, Home, End, and initial letters move to an item, while Return and Space choose it;
+  in `hierarchical-menu-choose`, Right opens an item's submenu and Left closes it. Even when chosen
+  by keyboard, the returned event is a pointer event. A menu that opens under the pointer highlights
+  an item only once the pointer moves.
+- In a frame without an interactor, the abort gesture (Control-c) now exits a command waiting for a
+  click on an argument; previously, no key aborted it. (F)
+- The abort gesture exits only the current field while a field is being edited, and a second press
+  exits the dialog like Cancel; previously, it had no effect outside a field. (S, F)
+- **Dialog OK and Cancel keys (Control-[ and Control-]) now work while editing a field, including in
+  a text gadget.**
+  - Before: Control-[ and Control-] did nothing while a field was being edited.
+  - Now: OK commits the field's text first, refusing to close the dialog if it cannot be parsed, and
+    Cancel discards the text. An application command bound to the same key still takes precedence
+    and works as before. Any other key that a text gadget does not use is passed to its dialog.
+- With `:align-prompts`, a field inside a cell of a custom table now places its prompt beside it;
+  previously, the prompt and field overlapped.
+- A dialog field with `pop-up-menu-view` now supports completion with a `:value-key`; previously, it
+  did not. A field with no value, or with a value not among the choices, now appears blank instead
+  of showing the first choice. Its menu can be closed without picking a choice, leaving the field's
+  value unchanged. (own)
+- **`menu-choose-command-from-command-table` preserves table order and always returns a command.** (S, F)
+  - Before: All submenus appeared last under selectable headings, and a plain command could be
+    returned as `com-plain`.
+  - Now: Items appear in command-table order with dividers and `:function` items, and disabled
+    commands are inactive. The result is always a command form—`(com-plain)` rather than
+    `com-plain`—with missing arguments marked.
+- **`:n-rows`, `:max-width`, and `:max-height` now work in `menu-choose`.** (S, G)
+  - Before: `:n-rows`, `:max-width`, and `:max-height` had no effect.
+  - Now: `:n-rows` sets the row count, and `:max-width` and `:max-height` constrain the whole menu
+    window, adding scrolling if needed. `:n-columns nil` behaves like omitting `:n-columns`: one
+    column unless `:n-rows` or `:max-height` is given. Multiple columns fill column by column. (G;
+    the specification has `t` as the default)
+  - Do: Pass `:row-wise t` to fill multiple columns row by row.
+- A menu shows a scroll bar only when there is content to scroll, regardless of `:scroll-bars`; short
+  menus are narrower as a result. (own)
+- A menu is painted when the window system shows it rather than already when it is enabled. A
+  program that draws in a menu itself now sees one repaint, and a highlighted presentation is
+  repainted once. (own)
+- A menu-bar menu taller than the available screen space now scrolls via the mouse wheel, by resting
+  on the edge arrow, and via the arrow keys. The parent of the button pane is no longer the menu
+  border, and in a scrolled menu it is a viewport. (own)
+- A submenu of a menu bar opens on the opposite side of its item when it would run off the screen.
+  An item is highlighted only while a button release or Return would choose it, and a key closes the
+  menus before the command runs. (own)
+- `disarm-gadget` now also disarms an inactive gadget and invokes its disarmed callback. (own)
+- An empty input line takes the default for most presentation types. (G)
+- Only the `COM-` prefix is stripped when deriving a command name from a symbol, so `cmd-show`
+  becomes "Cmd Show". (S, G)
+- An error in a display function now offers a restart that returns to the command loop. (G, F)
+- Input histories and the kill ring retain 40 elements. (G)
+- **`notify-user` centers over its window and supports keyboard exits and shorthand exit boxes.**
+  (own; S for the window)
+  - Before: `notify-user` opened in the corner of the screen, and an exit box given only as a name
+    such as `:exit` signaled an error.
+  - Now: It opens centered over its `:associated-window` (or over its frame). Return and End choose
+    the first exit box that is not `:abort`; Escape and Abort choose `:abort` if present. An exit
+    box may be given as a name alone, such as `:exit`. (F)
+- **`accepting-values` with `:own-window t` sizes to the dialog and centers over its frame.** (F)
+  - Before: It opened at 480 by 360 unless you passed an explicit size.
+  - Now: Its window opens sized to the dialog and centered over its frame, and grows if the dialog
+    grows. Explicit `:width`, `:height`, `:x-position`, and `:y-position` arguments are still
+    respected. The body runs before the window opens.
+- **Queries in an `:accept-values` pane no longer depend on the command the frame is reading.** (own)
+  Previously, their prompts changed from `Name:` to `(Name)` when the pane redisplayed during
+  command input. Values typed there now go into the presentation-type history, as in
+  `accepting-values`.
+- **Editing a field in an `:accept-values` pane no longer disturbs a half-typed command.** (own)
+  Previously, pressing Return in the field also applied to the interactor and ended its line, while
+  part of the old text—as long as the half-typed command—remained in the field.
+- **Gadget views accept any option for their underlying gadget,** as in Franz, such as
+  `(radio-box-view :columns 2)`. (F)
+  - Before: Any option unknown to the abstract gadget class signaled an error.
+  - Now: All gadget options are accepted, so a misspelled option is no longer reported when the view
+    is created. `:show-value-p` on a slider view takes effect, and `:width` on a text-field view can
+    be `(4 :character)` or fewer than 20 characters.
+- **Radio boxes and check boxes accept `:rows` and `:columns`.** (F) The buttons fill row by row.
+- **Closing the window of `accepting-values` with `:own-window t` cancels the dialog.** (F)
+  Previously, the call returned `nil` as if that were the result.
+- A command that fails while redirecting output to a file now leaves the existing file intact;
+  previously, the file was removed.
 
 ## Gadgets
 
