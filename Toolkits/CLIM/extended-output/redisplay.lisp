@@ -875,9 +875,13 @@ the UPDATING-OUTPUT records among them if RUNS-P."
            (funcall function)))))
 
 (defun call-moving-own-record (function record nx ny)
-  "Call FUNCTION, which moves the RECORD of a program to NX and NY, with all that follows from it."
+  "Call FUNCTION, which moves the RECORD of a program to NX and NY, with all that follows from it.
+A record without a parent may get its first place now, so it is not asked for the old one."
   (let ((*record-that-moves* record))
-    (call-moving-in-redisplay (lambda () (call-moving-record function record nx ny)) record nx ny)))
+    (if (output-record-parent record)
+        (call-moving-in-redisplay (lambda () (call-moving-record function record nx ny))
+                                  record nx ny)
+        (funcall function))))
 
 (defmethod* (setf output-record-position) :around (nx ny (record output-record))
   (cond ((typep record 'basic-output-record)

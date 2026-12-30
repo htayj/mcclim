@@ -500,3 +500,9 @@
     (if (typep object 'region)
         object
         (error "~S is no region." object))))
+
+(define-planted-defect redisplay.a-record-without-a-place-is-asked-for-it
+    (:suite :mcclim.properties.redisplay :function climi::call-moving-own-record)
+  (lambda (function record x y)
+    (bounding-rectangle* record)
+    (call-original function record x y)))

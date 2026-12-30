@@ -59,6 +59,12 @@
           record))
       (make-instance class)))
 
+(defun forget-the-place (record)
+  "Leave RECORD without a place until it is moved, if it is one of the records above."
+  (when (typep record 'own-record)
+    (slot-makunbound record 'x)
+    (slot-makunbound record 'y)))
+
 (defun use-a-record (situation class stream)
   "Do with a record of CLASS on STREAM what SITUATION says."
   (let ((record (make-a-record class stream)) (runs 0))
@@ -67,6 +73,14 @@
              (clim:replay record stream)))
       (ecase situation
         (:shown (put))
+        (:placed-by-setter
+         (forget-the-place record)
+         (setf (output-record-position record) (values 50 40))
+         (put))
+        (:placed-by-function
+         (forget-the-place record)
+         (output-record-set-position record 50 40)
+         (put))
         (:moved (put) (setf (output-record-position record) (values 50 40)))
         (:moved-by-function (put) (output-record-set-position record 50 40))
         (:in-a-group-that-moves
@@ -144,7 +158,7 @@
         (destroy-redisplay-stream stream)))))
 
 (defproperty redisplay.a-record-of-a-program-shows-what-ours-shows
-    ((situation (gen-member :shown :moved :moved-by-function :in-a-group-that-moves :in-a-table
+    ((situation (gen-member :shown :placed-by-setter :placed-by-function :moved :moved-by-function :in-a-group-that-moves :in-a-table
                             :in-a-border :in-a-graph :highlighted :no-longer-highlighted
                             :highlighted-and-moved :presented :deleted :erased :cleared :kept
                             :kept-and-moved :made-again))
@@ -169,6 +183,6 @@
                                                                    situation class))
                                                   redisplay.a-record-of-a-program-shows-what-ours-shows
                                                 ,situation ,class))))))
-  (pin-all :shown :moved :moved-by-function :in-a-group-that-moves :in-a-table :in-a-border
+  (pin-all :shown :placed-by-setter :placed-by-function :moved :moved-by-function :in-a-group-that-moves :in-a-table :in-a-border
            :in-a-graph :highlighted :no-longer-highlighted :highlighted-and-moved :presented
            :deleted :erased :cleared :kept :kept-and-moved :made-again))
