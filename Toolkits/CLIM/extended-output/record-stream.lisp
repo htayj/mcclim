@@ -1428,7 +1428,8 @@ the lock of the history keeps it out."
 (defmethod handle-repaint ((stream output-recording-stream) region)
   (let ((region-1 (climi::region-to-draw stream region (sheet-region stream))))
     (unless (region-equal region-1 +nowhere+)
-      (stream-replay stream region-1))))
+      (let ((*records-may-fail* (member stream *failed-repaints*)))
+        (stream-replay stream region-1)))))
 
 (defmethod repaint-sheet :around ((stream output-recording-stream) region)
   (when (painted-later-p stream)

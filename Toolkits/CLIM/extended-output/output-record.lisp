@@ -539,7 +539,19 @@ sheet it is one rectangle of the mirror: uniting many slanted ones takes too lon
 (defvar *replayed-region* '(nil nil nil)
   "The stream and the region of the replay that runs, and the region to choose records with.")
 
+(defvar *records-may-fail* nil
+  "Whether a stream is painted again after an error. The error was reported then.")
+
+(defun map-over-records-that-may-fail (function record)
+  (map-over-output-records (lambda (child)
+                             (handler-case (funcall function child)
+                               (error () nil)))
+                           record))
+
 (defun map-over-records-to-replay (function record stream region x-offset y-offset)
+  (when *records-may-fail*
+    (return-from map-over-records-to-replay
+      (map-over-records-that-may-fail function record)))
   (destructuring-bind (known-stream known-region chosen) *replayed-region*
     (unless (and (eq stream known-stream) (eq region known-region))
       (setf chosen (if (and (typep stream 'basic-sheet) (sheet-mirrored-ancestor stream))
@@ -600,6 +612,9 @@ sheet it is one rectangle of the mirror: uniting many slanted ones takes too lon
   (values 0 0))
 
 (defmethod add-output-record :before (child (record compound-output-record))
+  ;; An error in a method of a program has to come before CHILD is in RECORD.
+  (unless (typep child 'basic-output-record)
+    (bounding-rectangle* child))
   (let ((parent (output-record-parent child)))
     (cond (parent
            (restart-case
