@@ -929,6 +929,8 @@ and raster images are for output.
 ## Threads
 
 - Frames may be started and ended in several processes at once.
+- `clim-sys:destroy-process` does nothing for a process that has ended, also if it ends at that
+  moment. It signaled an error.
 - A predicate used by `event-peek` may itself use the queue. If the head changes, the test may run again.
 - An input history no longer holds its lock while comparing entries or testing what to yank.
   The comparison or test may run again if another process changes the history.
