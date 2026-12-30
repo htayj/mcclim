@@ -603,6 +603,7 @@ FRACTION of a pixel, and scroll to its end."
                             (2 (gen-member 20000010 19999990 7000100 32999950))))
      (length (gen-integer-in 300 600))
      (fraction (gen-member 0 1/4 1/3 0.3))
+     (way (gen-member -13 -13.5 -20.5))
      (pixels (gen-member 1/3 2/5 3/4 5/4))
      (steps (gen-integer-in 3 12)))
     (:suite :mcclim.properties.repaint :cost :heavy)
@@ -610,8 +611,7 @@ FRACTION of a pixel, and scroll to its end."
    :plain
    (lambda (session)
      (let ((pane (scroll-below-a-head session (/ millionths 1f6) length fraction)))
-       (growth-perform session '(:scroll -13))
-       (growth-perform session '(:scroll -13))
+       (growth-perform session (list :scroll way))
        (flet ((place ()
                 (nth-value 1 (bounding-rectangle-position (pane-viewport-region pane)))))
          (let ((climi::*mouse-scroll-distance* (/ pixels (climi::scroll-quantum pane)))
@@ -649,10 +649,10 @@ FRACTION of a pixel, and scroll to its end."
   repaint.many-steps-leave-no-error 7333333 -65530 1/3 (-1 3 -40) :scaling)
 
 (define-regression repaint.the-wheel-keeps-its-rests-at-any-place.below-a-whole-pixel
-  repaint.the-wheel-keeps-its-rests-at-any-place 20000010 330 0 1/3 7)
+  repaint.the-wheel-keeps-its-rests-at-any-place 20000010 330 0 -13.5 1/3 7)
 
 (define-regression repaint.the-wheel-keeps-its-rests-at-any-place.above-a-whole-pixel
-  repaint.the-wheel-keeps-its-rests-at-any-place 19999990 330 0 2/5 7)
+  repaint.the-wheel-keeps-its-rests-at-any-place 7000100 330 0 -13.5 2/5 7)
 
 (define-regression repaint.grown-pane-equals-repaint.late-exposure
   repaint.grown-pane-equals-repaint
