@@ -96,3 +96,9 @@ history, has drawn on the medium of the first. A display function also draws on 
     (lambda (stream)
       (or (gethash stream media)
           (setf (gethash stream media) (call-original stream))))))
+
+(define-planted-defect threads.kept-media.pending-output-is-painted-with-a-history
+    (:suite :mcclim.properties.threads :function climi::paint-pending-output)
+  (lambda (stream)
+    (unless (region-equal (climi::stream-dirty-region stream) +nowhere+)
+      (force-output stream))))
