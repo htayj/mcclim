@@ -731,14 +731,6 @@ is the record of all the input if there is one chunk only, or an edit since it w
 (defmethod move-cursor-to-pointer ((self standard-input-editing-stream) event)
   (update-cursor-position (edit-cursor self) self event))
 
-(defmethod ie-release-object ((self standard-input-editing-stream)
-                              (buffer cluffer:buffer)
-                              (event pointer-event)
-                              numeric-argument)
-  (declare (ignore numeric-argument))
-  (let ((slide (find-slide self :select)))
-    (remf (mark-properties slide) :active)))
-
 (defmethod note-input-editor-command-executed :after
     ((self standard-input-editing-stream) last)
   (declare (ignore last))
@@ -890,7 +882,8 @@ at once."
   (let ((scan-cursor (find-cursor stream :scan))
         (edit-cursor (find-cursor stream :edit)))
     (labels ((editor-event-p (event)
-             (and (eql (event-sheet event) (encapsulating-stream-stream* stream))
+             (and (getf (mark-properties (find-slide stream :select)) :pressed)
+                  (eql (event-sheet event) (encapsulating-stream-stream* stream))
                   (find-input-editor-command event (input-editor-table stream))))
            (read-event ()
              (let ((*editor-event-p* #'editor-event-p))

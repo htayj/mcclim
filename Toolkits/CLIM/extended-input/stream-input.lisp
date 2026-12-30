@@ -79,9 +79,9 @@ offered to and the input context at that time."))
 (defun unread-pointer-event-p (gesture)
   (typep gesture '(or pointer-motion-event pointer-button-release-event)))
 
-;;; The input editor marks text with these events, so it gets those that it has a command for.
+;;; The input editor marks text with these events after a press that it got itself.
 (defvar *editor-event-p* (constantly nil)
-  "Whether the input editor that reads has a command for a motion or a release.")
+  "Whether a motion or a release is for the input editor that reads.")
 
 (defun awaited-pointer-event-p (gesture)
   (and *pointer-button-press-handler*

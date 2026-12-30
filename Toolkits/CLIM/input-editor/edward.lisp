@@ -895,6 +895,7 @@ also receives the character before, or NIL at the start."
   (move-cursor-to-pointer sheet event)
   (let ((slide (find-slide sheet :select (edit-cursor sheet))))
     (remf (mark-properties slide) :active)
+    (setf (getf (mark-properties slide) :pressed) t)
     (detach-mark slide)))
 
 (defmethod ie-select-object
@@ -911,17 +912,18 @@ also receives the character before, or NIL at the start."
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
   (declare (ignore event numeric-argument))
   (let ((slide (find-slide sheet :select)))
+    (remf (mark-properties slide) :pressed)
     (remf (mark-properties slide) :active)))
 
 (defmethod ie-select-region
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-arg)
   (declare (ignore numeric-arg))
-  (move-cursor-to-pointer sheet event)
   (let ((slide (find-slide sheet :select)))
     (unless (and (mark-attached-p slide)
                  (getf (mark-properties slide) :active))
       (move-buffer-slide slide (edit-cursor sheet))
-      (setf (getf (mark-properties slide) :active) t))))
+      (setf (getf (mark-properties slide) :active) t)))
+  (move-cursor-to-pointer sheet event))
 
 (defvar *ie-context-menu-p* nil)
 (defmethod ie-context-menu
