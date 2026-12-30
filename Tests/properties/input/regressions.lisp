@@ -512,3 +512,11 @@ b" 1)
 (define-regression input.editor.any-description-of-a-type-fits-into-the-message.failure
     input.editor.any-description-of-a-type-fits-into-the-message
   (:failure "of the type") "x")
+
+(define-regression input.editor.pointer-commands-find-the-same-place.behind-a-noise-string
+    input.editor.pointer-commands-find-the-same-place
+  (((:small 4) (:text 6))) 60 5)
+
+(define-regression input.editor.pointer-commands-find-the-same-place.in-an-object
+    input.editor.pointer-commands-find-the-same-place
+  (((:text 2) (:box 8) (:text 3))) 100 5)

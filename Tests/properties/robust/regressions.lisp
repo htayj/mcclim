@@ -4,6 +4,10 @@
   robust.null.input-is-handled
   :document (((:type 2) nil) ((:type 0) t)))
 
+(define-regression robust.null.input-is-handled.middle-button-behind-a-prompt
+  robust.null.input-is-handled
+  :dialogs (((:command 3) nil) ((:command 5) nil) ((:click (0 0 5) :middle) t)))
+
 (define-regression robust.null.input-is-handled.menu-bar-under-translator-menu
   robust.null.input-is-handled
   :document (((:click (4 10 8) :right) nil) ((:click (0 50 50) :left) nil)))

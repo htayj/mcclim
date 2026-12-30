@@ -433,3 +433,13 @@
     (:suite :mcclim.properties.input :function climi::type-in-words)
   (lambda (type)
     (describe-presentation-type type nil 1)))
+
+(define-planted-defect input.editor.middle-button-uses-the-rows-of-the-pane
+    (:suite :mcclim.properties.input
+     :method (climi::ie-request-primary (climi::edward-mixin cluffer:buffer t t)))
+  (lambda (editor buffer event numeric-argument)
+    (declare (ignore buffer numeric-argument))
+    (multiple-value-bind (line position)
+        (climi::edward-cursor-position-from-coordinates
+         editor (pointer-event-x event) (pointer-event-y event))
+      (climi::smooth-set-position (climi::edit-cursor editor) line position))))

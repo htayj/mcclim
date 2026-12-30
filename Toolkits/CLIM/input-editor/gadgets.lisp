@@ -124,18 +124,20 @@ height itself, and then only the part of GADGET that can be scrolled gets anothe
   (declare (ignore event numarg))
   (when (editable-p sheet)
     (find-slide sheet :yank (edit-cursor sheet))
-    (insert-gadget-text sheet (edward-yank-kill sheet))))
+    ;; An object that was killed in an input editor is text here, as the value is a string.
+    (insert-gadget-text sheet (string-from-items (edward-yank-kill sheet)))))
 
 (defmethod ie-yank-next-item
     ((sheet text-editing-gadget) (buffer cluffer:buffer) event numarg)
   (declare (ignore event numarg))
   (when (editable-p sheet)
     (when-let ((items (edward-yank-next sheet)))
-      (let ((slide (find-slide sheet :yank)))
+      (let ((slide (find-slide sheet :yank))
+            (text (string-from-items items)))
         (assert (mark-attached-p slide))
         (if (allow-line-breaks sheet)
-            (smooth-replace-input slide items)
-            (smooth-replace-line  slide items))))))
+            (smooth-replace-input slide text)
+            (smooth-replace-line slide text))))))
 
 (defmethod ie-cut ((sheet text-editing-gadget) (buffer cluffer:buffer) event numarg)
   (declare (ignore event numarg))
@@ -164,11 +166,7 @@ height itself, and then only the part of GADGET that can be scrolled gets anothe
          (call-next-method))
         (t
          (when (typep event 'pointer-event)
-           (multiple-value-bind (line position)
-               (edward-cursor-position-from-coordinates sheet
-                                                        (pointer-event-x event)
-                                                        (pointer-event-y event))
-             (smooth-set-position (edit-cursor sheet) line position)))
+           (move-cursor-to-pointer sheet event))
          (if-let ((string (climb:request-selection sheet :primary 'string)))
            (insert-gadget-text sheet string)
            (beep sheet)))))

@@ -117,3 +117,42 @@ LINE is NIL when there is nothing on the line of the cursor."
                  "the cursor is from ~,2F to ~,2F at ~D, the lines are ~S"
                  top bottom point seen))
         (return-from editing)))))
+
+;;; Each command of the pointer goes to the thing that the pointer is on, whatever the line holds.
+
+(define-generator gen-input-pieces () #'listp
+  (list (frequency (4 (tuple :text (gen-integer-in 1 6)))
+                   (2 (tuple :small (gen-integer-in 1 4)))
+                   (1 (tuple :box (gen-integer-in 1 20))))
+        :max-length 4))
+
+(defproperty input.editor.pointer-commands-find-the-same-place
+    ((lines (list (gen-input-pieces) :min-length 1 :max-length 3))
+     (x (gen-integer-in 0 119)) (y (gen-integer-in 0 60)))
+    (:suite :mcclim.properties.input :cost :heavy)
+  (with-raster-image (pane :width 120 :height 100)
+    (block editing
+      (with-input-editing (pane)
+        (let ((cursor (climi::edit-cursor pane))
+              (buffer (climi::editor-buffer pane))
+              (event (make-instance 'pointer-button-press-event
+                                    :sheet pane :pointer nil :x x :y y :modifier-state 0
+                                    :button +pointer-middle-button+)))
+          (flet ((place-after (function)
+                   (setf (climi::%stream-rescanning-p pane) nil
+                         (input-editor-buffer pane) (coerce (input-line-items lines) 'vector)
+                         (stream-insertion-pointer pane) 0)
+                   (redraw-input-buffer pane)
+                   (funcall function)
+                   (climi::cursor-linear-position cursor)))
+            (let ((wanted (place-after
+                           (lambda () (climi::update-cursor-position cursor pane event)))))
+              (classify (if (zerop wanted) :start :inside))
+              (dolist (command '(climi::ie-select-object climi::ie-select-region
+                                 climi::ie-request-primary))
+                (holds (= wanted (place-after
+                                  (lambda ()
+                                    (input-call-with-selection
+                                     nil (lambda () (funcall command pane buffer event 1))))))
+                       "~A" command)))))
+        (return-from editing)))))
