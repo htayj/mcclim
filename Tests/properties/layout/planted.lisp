@@ -657,3 +657,34 @@
   (lambda (choices indicator-type)
     (declare (ignore indicator-type))
     (call-original choices :some-of)))
+
+(define-planted-defect layout.window-opens-before-the-before-methods
+    (:suite :mcclim.properties.layout :function climi::leave-destroyed-port)
+  (lambda (frame)
+    (call-original frame)
+    (when (eq (frame-state frame) :disabled)
+      (climi::open-frame frame))))
+
+(define-planted-defect layout.enabled-before-the-top-level-without-its-size
+    (:suite :mcclim.properties.layout :method (enable-frame :around (application-frame)))
+  (lambda (frame)
+    (let ((climi::*unopened-frame* nil))
+      (call-original frame))))
+
+(define-planted-defect layout.initialization-finds-no-panes
+    (:suite :mcclim.properties.layout :function climi::make-adoptable-frame)
+  (lambda (class frame-manager initargs)
+    (declare (ignore frame-manager))
+    (apply #'make-instance class initargs)))
+
+(define-planted-defect layout.panes-are-made-before-the-after-methods
+    (:suite :mcclim.properties.layout
+     :method (shared-initialize :after (standard-application-frame t)))
+  (lambda (frame slot-names &rest options)
+    (apply #'call-original frame slot-names options)
+    (frame-panes frame)))
+
+(define-planted-defect layout.frame-adopted-early-stays-adopted
+    (:suite :mcclim.properties.layout
+     :method (climi::frame-adopted-early-p (standard-application-frame)))
+  (constantly nil))
