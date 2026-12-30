@@ -160,6 +160,14 @@ and raster images are for output.
 
 ## Commands and dialogs
 
+- **The command loop displays the panes at each turn.** (F)
+  - Before: a pane with `:display-time :command-loop` was displayed after a command or an abort, not when
+    `read-frame-command` returned `nil`.
+  - Now: it is displayed in both cases. So a frame can wait in its `read-frame-command` with a `:timeout`,
+    return `nil`, and show what is new.
+  - You notice it if your `read-frame-command` returns `nil` often, and after Return on an empty line. Keys and
+    motions of the pointer end no turn.
+  - Do: use `:incremental-redisplay t` for a pane that is dear to display, or do not return `nil` for nothing.
 - **Cancel in `accepting-values` invokes the `abort` restart.** (G)
   - Before: `accepting-values` returned to its caller.
   - Now: the command that opened the dialog is left. The code after `accepting-values` does not run.

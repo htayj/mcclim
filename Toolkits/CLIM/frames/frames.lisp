@@ -1212,39 +1212,35 @@ Another error stays with the program, but the window that shows errors is gone w
     ((frame application-frame)
      &key command-parser command-unparser partial-command-parser
           (prompt "Command: "))
-  ;; Give each pane a fresh start first time through.
-  (let ((needs-redisplay t))
-    (loop
-      (leave-ended-frame frame)
-      ;; The variables are rebound each time through the loop because the
-      ;; values of frame-standard-input et al. might be changed by a command.
-      ;;
-      ;; We rebind *QUERY-IO* ensuring variable is always a stream,
-      ;; but we use FRAME-QUERY-IO for our own actions and to decide
-      ;; whenever frame has the query IO stream associated with it..
-      (let* ((frame-query-io (frame-query-io frame))
-             (interactorp (typep frame-query-io 'interactor-pane))
-             (*command-parser*
-               (or command-parser
-                   (if interactorp
-                       #'command-line-command-parser
-                       #'menu-command-parser)))
-             (*command-unparser*
-               (or command-unparser
-                   #'command-line-command-unparser))
-             (*partial-command-parser*
-               (or partial-command-parser
-                   (if interactorp
-                       #'command-line-read-remaining-arguments-for-partial-command
-                       #'menu-read-remaining-arguments-for-partial-command))))
-        (invoke-with-frame-streams
-         frame
-         (lambda ()
-           (when needs-redisplay
-             (invoke-at-command-level frame (lambda () (redisplay-frame-panes frame))))
-           (setq needs-redisplay
-                 (default-frame-top-level/process-command
-                  frame frame-query-io :prompt prompt))))))))
+  (loop
+    (leave-ended-frame frame)
+    ;; The variables are rebound each time through the loop because the
+    ;; values of frame-standard-input et al. might be changed by a command.
+    ;;
+    ;; We rebind *QUERY-IO* ensuring variable is always a stream,
+    ;; but we use FRAME-QUERY-IO for our own actions and to decide
+    ;; whenever frame has the query IO stream associated with it..
+    (let* ((frame-query-io (frame-query-io frame))
+           (interactorp (typep frame-query-io 'interactor-pane))
+           (*command-parser*
+             (or command-parser
+                 (if interactorp
+                     #'command-line-command-parser
+                     #'menu-command-parser)))
+           (*command-unparser*
+             (or command-unparser
+                 #'command-line-command-unparser))
+           (*partial-command-parser*
+             (or partial-command-parser
+                 (if interactorp
+                     #'command-line-read-remaining-arguments-for-partial-command
+                     #'menu-read-remaining-arguments-for-partial-command))))
+      (invoke-with-frame-streams
+       frame
+       (lambda ()
+         (invoke-at-command-level frame (lambda () (redisplay-frame-panes frame)))
+         (default-frame-top-level/process-command
+          frame frame-query-io :prompt prompt))))))
 
 (define-condition frame-command-queued (condition)
   ((frame :initarg :frame :reader frame-command-queued-frame))
