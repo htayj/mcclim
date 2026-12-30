@@ -951,9 +951,13 @@ SVG, and raster images are output-only backends.
   - Before: Text direction also rotated, in 45-degree steps, and could change when text moved by a
     fraction of a pixel.
   - Now: Only the text position is transformed. With `:toward-x` and `:toward-y`, text runs
-    directly toward the transformed target.
+    directly toward the transformed target. This also holds for `draw-text` in an output record
+    replayed in different coordinates or used as a design: text without a target stays horizontal
+    there too, and a target is transformed along with the record.
   - Do: To slant text, pass a target (`:toward-x` and `:toward-y`), or pass `:transform-glyphs t`
-    if its letters should also be scaled.
+    if its letters should also be scaled. If you define a `medium-draw-text*` method on a stream
+    class, handle `nil` for `toward-x` and `toward-y` when text has no target; methods on a medium
+    class always receive numbers.
 - **All lines of rotated text run in the same direction—that of the first line.** (own) Previously,
   each line rounded its own direction, so lines could cross.
 - `filling-output` fills to 80 characters by default and does not split long words. (G)

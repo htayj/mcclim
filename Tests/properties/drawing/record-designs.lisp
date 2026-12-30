@@ -68,3 +68,124 @@
                       (pixel image x y))
                      2)
                  "at pixel (~D ~D)" x y))))))
+
+;;; A record keeps whether its text has a target. Text without one is level wherever the record is
+;;; replayed, and a target turns with the record.
+
+(defun drawing-placed-text (string size target)
+  "A function that draws STRING on a stream, toward TARGET from its place if there is one."
+  (lambda (stream)
+    (apply #'draw-text* stream string 30 34
+           :text-style (make-text-style :serif :roman size)
+           (and target (list :toward-x (+ 30 (first target)) :toward-y (+ 34 (second target)))))))
+
+(defun drawing-recorded-text (stream draw recorded)
+  "The record of the text that DRAW draws in the coordinates RECORDED, whatever those of STREAM are."
+  (let ((record (with-output-to-output-record (stream)
+                  (climi::with-identity-transformation (stream)
+                    (with-drawing-options (stream :transformation recorded)
+                      (funcall draw stream))))))
+    (first (drawing-record-leaves record))))
+
+(defun drawing-record-leaves (record)
+  (let ((leaves '()))
+    (labels ((visit (record)
+               (if (displayed-output-record-p record)
+                   (push record leaves)
+                   (map-over-output-records #'visit record))))
+      (visit record))
+    leaves))
+
+(defun drawing-turn (name)
+  (ecase name
+    (:none +identity-transformation+)
+    (:quarter (make-transformation 0 -1 1 0 64 0))
+    (:mirrored (make-transformation 0 1 1 0 0 0))
+    (:left-to-right (make-transformation -1 0 0 1 64 0))
+    (:upside-down (make-transformation -1 0 0 -1 64 64))
+    (:turned (make-rotation-transformation* 1/2 32 32))))
+
+(defun gen-drawing-turn ()
+  (gen-member :none :quarter :mirrored :left-to-right :upside-down :turned))
+
+(defproperty drawing.record.text-is-drawn-as-if-recorded-there
+    ((string (gen-member "#" "Wj" "]q>b")) (size (gen-member 14 20))
+     (target (gen-member nil '(1 0) '(0 1) '(3 1) '(-2 -1)))
+     (recorded (gen-drawing-turn)) (turn (gen-drawing-turn)))
+    (:suite :mcclim.properties.drawing)
+  (classify (if target :target :level))
+  (let ((draw (drawing-placed-text string size target))
+        (recorded (drawing-turn recorded))
+        (turn (drawing-turn turn)))
+    (flet ((image (function)
+             (with-raster-image (stream)
+               (with-drawing-options (stream :transformation turn)
+                 (funcall function stream)))))
+      ;; The rounding errors of a rotation can move the edge of a letter by one step.
+      (holds (<= (image-diff-count
+                  (image (lambda (stream)
+                           (with-drawing-options (stream :transformation recorded)
+                             (funcall draw stream))))
+                  (image (lambda (stream)
+                           (replay-output-record (drawing-recorded-text stream draw recorded)
+                                                 stream)))
+                  :tolerance 64)
+                 2)))))
+
+(defproperty drawing.record.turned-text-stays-in-its-record
+    ((string (gen-member "#" "Wj" "]q>b")) (size (gen-member 14 20))
+     (target (gen-member nil '(1 0) '(0 1) '(3 1) '(-2 -1))) (recorded (gen-drawing-turn)))
+    (:suite :mcclim.properties.drawing)
+  (let* ((draw (drawing-placed-text string size target)) (record nil)
+         (image (with-raster-image (stream)
+                  (setf record (drawing-recorded-text stream draw (drawing-turn recorded)))
+                  (replay-output-record record stream))))
+    (with-bounding-rectangle* (left top right bottom) record
+      (do-drawing-pixels (x y image)
+        (unless (= *drawing-background* (pixel image x y))
+          (holds (and (<= (- left 2) x (+ right 1)) (<= (- top 2) y (+ bottom 1)))
+                 "at pixel (~D ~D)" x y))))))
+
+(defproperty drawing.record.text-with-another-target-is-another-text
+    ((target (gen-member nil '(1 0) '(0 1) '(3 1)))
+     (other (gen-member nil '(1 0) '(0 1) '(3 1))) (recorded (gen-drawing-turn)))
+    (:suite :mcclim.properties.drawing)
+  (with-raster-image (stream)
+    (flet ((record (target)
+             (drawing-recorded-text stream (drawing-placed-text "Wj" 14 target)
+                                    (drawing-turn recorded))))
+      (holds (eq (equal target other)
+                 (and (climi::output-record-equal (record target) (record other)) t)))
+      (holds (eq (equal target other)
+                 (and (climi::match-output-records
+                       (record target)
+                       :toward-x (and other (+ 30 (first other)))
+                       :toward-y (and other (+ 34 (second other))))
+                      t))))))
+
+(defproperty drawing.record.documents-draw-its-text-as-if-recorded-there
+    ((target (gen-member nil '(0 1) '(3 1))) (turn (gen-drawing-turn))
+     (kind (gen-member :pdf :ps :svg)))
+    (:suite :mcclim.properties.drawing :cost :heavy
+     :skip-when (or (drawing-program-missing "gs") (drawing-program-missing "rsvg-convert")))
+  (classify kind)
+  (let ((draw (drawing-placed-text "Wj" 14 target)) (turn (drawing-turn turn)))
+    (flet ((image (function)
+             (funcall (ecase kind
+                        (:pdf #'drawing-pdf-image)
+                        (:ps #'drawing-ps-image)
+                        (:svg #'drawing-svg-image))
+                      (lambda (stream)
+                        (with-drawing-options (stream :transformation turn)
+                          (funcall function stream))))))
+      (let ((direct (image draw)))
+        (holds (plusp (image-diff-count direct (with-raster-image (stream) stream)
+                                        :tolerance 64)))
+        (holds (<= (image-diff-count
+                    direct
+                    (image (lambda (stream)
+                             (replay-output-record
+                              (drawing-recorded-text stream draw +identity-transformation+)
+                              stream)))
+                    :tolerance 64)
+                   2))))))
