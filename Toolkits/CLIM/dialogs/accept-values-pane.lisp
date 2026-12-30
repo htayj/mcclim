@@ -34,7 +34,8 @@
                      :width :compute
                      :max-width +fill+
                      :height :compute
-                     :end-of-line-action :allow))
+                     :end-of-line-action :allow
+                     :end-of-page-action :allow))
 
 (defmethod clim:redisplay-frame-pane :before
     (frame (stream accept-values-pane) &key force-p)

@@ -2,7 +2,7 @@
 
 (defun exercise ()
   (enter "Use")
-  (wait-for-log "LOOP (NIL NIL NIL)")
-  (wait-for-log "OTHER PROCESS (NIL NIL NIL)")
+  (wait-for-log "LOOP :GONE")
+  (wait-for-log "OTHER PROCESS :GONE")
   (enter "Quit")
   (wait-for-log "STOPPED"))

@@ -139,6 +139,26 @@ mv "$tree/stand-in.lisp" "$own/stand-in.lisp"
 expect nowhere "one backend chosen" 1 "does not load with one backend chosen" test
 mv "$own/stand-in.lisp" "$tree/stand-in.lisp"
 
+expect_call() {
+  cat "$own/stand-in.lisp" - > "$tree/stand-in.lisp" <<LISP
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (defpackage "CLIM-INTERNALS" (:use "COMMON-LISP")))
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (define-condition clim-internals::call-that-asks () ())
+  (defun clim-internals::keywords-asked-for (call) (declare (ignore call)) '(:$1))
+  (defun clim-internals::function-asked (call) (declare (ignore call)) 'a-function)
+  (defun clim-internals::keyword-of-some-method-p (keyword name)
+    (declare (ignore name))
+    (eq keyword :known)))
+(eval-when (:compile-toplevel) (signal 'clim-internals::call-that-asks))
+LISP
+  expect nowhere "a call with :$1" "$2" "$3" test
+}
+cp "$tree/stand-in.lisp" "$own/stand-in.lisp"
+expect_call known 0 PASS
+expect_call unknown 1 "stand-in.lisp calls STAND-IN::A-FUNCTION with :UNKNOWN, which no method takes"
+mv "$own/stand-in.lisp" "$tree/stand-in.lisp"
+
 expect nowhere - 0 PASS properties
 expect CLIM-PROPERTIES failure 1 FAIL properties
 for way in abort exit exit-abort; do
