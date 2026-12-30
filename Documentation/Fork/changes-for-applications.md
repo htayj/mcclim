@@ -685,7 +685,7 @@ and raster images are for output.
 - **Radio boxes and check boxes take `:rows` and `:columns`.** The buttons fill row after row. (F)
 - **A pane of the type `:accept-values` has a border and a vertical scroll bar,** (G, F) and `:label` and
   `:scroll-bars` count. They did nothing. A dialog that is higher than its pane can be scrolled, and it
-  pushes no other pane out of the window. Do: give `:scroll-bars nil`, and `:borders nil`, for a pane as
+  pushes no other pane out of the window. It opens at its first question. Do: give `:scroll-bars nil`, and `:borders nil`, for a pane as
   it was. `(make-pane 'accept-values-pane)` has neither, as before.
 - **`:align-prompts` of `accept-values-pane-displayer` counts,** as in Franz and as in `accepting-values`:
   `t` and `:right`, `:left`, or `nil`. It did nothing, so questions without a line break between them
