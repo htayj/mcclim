@@ -758,3 +758,39 @@ deletes the rest of the line deletes it. Press Return again."
   (commands-with-call (table command '(:command-call (:required) (:keywords) nil))
     (holds (equal (commands-line-result `(command :command-table ,table) text)
                   (if (equal text "Do Thing") command :rejected)))))
+
+;;; The words of the errors. Only what they have to tell is tested.
+
+(defparameter *commands-wrong-lines*
+  '((integer "12x" ("12x" "integer") ("|" "INTEGER"))
+    ((integer 0 10) "50" ("50" "integer between 0 and 10") ("INTEGER"))
+    ((member :red :green :blue) "gren" ("gren" "Red" "Green" "Blue") (":RED" "COMPLETION"))
+    ((completion ("red wine" "red cap")) "red" ("red wine" "red cap") ("not"))
+    ((completion ("red wine" "blue")) "red cap" ("red cap" "red wine" "blue") ())
+    ((sequence (member :red :green)) "red,gren" ("gren" "Red" "Green") ("red,"))
+    ((or integer (member :red :green)) "blu" ("blu" "integer" "Red" "Green") ("COMPLETION" "INTEGER"))
+    (:command "Nosuch 5" ("Nosuch" "command") ("5"))
+    (:command "Do Thing 5 what is this" ("what is this" "rest" ":Style") ())
+    (:command "Do Thing 5 :foo 3" (":foo" "keyword" ":Style") ("rest" ":foo 3"))
+    (:command "Do Thing 5 :style" (":Style" "value") ()))
+  "Lists of a type, a text, and what the message has to say and must not say.")
+
+(defproperty commands.errors.say-what-is-wrong
+    ((index (gen-integer-in 0 10)) (string (gen-boolean)))
+    (:suite :mcclim.properties.commands)
+  (destructuring-bind (type text expected unexpected) (nth index *commands-wrong-lines*)
+    (commands-with-package ()
+      (let* ((table (make-command-table (commands-symbol "TABLE")))
+             (type (if (eq type :command) `(command :command-table ,table) type)))
+        (eval `(define-command (,(commands-command 0) :command-table ,(command-table-name table)
+                                                      :name "Do Thing")
+                   ((number 'integer) &key (style 'symbol))
+                 (list number style)))
+        (let ((message (if string
+                           (handler-case (progn (climi::accept-all-of-string type text) "")
+                             (parse-error (condition) (princ-to-string condition)))
+                           (input-message type text))))
+          (dolist (words expected)
+            (holds (search words message) "~S is missing in ~S" words message))
+          (dolist (words unexpected)
+            (holds (not (search words message)) "~S is in ~S" words message)))))))

@@ -394,15 +394,18 @@
 
 ;;; Typing
 
-(defun type-into (pane count first-text position)
+(defun type-into (pane count first-text position &optional message)
   "Type COUNT keys, one in each repetition, into an editor that holds FIRST-TEXT. The body of
-WITH-INPUT-EDITING starts again after each key."
+WITH-INPUT-EDITING starts again after each key. MESSAGE stands below the text."
   (let ((index nil))
     (with-input-editing (pane)
       (unless index
         (replace-input pane first-text :rescan nil)
         (setf (stream-insertion-pointer pane) position)
         (setf index -1))
+      (when message
+        (with-input-editor-typeout (pane :erase t)
+          (write-string message pane)))
       (loop
         (loop while (read-gesture :stream pane :timeout 0))
         (when (>= index 0)
@@ -429,6 +432,22 @@ WITH-INPUT-EDITING starts again after each key."
     (let ((editor (find-pane-named frame 'editor)))
       (repeat ()
         (handle-event editor (make-key-press editor :a #\a))))))
+
+(define-action "Type a key while a message stands" (:repetitions 12)
+  (with-frame (frame 'speed-pane)
+    (type-into (find-pane-named frame 'output) (wanted-repetitions) "text" 4
+               (format nil "The input is not a number between one and a hundred.~%~
+                            Correct the line, or press a key to leave it."))))
+
+(define-action "Type a wrong number and correct it" (:repetitions 8)
+  (with-frame (frame 'speed-command)
+    (let ((pane (find-pane-named frame 'interactor)))
+      (repeat ()
+        (loop for (name character) in '((:1 #\1) (:x #\x) (:return #\Return)
+                                        (:backspace #\Backspace) (:return #\Return))
+              do (queue-event pane (make-key-press pane name character)))
+        (assert (eql 1 (accept 'integer :stream pane :prompt nil)))
+        (terpri pane)))))
 
 (define-action "Type a command with two arguments" (:repetitions 5)
   (with-frame (frame 'speed-command)
