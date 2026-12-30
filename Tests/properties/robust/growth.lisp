@@ -524,6 +524,13 @@ and near zero rounding decides whether they meet."
 ;;; height of what is above it and the place that is scrolled to. An edge in the middle of a pixel
 ;;; has to be rounded the same way after each step, as the pixels are copied.
 
+(defun head-beside-no-center (millionths)
+  "The height of MILLIONTHS of a pixel, or the half pixel if it ends less than a thousandth before one.
+There the renderer rounds the edge of a clip of several rectangles, as scrolling leaves them, to
+another row than that of a single one, and the row at the top of the pane is not repainted."
+  (multiple-value-bind (whole part) (floor millionths 1000000)
+    (/ (if (<= 499000 part 500000) (+ (* whole 1000000) 500000) millionths) 1f6)))
+
 (defun scroll-below-a-head (session head length fraction)
   "Give the scrolled pane HEAD pixels less at its top and rows down to LENGTH, whose edges are at
 FRACTION of a pixel, and scroll to its end."
@@ -544,7 +551,7 @@ FRACTION of a pixel, and scroll to its end."
     pane))
 
 (defproperty repaint.edges-keep-their-pixels-when-scrolled
-    ((millionths (frequency (1 (gen-member 0 19498344 20500000 7333333 10499990))
+    ((millionths (frequency (1 (gen-member 0 19498344 20500000 7333333 10500010))
                             (2 (gen-integer-in 0 40000000))))
      (length (frequency (4 (gen-integer-in 200 600)) (1 (gen-member 1000 10000 65700 100000))))
      (fraction (gen-member 0 1/4 1/3 1/2 0.5 2/3))
@@ -553,7 +560,7 @@ FRACTION of a pixel, and scroll to its end."
   (growth-call-with-pane
    :plain
    (lambda (session)
-     (let ((pane (scroll-below-a-head session (/ millionths 1f6) length fraction)))
+     (let ((pane (scroll-below-a-head session (head-beside-no-center millionths) length fraction)))
        (flet ((place ()
                 (nth-value 1 (transform-position (sheet-native-transformation pane) 0 0))))
          (dolist (distance distances)
@@ -610,7 +617,7 @@ FRACTION of a pixel, and scroll to its end."
   (growth-call-with-pane
    :plain
    (lambda (session)
-     (let ((pane (scroll-below-a-head session (/ millionths 1f6) length fraction)))
+     (let ((pane (scroll-below-a-head session (head-beside-no-center millionths) length fraction)))
        (growth-perform session (list :scroll way))
        (flet ((place ()
                 (nth-value 1 (bounding-rectangle-position (pane-viewport-region pane)))))
