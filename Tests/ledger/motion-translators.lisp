@@ -164,3 +164,27 @@
                                                     (incf handled)))))
       (is (equal '(pointer-motion-event) found))
       (is (= 1 handled)))))
+
+(defun queue-key (pane name &optional character)
+  (queue-event pane (make-instance 'key-press-event :sheet pane :modifier-state 0
+                                                    :key-name name :key-character character)))
+
+(test ledger.input-line.drag
+  "A drag in the input line marks text until the release, wherever that is. The motions reach the
+input editor only."
+  (with-ledger-frame (frame 'motion-frame)
+    (let ((pane (find-pane-named frame 'commands))
+          (left +pointer-left-button+))
+      (loop for character across "alpha"
+            do (queue-key pane (intern (string (char-upcase character)) :keyword) character))
+      (queue-pointer pane 'pointer-button-press-event 0 5 :button left)
+      (queue-pointer pane 'pointer-motion-event 190 5 :button-state left)
+      (queue-pointer pane 'pointer-button-release-event 900 900 :button left :button-state left)
+      (queue-key pane :left)
+      (queue-pointer pane 'pointer-button-press-event 0 5 :button +pointer-middle-button+)
+      (queue-key pane :return #\Return)
+      (is (equal "alphaalpha"
+                 (join-own-process (start-own-process
+                                    (lambda () (accept 'string :stream pane :prompt nil)))
+                                   :timeout 20 :default :still-waiting)))
+      (is (equal "alpha" (clime:request-selection pane :primary 'string))))))
