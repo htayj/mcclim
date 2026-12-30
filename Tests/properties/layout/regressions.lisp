@@ -796,3 +796,23 @@
 
 (define-regression layout.gadget.box-refuses-an-unknown-name.radio-box
   layout.gadget.box-refuses-an-unknown-name :radio-box 2)
+
+(define-regression layout.run.window-opens-after-the-before-methods.pin-1
+    layout.run.window-opens-after-the-before-methods
+  layout-own-top-level-frame :disabled given :nothing)
+
+(define-regression layout.run.window-opens-after-the-before-methods.pin-2
+    layout.run.window-opens-after-the-before-methods
+  layout-prepared-frame :disowned computed :enable)
+
+(define-regression layout.make.panes-are-found-while-the-frame-is-initialized.pin-1
+    layout.make.panes-are-found-while-the-frame-is-initialized
+  (:get-frame-pane) :around nil nil t)
+
+(define-regression layout.make.panes-are-found-while-the-frame-is-initialized.pin-2
+    layout.make.panes-are-found-while-the-frame-is-initialized
+  (:frame-panes) :after t t nil)
+
+(define-regression layout.make.panes-are-found-while-the-frame-is-initialized.pin-3
+    layout.make.panes-are-found-while-the-frame-is-initialized
+  () :after t nil nil)
