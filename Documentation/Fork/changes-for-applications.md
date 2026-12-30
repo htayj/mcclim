@@ -1062,46 +1062,52 @@ SVG, and raster images are output-only backends.
 
 ## CLX
 
-- A program that has pasted from another program can end its port without a memory fault.
-- Pasting between windows prefers UTF-8 even if the owner lists Latin-1 first. Copying text
-  outside Latin-1 no longer offers `STRING` or sends it with replacement characters.
-- When the connection is lost, the frame gets an error and can end. It waited for ever before.
-  That is one `climi::frame-port-terminated`, also when a command is drawing at that moment. Frames
-  that do not run are disowned.
-- A pane that draws after another pane of the same window, with no repaint between, shows all of its
-  drawing. It could be cut off at the edges of the other pane. The same holds for `copy-area` to a pane
-  and for a second medium of a sheet.
-- A program can end while its frames still run. Before that, the ports end: requests do nothing any
-  more, and `pointer-position` gives no position. The program could wait for ever instead, in about
-  1 of 100 ends while it was drawing. The ports delay the end by two seconds at most, or by four
-  if another process than the main one calls `exit`, for example if the server does not answer. A
-  frame that calls `exit` leaves its top level before that, without this limit.
-- A top-level sheet that is enabled when `sheet-adopt-child` puts it on the graft appears straight in its
-  place. It appeared at -5 -5 before and then moved. Frames are as before.
-- A window that gets a new width and height is laid out once. It had the new width with the old height
-  in between.
-- The window manager hears the limits of a new layout at once. It kept to those of the old one, unless
-  the window changed its size.
-- Pixmaps of patterns that are collected are freed.
+- A program that has pasted from another program can now destroy its port without a memory fault.
+- Pasting between windows prefers UTF-8 even if the owner lists Latin-1 first. Copying text outside
+  Latin-1 no longer offers `STRING` or sends replacement characters.
+- When the X connection is lost, running frames receive a single `climi::frame-port-terminated`
+  error (even if a command is currently drawing) and can exit, while non-running frames are
+  disowned; previously, a frame waited forever.
+- A pane that draws after another pane in the same window without an intervening repaint now shows
+  all of its output; previously, it could be clipped at the other pane's edges. The same applies to
+  `copy-area` targeting a pane and to a second medium on a sheet.
+- **A program can exit while its frames are still running.**
+  - Before: The program could wait forever on exit—in about 1 of 100 exits while drawing.
+  - Now: Ports shut down first, so further requests do nothing and `pointer-position` returns no
+    position. Port shutdown delays exit by at most two seconds, or four seconds if a process other
+    than the main one calls `exit` (for example if the server does not answer). A frame that calls
+    `exit` leaves its top level first, without that limit.
+- A top-level sheet that is already enabled when `sheet-adopt-child` attaches it to the graft
+  appears directly at its position instead of appearing at `-5, -5` and moving. Frames behave as
+  before.
+- A window whose width and height both change is laid out once; previously, it was laid out with the
+  new width and old height in between.
+- The window manager receives a new layout's size limits immediately; previously, it kept the old
+  limits unless the window changed size.
+- Pixmaps of garbage-collected patterns are now freed.
 - Clipping to a rectangle covers the same pixels as filling it.
-- A line whose first pixel inside of a clipping region lies just behind its bounds is shown at once, for
-  example one of thickness 1 at 20.5 with a clip from 21. It appeared only when the whole pane was painted.
-- A program can give its window any size, also under a window manager that keeps to limits.
-- Text can have any size. A character with more than about 256,000 pixels was an error, for example at
-  a size of 430. The same holds for `mcclim-freetype` from about 64,000 pixels.
-- A frame can have a calling frame on another port, for example one of SDL2. That was an error.
-- **Large texts on the clipboard** arrive complete, in both directions. Before, a paste ended after
-  256,000 bytes without a word, and copying about 262,200 bytes or more to another program was an
-  error in the event process. A paste from a program that does not answer, or stops in the middle,
-  ends after ten seconds with no text; with `:errorp t` it is an error.
-  `clime:selection-error-failure` says why, for instance `:timeout`.
-- When the screen changes its size, `graft-width` and `graft-height` follow, on SDL2 too. A new window
-  that is as large as its contents, a menu and a dialog keep to the new size. Open windows stay
-  where they are, also a menu that is outside of the screen then. A method on
-  `note-sheet-region-changed` for the class of the graft notices the change.
-- A name that is no pointer cursor shows the arrow and gives one warning, on CLX and SDL2. CLX kept the
-  cursor before it, and SDL2 wrote to the log each time. SDL2 knows all the names of CLX now, such as
-  `:lower-right` and `:scroll-up`, and `clim-backend:*pointer-cursor-names*` lists them.
+- A line whose first pixel inside a clipping region lies just past its bounds is shown immediately
+  (for example, a thickness-1 line at 20.5 with a clip starting at 21); previously, it appeared only
+  when the whole pane repainted.
+- A program can resize its window to any size, even under a window manager that enforces limits.
+- Text can now be drawn at any size. Previously, a character larger than about 256,000 pixels (for
+  example at size 430) signaled an error, as did `mcclim-freetype` starting at about 64,000 pixels.
+- A frame can now have a calling frame on a different port, such as an SDL2 port; previously, that
+  signaled an error.
+- **Large clipboard texts now transfer completely in both directions.**
+  - Before: Pasting stopped silently after 256,000 bytes, and copying about 262,200 bytes or more to
+    another program signaled an error in the event process.
+  - Now: Large transfers complete. A paste from a program that does not answer or stops mid-transfer
+    times out after ten seconds and returns no text, or signals an error with `:errorp t`;
+    `clime:selection-error-failure` reports the reason, such as `:timeout`.
+- When the screen changes size, `graft-width` and `graft-height` update accordingly (on SDL2 as
+  well), and new content-sized windows, menus, and dialogs respect the new size. Open windows stay
+  where they are, including any menu that ends up off-screen. A method on
+  `note-sheet-region-changed` specialized on the graft class is notified of the change.
+- An unknown pointer cursor name now displays the arrow cursor and emits one warning on both CLX and
+  SDL2; previously, CLX kept the previous cursor and SDL2 logged every time. SDL2 now supports all
+  CLX cursor names, such as `:lower-right` and `:scroll-up`, listed in
+  `clim-backend:*pointer-cursor-names*`.
 
 ## Threads
 
