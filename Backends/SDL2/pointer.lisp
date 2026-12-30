@@ -186,9 +186,6 @@
   "The pointer of the port that MIRROR belongs to."
   (port-pointer (port (sdl2-mirror-sheet mirror))))
 
-;;; When a window goes while a button is held in it, the X server gives the release to what is
-;;; then under the pointer, perhaps to no window of ours. SDL2 would take the button for held
-;;; and ignore the next press. So the release comes before the window goes.
 (defun call-with-living-window (function window)
   "Call FUNCTION with WINDOW, or with a hidden window if another client has destroyed WINDOW."
   (multiple-value-bind (display x11-window) (find-x11-window window)
@@ -200,6 +197,9 @@
             (sdl2-ffi.functions:sdl-destroy-window other)
             (autowrap:invalidate other))))))
 
+;;; When a window goes while a button is held in it, the X server gives the release to what is
+;;; then under the pointer, perhaps to no window of ours. SDL2 would take the button for held
+;;; and ignore the next press. So the release comes before the window goes.
 (defun release-held-buttons (mirror)
   (let ((window (sdl2-mirror-window mirror))
         (pointer (mirror-pointer mirror))
