@@ -1136,3 +1136,81 @@ it takes a label. No pane beside a large one leaves the window."
                  (is (every (lambda (length) (< 30 length)) (shown-size each frame))
                      "~S: of ~S are ~S in the window" layout (pane-name each)
                      (shown-size each frame)))))))
+
+(defun display-browser-options (frame stream)
+  (declare (ignore frame))
+  (accept '(member :function :class :package :filesystem :lisp-object)
+          :stream stream :prompt "Browser type" :default :function
+          :view 'climi::radio-box-view)
+  (accept '(member :callers :callees) :stream stream :prompt "Subtype" :default :callers
+                                      :view 'climi::radio-box-view)
+  (accept 'string :stream stream :prompt "Name" :default "one" :view 'climi::text-field-view))
+
+(defmacro define-frame-with-aligned-options (name alignment)
+  `(define-application-frame ,name ()
+     ()
+     (:menu-bar nil)
+     (:command-table (,name :inherit-from (climi::accept-values-pane)))
+     (:panes (graph :application)
+             (options :accept-values :scroll-bars nil
+                                     :width :compute :height :compute
+                                     :max-width :compute :max-height :compute
+                                     :display-function
+                                     '(climi::accept-values-pane-displayer
+                                       :align-prompts ,alignment
+                                       :displayer display-browser-options))
+             (command :interactor :height '(5 :line)))
+     (:geometry :width 900 :height 400)
+     (:layouts (default (vertically () (+fill+ graph)
+                          (horizontally () (+fill+ command) options))))))
+
+(define-frame-with-aligned-options ledger-options-in-line nil)
+(define-frame-with-aligned-options ledger-options-aligned t)
+(define-frame-with-aligned-options ledger-options-at-left :left)
+(define-frame-with-aligned-options ledger-options-at-right :right)
+
+(defun text-start (query)
+  "The left edge of the text in the record of QUERY."
+  (let ((start most-positive-fixnum))
+    (labels ((visit (record)
+               (if (typep record 'climi::draw-text-output-record)
+                   (setf start (min start (bounding-rectangle-min-x record)))
+                   (map-over-output-records #'visit record))))
+      (visit (climi::query-record query)))
+    start))
+
+(test ledger.accept-values-pane.aligned-prompts
+  "The questions of a dialog pane with :ALIGN-PROMPTS are the rows of a table. They keep their places
+when the dialog or one of them is displayed again, and a pane beside them keeps its space."
+  (loop with names = '("Browser type" "Subtype" "Name")
+        for (name alignment) in '((ledger-options-in-line nil) (ledger-options-aligned :right)
+                                  (ledger-options-at-left :left) (ledger-options-at-right :right))
+        do (with-ledger-frame (frame name)
+             (let ((pane (find-pane-named frame 'options)))
+               (redisplay-frame-pane frame pane :force-p t)
+               (flet ((queries ()
+                        (loop for name in names collect (climi::find-av-query name pane))))
+                 (let* ((places (gadget-places pane names))
+                        (columns (remove-duplicates (mapcar #'first places)))
+                        (rows (mapcar #'second places))
+                        (starts (mapcar #'text-start (queries)))
+                        (ends (mapcar #'prompt-end (queries))))
+                   (when alignment
+                     (is (apply #'< rows) "~S: ~S" name places)
+                     (is (= 1 (length columns)) "~S: ~S" name places)
+                     (is (< 100 (first (shown-size (find-pane-named frame 'command) frame)))
+                         "~S: the interactor has ~S" name
+                         (shown-size (find-pane-named frame 'command) frame)))
+                   (when (eq alignment :left)
+                     (is (apply #'= starts) "~S: ~S" name starts))
+                   (is (eq (eq alignment :right) (apply #'= ends)) "~S: ~S" name ends)
+                   (climi::accept-values-resynchronize pane)
+                   (is (equal places (gadget-places pane names))
+                       "~S: ~S became ~S" name places (gadget-places pane names))
+                   (dolist (query (queries))
+                     (climi::av-select-query query)
+                     (is (equal places (gadget-places pane names))
+                         "~S: ~S became ~S" name places (gadget-places pane names)))
+                   (climi::av-change-query (first (queries)) :lisp-object)
+                   (is (equal places (gadget-places pane names))
+                       "~S: ~S became ~S" name places (gadget-places pane names))))))))
