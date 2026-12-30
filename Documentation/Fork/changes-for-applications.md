@@ -366,62 +366,72 @@ SVG, and raster images are output-only backends.
 ## Input and gestures
 
 - **`frame-find-innermost-applicable-presentation` now controls both highlighting and clicks.**
-  A method you supply runs once per handled pointer motion, so keep it quick. Its `:event` can be
-  a motion event, not just a button event. Check the type before reading the button. The default
-  method matches modifiers alone on motion and the full gesture on a button press.
-- **`pointer-position` counts in the sheet under the pointer,** and so does its setter. (G) Before, it
-  counted from the corner of the screen. A backend implements `climb:pointer-screen-position`.
-- **`read-gesture` with `:peek-p t` waits.** (F)
-  - Before: on a pane, not in an input editor, it returned at once, `nil` if there was nothing, and
-    did not look at `:timeout`. A program that waited that way kept the processor busy.
-  - Now: it waits as without `:peek-p`, for ever or for the `:timeout`, and returns `nil` and
-    `:timeout` after that. The gesture stays for the next read. You get a character, not the event of its
-    key, and a click on a presentation selects it for the `with-input-context` around the call.
-  - Do: say `:timeout 0` where you want an answer at once. Add `:pointer-button-press-handler nil` if
-    a click is not to be handled yet.
-- **`read-gesture` waits for the key after a dead key.** Before, it returned an internal hash table for the
-  dead key itself. Now you get only the composed character.
-- **`read-gesture` returns only characters, keys and presses of a pointer button.** (G)
-  - Before: it also returned each motion of the pointer and the release after a click.
-  - Now: it skips them, and the `:timeout` goes on meanwhile.
-  - Do: use `tracking-pointer` or `event-read` for motions and releases.
-- **`read-line` on a pane waits for a whole line.** (S)
-  - Before: it returned what was typed so far, `""` if that was nothing. The second value was the wrong
-    way round, true for a line that ended with a newline, and an empty line was an end of file.
-  - Now: it waits until the user presses Return or Enter. The second value is true only if the input
-    ended before that. An empty line gives `""`. The same holds for `stream-read-line` and for streams
-    around a pane. Backspace takes the last character away; the pane shows nothing of the typed text.
-  - Do: if you worked round this, take that out, above all a `not` round the second value, a handler for
-    the end of file after an empty line, and a loop that calls `read-line` until it has a text. To read
-    only what is there, use `read-char-no-hang`.
-    For a line that the user sees and edits, use `(accept 'string :stream pane)`.
+  A custom method runs once per handled pointer motion, and its `:event` can be a motion event rather
+  than only a button event. The default method matches modifiers alone on motion and the full gesture
+  on a button press. Do: Keep custom methods fast, and check the event type before reading the
+  button.
+- **`pointer-position` and its setter now use coordinates of the sheet under the pointer.** (G)
+  Previously, they used screen coordinates measured from the corner of the screen. Backends implement
+  `climb:pointer-screen-position`.
+- **`read-gesture` with `:peek-p t` now waits.** (F)
+  - Before: On a pane outside an input editor, it returned immediately (`nil` if no input was ready)
+    and ignored `:timeout`. Programs that polled this way kept the CPU busy.
+  - Now: It waits just as without `:peek-p`—forever or until `:timeout` expires, returning `nil` and
+    `:timeout` on expiry—and leaves the gesture for the next read. It returns a character rather than
+    the key event, and a click on a presentation selects it for an enclosing `with-input-context`.
+  - Do: Pass `:timeout 0` when you want an immediate return. Add `:pointer-button-press-handler nil`
+    if a click should not be handled yet.
+- **`read-gesture` waits for the key following a dead key.**
+  Previously, it returned an internal hash table for the dead key itself. Now it returns only the
+  composed character.
+- **`read-gesture` returns only characters, keys, and pointer button presses.** (G)
+  - Before: It also returned pointer motion events and button releases.
+  - Now: It skips motions and releases while `:timeout` continues to count down.
+  - Do: Use `tracking-pointer` or `event-read` if you need pointer motions or button releases.
+- **`read-line` on a pane waits for a complete line.** (S)
+  - Before: It returned whatever had been typed so far (`""` if nothing). The second return value was
+    inverted (true when a newline ended the line), and an empty line signaled end-of-file.
+  - Now: It waits until the user presses Return or Enter, and the second return value is true only if
+    input ended before that. An empty line returns `""`. The same applies to `stream-read-line` and
+    streams wrapping a pane. Backspace removes the last character; the pane does not echo the typed
+    text.
+  - Do: Remove any workarounds for the old behavior, especially a `not` around the second return
+    value, an end-of-file handler for empty lines, or a loop calling `read-line` until text arrives.
+    To read only currently available input, use `read-char-no-hang`. For a visible, editable input
+    line, use `(accept 'string :stream pane)`.
 - **Keys have the same names on CLX and SDL2.** (own)
+  Several key names now match across both backends. Gestures and keystrokes may keep the old names.
+  Do: Update code that compares `keyboard-event-key-name` directly.
 
-  | Key | Before, CLX and SDL2 | Now |
+  | Key | Before (CLX / SDL2) | Now |
   |---|---|---|
-  | Page Up, Page Down | `:prior`, `:next` and `:page-up`, `:page-down` | `:page-up`, `:page-down` |
-  | Escape | `:escape` and `:esc` | `:escape` |
-  | Shift, Control, Alt alone | `:shift-left` and so on, `:lshift` and so on | `:lshift`, `:lctrl`, `:lalt`; `r` for the right |
-  | Shift+Tab | `:iso-left-tab` and `:tab` | `:tab` with Shift |
+  | Page Up, Page Down | `:prior`, `:next` / `:page-up`, `:page-down` | `:page-up`, `:page-down` |
+  | Escape | `:escape` / `:esc` | `:escape` |
+  | Shift, Control, Alt alone | `:shift-left` etc. / `:lshift` etc. | `:lshift`, `:lctrl`, `:lalt` (`r` for right) |
+  | Shift+Tab | `:iso-left-tab` / `:tab` | `:tab` with Shift |
 
-  Do: change code that compares `keyboard-event-key-name`. Gestures and keystrokes may keep the old
-  names.
-- **Control-V scrolls in the input editor and in text gadgets.** (G) Control-Y pastes. Meta-T,
-  Meta-U, Meta-L, Meta-C, Meta-( and digits with Control or Meta are taken too, while an editor
-  reads. Do: choose other keystrokes for your commands.
-- **Shift+Return and Shift+Enter do what Return does.** (own) They make a new line in a text editor, activate a
-  text field and end an input line. Before, they inserted a carriage return. The gesture `:newline` matches
-  them too. Do: give a command that you put on Shift+Return another key, if it is read on an input line.
-- **An open menu comes back onto a screen that gets smaller.** (own) It stayed where it was, which could be
-  outside. Windows and dialogs stay where they are; the window manager can move them.
-- **A field loses the keyboard when the user goes to another program,** and gets it back on return. (F)
-  - Before: nothing in the program heard of it, and the cursor stayed red.
-  - Now: the cursor is blue meanwhile. `note-input-focus-changed` and `:focus-out-callback` are called
-    when the keyboard goes, and `:focus-in-callback` when it returns. What was typed stays, and the
-    user goes on in the same field, or in another one that they click.
-  - Do: open no dialog in `:focus-out-callback` while the user is in another program. Then
-    `port-keyboard-input-focus` still returns the field that lost the keyboard, but it returns
-    another sheet if the user went there:
+- **Additional keystrokes are claimed while an input editor or text gadget is reading.** (G)
+  Control-V now scrolls and Control-Y pastes in the input editor and text gadgets. Meta-T, Meta-U,
+  Meta-L, Meta-C, Meta-(, and digits with Control or Meta are also claimed while an editor reads. Do:
+  Choose different keystrokes for your commands.
+- **Shift+Return and Shift+Enter now behave like Return.** (own)
+  - Before: They inserted a carriage return.
+  - Now: They start a new line in a text editor, activate a text field, and end an input line. The
+    `:newline` gesture matches them too.
+  - Do: Assign a different keystroke to any command bound to Shift+Return if it is read on an input
+    line.
+- **An open menu moves back onto the screen if the screen shrinks.** (own)
+  Previously, it stayed where it was and could end up off-screen. Windows and dialogs still stay
+  where they are; the window manager can move them.
+- **A text field loses keyboard focus when the user switches to another program, and regains it on
+  return.** (F)
+  - Before: The program received no notification, and the cursor remained red.
+  - Now: The cursor turns blue while another program has focus. `note-input-focus-changed` and
+    `:focus-out-callback` run when focus leaves, and `:focus-in-callback` runs when focus returns.
+    Typed text is preserved, and the user resumes in the same field or in another one they click.
+  - Do: Do not open a dialog in `:focus-out-callback` while the user is in another program. In that
+    case `port-keyboard-input-focus` still returns the field that lost focus, whereas it returns
+    another sheet if focus moved within the program:
 
     ```lisp
     (defun check-field (field)
@@ -429,16 +439,22 @@ SVG, and raster images are output-only backends.
         (ask-for-another-value field)))
     ```
 
-    To mark a wrong value in the field itself is right in both cases.
-- **Drawing on a sheet that is not grafted signals `climi::sheet-is-not-grafted`,** not a
-  `simple-error`. (own) Do: handle `error`.
-- **Letters and Escape on CLX** are named as on SDL2. `keyboard-event-key-name` gives `:a` for a letter,
-  with or without Shift; it gave `:|a|` without. `keyboard-event-character` still has the case.
-  Escape has the character `#\Escape`; it had none. So `read-gesture` returns that character for a
-  plain Escape and not the event. Gestures on `:escape` or `#\Escape`, `#\a` or `:a` match as before. A
-  method that compares the key name with `:|a|` has to compare with `:a`.
-- **A key puts no control character into a text field or an input line,** apart from a newline. (own)
-  Shift+Tab inserted a tab, and on SDL2 Escape inserted its character. They insert nothing now. Text that is pasted or set by the program may still have them.
+    Marking an invalid value in the field itself works in both cases.
+- **Drawing on an ungrafted sheet signals `climi::sheet-is-not-grafted` instead of `simple-error`.** (own)
+  Do: Handle `error`.
+- **Letters and Escape on CLX now match SDL2.**
+  - Before: Without Shift, `keyboard-event-key-name` returned `:|a|` for a letter. Escape had no
+    character, so `read-gesture` returned the event for a plain Escape.
+  - Now: `keyboard-event-key-name` returns `:a` for a letter with or without Shift, while
+    `keyboard-event-character` still preserves case. Escape has the character `#\Escape`, so
+    `read-gesture` returns `#\Escape` instead of the event for a plain Escape. Gestures on `:escape`,
+    `#\Escape`, `#\a`, or `:a` match as before.
+  - Do: Update any method that compares `keyboard-event-key-name` with `:|a|` to compare with `:a`
+    instead.
+- **Key presses no longer insert control characters other than newlines into text fields or input
+  lines.** (own)
+  Previously, Shift+Tab inserted a tab, and on SDL2 Escape inserted its character; now they insert
+  nothing. Text that is pasted or set programmatically may still contain control characters.
 
 ## Drawing and text
 
