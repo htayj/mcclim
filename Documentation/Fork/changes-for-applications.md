@@ -669,6 +669,16 @@ SVG, and raster images are output-only backends.
 
 ## Redisplay and output records
 
+- **Your own output record classes work with only the functions the specification names.** (S)
+  - Before: Adding a record built directly on `displayed-output-record` signaled an error, because
+    internal functions had methods only for the built-in classes.
+  - Now: Such a record can be added, replayed, highlighted, moved, erased, and used in tables,
+    borders, and redisplay. It needs a parent, `bounding-rectangle*`, and `replay-output-record`, and
+    a way to change its position if it is to be moved.
+  - Do: Remove methods you defined on internal functions to make this work.
+- **An error in one output record no longer leaves the whole pane empty.** (own)
+  The error is signaled as before. When the pane is painted again after it, only the records that
+  fail are left out. A record of your own whose `bounding-rectangle*` signals an error is not added.
 - Redisplay paints once, repainting only the area around what changed. A custom
   `replay-output-record` method covering all displayed records causes it to paint the whole record.
 - **Redisplay skips inspecting unchanged, unmoved `updating-output` bodies.**
