@@ -138,6 +138,15 @@
 
 (defvar *input-editing-stream* nil)
 
+(defvar *input-editing-frame* nil
+  "The frame that reads from *INPUT-EDITING-STREAM*. A frame that was opened meanwhile does not.")
+
+(defun typed-line-empty-p (frame)
+  "Whether there is no line that the user has begun to type for FRAME."
+  (or (null *input-editing-stream*)
+      (not (eq frame *input-editing-frame*))
+      (zerop (stream-fill-pointer *input-editing-stream*))))
+
 (defun activator-left-by-accept (editing-stream)
   "The activation gesture that ended an ACCEPT in EDITING-STREAM and is left to the
 next one. A presentation that was clicked on ends only its own ACCEPT."
@@ -185,6 +194,7 @@ a condition to use its own words.")
   (let* ((sp (stream-scan-pointer editing-stream))
          (*rescan-loop-start-position* sp)
          (*input-editing-stream* editing-stream)
+         (*input-editing-frame* *application-frame*)
          (left-activator (activator-left-by-accept editing-stream))
          (left-delimiter (delimiter-left-by-accept editing-stream sp)))
     (if initial-contents

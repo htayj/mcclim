@@ -329,6 +329,16 @@ and raster images are for output.
   method matches modifiers alone on motion and the full gesture on a button press.
 - **`pointer-position` counts in the sheet under the pointer,** and so does its setter. (G) Before, it
   counted from the corner of the screen. A backend implements `climb:pointer-screen-position`.
+- **`read-gesture` with `:peek-p t` waits.** (F)
+  - Before: on a pane, not in an input editor, it returned at once, `nil` if there was nothing, and
+    did not look at `:timeout`. A program that waited that way kept the processor busy.
+  - Now: it waits as without `:peek-p`, for ever or for the `:timeout`, and returns `nil` and
+    `:timeout` after that. The gesture stays for the next read. You get a character, not the event of its
+    key, and a click on a presentation selects it for the `with-input-context` around the call.
+  - Do: say `:timeout 0` where you want an answer at once. Add `:pointer-button-press-handler nil` if
+    a click is not to be handled yet.
+- **`read-gesture` waits for the key after a dead key.** Before, it returned an internal hash table for the
+  dead key itself. Now you get only the composed character.
 - **`read-gesture` returns only characters, keys and presses of a pointer button.** (G)
   - Before: it also returned each motion of the pointer and the release after a click.
   - Now: it skips them, and the `:timeout` goes on meanwhile.
@@ -797,6 +807,10 @@ and raster images are for output.
     moved by a part of a pixel.
   - Now: only the place is transformed. With `:toward-x` and `:toward-y` text runs exactly toward the
     transformed target.
+    This also holds for `draw-text` in an output record that is replayed in other coordinates, or used as
+    a design: text without a target is level there too, and a target is transformed with the record.
+  - Do, if you have a method on `medium-draw-text*` for a class of streams: its arguments `toward-x` and
+    `toward-y` are `nil` for text without a target. Methods for a class of mediums always get numbers.
   - Do, if text shall be slanted: give a target, or `:transform-glyphs t` if its letters shall also be
     scaled.
 - **All lines of a turned text run in the same direction,** that of the first one. (own) Before, each line
@@ -1096,6 +1110,11 @@ All are in `CLIM` unless a package is named.
   rules are our own: a timer that is stopped runs nothing more, also no command that waits already;
   the end of the frame stops its timers; at most one command of a timer waits at a time; and a
   disabled command is left out while the timer goes on.
+- **A command that arrives while the user types a line waits** until the line has been read or is
+  empty again, if it comes from a timer or if another process sent it with `execute-command-in-frame`
+  or `execute-frame-command`. (F) Before, it ended the line, and the typed text was lost. What the
+  user does with a menu, a button or a key acts as before. So a clock stands still while a line is
+  begun and not finished.
 - **A method on `read-frame-command` may have `&key` alone,** without `stream`. (F) It did not load.
 - **Package `CLIM-SILICA`,** nickname `SILICA`: 49 names for ported code, such as
   `silica:standard-sheet`, `silica:pane-contents` and `silica:viewport-contents-extent`. (G, F)

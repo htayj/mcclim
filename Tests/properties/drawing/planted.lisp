@@ -301,3 +301,24 @@
   (lambda (pathname cause)
     (declare (ignore pathname cause))
     (error 'unsupported-bitmap-format)))
+
+(define-planted-defect drawing.design.a-record-gives-its-text-a-target
+    (:suite :mcclim.properties.drawing :function draw-text*)
+  (lambda (sheet string x y &rest options &key toward-x toward-y transform-glyphs
+                                          &allow-other-keys)
+    (multiple-value-bind (toward-x toward-y)
+        (climi::text-target sheet x y toward-x toward-y transform-glyphs)
+      (apply #'call-original sheet string x y
+             :toward-x toward-x :toward-y toward-y options))))
+
+(define-planted-defect drawing.record.any-target-is-the-same
+    (:suite :mcclim.properties.drawing :function climi::same-target-coordinate-p)
+  (lambda (coordinate other)
+    (declare (ignore coordinate other))
+    t))
+
+(define-planted-defect drawing.record.turned-text-has-the-size-of-level-text
+    (:suite :mcclim.properties.drawing :function climi::draw-text-transformation*)
+  (lambda (&rest arguments)
+    (multiple-value-bind (x y) (transform-position (apply #'call-original arguments) 0 0)
+      (make-translation-transformation x y))))

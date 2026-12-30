@@ -281,20 +281,89 @@
 
 ;;; Input buffer
 
-(defun read-with-buffered-press (near far &key degraft)
+(defun read-with-buffered-press (near far &key degraft peek)
   (present-box 42 'integer far)
   (queue-pointer far 'pointer-button-press-event 5 5 :button +pointer-left-button+)
   (handle-queued-events far)
   (when degraft (degraft far))
   (with-input-context ('integer)
       (object)
-      (stream-read-gesture near :timeout 0)
+      (stream-read-gesture near :timeout 0 :peek-p peek)
     (integer (list :presentation object))))
 
 (test degraft-toolkit.input-buffer.grafted
   "A buffered press selects a presentation on a grafted window."
   (with-degraft-frame (frame near far)
     (is (equal '(:presentation 42) (read-with-buffered-press near far)))))
+
+(test degraft-toolkit.input-buffer.peeked
+  "A press selects a presentation for a program that only peeks."
+  (with-degraft-frame (frame near far)
+    (is (equal '(:presentation 42) (read-with-buffered-press near far :peek t)))
+    (is (null (stream-read-gesture near :timeout 0)))))
+
+(test degraft-toolkit.peek.offers-a-press-once
+  "A press that is peeked at and then read is offered once, and once more to a new input context."
+  (with-degraft-frame (frame near)
+    (let ((offered 0))
+      (flet ((offer (stream event)
+               (declare (ignore stream event))
+               (incf offered))
+             (read-press (peek-p)
+               (typep (read-gesture :stream near :timeout 0 :peek-p peek-p)
+                      'pointer-button-press-event)))
+        (queue-pointer near 'pointer-button-press-event 5 5 :button +pointer-left-button+)
+        (let ((*pointer-button-press-handler* #'offer))
+          (is (read-press t))
+          (is (read-press t))
+          (is (= 1 offered))
+          (let ((climi::*input-context* (list* :another climi::*input-context*)))
+            (is (read-press t)))
+          (is (= 2 offered))
+          (is (read-press nil))
+          (is (= 2 offered))
+          (is (not (read-press nil))))))))
+
+(test degraft-toolkit.peek.click-behind-an-accept
+  "A click that comes behind the end of an ACCEPT does not take the place of its value."
+  (with-degraft-frame (frame near)
+    (present-box 42 'integer near)
+    (map nil (lambda (character) (climi::stream-append-gesture near character)) "7")
+    (climi::stream-append-gesture near #\Return)
+    (queue-pointer near 'pointer-button-press-event 5 5 :button +pointer-left-button+)
+    (is (eql 7 (with-input-context ('integer) (object)
+                   (within-seconds (10) (accept 'integer :stream near :prompt nil))
+                 (integer (list :presentation object)))))
+    (is (typep (stream-read-gesture near :timeout 0 :pointer-button-press-handler nil)
+               'pointer-button-press-event))))
+
+(defun elapsed-seconds (function)
+  (let ((start (get-internal-real-time)))
+    (funcall function)
+    (/ (- (get-internal-real-time) start) internal-time-units-per-second)))
+
+(test degraft-toolkit.peek.timeout
+  "Peeking waits for the time that it is given."
+  (with-degraft-frame (frame near)
+    (let ((result nil))
+      (is (<= 1/5 (elapsed-seconds
+                   (lambda ()
+                     (setf result (multiple-value-list
+                                   (read-gesture :stream near :peek-p t :timeout 1/4)))))))
+      (is (equal '(nil :timeout) result)))))
+
+(test degraft-toolkit.peek.waits
+  "Peeking without a time waits for a gesture, and leaves it."
+  (when (member :clim-mp *features*)
+    (with-degraft-frame (frame near)
+      (let ((process (clim-sys:make-process
+                      (lambda () (sleep 1/4) (queue-activation near)))))
+        (declare (ignorable process))
+        (is (<= 1/5 (elapsed-seconds
+                     (lambda ()
+                       (is (eql #\Return (within-seconds (10)
+                                           (read-gesture :stream near :peek-p t))))))))
+        (is (eql #\Return (read-gesture :stream near :timeout 0)))))))
 
 (test degraft-toolkit.input-buffer.degrafted
   "A buffered press is dropped once its window is degrafted."
@@ -310,7 +379,7 @@
     (degraft far)
     (is (eql #\a (stream-read-gesture near :peek-p t)))
     (is (eql #\a (stream-read-gesture near :timeout 0)))
-    (is (null (stream-read-gesture near :peek-p t)))))
+    (is (null (stream-read-gesture near :peek-p t :timeout 0)))))
 
 ;;; Accepting values
 

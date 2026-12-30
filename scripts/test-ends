@@ -64,6 +64,10 @@ cat > "$tree/library.lisp" <<'LISP'
 (defvar *another-variable* 1)
 LISP
 : > "$tree/replacement.lisp"
+cat > "$tree/Tests/keyword-calls.lisp" <<'LISP'
+(defpackage "CLIM-USER" (:use "COMMON-LISP"))
+(defun clim-user::check-keyword-calls () t)
+LISP
 cat > "$tree/stand-in.lisp" <<'LISP'
 (defpackage "FIVEAM" (:use "COMMON-LISP"))
 (defpackage "STAND-IN" (:use "COMMON-LISP"))

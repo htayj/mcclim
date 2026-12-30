@@ -271,6 +271,15 @@ another one, as the input editor does."
         (beep))
       (is (= 2 *port-beeps*)))))
 
+(test ledger.finished-image-still-answers
+  "The stream of an image that is finished has no port, but its records are still there."
+  (let ((stream nil))
+    (with-output-to-drawing-stream (image :raster :pattern :width 100 :height 100)
+      (setf stream image)
+      (draw-point* image 10 10))
+    (finishes (beep stream))
+    (is (< (clime:medium-miter-limit stream) 1/1000))))
+
 (test ledger.sharp-corner-has-no-long-record
   "The raster port cuts a corner of 3 degrees, so the record ends near the corner too."
   (with-output-to-drawing-stream (stream :raster :pattern :width 400 :height 100)
