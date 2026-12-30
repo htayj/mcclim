@@ -836,40 +836,48 @@ SVG, and raster images are output-only backends.
 
 ## Gadgets
 
-- A new label shows at once, and the gadget gets the space for it.
-- `radio-box-selections` and `check-box-selections` have the buttons in the order of the choices.
-  They were backwards. (F)
-- A check box calls its value-changed callback once for a new value, not again for each button that
-  changes, and its buttons have the value true or false. (own)
-- A press on the button of a radio box that is on already calls no callback of the box, because the
-  box does not change. (F)
-- A slider shows a new minimum or maximum at once. (own)
-- A slider without `:value` starts at 0, or at the end of its range that is nearer to 0. The value was
-  `nil`, and drawing the slider was an error. (own; Genera and Franz start at 0 also outside the range)
-- An output record can be the label of a gadget, like a pattern or a pixmap. A toggle button is at
-  least as high as its indicator, also with a low picture as its label. (own)
-- A picture as the label of an inactive gadget is faded. It was drawn twice in its full colours. (F)
-- A label of `nil` is no label, and a tab page with the title `nil` has none. (F) Both showed `NIL`.
+- Changing a gadget's label updates the display immediately and gives the gadget space for it.
+- `radio-box-selections` and `check-box-selections` return buttons in choice order instead of
+  reverse order. (F)
+- A check box calls its value-changed callback once for a new value rather than once for each
+  changed button, and its buttons have the value true or false. (own)
+- Pressing a radio-box button that is already on invokes no callback on the box, because the box does
+  not change. (F)
+- Changing a slider's minimum or maximum updates the display immediately. (own)
+- A slider without `:value` starts at `0`, or at whichever end of its range is nearer to `0`;
+  previously, its value was `nil` and drawing the slider signaled an error. (own; Genera and Franz
+  start at `0` even outside the range)
+- An output record can be a gadget's label, just like a pattern or pixmap. A toggle button is at
+  least as tall as its indicator, even with a short picture as its label. (own)
+- A picture label on an inactive gadget is drawn faded; previously, it was drawn twice in full
+  color. (F)
+- A label of `nil` means no label, and a tab page with title `nil` has no title; previously, both
+  showed `NIL`. (F)
 - The default button of a dialog has a heavy border. (S)
-- If a frame has a `:background`, the edges and scroll bars of its panes are shades of it.
-- A text field keeps the newlines of its value and shows them as blanks. (G, F)
-- A text field shows its input cursor only if the keys go to it. Before, every field showed one,
-  blue without the keyboard. Now a blue one means that another program has the keyboard. (own)
-- Escape closes the open list of an option pane and keeps the value. Before, no key closed it. (own)
-- A slider and an option pane count the small steps of the wheel. With `:number-of-quanta` a step goes
-  to the next quantum; without, it is 1, or a tenth of the range if that is less.
-- The wheel scrolls a pane by whole pixels, as its scroll bars do, and what is left of a pixel goes to the
-  next step. What stays in view is then copied and not drawn again. If a program has scrolled the pane to
-  a part of a pixel, the first step ends that. `scroll-extent` still goes where you say. (own)
-- The head of an unfilled arrow has the size of `:head-length` and `:head-width`. (S, F) It grew with the
-  thickness of the line. Do: give larger values if you want the old size with thick lines.
+- If a frame has a `:background`, the edges and scroll bars of its panes use shades of it.
+- A text field keeps newlines in its value and displays them as spaces. (G, F)
+- A text field shows its input cursor only when it has keyboard focus. Previously, every field
+  showed a cursor, blue without focus; now a blue cursor means another program has keyboard focus.
+  (own)
+- Escape closes the open list of an option pane and keeps the current value; previously, no key
+  closed it. (own)
+- Sliders and option panes respond to small wheel steps. With `:number-of-quanta`, a step moves to
+  the next quantum; otherwise it moves by `1`, or by one-tenth of the range if that is smaller.
+- The wheel scrolls a pane by whole pixels—just like its scroll bars—carrying any fractional pixel
+  to the next step, so content that stays in view is copied rather than redrawn. If a program has
+  scrolled the pane to a fractional pixel, the first wheel step ends that. `scroll-extent` still
+  scrolls where you specify. (own)
+- The head of an unfilled arrow now has the size given by `:head-length` and `:head-width`;
+  previously, it grew with the line thickness. (S, F) Do: Pass larger values if you want the old
+  size with thick lines.
 - Twenty columns of a text field are up to 20 pixels narrower with TrueType fonts.
-- `gadget-value` of a text field or text editor returns a new string. It was the string of the buffer,
-  which changed with each key.
-- A new value for a text field or text editor ends what the user had begun: text of an input method,
-  a yank that `M-y` could replace, and a row of kills that make one entry of the kill ring.
-- An empty text of an input method takes the composed text out of a text field, a text editor and the
-  input editor. It stayed after a cancel, and on SDL2 with X11 a committed text came after it.
+- `gadget-value` of a text field or text editor now returns a fresh string instead of the buffer
+  string, which changed with each key.
+- Setting a new value on a text field or text editor ends what the user had begun: input-method
+  text, a yank that `M-y` could replace, and a sequence of kills that form one kill-ring entry.
+- An empty text from an input method removes composed text from a text field, a text editor, and the
+  input editor; previously, it stayed after a cancel, and on SDL2 with X11 a committed text came
+  after it.
 
 ## Input and gestures
 
