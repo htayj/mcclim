@@ -15,8 +15,10 @@
       (error 'sheet-is-not-grafted :sheet stream)))
 
 (defun paint-pending-output (stream)
-  "Paint what STREAM has recorded, or it would cover what is drawn on the window next."
-  (when (and (not (painted-later-p stream))
+  "Paint what STREAM has recorded, or it would cover what is drawn on the window next. A process
+that has a history defers its repaints, so this would only wait for that of STREAM."
+  (when (and (not *deferred-repaints*)
+             (not (painted-later-p stream))
              (or (stream-current-text-output-record stream)
                  (not (region-equal (stream-dirty-region stream) +nowhere+))))
     (force-output stream)))
@@ -32,14 +34,16 @@
           (funcall function window-medium)))))
 
 (defun call-with-window-medium (function medium)
-  "Call FUNCTION with the medium of the window, which has the options of MEDIUM meanwhile."
+  "Call FUNCTION with the medium of the window, which has the options of MEDIUM meanwhile. The
+stream does not record then, because the window asks it for the transformation and the region."
   (let ((stream (medium-sheet medium)))
     (window-medium-of stream)
     (paint-pending-output stream)
     (with-window-history (stream)
       (let ((window-medium (window-medium-of stream)))
         (flet ((draw ()
-                 (call-with-colors-of medium window-medium function)))
+                 (with-stream-context stream ((draw-p t) (save-p nil))
+                   (call-with-colors-of medium window-medium function))))
           (declare (dynamic-extent #'draw))
           (if (and (plain-window-options-p medium stream)
                    (plain-window-options-p window-medium stream)
@@ -53,12 +57,12 @@
        (declare (dynamic-extent #',continuation))
        (call-with-window-medium #',continuation ,medium))))
 
-;;; These come before the methods for BASIC-MEDIUM that transform the coordinates.
+;;; The methods for BASIC-MEDIUM have transformed the coordinates where they do that, and have taken
+;;; the transformation from MEDIUM meanwhile, as they do for the medium of a backend.
 (macrolet ((define-window-output (&rest functions)
              `(progn
                 ,@(loop for (name . parameters) in functions
-                        collect `(defmethod ,name :around
-                                     ((medium recording-context-medium) ,@parameters)
+                        collect `(defmethod ,name ((medium recording-context-medium) ,@parameters)
                                    (with-window-medium (window-medium medium)
                                      (,name window-medium ,@parameters)))))))
   (define-window-output

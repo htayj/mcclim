@@ -261,6 +261,6 @@ drawing. Nothing is recorded, and stream and window keep their options."
 
 (define-planted-defect robust.a-kept-medium-records
     (:suite :mcclim.properties.robust
-     :method (medium-draw-polygon* :around (climi::recording-context-medium t t t)))
+     :method (medium-draw-polygon* (climi::recording-context-medium t t t)))
   (lambda (medium points closed filled)
     (medium-draw-polygon* (medium-sheet medium) points closed filled)))
