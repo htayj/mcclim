@@ -333,6 +333,18 @@ The suite found three faults, which are mended:
 Places are whole numbers in these laws; what a copy does at parts of a pixel is not tested. A window as
 the target of a copy is not tested here either, only the medium of a pixmap.
 
+## Step 6: scenes and files
+
+`scenes.lisp` draws random scenes on a pixmap of each backend with pixels and compares every pixel with
+the model of the drawing properties. The model shares no code with the library, so RasterImage is held to
+it as well. Pixels within two of an edge may have any color. A scene has opaque rectangles, polygons,
+ellipses and lines, moved by an offset and cut by a clip; text and patterns are not in it.
+
+PostScript, PDF and SVG write each scene to a file that has its beginning and its end and is longer than
+the file of an empty drawing. In PostScript and PDF, `new-page` gives that number of pages.
+
+A pixmap of the renderer starts transparent. On CLX a pixmap has no opacity, so the law says nothing there.
+
 ## Open
 
 - **SDL2 copies `clim-sys:*multiprocessing-p*` when it is loaded** (`Backends/SDL2/utilities.lisp`).

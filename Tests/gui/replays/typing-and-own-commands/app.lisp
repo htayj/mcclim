@@ -16,8 +16,16 @@
 (define-typing-and-own-commands-command (com-menu :menu "Menu") ()
   (gui-log:note "ACT menu"))
 
-(define-typing-and-own-commands-command (com-key :keystroke (#\j :control)) ()
+(define-typing-and-own-commands-command (com-key :keystroke (:f5)) ()
   (gui-log:note "ACT key"))
+
+(define-typing-and-own-commands-command (com-editor-key :keystroke (#\e :control)) ()
+  "In a line the key moves the cursor."
+  (gui-log:note "ACT editor key"))
+
+(define-typing-and-own-commands-command (com-letter :keystroke (#\l)) ()
+  "In a line the key is a letter."
+  (gui-log:note "ACT letter"))
 
 (define-typing-and-own-commands-command (com-say :name t) ((word 'string))
   (gui-log:note "SAID ~S" word))

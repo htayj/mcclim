@@ -384,13 +384,17 @@ all the rest."
                      ;; value. -- jd 2022-02-18
                      (let* ((event (accelerator-gesture-event c))
                             (numeric-arg (accelerator-gesture-numeric-argument c))
-                            (command (lookup-keystroke-command-item
-                                      event command-table :numeric-arg numeric-arg)))
+                            (frame *application-frame*)
+                            (command (and (not (typed-line-takes-p frame event))
+                                          (lookup-keystroke-command-item
+                                           event command-table :numeric-arg numeric-arg))))
                        (when (and (typep command `(or symbol (cons symbol)))
                                   (gethash (ensure-car command)
                                            *command-parser-table*))
-                         (return-from read-command-using-keystrokes
-                           (ensure-complete-command command command-table stream)))))))
+                         (if (typing-argument-p frame)
+                             (queue-command-after-line frame command)
+                             (return-from read-command-using-keystrokes
+                               (ensure-complete-command command command-table stream))))))))
               (read-command command-table :stream stream))))
       (ensure-complete-command command command-table stream))))
 

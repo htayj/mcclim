@@ -1595,6 +1595,14 @@ goes on as before. A pane does not always get this release, as on CLX.
 The question whether anybody can see the window is a precaution. In the replay the port got no word that the
 pointer left a visible window with a button held, so the replay also passes without the question.
 
+A press was also lost after the pointer had left the window with a button held and jumped back. SDL 3 notes the
+new place in its handler for `EnterNotify`, then drops the motion there as one that changes nothing, and keeps
+the place outside. Without a further motion, the next press belongs to no window. The port now puts two crossing
+events in front, with the old place and with the new one, before SDL reads the next event. It hides the motion to
+the old place from the program, and the second one if SDL has told that place already. The replay
+`press-after-leaving` checks presses, motions, a slider and `tracking-pointer`. It was not run on SDL 2 itself,
+only on sdl2-compat.
+
 Held keys had no such gap: SDL sends the releases when the keyboard leaves.
 
 If the program reads nothing while the workspace goes away and comes back, the window is visible again when
