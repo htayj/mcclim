@@ -311,6 +311,28 @@ gives and `clock-seconds-until` for a wait of the system, which is rounded up. T
 | Timer | 7.0 to 8.0 ms | 0 to 0.03 ms, all early | 7.1 to 9.2 ms |
 | `process-wait-with-timeout` | 6.0 to 7.0 ms, 199 early | 6.0 to 7.1 ms, 198 early | 7.0 ms |
 
+## Step 5: pixmaps and copies
+
+`copies.lisp` compares copies with a model that has the pictures of the source and the target. A copy
+goes from a pixmap or a medium to a pixmap or a medium, or stays within one medium. The laws:
+
+- a copy carries the pixels, also between places that overlap, under a translation and a clip;
+- pixels that the source or the target does not have are left out;
+- the 16 operations of `boole` combine the colors of source and target;
+- a clip that is round or made of two rectangles selects the pixels of a copy as it does those of a
+  rectangle;
+- a new pixmap has the size that was asked for, and `move-mirror-pixels` moves what the X server shows.
+
+The suite found three faults, which are mended:
+
+- CLX took the clip of the last drawing for a copy to the medium of a pixmap. That medium has a
+  transparent background, and the graphics context for a transparent ink gets no clip.
+- The renderer signaled an error if the source lacked pixels, or a pixmap as target.
+- The renderer copied to the box around a clip of another shape.
+
+Places are whole numbers in these laws; what a copy does at parts of a pixel is not tested. A window as
+the target of a copy is not tested here either, only the medium of a pixmap.
+
 ## Open
 
 - **SDL2 copies `clim-sys:*multiprocessing-p*` when it is loaded** (`Backends/SDL2/utilities.lisp`).

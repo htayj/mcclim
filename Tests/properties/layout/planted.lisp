@@ -422,6 +422,31 @@
   (lambda (medium stream)
     (setf (climi::followed-colors medium) (climi::stream-own-colors stream))))
 
+(define-planted-defect layout.a-body-uses-the-medium-around-it
+    (:suite :mcclim.properties.layout :function climi::copy-recording-medium)
+  (lambda (medium stream)
+    (declare (ignore stream))
+    medium))
+
+(define-planted-defect layout.a-body-keeps-the-colors-of-the-program
+    (:suite :mcclim.properties.layout :function climi::copy-recording-medium)
+  (lambda (medium stream)
+    (let ((copy (call-original medium stream)))
+      (setf (medium-foreground copy) (medium-foreground medium)
+            (medium-background copy) (medium-background medium))
+      copy)))
+
+(define-planted-defect layout.documents-name-the-medium-of-windows
+    (:suite :mcclim.properties.layout :function climi::context-medium-class)
+  (lambda (stream)
+    (declare (ignore stream))
+    (find-class 'climi::recording-context-medium)))
+
+(define-planted-defect layout.media-of-programs-are-copied
+    (:suite :mcclim.properties.layout :function climi::context-medium-class)
+  (lambda (stream)
+    (class-of (sheet-medium stream))))
+
 (define-planted-defect layout.media-lose-the-colors-of-the-program
     (:suite :mcclim.properties.layout :function climi::follow-colors)
   (lambda (medium stream)

@@ -77,8 +77,6 @@ A copy inside a translation, a clipping region or other options still takes the 
 - **On CLX, copies into a plain pane do not arrive** when a stream in the same window was drawn before. The cause
   is probably that the last clipping region is remembered for each medium, but the graphics context belongs to
   the window. This was read and is not proven.
-- While a stream records, `sheet-medium` returns a medium without a sheet. Nothing can be drawn on it or copied
-  to it or from it. In Franz it is the medium of the window.
 - The raster backends cut a copy to the bounding rectangle of a clipping region that is not a rectangle. CLX
   uses the region itself. Read, not tried.
 
