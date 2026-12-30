@@ -1111,11 +1111,12 @@ SVG, and raster images are output-only backends.
 
 ## Threads
 
-- Frames may be started and ended in several processes at once.
-- A predicate used by `event-peek` may itself use the queue. If the head changes, the test may run again.
-- An input history no longer holds its lock while comparing entries or testing what to yank.
-  The comparison or test may run again if another process changes the history.
-- A new text style, foreground or output history of a stream counts for all processes.
+- Frames may be started and ended concurrently in multiple processes.
+- A predicate passed to `event-peek` may itself access the queue. If the head changes, the predicate
+  may run again.
+- An input history no longer holds its lock while comparing entries or testing what to yank. The
+  comparison or test may run again if another process modifies the history.
+- Changing a stream's text style, foreground, or output history takes effect across all processes.
 
 # Part 3: new functions and options
 
