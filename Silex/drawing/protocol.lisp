@@ -54,7 +54,6 @@
 (defgeneric graphics-state-clip (instance))
 (defgeneric graphics-state-line-style (instance))
 (defgeneric graphics-state-text-style (instance))
-(defgeneric graphics-state-line-style-border (record medium))
 (defgeneric (setf graphics-state) (new-value graphics-state))
 
 ;;; 10.2 Drawing Option Binding Forms
@@ -121,9 +120,9 @@
 (defgeneric text-style-width (text-style medium))
 (defgeneric text-style-height (text-style medium))
 (defgeneric text-style-fixed-width-p (text-style medium))
-(defgeneric text-size (medium string &key text-style start end))
+(define-keyword-generic text-size (medium string &key text-style start end))
 (defgeneric text-style-character-width (text-style medium char) (:method (text-style medium char) (text-size medium char :text-style text-style)))
-(defgeneric text-bounding-rectangle* (medium string &key text-style start end))
+(define-keyword-generic text-bounding-rectangle* (medium string &key text-style start end))
 
 ;;; 11.2 Text Style Binding Forms
 (pledge :macro with-text-style ((medium text-style) &body body))
@@ -168,8 +167,8 @@
 (declfun draw-ellipse* (sheet cx cy rdx1 rdy1 rdx2 rdy2 &rest drawing-options &key (filled t) (start-angle 0.0) (end-angle (* 2.0 pi)) &allow-other-keys))
 (declfun draw-circle (sheet center radius &rest drawing-options &key (filled t) (start-angle 0.0) (end-angle (* 2.0 pi)) &allow-other-keys))
 (declfun draw-circle* (sheet cx cy radius &rest drawing-options &key (filled t) (start-angle 0.0) (end-angle (* 2.0 pi)) &allow-other-keys))
-(declfun draw-text (sheet text point &rest drawing-options &key (start 0) (end nil) (align-x :left) (align-y :baseline) (toward-point nil toward-point-p) transform-glyphs &allow-other-keys))
-(declfun draw-text* (sheet text x y &rest drawing-options &key (start 0) (end nil) (align-x :left) (align-y :baseline) (toward-x (1+ x)) (toward-y y) transform-glyphs &allow-other-keys))
+(declfun draw-text (sheet text point &rest drawing-options &key (start 0) (end nil) (align-x :left) (align-y :baseline) toward-point transform-glyphs &allow-other-keys))
+(declfun draw-text* (sheet text x y &rest drawing-options &key (start 0) (end nil) (align-x :left) (align-y :baseline) toward-x toward-y transform-glyphs &allow-other-keys))
 (declfun draw-triangle (sheet point1 point2 point3 &rest drawing-options &key (filled t) &allow-other-keys))
 (declfun draw-triangle* (sheet x1 y1 x2 y2 x3 y3 &rest drawing-options &key (filled t) &allow-other-keys))
 (declfun draw-bezigon (sheet point-seq &rest drawing-args &key (filled t) (closed t) &allow-other-keys))
@@ -204,7 +203,7 @@
     (medium src-x src-y width height dst-x dst-y &optional function))
 (defgeneric medium-copy-area (source src-x src-y width height destination dst-x dst-y))
 (pledge :macro with-output-to-pixmap ((medium-var medium &key width height) &key body))
-(defgeneric invoke-with-output-to-pixmap (medium cont &key width height))
+(define-keyword-generic invoke-with-output-to-pixmap (medium cont &key width height))
 
 ;;; 12.7 Graphics Protocols
 
@@ -361,7 +360,7 @@ for a dashed line, rendered on MEDIUM with the style LINE-STYLE."))
 (defgeneric design-ink (design x y))
 (declfun design-ink* (design x y))
 (defgeneric design-equalp (design1 design2))
-(defgeneric draw-design (medium design &key ink filled clipping-region transformation line-style line-thickness line-unit line-dashes line-joint-shape line-cap-shape text-style text-family text-face text-size))
+(define-keyword-generic draw-design (medium design &key ink filled clipping-region transformation line-style line-thickness line-unit line-dashes line-joint-shape line-cap-shape text-style text-family text-face text-size))
 (declfun draw-pattern* (medium pattern x y &key &allow-other-keys))
 
 ;;; 14.7 Design Protocol

@@ -197,10 +197,16 @@ entry that stays."
 
 (defmethod %realize-mirror :around ((port clx-basic-port) sheet)
   (let ((window (call-next-method)))
-    (when (sheet-enabled-p sheet)
+    (when (and (sheet-enabled-p sheet) (not (typep sheet 'top-level-sheet-mixin)))
       (xlib:map-window window)
       (xlib:display-force-output (clx-port-display port)))
     window))
+
+;;; The generic methods have put the window in its place before. Shown any earlier, it would jump.
+(defmethod climi::note-sheet-grafted-internal :after
+    ((port clx-basic-port) (sheet top-level-sheet-mixin))
+  (when (climi::%sheet-mirror-enabled-p sheet)
+    (enable-mirror port sheet)))
 
 (defmethod %realize-mirror ((port clx-port) (sheet basic-sheet))
   (with-bounding-rectangle* (:width w :height h) sheet

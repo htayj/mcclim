@@ -103,16 +103,49 @@
   (when (and delimited-too
              (delimiter-gesture-p (stream-read-gesture editing-stream :peek-p t)))
     (return-from stream-read-until-activated-p))
-  (setf (stream-scan-pointer editing-stream)
-        (stream-fill-pointer editing-stream))
-  (loop until (stream-activated-p editing-stream)
-        do (stream-read-gesture editing-stream)))
+  (let ((start (stream-scan-pointer editing-stream)))
+    (setf (stream-scan-pointer editing-stream)
+          (stream-fill-pointer editing-stream))
+    (loop until (stream-activated-p editing-stream)
+          do (stream-read-gesture editing-stream))
+    (when delimited-too
+      (let* ((items (slide-items (find-slide editing-stream :replace start
+                                             (find-cursor editing-stream :scan))))
+             (unread (position-if-not (lambda (item)
+                                        (or (noise-record-p item) (whitespace-character-p item)))
+                                      items)))
+        (when unread
+          (setf (stream-insertion-pointer editing-stream) (+ start unread))
+          (check-for-unread-text (items-text items)))))))
+
+(defun items-text (items)
+  "The text of the ITEMS of an input buffer, with a clicked object as it is printed."
+  (with-output-to-string (stream)
+    (loop for item across items
+          do (cond ((characterp item)
+                    (write-char item stream))
+                   ((accept-result-p item)
+                    (princ (accept-result-object item) stream))))))
+
+(defun check-for-unread-text (text)
+  (let ((rest (string-trim '(#\Space #\Tab #\Newline #\Return) text)))
+    (unless (emptyp rest)
+      (simple-parse-error "Nothing reads the rest of the input: ~A" rest))))
 
 (defun edit-until-activated (editing-stream)
   (stream-read-until-activated-p editing-stream nil)
   editing-stream)
 
 (defvar *input-editing-stream* nil)
+
+(defvar *input-editing-frame* nil
+  "The frame that reads from *INPUT-EDITING-STREAM*. A frame that was opened meanwhile does not.")
+
+(defun typed-line-empty-p (frame)
+  "Whether there is no line that the user has begun to type for FRAME."
+  (or (null *input-editing-stream*)
+      (not (eq frame *input-editing-frame*))
+      (zerop (stream-fill-pointer *input-editing-stream*))))
 
 (defun activator-left-by-accept (editing-stream)
   "The activation gesture that ended an ACCEPT in EDITING-STREAM and is left to the
@@ -125,6 +158,7 @@ next one. A presentation that was clicked on ends only its own ACCEPT."
   (let* ((sp (stream-scan-pointer editing-stream))
          (*rescan-loop-start-position* sp)
          (*input-editing-stream* editing-stream)
+         (*input-editing-frame* *application-frame*)
          (left-activator (activator-left-by-accept editing-stream))
          (left-delimiter (delimiter-left-by-accept editing-stream sp)))
     (if initial-contents
@@ -162,6 +196,7 @@ next one. A presentation that was clicked on ends only its own ACCEPT."
                  (return-from handle-parse-error))
                ;; FIXME color theme integration?
                ;; FIXME eat activator gestures from the inner stream?
+               (beep editing-stream)
                (with-input-editor-typeout (editing-stream :erase t)
                  (with-drawing-options (editing-stream :ink +light-pink+
                                                        :text-size :smaller)

@@ -61,8 +61,6 @@
                     'sdl2-gl-mirror sheet title x y w h flags :synchronize t)))
       (register-resource port mirror)
       (create-gl-context mirror :synchronize t)
-      (when (sheet-enabled-p sheet)
-        (show-window mirror))
       mirror)))
 
 (defmethod realize-mirror ((port sdl2-gl-port) (sheet top-level-sheet-mixin))
@@ -234,6 +232,9 @@
 
 (define-sdl2-request gl-draw-finish (mirror)
   (sdl2:gl-swap-window (sdl2-mirror-window mirror)))
+
+(defmethod medium-beep ((medium sdl2-gl-medium))
+  (ring-bell))
 
 (defmethod medium-finish-output ((medium sdl2-gl-medium))
   (gl-draw-finish (medium-drawable medium) :synchronize t))

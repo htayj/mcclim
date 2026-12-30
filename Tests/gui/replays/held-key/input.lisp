@@ -13,13 +13,13 @@
         unless (and (equal line next) (uiop:string-suffix-p line "REPEAT"))
           collect line))
 
-(defun check (name expected function &rest others)
-  "FUNCTION has to give the lines EXPECTED or one of the lists OTHERS."
+(defun check (name expected function)
+  "FUNCTION has to give the lines EXPECTED."
   (let ((start (length (key-lines))))
     (funcall function)
     (pause .3)
     (let ((found (without-doubles (nthcdr start (key-lines)))))
-      (let ((right-p (member found (cons expected others) :test #'equal)))
+      (let ((right-p (equal found expected)))
         (format t "~&~:[WRONG~;ok   ~] ~A: ~{~A~^, ~}~%" right-p name found)
         (unless right-p
           (incf *wrong*))))))
@@ -52,8 +52,7 @@
          (lambda () (hold "d")))
   (check "two quick presses" '("PRESS UP" "RELEASE UP" "PRESS UP" "RELEASE UP")
          (lambda () (xd "key" "--delay" 2 "Up" "Up")))
-  ;; SDL2 sends a release when the keyboard leaves and does not mark the first press after it
-  ;; comes back, which does not always arrive.
+  ;; SDL2 sends a release when the keyboard leaves.
   (check "a key held while the keyboard is away"
          (if (string= (uiop:getenv "GUI_BACKEND") "clx")
              '("PRESS UP" "PRESS UP REPEAT" "RELEASE UP")
@@ -65,10 +64,7 @@
            (sleep .3)
            (xd "windowfocus" *win*)
            (sleep .3)
-           (xd "keyup" "Up"))
-         (when (string= (uiop:getenv "GUI_BACKEND") "sdl2")
-           '("PRESS UP" "PRESS UP REPEAT" "RELEASE UP"
-             "PRESS UP" "PRESS UP REPEAT" "RELEASE UP")))
+           (xd "keyup" "Up")))
   (check "a press after that" '("PRESS UP" "RELEASE UP") (lambda () (xd "key" "Up")))
   (xd "key" "F10")
   (unless (zerop *wrong*)

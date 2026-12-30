@@ -72,7 +72,8 @@ examples of SVG, `medium-gl`, `medium-hw` and `plain-sheet` of SDL2, `bidi` and
 `standard-keysym-rules` of CLX, `generate-metrics` of PostScript,
 `Silex/geometry/region-bounding-rectangles`, `Silex/windowing/pixmap`,
 `Toolkits/CLIM/utilities`, and `Silex/system/singleprocessing`, which is for a Lisp without
-processes. The first three are tests that exist and that no script ran.
+processes. The first three are tests that exist and that no script ran. `region-bounding-rectangles`, `pixmap`
+and `Toolkits/CLIM/utilities` have been removed since.
 
 ## The fifteen gaps after this measurement
 
@@ -89,7 +90,7 @@ or a user meets first:
 | 6 | A click on a possibility | No fault; replay `click-possibilities` |
 | 7 | `menu-choose-command-from-command-table` | Order, dividers, functions and the answer were wrong. Mended; replay `command-table-menu` |
 | 8 | Waiting for an argument without an interactor | No key left it, nor a dialog. Mended; replays `click-missing-arguments`, `abort-key-in-dialogs` |
-| 9 | Dialogs: resetting a field to an object with its type, a completion in a pop-up view | Open |
+| 9 | Dialogs: resetting a field to an object with its type, a completion in a pop-up view | The first had no fault. The view failed with a `:value-key`, showed a choice where there was none, and took `nil` from a closed menu. Mended; replay `dialog-objects` |
 | 10 | List panes: Shift, the right button, the list of an option pane | No fault; replay `list-pane-clicks` |
 | 11 | `draw-rectangles*` under a rotation | No fault; replay `rotated-rectangles` |
 | 12 | The extent of a parent whose child changed | No fault; `ledger.propagate-output-record-changes.extent` |

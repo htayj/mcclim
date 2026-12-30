@@ -2,6 +2,9 @@
 (load (merge-pathnames "library-guard.lisp" *load-truename*))
 (in-package "FORK-SCRIPTS")
 
+;;; SBCL then warns of a keyword that no method has, and scripts/test fails for such a warning.
+(pushnew :mcclim-strict-keywords *features*)
+
 (defvar *this-file* *load-truename*)
 (defvar *seen* '())
 (defvar *warnings* '())
@@ -54,6 +57,12 @@
                         :direction :output :if-exists :supersede)
   (format stream "~{~A~%~}" *warnings*))
 
+;;; The second definition replaces the first, so the results of the tests would mislead.
+(when (test-definition-clashes)
+  (check-test-definitions)
+  (finish-output)
+  (end-run nil))
+
 (defun record-skip (result)
   (flet ((value (reader object)
            (uiop:symbol-call "FIVEAM" reader object)))
@@ -83,6 +92,28 @@
     (format t "~&Build of ~A: ~,1F s~%" system (seconds-since start))
     (run-suite package)))
 
+(defun planted-defects-fit-p ()
+  "Whether each planted defect of the property suites takes the arguments of what it replaces.
+Those suites define some methods that a test here has too. They run in a Lisp of their own
+otherwise, so the definitions are not compared."
+  (let ((start (get-internal-real-time)))
+    (asdf:load-system "mcclim/properties")
+    (uiop:symbol-call "CLIM-PROPERTIES" "BACKEND-LOAD-SYSTEMS")
+    (assert-loaded-from-checkout)
+    (let ((passed (uiop:symbol-call "FIVEAM" "RUN!"
+                                    (uiop:find-symbol* "SELF-TEST.NO-PLANTED-DEFECT-IS-STALE"
+                                                       "CLIM-PROPERTIES"))))
+      (format t "~&Planted defects compared with what they replace: ~,1F s~%"
+              (seconds-since start))
+      passed)))
+
+(defun keyword-calls-pass-p ()
+  (load (uiop:subpathname *root* "Tests/keyword-calls.lisp"))
+  (handler-case (uiop:symbol-call "CLIM-USER" "CHECK-KEYWORD-CALLS")
+    (error (condition)
+      (format t "~&FAIL: calls with keywords: ~A~%" condition)
+      nil)))
+
 (record-skips)
 
 ;;; The suite mcclim-raster-image/test is left out, because writing to an image file fails: see
@@ -91,13 +122,15 @@
 ;;; The examples of the manual define classes and commands, so they come last.
 (let ((passed (list (run-suite "SILEX/TESTS")
                     (run-suite "CLIM-TESTS")
+                    (keyword-calls-pass-p)
                     (load-and-run-suite "clim-postscript/test" "CLIM-POSTSCRIPT.TEST")
                     (load-and-run-suite "clim-pdf/test" "CLIM-PDF.TEST")
                     (load-and-run-suite "drei-mcclim/test" "DREI-TESTS")
                     (load-and-run-suite "scigraph/test" "SCIGRAPH.TEST")
                     (load-and-run-suite "clouseau/test" "CLOUSEAU.TEST")
                     (load-and-run-suite "mcclim-dot/test-core" "MCCLIM-DOT.TEST-CORE")
-                    (load-and-run-suite "mcclim/test-manual" "MANUAL-TESTS"))))
+                    (load-and-run-suite "mcclim/test-manual" "MANUAL-TESTS")
+                    (planted-defects-fit-p))))
   (format t "~&Peak memory of the SBCL process: ~A~%" (peak-memory))
   (with-open-file (stream (uiop:getenv "MCCLIM_SKIPPED")
                           :direction :output :if-exists :supersede)

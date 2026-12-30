@@ -1,0 +1,15 @@
+(in-package "GUI-DRIVER")
+
+(defun lines ()
+  (remove-if-not (lambda (line) (member line '("PRESS" "BELL") :test #'string=))
+                 (uiop:split-string (app-log) :separator '(#\Newline))))
+
+(defun exercise ()
+  (settle)
+  (move 100 50)
+  (dolist (button '(1 3))
+    (xd "click" button)
+    (pause .3))
+  (unless (equal (lines) '("PRESS" "BELL" "PRESS" "BELL"))
+    (error "Two presses gave ~S" (lines)))
+  (xd "click" 2))

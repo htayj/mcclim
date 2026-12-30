@@ -167,9 +167,6 @@ them, also for those that have a default."
   (and (listp command)
        (member *unsupplied-argument-marker* command)))
 
-(defun make-unsupplied-arguments (count)
- (make-list count :initial-element '*unsupplied-argument-marker*))
-
 (defun make-command-function-name (command-name &rest suffixes)
   (intern (string-join "%" (cons command-name suffixes))
           (symbol-package command-name)))

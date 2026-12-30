@@ -24,10 +24,13 @@
    (editor-record :accessor %stream-editor-record :initform nil)
    (open-p :accessor stream-open-p :reader open-stream-p :initarg :open-p)
    (typeout-drawer :accessor typeout-drawer :initform nil)
+   (typeout-record :accessor stream-typeout-record :initform nil)
    (editing-cursor :accessor editing-cursor)
    (activator :accessor stream-activator :initform nil)
    (accept-end :accessor stream-accept-end :initform nil
                :documentation "Where an ACCEPT left the delimiter that ended it.")
+   (separator-end :accessor stream-separator-end :initform nil
+                  :documentation "Where the element behind the last separator of a list begins.")
    (line-before-edit :accessor line-before-edit :initform '(nil nil nil)
                      :documentation "A line that is before the line of the edit cursor, that
 line, and the time of the buffer when they were compared.")
@@ -240,6 +243,9 @@ in the buffer of STREAM. To change the buffer set the place.")
             (cluffer:erase-item scan))))
       (when (eql scan-pointer 0)
         (setf (buffer-noise-strings-p buffer) nil))))
+  (when-let ((separator-end (stream-separator-end stream)))
+    (when (< scan-pointer separator-end)
+      (setf (stream-separator-end stream) nil)))
   (setf (stream-scan-pointer stream) scan-pointer)
   (setf (%stream-rescanning-p stream) t))
 
@@ -271,30 +277,56 @@ in the buffer of STREAM. To change the buffer set the place.")
   (unless (case (last-command stream)
             (:scroll t)
             (:motion (not (stream-scroll-after-motion-commands stream))))
-    (scroll-extent* (encapsulating-stream-stream* stream) (editing-cursor stream))))
+    (scroll-to-input stream)))
+
+(defun scroll-to-input (stream)
+  "Show the edit cursor and as much of the typeout below it as fits."
+  (let ((pane (encapsulating-stream-stream* stream))
+        (cursor (editing-cursor stream)))
+    (if-let ((typeout (and (typeout-drawer stream) (stream-typeout-record stream))))
+      (with-bounding-rectangle* (left top right bottom) cursor
+        (scroll-extent* pane (make-bounding-rectangle
+                              left top right
+                              (max bottom (bounding-rectangle-max-y typeout)))))
+      (scroll-extent* pane cursor))))
 
 (defmethod erase-input-buffer
     ((stream standard-input-editing-stream) &optional (start-position 0))
   (declare (ignore start-position))
   (erase-output-record (%stream-editor-record stream) stream nil))
 
-(defun replay-typeout (stream)
+(defun call-with-typeout-width (drawer stream width)
+  "Break the lines that DRAWER writes between words, so that they are not wider than WIDTH."
+  (stream-close-text-output-record stream)
+  (with-temporary-margins (stream :right `(:absolute ,width))
+    (with-end-of-line-action (stream :wrap*)
+      (funcall drawer stream)
+      (stream-close-text-output-record stream))))
+
+(defun typeout-width (stream)
+  "The width of the page of STREAM without the border around a typeout."
+  (max 1 (- (bounding-rectangle-width (stream-page-region stream))
+            (* 2 *border-default-padding*))))
+
+(defun replay-typeout (stream &aux (width (typeout-width stream)))
   (when-let ((drawer (typeout-drawer stream)))
     (increment-cursor-position (stream-text-cursor stream) 0 10)
     (terpri stream)
-    (updating-output (stream :unique-id :typeout)
-      ;; We open the record in advance and reset the cursor, so that it does not
-      ;; impose a default baseline on us. -- jd 2025-07-16
-      (stream-text-output-record stream nil)
-      (empty-stream-cursor stream (stream-text-cursor stream))
-      (surrounding-output-with-border
-          (stream :filled t :ink *default-pointer-documentation-background*)
-        (with-drawing-options (stream :ink *default-pointer-documentation-foreground*)
-          (funcall drawer stream)))
-      (fresh-line stream))))
+    (setf (stream-typeout-record stream)
+          (updating-output (stream :unique-id :typeout)
+            ;; We open the record in advance and reset the cursor, so that it does not
+            ;; impose a default baseline on us. -- jd 2025-07-16
+            (stream-text-output-record stream nil)
+            (empty-stream-cursor stream (stream-text-cursor stream))
+            (surrounding-output-with-border
+                (stream :filled t :ink *default-pointer-documentation-background*)
+              (with-drawing-options (stream :ink *default-pointer-documentation-foreground*)
+                (call-with-typeout-width drawer stream width)))
+            (fresh-line stream)))))
 
 (defun erase-typeout (stream)
-  (setf (typeout-drawer stream) nil)
+  (setf (typeout-drawer stream) nil
+        (stream-typeout-record stream) nil)
   (redraw-input-buffer stream))
 
 ;;; The lines are shown in chunks, so that a key skips those that are as before. A chunk begins
@@ -735,6 +767,9 @@ is the record of all the input if there is one chunk only, or an edit since it w
   (update-sheet-ime-position self))
 
 
+(defvar *editor-key-function* nil
+  "A function of a gesture that comes before the editor, and returns true if it has taken it.")
+
 (defmethod stream-process-gesture
     ((stream standard-input-editing-stream) gesture type)
   (declare (ignore type))
@@ -749,6 +784,8 @@ is the record of all the input if there is one chunk only, or an edit since it w
          nil)
         ((possibilities-gesture-p gesture)
          (display-accept-help stream :possibilities "")
+         nil)
+        ((and *editor-key-function* (funcall *editor-key-function* gesture))
          nil)
         (t
          (handle-input-editor-event stream gesture))))
@@ -864,6 +901,8 @@ at once."
   (let ((scan-cursor (find-cursor stream :scan))
         (edit-cursor (find-cursor stream :edit)))
     (flet ((handle-real-gesture ()
+             (when (typed-line-empty-p *application-frame*)
+               (note-typed-line-empty *application-frame*))
              (multiple-value-bind (gesture unavailable-reason)
                  (if (%stream-rescanning-p stream)
                      (progn
@@ -927,13 +966,6 @@ at once."
                 (handle-real-gesture)
                 (handle-scan-gesture))))))
 
-(defun scan-next-item (stream)
-  (let ((scan (find-cursor stream :scan))
-        (edit (find-cursor stream :edit)))
-    (if (cursor<= edit scan)
-        nil
-        (smooth-forward-item scan))))
-
 (defun scan-peek-item (stream)
   (let ((scan (find-cursor stream :scan))
         (edit (find-cursor stream :edit)))
@@ -978,12 +1010,26 @@ at once."
       (when (whitespace-character-p delimiter)
         delimiter))))
 
+(defun note-separator-end (stream)
+  (when (typep stream 'standard-input-editing-stream)
+    (setf (stream-separator-end stream) (stream-scan-pointer stream))))
+
+(defun directly-behind-separator-p (stream)
+  (and (typep stream 'standard-input-editing-stream)
+       (eql (stream-separator-end stream) (stream-zero-pointer stream))))
+
+(defun blank-behind-separator-p (stream)
+  (and (directly-behind-separator-p stream)
+       (eql (item-at-position stream (stream-zero-pointer stream)) #\Space)))
+
 (defun skip-left-blank (stream type)
   "Begin the input after a blank that the last ACCEPT left, so that no reader but
-that of a string has to deal with it. A blank that ends the input of TYPE stays."
-  (when-let ((blank (left-blank stream)))
-    (unless (or (delimiter-gesture-p blank) (reads-strings-p type))
-      (setf (stream-scan-pointer stream) (incf *rescan-loop-start-position*)))))
+that of a string has to deal with it. A blank that ends the input of TYPE stays. One blank
+behind the separator of a list belongs to the separator."
+  (when (or (blank-behind-separator-p stream)
+            (when-let ((blank (left-blank stream)))
+              (not (or (delimiter-gesture-p blank) (reads-strings-p type)))))
+    (setf (stream-scan-pointer stream) (incf *rescan-loop-start-position*))))
 
 (defun keep-left-blank (stream object)
   "Do not replace a blank that the last ACCEPT left if it is no part of OBJECT."
@@ -995,9 +1041,10 @@ that of a string has to deal with it. A blank that ends the input of TYPE stays.
 (defmethod stream-accept ((stream standard-input-editing-stream) type
                           &rest args
                           &key (view (stream-default-view stream))
-                          &allow-other-keys)
+                          &allow-other-keys
+                          &aux (own-delimiter-gestures *delimiter-gestures*))
   (apply #'prompt-for-accept stream type view args)
-  (flet ((yoooooo (condition)
+  (flet ((yoooooo (condition &aux (*delimiter-gestures* own-delimiter-gestures))
            (let ((next-gesture (scan-peek-item stream))
                  (gesture (accelerator-gesture-event condition)))
              (when (and (accept-result-p gesture)
@@ -1021,11 +1068,14 @@ that of a string has to deal with it. A blank that ends the input of TYPE stays.
 
 (defun input-editor-insert (stream object)
   (let* ((cursor (find-cursor stream :scan))
-         (at-accept-end (eql (stream-accept-end stream) (stream-scan-pointer stream))))
+         (at-accept-end (eql (stream-accept-end stream) (stream-scan-pointer stream)))
+         (at-separator-end (eql (stream-separator-end stream) (stream-scan-pointer stream))))
     (smooth-insert-item cursor object)
     (smooth-forward-item cursor)
     (when at-accept-end
-      (setf (stream-accept-end stream) (stream-scan-pointer stream))))
+      (setf (stream-accept-end stream) (stream-scan-pointer stream)))
+    (when at-separator-end
+      (note-separator-end stream)))
   (redraw-input-buffer stream))
 
 (defclass accept-result ()

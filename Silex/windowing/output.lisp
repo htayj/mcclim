@@ -387,13 +387,13 @@ loses its port then."
      (end nil)
      (align-x :left)
      (align-y :baseline)
-     (toward-point nil toward-point-p)
+     toward-point
      transform-glyphs)
   (multiple-value-bind (x y) (point-position point)
     (multiple-value-bind (toward-x toward-y)
-        (if toward-point-p
+        (if toward-point
             (point-position toward-point)
-            (values (1+ x) y))
+            (values nil nil))
       (medium-draw-text* sheet string x y
                          start end
                          align-x align-y
@@ -404,8 +404,8 @@ loses its port then."
      (end nil)
      (align-x :baseline)
      (align-y :baseline)
-     (toward-x (1+ x))
-     (toward-y y)
+     toward-x
+     toward-y
      transform-glyphs)
   (medium-draw-text* sheet string x y
                      start end

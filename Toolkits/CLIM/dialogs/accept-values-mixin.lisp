@@ -23,10 +23,10 @@
 ;;; the STREAM-VIEW is GADGET-VIEW, then we pick up the most appropriate gadget
 ;;; for interacting with the user. I.e. for range types it may be a slider.
 ;;;
-;;; Depending on the value of the flag RESYNCHRONIZE-EVERY-PASS successfully
-;;; modifying the query will result in either redisplaying only this query, or
-;;; re-running whole continuation to update queries, Other actions, like chaning
-;;; the query selection, will only redisplay queries that changed appearance.
+;;; Modifying a query or executing a button re-runs the whole continuation, and if
+;;; RESYNCHRONIZE-EVERY-PASS is true once more, so that queries can depend on later
+;;; ones. Other actions, like changing the query selection, will only redisplay
+;;; queries that changed appearance.
 ;;;
 ;;; When the query is resynchronized, it is possible that the quary has changed
 ;;; its presentation type, default value and such; this implementations makes an
@@ -46,12 +46,18 @@
    ;; Selected query receives is a target of some keyboard accelerators.
    ;; Executed query has an active dialog.
    (selected-query :accessor selected-query :initform nil)
+   (refused-query :accessor refused-query :initform nil
+                  :documentation "The query that kept the dialog from ending, until it is changed.")
    ;; A top-level record containing all displayed queries. Subject of redisplay.
    (av-record :accessor av-record :initform nil)
-   ;; When true, each successful query change resynchronzie whole dialog.
+   ;; When true, the dialog is resynchronized twice after each change.
    (resynchronize-every-pass
     :initarg :resynchronize-every-pass
     :accessor resynchronize-every-pass
+    :initform nil)
+   (align-prompts
+    :initarg :align-prompts
+    :accessor align-prompts
     :initform nil)))
 
 (defvar *accepting-values-stream* nil)
@@ -81,19 +87,42 @@
   (setf (fill-pointer (queries stream)) 0)
   (setf (fill-pointer (buttons stream)) 0))
 
+(defun call-outside-of-accept (function)
+  "Call FUNCTION, which displays or answers the questions of a dialog. They are no part of an ACCEPT
+that waits meanwhile, such as the one that reads the next command of the frame."
+  (let ((*recursive-accept-p* nil)
+        (*recursive-accept-1-p* nil)
+        (*input-ends-with-object-p* nil)
+        (*accept-inside-editor-p* nil)
+        (*active-type-history* nil)
+        (*active-type-stream* nil)
+        (*active-type-buffer-start* nil)
+        (*accept-help* '())
+        (*rescan-loop-start-position* 0)
+        (*default-for-empty-input* (constantly nil))
+        (*activation-gestures* '())
+        (*delimiter-gestures* '()))
+    (funcall function)))
+
+(defmacro outside-of-accept (() &body body)
+  `(call-outside-of-accept (lambda () ,@body)))
+
 (defmethod accept-values-resynchronize ((stream accept-values-mixin))
   (when-let ((query (selected-query stream)))
-    (av-accept-query query))
+    (when (av-query-executed-p query)
+      (av-accept-query query)))
   (when (and (av-record stream) (sheet-grafted-p stream))
     (fresh-queries stream)
-    (redisplay-output-record (av-record stream) stream)))
+    (outside-of-accept ()
+      (redisplay-output-record (av-record stream) stream))))
 
 (defun accept-values-redisplay-queries (stream &rest queries)
   (when-let ((av-record (and (sheet-grafted-p stream) (av-record stream))))
     (let ((av-old-br  (copy-bounding-rectangle av-record)))
-      (dolist (query (remove-duplicates queries))
-        (when query
-          (redisplay-output-record (query-record query) stream)))
+      (outside-of-accept ()
+        (dolist (query (remove-duplicates queries))
+          (when query
+            (redisplay-output-record (query-record query) stream))))
       (dispatch-repaint (encapsulating-stream-stream* stream)
                         (region-union av-old-br av-record)))))
 
@@ -102,20 +131,28 @@
                        resynchronize-every-pass
                        align-prompts
                   &allow-other-keys)
-  (declare (ignore align-prompts))
   (fresh-queries stream)
   (setf (resynchronize-every-pass stream) resynchronize-every-pass)
   (let ((*accepting-values-stream* stream)
-        (av stream))
+        (av stream)
+        (dialog-frame-p (eq frame stream)))
+    (unless dialog-frame-p
+      (setf (align-prompts stream) align-prompts))
     (setf (av-record stream)
-          (updating-output (stream)
-            (funcall displayer frame stream)
-            (display-command-buttons av))))
+          (outside-of-accept ()
+            (updating-output (stream)
+              (if dialog-frame-p
+                  (funcall displayer frame stream)
+                  (call-with-queries-aligned stream
+                                             (lambda (stream) (funcall displayer frame stream))))
+              (display-refusal av)
+              (display-command-buttons av)))))
   (with-output-recording-options (stream :record nil)
     (fresh-line stream)))
 
 (defclass accept-values-query ()
   ((query-identifier :reader query-identifier :initarg :query-identifier)
+   (prompt :accessor query-prompt :initform nil)
    (query-ptype :accessor query-ptype :initarg :query-ptype)
    (query-record :accessor query-record :initarg :query-record)
    (query-view :accessor query-view :initarg :query-view)
@@ -143,6 +180,10 @@
    :query-current-ptype (alexandria:required-argument :query-current-ptype)))
 
 (defun av-update-query (query value ptype)
+  (when (and (eq query (refused-query (query-stream query)))
+             (not (and (equal value (query-current-value query))
+                       (equal ptype (query-current-ptype query)))))
+    (setf (refused-query (query-stream query)) nil))
   (setf (query-current-ptype query) ptype
         (query-current-value query) value
         (query-replace-p query) nil
@@ -160,7 +201,7 @@
          (string (cond ((av-query-refused-text-p query) value)
                        (value (present-to-string value current-ptype)))))
     (handler-case
-        (let ((value (accept-from-string ptype string)))
+        (let ((value (accept-all-of-string ptype string)))
           (setf (query-current-value query) value
                 (query-current-ptype query) ptype
                 (query-invalid-p query) (null ptype)
@@ -178,7 +219,8 @@
         (current-value (query-current-value query)))
     (and current-ptype
          (presentation-subtypep current-ptype ptype)
-         (presentation-typep current-value ptype))))
+         (or (presentation-typep current-value ptype)
+             (eql current-value (query-default-value query))))))
 
 (defun av-query-selected-p (query)
   (eql query (selected-query (query-stream query))))
@@ -294,7 +336,9 @@
   (when (and (null default-type) (presentation-typep default ptype))
     (setf default-type ptype))
   (let* ((real-stream (encapsulating-stream-stream* stream))
-         (query (apply #'ensure-query stream ptype args))
+         (query (let ((query (apply #'ensure-query stream ptype args)))
+                  (setf (query-prompt query) prompt)
+                  query))
          (value (query-current-value query))
          (invalidp (query-invalid-p query))
          (selected (av-query-selected-p query))
@@ -323,9 +367,76 @@
 (defgeneric display-invalid-queries (frame stream query-info)
   (:documentation "Called when the user leaves the dialog STREAM and values are missing or
 invalid. QUERY-INFO has a list for each of them: the query, its query identifier, and the
-condition that refused the input, or NIL. The fields are shown in red anyway.")
+condition that refused the input, or NIL. The fields are shown in red anyway. By default the
+dialog says what is wrong with the first of them, and that field gets the keyboard.")
   (:method (frame stream query-info)
-    (declare (ignore frame stream query-info))))
+    (declare (ignore frame))
+    (when (typep stream 'accept-values-mixin)
+      (refuse-query stream (first (first query-info))))))
+
+(defun refusal-text (query)
+  (let ((value (query-current-value query))
+        (condition (query-condition query))
+        (prompt (query-prompt query)))
+    (format nil "~@[~A: ~]~A"
+            (when (stringp prompt)
+              (string-right-trim " :" prompt))
+            (cond ((or (null value) (equal value ""))
+                   "a value is missing")
+                  (condition
+                   (substitute #\Space #\Newline (princ-to-string condition)))
+                  (t
+                   "this value is not possible")))))
+
+(defun display-refusal (av)
+  (let ((query (refused-query av))
+        (stream (encapsulating-stream-stream* av)))
+    (when (find query (queries av))
+      (let ((text (refusal-text query)))
+        (fresh-line stream)
+        (updating-output (stream :unique-id 'refusal :cache-value text :cache-test #'equal)
+          (with-end-of-line-action (stream :wrap*)
+            (with-drawing-options (stream :ink +dark-red+)
+              (write-string text stream))))
+        (terpri stream)))))
+
+(defun query-gadget (query)
+  (when-let ((record (find-child-output-record (query-record query) nil
+                                               'gadget-output-record)))
+    (gadget record)))
+
+(defun query-text-gadget (query)
+  "The gadget in the record of QUERY that reads keys, or NIL."
+  (when-let ((gadget (query-gadget query)))
+    (map-over-sheets (lambda (sheet)
+                       (when (typep sheet 'text-editing-gadget)
+                         (return-from query-text-gadget sheet)))
+                     gadget)
+    nil))
+
+(defun scroll-to-query (query)
+  (scroll-extent* (encapsulating-stream-stream* (query-stream query)) (query-record query)))
+
+(defun enter-query (query)
+  "Give the field of QUERY the keyboard."
+  (cond ((av-query-disabled-p query))
+        ((av-query-prompt query)
+         (av-invoke-query query))
+        (t
+         (av-select-query query)
+         (when-let ((gadget (query-text-gadget query)))
+           (stream-set-input-focus gadget)))))
+
+;;; The dialog is displayed again after this, so the field is only entered then.
+(defun refuse-query (av query)
+  (setf (refused-query av) query)
+  (queue-event av (make-instance 'lambda-event
+                                 :sheet av
+                                 :thunk (lambda ()
+                                          (when (and (eq query (refused-query av))
+                                                     (find query (queries av)))
+                                            (scroll-to-query query)
+                                            (enter-query query))))))
 
 (defun av-verify (av)
   (let ((query-info '()))
@@ -340,8 +451,8 @@ condition that refused the input, or NIL. The fields are shown in red anyway.")
     (null query-info)))
 
 (defun av-submit (av)
-  (when (av-verify av)
-    (accept-values-resynchronize av)))
+  (av-verify av)
+  (accept-values-resynchronize av))
 
 (defun av-cancel (av)
   (domap (query (queries av))
@@ -454,6 +565,7 @@ now, nor does its layout. What is asked of the dialog of that one is done after 
                    (*av-active-query* nil)
                    (*av-queued-actions* '())
                    (*av-query-event* nil)
+                   (*editor-key-function* nil)
                    (*changing-space-requirements* nil))
                (funcall function))
           (appendf *av-queued-actions* (rest waiting))))))
@@ -476,7 +588,9 @@ now, nor does its layout. What is asked of the dialog of that one is done after 
                  (appendf (rest waiting) (list action)))
                 (t
                  (appendf *av-queued-actions* (list action))
-                 (when (and exit-fn (typep *av-active-query* 'accept-values-query))
+                 (when (and exit-fn
+                            (typep *av-active-query* 'accept-values-query)
+                            (av-query-executed-p *av-active-query*))
                    (funcall exit-fn *av-active-query*)))))
         ;; FIXME when cells are redisplayed, then we try to change space
         ;; requirements to contain the pristine viewport. -- jd 2026-03-20
@@ -486,16 +600,33 @@ now, nor does its layout. What is asked of the dialog of that one is done after 
                 (*av-updated-queries* '())
                 (*av-resynchronize-p* modifyp)
                 (*av-forced-resync-p* resyncp))
-            (funcall continuation)
-            (do-queued-av-actions)
+            (outside-of-accept ()
+              (funcall continuation)
+              (do-queued-av-actions))
             (let ((stream (av-query-dialog query)))
-              (if (or *av-forced-resync-p*
-                      (and *av-resynchronize-p* (resynchronize-every-pass stream)))
-                  (accept-values-resynchronize stream)
+              (if (or *av-forced-resync-p* *av-resynchronize-p*)
+                  (progn
+                    (accept-values-resynchronize stream)
+                    (when (or *av-forced-resync-p* (resynchronize-every-pass stream))
+                      (accept-values-resynchronize stream)))
                   (apply #'accept-values-redisplay-queries stream *av-updated-queries*))))))))
 
 (defmacro with-av-focus-manager ((query exit-fn modifyp resyncp &key opens-dialog-p) &body body)
   `(call-with-av-focus ,query (lambda () ,@body) #',exit-fn ,modifyp ,resyncp ,opens-dialog-p))
+
+(defun redisplay-query-later (query)
+  "Redisplay QUERY when its dialog reads the next event, if it is shown then. A command of the
+program that is given while QUERY is edited leaves CALL-WITH-AV-FOCUS before its redisplay."
+  (let* ((dialog (av-query-dialog query))
+         (pane (encapsulating-stream-stream* dialog)))
+    (queue-event pane
+                 (make-instance 'lambda-event
+                                :sheet pane
+                                :thunk (lambda ()
+                                         (when (output-record-ancestor-p
+                                                (stream-output-history pane)
+                                                (query-record query))
+                                           (accept-values-redisplay-queries dialog query)))))))
 
 ;;; Invoke the query to activate its dialog - open a stream, show drop-down etc.
 ;;;
@@ -512,12 +643,17 @@ now, nor does its layout. What is asked of the dialog of that one is done after 
       (setf (selected-query av) query)
       (setf (av-query-executed-p query) t)
       (accept-values-redisplay-queries av query old-query)
-      (unwind-protect
-           (funcall-presentation-generic-function
-            accept (query-ptype query) av (query-view query)
-            :query-identifier (query-identifier query))
-        (setf (av-query-executed-p query) nil)
-        (push query *av-updated-queries*)))))
+      (let ((returnedp nil))
+        (unwind-protect
+             (multiple-value-prog1
+                 (funcall-presentation-generic-function
+                  accept (query-ptype query) av (query-view query)
+                  :query-identifier (query-identifier query))
+               (setf returnedp t))
+          (setf (av-query-executed-p query) nil)
+          (if returnedp
+              (push query *av-updated-queries*)
+              (redisplay-query-later query)))))))
 
 ;;; Delete the query to bring its values to defaults.
 (defun av-delete-query (query)
@@ -559,7 +695,7 @@ now, nor does its layout. What is asked of the dialog of that one is done after 
           (push query *av-updated-queries*)))))
 
 (defun av-execute-action (stream continuation resynchronizep)
-  (with-av-focus-manager (stream av-accept-query nil resynchronizep)
+  (with-av-focus-manager (stream av-accept-query t resynchronizep)
     (funcall continuation)))
 
 ;;; This command table contains all av-specific translators and commands.
@@ -608,11 +744,18 @@ now, nor does its layout. What is asked of the dialog of that one is done after 
     (object)
   (av-delete-query object))
 
-(define-av-accelerator (kbd-submit :keystroke av-submit) (av)
-  (av-submit av))
+(defun kbd-submit (&rest args)
+  (declare (ignore args))
+  (when-let ((av (focused-av-stream)))
+    (av-submit av)))
 
-(define-av-accelerator (kbd-cancel :keystroke av-cancel) (av)
-  (av-cancel av))
+(defun kbd-cancel (&rest args)
+  (declare (ignore args))
+  (when-let ((av (focused-av-stream)))
+    (av-cancel av)))
+
+(add-keystroke-to-command-table 'accept-values-pane 'av-submit :action 'kbd-submit :errorp nil)
+(add-keystroke-to-command-table 'accept-values-pane 'av-cancel :action 'kbd-cancel :errorp nil)
 
 (define-av-accelerator (kbd-invoke-selected-query :keystroke av-invoke) (av)
   (when-let ((query (selected-query av)))
@@ -706,9 +849,41 @@ now, nor does its layout. What is asked of the dialog of that one is done after 
                        (av-command-button-action button)
                        (av-command-button-resynchronize button))))
 
+(defun call-with-button-prompt (function stream)
+  "Call FUNCTION, the form of a prompt, to draw a button on STREAM. If it draws nothing, a string or
+a function that it returns is the prompt."
+  (flet ((write-value (value)
+           (typecase value
+             (string (write-string value stream))
+             (function (funcall value stream))))
+         (place ()
+           (multiple-value-list (stream-cursor-position stream))))
+    (if (extended-output-stream-p stream)
+        (let* ((start (place))
+               (value (funcall function stream)))
+          (when (equal start (place))
+            (write-value value)))
+        (let* ((value nil)
+               (text (with-output-to-string (text-stream)
+                       (setf value (funcall function text-stream)))))
+          (write-value (if (emptyp text) value text))))))
+
+(defun default-button-identifier (stream prompt)
+  "The text of PROMPT, which is the same in each pass, unless another button has it or PROMPT
+draws something else."
+  (if (stringp prompt)
+      prompt
+      (let ((text (handler-case (with-output-to-string (text-stream)
+                                  (funcall prompt text-stream))
+                    (error () ""))))
+        (if (or (emptyp text) (find-av-button text stream))
+            prompt
+            text))))
+
 (defmethod invoke-accept-values-command-button
     ((stream accept-values-mixin) continuation view prompt
-     &key (documentation prompt) (query-identifier prompt)
+     &key (documentation prompt)
+          (query-identifier (default-button-identifier stream prompt))
           (cache-value t) (cache-test #'eql) resynchronize)
   (let ((pval (if (functionp prompt)
                   prompt
@@ -737,11 +912,19 @@ now, nor does its layout. What is asked of the dialog of that one is done after 
                    resynchronize))
   (with-stream-designator (stream '*standard-input*)
     (with-keywords-removed (args (:view))
-      (with-gensyms (cont)
-        `(flet ((,cont () ,@body))
+      (with-gensyms (cont draw-prompt)
+        `(flet ((,cont () ,@body)
+                ,@(unless (stringp prompt)
+                    `((,draw-prompt (,stream)
+                        (call-with-button-prompt (lambda (,stream)
+                                                   (declare (ignorable ,stream))
+                                                   ,prompt)
+                                                 ,stream)))))
            (invoke-accept-values-command-button ,stream (function ,cont)
                                                 ,(if viewp
                                                      view
                                                      `(stream-default-view ,stream))
-                                                ,prompt
+                                                ,(if (stringp prompt)
+                                                     prompt
+                                                     `(function ,draw-prompt))
                                                 ,@args))))))

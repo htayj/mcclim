@@ -249,3 +249,42 @@ another one, as the input editor does."
                    (terpri stream)
                    (- (nth-value 1 (stream-cursor-position stream)) y))))
           (is (= (empty-line) (empty-line))))))))
+
+(define-application-frame beeping-frame () ()
+  (:menu-bar nil)
+  (:panes (main :application :scroll-bars nil :display-function nil))
+  (:layouts (default main)))
+
+(defvar *port-beeps* 0)
+
+(defmethod medium-beep :before ((medium clim-null::null-medium))
+  (incf *port-beeps*))
+
+(test ledger.beep-of-a-pane-reaches-the-port
+  "A stream pane records with a medium of its own, which belongs to no backend."
+  (with-ledger-frame (frame 'beeping-frame)
+    (let ((*port-beeps* 0)
+          (pane (find-pane-named frame 'main)))
+      (beep pane)
+      (is (= 1 *port-beeps*))
+      (let ((*standard-output* pane))
+        (beep))
+      (is (= 2 *port-beeps*)))))
+
+(test ledger.finished-image-still-answers
+  "The stream of an image that is finished has no port, but its records are still there."
+  (let ((stream nil))
+    (with-output-to-drawing-stream (image :raster :pattern :width 100 :height 100)
+      (setf stream image)
+      (draw-point* image 10 10))
+    (finishes (beep stream))
+    (is (< (clime:medium-miter-limit stream) 1/1000))))
+
+(test ledger.sharp-corner-has-no-long-record
+  "The raster port cuts a corner of 3 degrees, so the record ends near the corner too."
+  (with-output-to-drawing-stream (stream :raster :pattern :width 400 :height 100)
+    (let ((record (with-output-to-output-record (stream)
+                    (draw-polygon* stream '(20 30 150 34 20 38)
+                                   :closed nil :filled nil :line-thickness 10
+                                   :line-joint-shape :miter))))
+      (is (<= 150 (bounding-rectangle-max-x record) 160)))))

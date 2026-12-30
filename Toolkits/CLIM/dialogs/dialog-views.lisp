@@ -24,20 +24,12 @@
 
 (macrolet
     ((define-gadget-view (name)
-       ;; The gadget class stores the information required to make an
-       ;; instances of its corresponding gadget class: the name of the
-       ;; gadget class and a list of initargs. The INITIALIZE-INSTANCE
-       ;; method ensures that the view only accepts initargs also
-       ;; accepted by the gadget class.
-       (let* ((class-name (alexandria:symbolicate name '-view))
-              (variable-name (alexandria:symbolicate '+ name '-view+))
-              (class (c2mop:ensure-finalized (find-class name)))
-              (slots (c2mop:class-slots class))
-              (slot-initargs (mappend #'c2mop:slot-definition-initargs slots))
-              (default-initargs (mapcar #'car (c2mop:class-default-initargs class)))
-              (allowed-initargs (union slot-initargs default-initargs))
-              (parameters (map 'list (alexandria:compose #'intern #'string)
-                               allowed-initargs)))
+       ;; The view class stores the information required to make an
+       ;; instance of its corresponding gadget class: the name of the
+       ;; gadget class and a list of initargs. They are not checked, as
+       ;; the frame manager chooses the class of the gadget later.
+       (let ((class-name (alexandria:symbolicate name '-view))
+             (variable-name (alexandria:symbolicate '+ name '-view+)))
          `(progn
             (defclass ,class-name (gadget-view)
               ((gadget-name :allocation :class :reader view-gadget-name
@@ -45,8 +37,7 @@
                (gadget-initargs :accessor view-gadget-initargs)))
             (defmethod initialize-instance :after
                 ((instance ,class-name)
-                 &rest initargs &key ,@parameters)
-              (declare (ignore ,@parameters))
+                 &rest initargs &key &allow-other-keys)
               (setf (view-gadget-initargs instance) initargs))
             (defvar ,variable-name (make-default-view ',class-name))
             ',name))))
@@ -63,6 +54,12 @@
 
 (defmethod slider-decimal-places ((view slider-view))
   (getf (view-gadget-initargs view) :decimal-places 1))
+
+(defmethod gadget-show-value-p ((view slider-view))
+  (getf (view-gadget-initargs view) :show-value-p t))
+
+(defun slider-orientation (view)
+  (getf (view-gadget-initargs view) :orientation :horizontal))
 
 (defmethod make-gadget-pane-from-view ((view gadget-view) stream &rest initargs)
   (declare (ignore stream))
@@ -128,9 +125,9 @@
          (unless redisplayed-p
            (let* ((record-1 (find-child-output-record
                             record nil 'gadget-output-record))
-                  (gadget (gadget record-1)))
-             (setf (gadget-value gadget :invoke-callback nil)
-                   ;; KLUDGE
+                  (gadget (gadget record-1))
+                  ;; KLUDGE
+                  (value
                    ,(cond
                       ((and (eql type 'completion) (eql view 'radio-box-view))
                        `(let ((buttons (radio-box-selections gadget)))
@@ -140,7 +137,10 @@
                           (remove-if-not (lambda (x)
                                            (find (gadget-id x) default :test test))
                                          buttons)))
-                      (t 'default)))))))
+                      (t 'default))))
+             ;; A text gadget would lose its cursor and its selection.
+             (unless (equal value (gadget-value gadget))
+               (setf (gadget-value gadget :invoke-callback nil) value))))))
      (define-presentation-method accept
          ((type ,type) stream (view ,view) &key default query-identifier &allow-other-keys)
        (if (typep stream 'accept-values-mixin)
@@ -304,12 +304,31 @@
    :value default
    :value-changed-callback (%standard-value-changed-callback present-p)))
 
+(defun choice-label (stream name printer text-style)
+  "NAME, or a record of what the PRINTER of the program draws for it."
+  (if (member printer (list 'write-token #'write-token))
+      name
+      (with-output-to-output-record (stream)
+        (with-drawing-options (stream :ink +foreground-ink+
+                                      :text-style (or text-style
+                                                      (make-text-style :sans-serif nil nil)))
+          (funcall printer name stream)
+          (stream-close-text-output-record stream)))))
+
+(defun make-choice-button (stream view indicator-type id name printer)
+  (let ((options (loop for (option value) on (view-gadget-initargs view) by #'cddr
+                       when (member option '(:background :foreground :text-style))
+                         append (list option value))))
+    (apply #'make-pane 'toggle-button
+           :indicator-type indicator-type :id id
+           :label (choice-label stream name printer (getf options :text-style))
+           options)))
+
 (define-dialog-accept-methods (completion radio-box-view)
   (let* ((buttons (loop for choice in sequence
-                        collect (make-pane 'toggle-button
-                                           :indicator-type :one-of
-                                           :id (funcall value-key choice)
-                                           :label (funcall name-key choice))))
+                        collect (make-choice-button stream view :one-of
+                                                    (funcall value-key choice)
+                                                    (funcall name-key choice) printer)))
          (selection (find default buttons :test test :key #'gadget-id)))
     (make-output-record-from-view view stream query-identifier
      :choices buttons
@@ -319,10 +338,9 @@
 
 (define-dialog-accept-methods (subset-completion check-box-view)
   (let* ((buttons (loop for choice in sequence
-                        collect (make-pane 'toggle-button
-                                           :indicator-type :some-of
-                                           :id (funcall value-key choice)
-                                           :label (funcall name-key choice))))
+                        collect (make-choice-button stream view :some-of
+                                                    (funcall value-key choice)
+                                                    (funcall name-key choice) printer)))
          (selection (remove-if-not (lambda (x)
                                      (find (gadget-id x) default :test test))
                                    buttons)))
@@ -333,6 +351,20 @@
                               present-p (lambda (item)
                                           (map 'list #'gadget-id item))))))
 
+(defun choice-name-key (stream view choices name-key printer)
+  "NAME-KEY, or a function to a record of what the PRINTER of the program draws for a choice. The
+records are made at once, as the gadget asks for them when no dialog is displayed."
+  (if (member printer (list 'write-token #'write-token))
+      name-key
+      (let ((labels (make-hash-table))
+            (text-style (getf (view-gadget-initargs view) :text-style)))
+        (map nil (lambda (choice)
+                   (setf (gethash choice labels)
+                         (choice-label stream (funcall name-key choice) printer text-style)))
+             choices)
+        (lambda (choice)
+          (or (gethash choice labels) (funcall name-key choice))))))
+
 (define-dialog-accept-methods (completion option-pane-view)
   (flet ((generate-callback (query)
            (lambda (pane item)
@@ -342,7 +374,7 @@
      :mode :exclusive
      :test test
      :value default
-     :name-key name-key
+     :name-key (choice-name-key stream view sequence name-key printer)
      :value-key value-key
      :items sequence
      :value-changed-callback (generate-callback present-p))))
@@ -352,7 +384,7 @@
    :mode :exclusive
    :test test
    :value default
-   :name-key name-key
+   :name-key (choice-name-key stream view sequence name-key printer)
    :value-key value-key
    :items sequence
    :value-changed-callback (%standard-value-changed-callback present-p)))
@@ -362,7 +394,7 @@
    :mode :nonexclusive
    :test test
    :value default
-   :name-key name-key
+   :name-key (choice-name-key stream view sequence name-key printer)
    :value-key value-key
    :items sequence
    :value-changed-callback (%standard-value-changed-callback present-p)))
@@ -372,9 +404,9 @@
    :value default
    :max-value high ; presentation parameter
    :min-value low  ; presentation parameter
-   :show-value-p t
+   :show-value-p (gadget-show-value-p view)
    :decimal-places (slider-decimal-places view)
-   :orientation :horizontal
+   :orientation (slider-orientation view)
    :value-changed-callback (%standard-value-changed-callback present-p)))
 
 (define-dialog-accept-methods (integer slider-view :gadget-default low)
@@ -382,9 +414,9 @@
    :value default
    :max-value high ; presentation parameter
    :min-value low  ; presentation parameter
-   :show-value-p t
+   :show-value-p (gadget-show-value-p view)
    :number-of-quanta (1+ (- high low))
-   :orientation :horizontal
+   :orientation (slider-orientation view)
    :value-changed-callback (%standard-value-changed-callback present-p #'round)))
 
 ;;; The border is an object on a line of text, whose height is forgotten when the
@@ -404,12 +436,14 @@
             (values right (- bottom (stream-line-height stream)))))))
 
 (define-dialog-accept-methods (string text-field-view :gadget-default "")
-  (let* ((width (or (getf (view-gadget-initargs view) :width) 200))
+  (let* ((width (getf (view-gadget-initargs view) :width))
+         (columns (and width (getf (view-gadget-initargs view) :ncolumns 1)))
          (callback (%standard-value-changed-callback present-p))
-         (gadget (make-gadget-pane-from-view view stream
-                  :width width
-                  :value default
-                  :value-changed-callback callback)))
+         (gadget (apply #'make-gadget-pane-from-view view stream
+                        :width (or width 200)
+                        :value default
+                        :value-changed-callback callback
+                        (and columns (list :ncolumns columns)))))
     (output-bordered-gadget stream gadget)))
 
 
@@ -429,12 +463,18 @@
   (:documentation "A dialog view that presents the elements of a
 COMPLETION presentation type as a pop-up menu."))
 
+(defun pop-up-menu-text (value value-p sequence test value-key name-key)
+  "The name of the choice that VALUE is, or blanks in the length of the longest name."
+  (if-let ((position (and value-p (position value sequence :test test :key value-key))))
+    (funcall name-key (elt sequence position))
+    (make-string (reduce #'max sequence :key (lambda (item) (length (funcall name-key item)))
+                                        :initial-value 1)
+                 :initial-element #\space)))
+
 (define-presentation-method accept-present-default
     ((type completion) stream (view pop-up-menu-view)
      default default-supplied-p present-p query-identifier)
   (declare (ignore present-p query-identifier))
-  (unless default-supplied-p
-    (setq default (funcall value-key (elt sequence 0))))
   ;; The record is always redisplayed to account for styles (i.e 'selected') and
   ;; default values. We still provice CACHE-VALUE for the test compatibility
   ;; with other dialog gadgets. -- jd 2025-12-19
@@ -444,7 +484,9 @@ COMPLETION presentation type as a pop-up menu."))
                   (surrounding-output-with-border
                       (stream :shape :inset :move-cursor t
                               :padding 0 :padding-left 2)
-                    (write-string (funcall name-key default) stream)))))
+                    (write-string (pop-up-menu-text default default-supplied-p sequence
+                                                    test value-key name-key)
+                                  stream)))))
     record))
 
 (define-presentation-method accept
@@ -457,7 +499,10 @@ COMPLETION presentation type as a pop-up menu."))
                         sequence)
                    :associated-window stream)
     (declare (ignore item))
-    (if (and event (typep stream 'accept-values-mixin))
-        (when-let ((query (find-av-query query-identifier stream)))
-          (av-change-query query new-value))
-        (throw-object-ptype new-value type))))
+    (cond ((typep stream 'accept-values-mixin)
+           (when-let ((query (and event (find-av-query query-identifier stream))))
+             (av-change-query query new-value)))
+          (event
+           (throw-object-ptype new-value type))
+          (t
+           (abort)))))

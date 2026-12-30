@@ -37,12 +37,6 @@
 (defmacro ensure-help-buffer (window key &body body)
   `(ensure-gethash ,key (help-buffers ,window) ,@body))
 
-(defun release-help-buffer (window key)
-  (let ((ht (help-buffers window)))
-    (when-let ((pixmap (gethash key ht)))
-      (remhash key ht)
-      (deallocate-pixmap pixmap))))
-
 (defun release-mirror-resources (mirror)
   (free-clx-drawable-resources (mirror mirror))
   (let ((help-buffers (help-buffers mirror)))
@@ -77,10 +71,18 @@
   (ensure-clx-drawable-object (drawable 'clx-picture)
     (xlib:render-create-picture drawable :format (clx-drawable-format drawable))))
 
+;;; XLIB:FREE-GCONTEXT also clears the state of its argument and gives it to the next graphics context.
+;;; Another process can still draw with this one while its window closes, so only a copy is given away.
+(defun free-shared-gcontext (gcontext)
+  (let ((copy (copy-structure gcontext)))
+    (setf (xlib::gcontext-server-state copy) (copy-seq (xlib::gcontext-server-state gcontext))
+          (xlib::gcontext-local-state copy) (copy-seq (xlib::gcontext-local-state gcontext)))
+    (xlib:free-gcontext copy)))
+
 (defun free-clx-drawable-resources (drawable)
   (loop for (key val) on (xlib:drawable-plist drawable) by #'cddr
         do (typecase val
              (xlib::picture (xlib:render-free-picture val))
-             (xlib:gcontext (xlib:free-gcontext val))
+             (xlib:gcontext (free-shared-gcontext val))
              (xlib:pixmap   (%deallocate-pixmap val))))
   (setf (xlib:drawable-plist drawable) nil))

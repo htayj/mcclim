@@ -149,3 +149,39 @@
     (:suite :mcclim.properties.render :function climi::one-piece-of-text-p)
   (lambda (string start end)
     (and end (call-original string start end))))
+
+(define-planted-defect render.upright-strokes-are-smooth
+    (:suite :mcclim.properties.render :function mcclim-render::upright-path-p)
+  (constantly nil))
+
+(define-planted-defect render.ends-of-cut-lines-stay
+    (:suite :mcclim.properties.render :function mcclim-render::draw-back-ends)
+  (lambda (path distance)
+    (declare (ignore distance))
+    path))
+
+(define-planted-defect render.each-line-finds-its-own-direction
+    (:suite :mcclim.properties.render :function climi::draw-multiline-text)
+  (lambda (draw &rest arguments)
+    (apply #'call-original
+           (lambda (string x y start end align-x align-y toward-x toward-y)
+             (flet ((near (place toward)
+                      (+ place (- (climi::round-coordinate (+ place (/ (- toward place) 1000)))
+                                  (climi::round-coordinate place)))))
+               (funcall draw string x y start end align-x align-y
+                        (near x toward-x) (near y toward-y))))
+           arguments)))
+
+(define-planted-defect render.text-turns-with-the-coordinates
+    (:suite :mcclim.properties.render :function climi::text-target)
+  (lambda (medium x y toward-x toward-y transform-glyphs)
+    (declare (ignore medium transform-glyphs))
+    (values (or toward-x (1+ x)) (or toward-y y))))
+
+(define-planted-defect render.pieces-of-a-text-stand-one-pixel-off
+    (:suite :mcclim.properties.render :function climi::draw-multiline-text)
+  (lambda (draw &rest arguments)
+    (apply #'call-original
+           (lambda (string x y start end align-x align-y toward-x toward-y)
+             (funcall draw string (1+ x) y start end align-x align-y (1+ toward-x) toward-y))
+           arguments)))

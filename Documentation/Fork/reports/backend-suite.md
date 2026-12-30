@@ -61,9 +61,11 @@ own, all at the same time. The nine subjects take about a minute and a half with
 
 | Subject | Known failures |
 |---|---|
-| `clx`, `clx-fb` | none |
-| `svg` | `port.found-again`: each output has a port of its own, which is wanted |
-| `scripted`, `null`, `sdl2`, `raster`, `ps`, `pdf` | none |
+| all | none |
+
+SVG gave each server path an id of its own, so `find-port` never found a port again. Only the path
+of an output has the id now, as the paths of PostScript and PDF have the stream. Two outputs at the
+same time, one inside of the other or in two processes, do not mix.
 
 **A destroyed port on CLX.** `destroy-port` closed the display and only then stopped the event
 process. In between that process read from a closed display and signalled an error that
@@ -184,6 +186,7 @@ image of the renderer, or from the X server. It compares each of 40 by 30 pixels
 | `backend.pixels.halves-are-rounded-up` | The same with edges on the centers of pixels | the same |
 | `backend.pixmap.output-can-be-finished` | `medium-finish-output` and `medium-force-output` on the medium of a pixmap | the same |
 | `backend.window.starts-as-its-sheet` | The window of an enabled sheet is shown, that of a disabled one is not | clx, clx-fb, sdl2 |
+| `backend.window.starts-at-its-place` | Another client sees the window of an enabled sheet shown at the place of the sheet from the start, not moved there afterwards | the same |
 | `backend.window.pixels-reach-the-screen` | The X window has the pixels of the model, read over a connection of its own. On clx-fb and sdl2 the image of the mirror has them too | the same |
 
 What they found, listed as known failures:
@@ -192,11 +195,27 @@ What they found, listed as known failures:
 |---|---|
 | raster, clx-fb, sdl2 | The renderer rounds an edge on the center of a pixel down. The rule is half up, as on CLX and on Genera, see section 2.6 of the contract. Mended, see below |
 | clx, clx-fb, sdl2 | Finishing or forcing the output to a pixmap is an error. Each has a method that takes the pixmap for a window. Mended, see below |
-| sdl2 | A top-level sheet that is enabled when it gets its window is not shown. Frames do not meet this: they enable the sheet afterwards |
+| sdl2 | A top-level sheet that is enabled when it gets its window is not shown. Frames do not meet this: they enable the sheet afterwards. Mended, see below |
+| clx, clx-fb | The window of a sheet that is enabled from the start is seen at (-5 -5) first and then moved to its place. Frames do not meet this either. Mended, see below |
 
 Two planted defects on raster, a rectangle that is a pixel too wide and a clearing that ignores
 the clip, are caught by `backend.pixels.rectangles-are-exact`. The properties about windows have
 none, since planted defects are not checked on a display.
+
+## A window that is enabled from the start
+
+The SDL2 methods of `realize-mirror` for top-level sheets left the window hidden also when the sheet
+was enabled. Those for menus showed it, but before the sheet's transformation had given it its place,
+so it could have jumped. Now `note-sheet-grafted-internal` has an `:after` method for the port, which
+runs when the window is made and placed, and shows it through `enable-mirror`. This also tells the
+window manager the limits of the size. Frames and menus of CLIM enable their sheets later, so
+they are not concerned.
+
+Planted defects are not checked on a display. Instead both properties ran with the old code:
+the window stayed unmapped and both failed, on their pins and on random cases.
+
+CLX showed the window as soon as it was made, at (-5 -5), and then moved it. It shows the window of a
+top-level sheet in the same place as SDL2 now. A window inside of another is shown as before.
 
 ## Finishing the output to a pixmap
 
@@ -241,8 +260,56 @@ What applications notice on these backends, only for an edge or a text exactly a
 - A pattern scaled to half its size shows the first of each two columns and rows, not the second.
   CLX did so before.
 
-Not changed: the outlines and lines of the renderer, antialiased polygons, whose pixel at such an
-edge is half covered as before, and the copies of images and pixmaps, which went up already.
+Not changed: filled polygons with slanted edges, whose pixel at such an edge is half covered as
+before, and the copies of images and pixmaps, which went up already. Lines follow in the next
+section.
+
+## Level and upright lines have whole pixels
+
+The renderer drew a line of thickness 1 at a whole place as two gray rows. Genera and CLX have one
+rule for lines and for outlines of upright rectangles, seen on Genera for thickness 1 to 4 at whole
+places and at .5: the place is rounded, a half goes up, to c, and the stroke has as many pixels as
+it is thick, from c minus half the thickness, rounded down. RasterImage, CLX-fb and SDL2 do the same
+now for paths whose segments are all level or upright. A path with a slanted segment stays smooth
+as a whole, so that its corners do not break.
+
+| Case | Renderer now | CLX |
+|---|---|---|
+| Thickness that is not whole | rounded, a half to the even number, 1 at least | the same, but below 1 the line has its end pixel too |
+| Butt and square ends, mitered corners | whole pixels | the same |
+| Dashes | lengths rounded, 1 at least | rounded. A length below .5 becomes 0, which gives a wrong pattern |
+| Round ends and corners | square up to thickness 3, smooth above | square for 1 and 3, a pixel is missing for 2, steps above |
+| Cut corners (`:bevel`, `:none`) | whole for thickness 1, a smooth cut above | whole for 1, a pixel is missing above |
+| Outline of a rectangle without width or height | a line | nothing |
+| A pane with a scaling | as before, smooth, and the thickness is scaled | the thickness is not scaled |
+
+The ink of a line at .5 lies up to a pixel outside of the bounds of its record, as on CLX. Repaints
+cover that already: `region-of-whole-pixels` widens each of them. The bounds are as they were.
+Only a record with a clipping region had to learn it. A line whose bounds end where its clip begins
+was taken for hidden, and its pixels inside of the clip were not drawn. CLX had this fault before: of a
+line of 40 pixels at 20.5, with a clip from 21, none was there after drawing or after a repaint of its
+place, and all were after a repaint of the whole pane. SDL2 had its ink in row 20, outside of the clip.
+
+## One clock for waits and timers
+
+`backend.clx.port.timeout` failed once: a wait of 40 ms ended after 39.25 ms. The waits read
+`get-internal-real-time`, which moves with the tick of the kernel, in steps of 1 to 4 ms. The queues of events and their timers turned it
+into seconds as a single float as well, whose steps grow with the time that the program runs, to 8 ms
+after a day and 62 ms after ten.
+
+`Silex/system/clock.lisp` has the one clock now: `clock-time`, the monotonic clock of the system in
+whole nanoseconds, a fixnum. Seconds are only at the borders, `clock-deadline` for a limit that a caller
+gives and `clock-seconds-until` for a wait of the system, which is rounded up. The queues, the timers,
+`process-wait-with-timeout`, the clipboard and the event loops of CLX and SDL2 use it.
+`climi::*clock-offset*` lets a test see a program that has run for days.
+
+200 waits of 7 ms each, on a kernel with a tick of 1 ms:
+
+| Wait | Before, first day | Before, after ten days | Now, both |
+|---|---|---|---|
+| Queue with a limit | 7.0 to 8.0 ms | 53 to 66 ms | 7.1 to 7.3 ms |
+| Timer | 7.0 to 8.0 ms | 0 to 0.03 ms, all early | 7.1 to 9.2 ms |
+| `process-wait-with-timeout` | 6.0 to 7.0 ms, 199 early | 6.0 to 7.1 ms, 198 early | 7.0 ms |
 
 ## Open
 

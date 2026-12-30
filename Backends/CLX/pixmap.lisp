@@ -100,6 +100,18 @@
   (unwind-protect (xlib:copy-area from gcontext fx fy w h to tx ty)
     (setf (xlib:gcontext-function gcontext) boole-1)))
 
+(defmethod medium-copy-area :around ((from-drawable clx-medium) from-x from-y width height
+                                     to-drawable to-x to-y)
+  (declare (ignore from-x from-y width height to-drawable to-x to-y))
+  (climi::when-medium-is-connected (from-drawable)
+    (call-next-method)))
+
+(defmethod medium-copy-area :around ((from-drawable clx-mirror) from-x from-y width height
+                                     (to-drawable clx-medium) to-x to-y)
+  (declare (ignore from-x from-y width height to-x to-y))
+  (climi::when-medium-is-connected (to-drawable)
+    (call-next-method)))
+
 (defmethod medium-copy-area ((from-drawable clx-medium) from-x from-y width height
                              (to-drawable clx-medium) to-x to-y)
   (with-transformed-position

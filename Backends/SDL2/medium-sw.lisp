@@ -23,8 +23,6 @@
            (mirror (sdl2-create-mirror
                     'sdl2-sw-mirror sheet title x y w h flags :synchronize t)))
       (register-resource port mirror)
-      (when (sheet-enabled-p sheet)
-        (show-window mirror))
       mirror)))
 
 (defmethod realize-mirror ((port sdl2-sw-port) (sheet top-level-sheet-mixin))
@@ -118,6 +116,9 @@ pixels begin PITCH bytes apart. The rectangle has to be inside both."
 
 (defmethod make-medium ((port sdl2-sw-port) sheet)
   (climi::make-instance-for-setup 'sdl2-sw-medium :port port :sheet sheet))
+
+(defmethod medium-beep ((medium sdl2-sw-medium))
+  (ring-bell))
 
 (defmethod medium-finish-output :before ((medium sdl2-sw-medium))
   (let ((drawable (medium-drawable medium)))

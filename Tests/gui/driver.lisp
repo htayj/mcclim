@@ -242,11 +242,19 @@ desktop, which only its event loop provides."
   (equal "1" (uiop:run-program '("xdotool" "get_num_desktops")
                                :output '(:string :stripped t) :ignore-error-status t)))
 
+(defun window-manager-command ()
+  (let ((command (rest (assoc (window-manager) *window-manager-commands* :test #'string=)))
+        (settings (probe-file (merge-pathnames (format nil "~A.conf" (window-manager)) *case*))))
+    (cond ((null settings) command)
+          ((string= (window-manager) "i3")
+           (list "i3" "-c" (uiop:native-namestring settings)))
+          (t
+           (append command (list "--config-file" (uiop:native-namestring settings)))))))
+
 (defun start-window-manager ()
   (when (window-manager)
     (setf *window-manager-process*
-          (uiop:launch-program (rest (assoc (window-manager) *window-manager-commands*
-                                            :test #'string=))
+          (uiop:launch-program (window-manager-command)
                                :output (path "wm" "log") :error-output :output))
     (unless (wait-until (lambda () (root-windows "_NET_SUPPORTING_WM_CHECK")))
       (error "The window manager ~A did not start" (window-manager)))

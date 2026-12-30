@@ -48,7 +48,7 @@
                         (input-editing-stream-p ,stream)
                         (typep ,stream 'string-stream)
                         (not (accept-reads-input-p ,stream)))
-              (when-let ((,gesture (read-gesture :stream stream :peek-p t :timeout 0)))
+              (when-let ((,gesture (waiting-gesture ,stream)))
                 (when (or (activation-gesture-p ,gesture)
                           (delimiter-gesture-p ,gesture))
                   (stream-discard-gesture ,stream ,gesture))))))))))
@@ -152,10 +152,7 @@
         (when historyp
           (setf rest-args (list* :history real-history-type rest-args)))
         (when viewp
-          ;; This seems to be an extension of dubious utility. -- jd 2026-03-24
-          (typecase view
-            (symbol (setf rest-args (list* :view (funcall #'make-instance view) rest-args)))
-            (cons   (setf rest-args (list* :view (apply #'make-instance view) rest-args)))))
+          (setf rest-args (list* :view (ensure-view view) rest-args)))
         (with-accept-activators
             (stream (or activation-gestures additional-activation-gestures)
                     activatorsp additional-activators-p
@@ -199,7 +196,7 @@
         (or (null next) (whitespace-character-p next)))))
 
 (defun eat-blank-after-object (stream)
-  (let ((gesture (read-gesture :stream stream :peek-p t)))
+  (let ((gesture (waiting-gesture stream)))
     (when (whitespace-character-p (if (typep gesture 'keyboard-event)
                                       (keyboard-event-character gesture)
                                       gesture))
@@ -362,6 +359,13 @@
                          (every #'whitespace-character-p (subseq string start position)))
                     start
                     position))))))
+
+(defun accept-all-of-string (type string &rest args)
+  "As ACCEPT-FROM-STRING, but signal an error if TYPE leaves a part of STRING."
+  (multiple-value-bind (object object-type position)
+      (apply #'accept-from-string type string args)
+    (check-for-unread-text (subseq string position))
+    (values object object-type)))
 
 (defun check-for-empty-input (type stream)
   "Make ACCEPT return its default when STREAM reads a string and is at its end or at a
