@@ -43,8 +43,17 @@
 ;;;
 
 ;;; "generic" version
+(defun region-or-its-rectangle (object)
+  "OBJECT, or its bounding rectangle if it is only that: an output record that a program builds on
+the protocol class is no region."
+  (if (typep object 'region)
+      object
+      (copy-bounding-rectangle object)))
+
 (defmethod region-intersects-region-p ((a bounding-rectangle) (b bounding-rectangle))
-  (not (region-equal +nowhere+ (region-intersection a b))))
+  (if (and (typep a 'region) (typep b 'region))
+      (not (region-equal +nowhere+ (region-intersection a b)))
+      (region-intersects-region-p (region-or-its-rectangle a) (region-or-its-rectangle b))))
 
 (defmethod region-intersects-region-p
     ((a standard-region-complement) (b standard-region-complement))
@@ -86,7 +95,9 @@
       (call-next-method)))
 
 (defmethod region-contains-region-p ((a bounding-rectangle) (b bounding-rectangle))
-  (region-equal +nowhere+ (region-difference b a)))
+  (if (and (typep a 'region) (typep b 'region))
+      (region-equal +nowhere+ (region-difference b a))
+      (region-contains-region-p (region-or-its-rectangle a) (region-or-its-rectangle b))))
 
 (defmethod region-contains-region-p ((a standard-rectangle) (b bounding-rectangle))
   (with-standard-rectangle* (x1 y1 x2 y2) a
@@ -210,7 +221,9 @@ exactly on it, so a comparison as sets may not see the gap."
 
 ;;; "generic" version
 (defmethod region-equal ((a bounding-rectangle) (b bounding-rectangle))
-  (region-equal +nowhere+ (region-exclusive-or a b)))
+  (if (and (typep a 'region) (typep b 'region))
+      (region-equal +nowhere+ (region-exclusive-or a b))
+      (region-equal (region-or-its-rectangle a) (region-or-its-rectangle b))))
 
 (defmethod region-equal ((a standard-region-complement) (b standard-region-complement))
   (region-equal (region-complement a) (region-complement b)))

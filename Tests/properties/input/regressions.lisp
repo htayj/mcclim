@@ -505,6 +505,26 @@ b" 1)
     input.completion.matchers-agree-with-their-models
   () () nil nil)
 
+(define-regression input.editor.the-end-of-the-input-is-no-shortcut.form
+    input.editor.the-end-of-the-input-is-no-shortcut
+  0 nil)
+
+(define-regression input.editor.the-end-of-the-input-is-no-shortcut.delimiter
+    input.editor.the-end-of-the-input-is-no-shortcut
+  3 (#\x :control))
+
+(define-regression input.editor.the-end-of-the-input-is-no-shortcut.choice
+    input.editor.the-end-of-the-input-is-no-shortcut
+  5 nil)
+
+(define-regression input.editor.a-value-in-the-input-is-no-shortcut.pin
+    input.editor.a-value-in-the-input-is-no-shortcut
+  7)
+
+(define-regression input.editor.an-accelerator-is-signalled-even-if-it-ends-the-input.form
+    input.editor.an-accelerator-is-signalled-even-if-it-ends-the-input
+  0)
+
 (define-regression input.editor.any-description-of-a-type-fits-into-the-message.lines
     input.editor.any-description-of-a-type-fits-into-the-message
   (:lines "a thing of two lines") "x")
@@ -512,3 +532,11 @@ b" 1)
 (define-regression input.editor.any-description-of-a-type-fits-into-the-message.failure
     input.editor.any-description-of-a-type-fits-into-the-message
   (:failure "of the type") "x")
+
+(define-regression input.editor.pointer-commands-find-the-same-place.behind-a-noise-string
+    input.editor.pointer-commands-find-the-same-place
+  (((:small 4) (:text 6))) 60 5)
+
+(define-regression input.editor.pointer-commands-find-the-same-place.in-an-object
+    input.editor.pointer-commands-find-the-same-place
+  (((:text 2) (:box 8) (:text 3))) 100 5)

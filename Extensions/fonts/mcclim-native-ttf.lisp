@@ -145,6 +145,21 @@
       (setq result (nreverse result))
       result)))
 
+(defun font-has-character-p (font char)
+  "ZPB-TTF answers with glyph 0 for a character in a gap, and with glyph 1 behind the last range."
+  (let* ((code (char-code char))
+         (loader (zpb-ttf-font-loader (font-face font)))
+         (last-codes (slot-value (zpb-ttf::character-map loader) 'zpb-ttf::end-codes)))
+    (and (some (lambda (last-code) (<= code last-code)) last-codes)
+         (plusp (zpb-ttf::code-point-font-index code loader)))))
+
+(defun font-character-glyph (font char)
+  "The glyph of CHAR, or glyph 0, the box, if FONT lacks it."
+  (let ((loader (zpb-ttf-font-loader (font-face font))))
+    (if (font-has-character-p font char)
+        (zpb-ttf:find-glyph char loader)
+        (zpb-ttf:index-glyph 0 loader))))
+
 ;;; This long explanation is because I've confused myself with font coordinates
 ;;; and origins too many times and decided to go step by step with explanations.
 ;;; -- jd 2024-06-19
@@ -220,8 +235,7 @@
    rendering), glyph width and height, horizontal and vertical advances."
   (clim-sys:with-lock-held (*zpb-font-lock*)
     (with-slots (units->pixels ascent descent vascent vdescent) font
-      (let* ((font-loader (zpb-ttf-font-loader (font-face font)))
-             (glyph (zpb-ttf:find-glyph char font-loader))
+      (let* ((glyph (font-character-glyph font char))
              (scale units->pixels)
              (glyf-bbox (zpb-ttf:bounding-box glyph))
              (x1 (* scale (elt glyf-bbox 0)))

@@ -173,7 +173,7 @@ the pages in the document, so they must be known before the output is replayed."
                    (when (device-font-text-style-p text-style)
                      (pushnew text-style text-styles
                               :key #'device-font-postscript-name :test #'string=))))
-               (when (typep record 'climi::compound-output-record)
+               (when (climi::holds-records-p record)
                  (map-over-output-records #'visit record))))
       (mapc #'visit (reverse (postscript-pages stream)))
       (visit (stream-output-history stream)))

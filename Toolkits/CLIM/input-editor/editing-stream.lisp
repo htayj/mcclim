@@ -34,9 +34,10 @@
    (line-before-edit :accessor line-before-edit :initform '(nil nil nil)
                      :documentation "A line that is before the line of the edit cursor, that
 line, and the time of the buffer when they were compared.")
-   (accelerator-answers :accessor accelerator-answers :initform '(nil nil nil)
-                        :documentation "Accelerator gestures, the number of changes of all
-gestures, and for each ASCII character whether it is one of these gestures, if that is known.")
+   (signalled-characters :accessor signalled-characters :initform '(nil nil nil nil)
+                         :documentation "Accelerator gestures, editor gestures, the number of
+changes of all gestures, and for each ASCII character whether it is one of these gestures, if
+that is known.")
    (shown-chunks :accessor shown-chunks :initform '()
                  :documentation "The chunks shown last, each as (START END RECORD), or NIL if
 all lines are in one.")
@@ -260,7 +261,7 @@ in the buffer of STREAM. To change the buffer set the place.")
   (when-let ((rescan-type (%stream-rescan-queued-p stream)))
     (when (and (eq rescan-type :activation) (not inhibit-activation))
       (setf (stream-insertion-pointer stream) (stream-fill-pointer stream)))
-    (with-accelerator-gestures (nil :override inhibit-activation)
+    (without-gesture-conditions (inhibit-activation)
       (setf (%stream-rescan-queued-p stream) nil)
       (immediate-rescan stream))))
 
@@ -727,37 +728,8 @@ is the record of all the input if there is one chunk only, or an edit since it w
   (scroll-frame-output numeric-argument -1))
 
 ;;; Handling selection
-(defmethod ie-select-object ((self standard-input-editing-stream)
-                             (buffer cluffer:buffer)
-                             (event pointer-event)
-                             numeric-argument)
-  (declare (ignore numeric-argument))
-  (let ((edit-cursor (edit-cursor self)))
-    (update-cursor-position edit-cursor self event))
-  (let ((slide (find-slide self :select)))
-    (remf (mark-properties slide) :active)
-    (detach-mark slide)))
-
-(defmethod ie-release-object ((self standard-input-editing-stream)
-                              (buffer cluffer:buffer)
-                              (event pointer-event)
-                              numeric-argument)
-  (declare (ignore numeric-argument))
-  (let ((slide (find-slide self :select)))
-    (remf (mark-properties slide) :active)))
-
-(defmethod ie-select-region ((self standard-input-editing-stream)
-                             (buffer cluffer:buffer)
-                             (event pointer-event)
-                             numeric-argument)
-  (declare (ignore numeric-argument))
-  (let ((edit-cursor (edit-cursor self)))
-    (update-cursor-position edit-cursor self event))
-  (let ((slide (find-slide self :select)))
-    (unless (and (mark-attached-p slide)
-                 (getf (mark-properties slide) :active))
-      (move-buffer-slide slide (edit-cursor self))
-      (setf (getf (mark-properties slide) :active) t))))
+(defmethod move-cursor-to-pointer ((self standard-input-editing-stream) event)
+  (update-cursor-position (edit-cursor self) self event))
 
 (defmethod note-input-editor-command-executed :after
     ((self standard-input-editing-stream) last)
@@ -826,27 +798,37 @@ is the record of all the input if there is one chunk only, or an edit since it w
         (cluffer:line scan)
         (cluffer:cursor-position scan)))
 
-(defun accelerator-character-p (stream character)
-  "As ACCELERATOR-GESTURE-P, which is asked once for all equal characters."
-  (destructuring-bind (gestures changes answers) (accelerator-answers stream)
+(defun signalled-gesture-p (gesture)
+  (or (editor-gesture-p gesture) (accelerator-gesture-p gesture)))
+
+(defun signalled-character-p (stream character)
+  "As SIGNALLED-GESTURE-P, which is asked once for all equal characters."
+  (destructuring-bind (accelerators editor-gestures changes answers) (signalled-characters stream)
     (unless (and answers
-                 (eq gestures *accelerator-gestures*)
+                 (eq accelerators *accelerator-gestures*)
+                 (eq editor-gestures *editor-gestures*)
                  (eql changes *gesture-names-changes*))
       (setf answers (make-array 128 :initial-element :unknown)
-            (accelerator-answers stream)
-            (list *accelerator-gestures* *gesture-names-changes* answers)))
+            (signalled-characters stream)
+            (list *accelerator-gestures* *editor-gestures* *gesture-names-changes* answers)))
     (let ((code (char-code character)))
       (cond ((>= code (length answers))
-             (accelerator-gesture-p character))
+             (signalled-gesture-p character))
             ((eq (svref answers code) :unknown)
-             (setf (svref answers code) (and (accelerator-gesture-p character) t)))
+             (setf (svref answers code) (and (signalled-gesture-p character) t)))
             (t
              (svref answers code))))))
 
-(defun signal-scanned-accelerator (stream scan character)
+(defun signal-gesture (gesture)
+  (when (editor-gesture-p gesture)
+    (signal-editor-gesture gesture))
+  (when (accelerator-gesture-p gesture)
+    (signal 'accelerator-gesture :event gesture)))
+
+(defun signal-scanned-character (stream scan character)
   "Signal CHARACTER, and return true if a handler has left the buffer and SCAN as they were."
   (let ((place (scan-place stream scan)))
-    (signal 'accelerator-gesture :event character)
+    (signal-gesture character)
     (equal place (scan-place stream scan))))
 
 (defun scan-plain-character (stream peek-p)
@@ -861,9 +843,8 @@ at once."
                (character (or item #\newline)))
           (when (characterp character)
             (cond (peek-p)
-                  ((and *accelerator-gestures*
-                        (accelerator-character-p stream character)
-                        (not (signal-scanned-accelerator stream scan character)))
+                  ((and (signalled-character-p stream character)
+                        (not (signal-scanned-character stream scan character)))
                    (smooth-forward-item scan))
                   (item (cluffer-clim:pass-item scan))
                   (t (pass-newline stream scan)))
@@ -874,7 +855,7 @@ at once."
   (when-let ((character (scan-plain-character stream peek-p)))
     (return-from stream-read-gesture character))
   (multiple-value-bind (gesture reason)
-      (with-accelerator-gestures (nil :override peek-p)
+      (without-gesture-conditions (peek-p)
         (apply #'call-next-method stream :peek-p nil args))
     (when (and gesture peek-p)
       (stream-unread-gesture stream gesture))
@@ -892,7 +873,7 @@ at once."
 
 (defmethod stream-discard-gesture ((stream standard-input-editing-stream) gesture)
   (declare (ignore gesture))
-  (with-accelerator-gestures (nil :override t)
+  (without-gesture-conditions (t)
     (stream-read-gesture stream)))
 
 (defmethod stream-read-gesture
@@ -900,7 +881,14 @@ at once."
   (assert (not peek-p))
   (let ((scan-cursor (find-cursor stream :scan))
         (edit-cursor (find-cursor stream :edit)))
-    (flet ((handle-real-gesture ()
+    (labels ((editor-event-p (event)
+             (and (getf (mark-properties (find-slide stream :select)) :pressed)
+                  (eql (event-sheet event) (encapsulating-stream-stream* stream))
+                  (find-input-editor-command event (input-editor-table stream))))
+           (read-event ()
+             (let ((*editor-event-p* #'editor-event-p))
+               (apply #'call-next-method stream :peek-p nil args)))
+           (handle-real-gesture ()
              (when (typed-line-empty-p *application-frame*)
                (note-typed-line-empty *application-frame*))
              (multiple-value-bind (gesture unavailable-reason)
@@ -911,13 +899,13 @@ at once."
                          (redraw-input-buffer stream))
                        (if-let ((activator (stream-activator stream)))
                          (with-activation-gestures (activator)
-                           (signal 'accelerator-gesture :event activator)
+                           (signal-editor-gesture activator)
                            (return-from stream-read-gesture activator))
-                         (apply #'call-next-method stream :peek-p nil args)))
+                         (read-event)))
                      (if (stream-activator stream)
                          (return-from stream-read-gesture (values nil :eof))
                          (multiple-value-prog1
-                             (apply #'call-next-method stream :peek-p nil args)
+                             (read-event)
                            (when (stream-activator stream)
                              (return-from stream-read-gesture (values nil :eof))))))
                (cond
@@ -943,7 +931,7 @@ at once."
                   (warn "INVARIANT VIOLATION: unexpected noise record ~s." gesture))
                  ((accept-result-p gesture)
                   ;; Accept results may be picked by STREAM-ACCEPT.
-                  (signal 'accelerator-gesture :event gesture)
+                  (signal-editor-gesture gesture)
                   (if (ie-unparse-accept-result-p gesture)
                       (let ((sp (1- (stream-scan-pointer stream))))
                         (input-editor-unparse gesture stream
@@ -951,12 +939,12 @@ at once."
                                               :buffer-start sp))
                       (let ((obj (accept-result-object gesture)))
                         (simple-parse-error "Unparsable accept result ~a." obj))))
-                 ;; Accelerator gestures are signaled to enable same behavior
+                 ;; These gestures are signaled to enable same behavior
                  ;; during rescan. For example "1,2" has a delimiter that is in
                  ;; in a presentation method (accept sequence). -- jd 2026-02-05
-                 ((accelerator-gesture-p gesture)
+                 ((signalled-gesture-p gesture)
                   (smooth-backward-item scan-cursor)
-                  (signal 'accelerator-gesture :event gesture)
+                  (signal-gesture gesture)
                   (smooth-forward-item scan-cursor)
                   (return-from stream-read-gesture gesture))
                  (t
@@ -1046,7 +1034,7 @@ behind the separator of a list belongs to the separator."
   (apply #'prompt-for-accept stream type view args)
   (flet ((yoooooo (condition &aux (*delimiter-gestures* own-delimiter-gestures))
            (let ((next-gesture (scan-peek-item stream))
-                 (gesture (accelerator-gesture-event condition)))
+                 (gesture (editor-gesture-event condition)))
              (when (and (accept-result-p gesture)
                         (presentation-subtypep (accept-result-type gesture) type)
                         (= (stream-zero-pointer stream)
@@ -1058,7 +1046,7 @@ behind the separator of a list belongs to the separator."
                (return-from stream-accept
                  (values (accept-result-object gesture)
                          (accept-result-type gesture)))))))
-    (handler-bind ((accelerator-gesture #'yoooooo))
+    (handler-bind ((editor-gesture #'yoooooo))
       (apply #'accept-1 stream type args))))
 
 

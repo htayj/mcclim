@@ -551,3 +551,24 @@ what FUNCTION returns."
       (holds (< later *render-text-bytes*))
       (holds (< later (+ first (/ *render-text-bytes* 4)))
              "~D bytes for a string, ~D with more text on the image" (round first) (round later)))))
+
+(defproperty render.a-lacking-character-is-a-box
+    ((family (gen-member :fix :sans-serif :serif)) (size (gen-integer-in 6 30))
+     (code (gen-member #x1F680 #x2FFFF #x10FFFD)))
+    (:suite :mcclim.properties.render)
+  "A character behind the last range of a font looks and measures like one in a gap."
+  (with-raster-image (stream)
+    (let* ((port (climi::medium-font-port (sheet-medium stream)))
+           (style (make-text-style family :roman size)))
+      ;; A font keeps the pictures that it has made.
+      (mcclim-truetype::invalidate-port-font-cache port)
+      (let ((font (climb:text-style-mapping port style)))
+        (flet ((picture (code)
+                 (mcclim-truetype:glyph-info-pixarray
+                  (mcclim-truetype:font-glyph-info font code :left-to-right)))
+               (width (code)
+                 (text-size stream (string (code-char code)) :text-style style)))
+          (holds (equalp (picture #xE123) (picture code)) "~X has another picture" code)
+          (holds (= (width #xE123) (width code)) "~X is ~D wide, a box ~D" code (width code)
+                 (width #xE123))
+          (holds (plusp (width code)) "~X cannot be seen" code))))))

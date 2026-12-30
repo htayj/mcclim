@@ -320,8 +320,10 @@ that its contents ask for, and :CURRENT if it uses the size that SHEET has.")
          (lambda ()
            (let ((space (let ((*sheet-in-layout* sheet))
                           (compose-space sheet))))
-             (lay-out (space-requirement-width space)
-                      (space-requirement-height space))))))))
+             ;; A window has whole pixels. With a fraction, the window system would report
+             ;; another size, and the panes would be laid out again.
+             (lay-out (ceiling (space-requirement-width space))
+                      (ceiling (space-requirement-height space)))))))))
 
 (defun forget-space-requirements (sheet)
   (map-over-sheets (lambda (sheet)

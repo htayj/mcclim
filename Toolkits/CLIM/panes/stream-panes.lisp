@@ -30,7 +30,10 @@
    (display-time :initarg :display-time :reader pane-display-time)
    (display-function :initform nil
                      :initarg :display-function
-                     :accessor pane-display-function))
+                     :accessor pane-display-function)
+   (kept-painting :initform '()
+                  :documentation "The last answer of PAINTED-BY-STREAM-METHODS-P, followed
+by the lists that it depends on."))
   (:default-initargs :display-time t :size-rule :stream)
   (:documentation
    "This class implements a pane that supports the CLIM graphics,
@@ -300,8 +303,18 @@
   (methods-of-classes-p function (list pane +everywhere+) '(clim-stream-pane)))
 
 (defun painted-by-stream-methods-p (pane)
-  (and (drawn-by-stream-methods-p pane #'handle-repaint)
-       (drawn-by-stream-methods-p pane #'repaint-sheet)))
+  "Whether no subclass of CLIM-STREAM-PANE paints PANE in its own way. The answer is kept: a method
+or a class that is defined again makes new lists and never changes the old ones."
+  (let ((lists (list (c2mop:generic-function-methods #'handle-repaint)
+                     (c2mop:generic-function-methods #'repaint-sheet)
+                     (c2mop:class-precedence-list (class-of pane))))
+        (kept (slot-value pane 'kept-painting)))
+    (if (and kept (every #'eq lists (rest kept)))
+        (first kept)
+        (let ((answer (and (drawn-by-stream-methods-p pane #'handle-repaint)
+                           (drawn-by-stream-methods-p pane #'repaint-sheet))))
+          (setf (slot-value pane 'kept-painting) (cons answer lists))
+          answer))))
 
 (defmethod growth-keeps-pixels-p ((pane clim-stream-pane))
   (and (null (sheet-children pane))

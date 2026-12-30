@@ -1085,3 +1085,172 @@ level, its state and how often its window opened, and a function that runs it ag
                                got preferred least)))))
            (when (>= height natural)
              (holds (every (lambda (size wanted) (>= size (- wanted 1))) got preferred)))))))))
+
+;;; The window opens after the :BEFORE methods of the top level
+
+(define-application-frame layout-prepared-frame ()
+  ((prepared :accessor layout-prepared-size)
+   (action :initarg :action :reader layout-prepared-action)
+   (notes :initform '() :accessor layout-prepared-notes))
+  (:menu-bar nil)
+  (:pointer-documentation nil)
+  (:panes (given (make-pane 'application-pane :width 60 :height 40
+                                              :display-function 'layout-display-prepared))
+          (computed (make-pane 'application-pane :width :compute :height :compute
+                                                 :display-function 'layout-display-prepared)))
+  (:layouts (given given) (computed computed)))
+
+(define-application-frame layout-own-top-level-frame (layout-prepared-frame) ()
+  (:menu-bar nil)
+  (:pointer-documentation nil)
+  (:panes (given (make-pane 'application-pane :width 60 :height 40
+                                              :display-function 'layout-display-prepared))
+          (computed (make-pane 'application-pane :width :compute :height :compute
+                                                 :display-function 'layout-display-prepared)))
+  (:layouts (given given) (computed computed)))
+
+(defun layout-note-prepared (frame event &rest facts)
+  (push (cons event facts) (layout-prepared-notes frame)))
+
+(defun layout-notes-of (frame event)
+  (loop for (each . facts) in (reverse (layout-prepared-notes frame))
+        when (eq each event)
+          collect facts))
+
+(defun layout-display-prepared (frame pane)
+  (layout-note-prepared frame :display (slot-boundp frame 'prepared))
+  (when (slot-boundp frame 'prepared)
+    (destructuring-bind (width height) (layout-prepared-size frame)
+      (draw-rectangle* pane 0 0 width height))))
+
+(defun layout-window-size (frame)
+  (mapcar #'round (layout-sizes (frame-top-level-sheet frame))))
+
+(defmethod climi::note-frame-enabled :after (manager (frame layout-prepared-frame))
+  (declare (ignore manager))
+  (layout-note-prepared frame :open (layout-window-size frame)))
+
+(defmethod run-frame-top-level :before ((frame layout-prepared-frame) &key)
+  (let ((pane (find-pane-named frame (frame-current-layout frame))))
+    (layout-note-prepared frame :before (frame-state frame) (mapcar #'round (layout-sizes pane))))
+  (setf (layout-prepared-size frame) (list 170 130))
+  (when (eq (layout-prepared-action frame) :enable)
+    (enable-frame frame)))
+
+(defun layout-observe-prepared (frame)
+  (layout-note-prepared frame :top-level (frame-state frame) (layout-window-size frame)))
+
+(defmethod run-frame-top-level ((frame layout-own-top-level-frame) &key)
+  (layout-observe-prepared frame))
+
+(defmethod read-frame-command ((frame layout-prepared-frame) &key stream)
+  (declare (ignore stream))
+  (layout-observe-prepared frame)
+  (frame-exit frame))
+
+(defproperty layout.run.window-opens-after-the-before-methods
+    ((class (gen-member 'layout-prepared-frame 'layout-own-top-level-frame))
+     (before (gen-member :disowned :disabled :enabled :shrunk))
+     (layout (gen-member 'given 'computed))
+     (action (gen-member :nothing :enable)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (let* ((hidden (member before '(:disowned :disabled)))
+         (opened-size (if (eq layout 'computed) '(170 130) '(60 40)))
+         (frame (make-application-frame class :action action :state before
+                                              :current-layout layout
+                                              :frame-manager (layout-null-manager))))
+    (run-frame-top-level frame :port (port (layout-null-manager)))
+    (holds (every #'first (layout-notes-of frame :display)))
+    (destructuring-bind ((state size)) (layout-notes-of frame :before)
+      (holds (eq (if hidden :disabled before) state))
+      (when (eq layout 'given)
+        (holds (equal '(60 40) size))))
+    (destructuring-bind ((state size)) (layout-notes-of frame :top-level)
+      (holds (eq (if (and (eq before :shrunk) (eq action :nothing)) :shrunk :enabled) state))
+      (when hidden
+        (holds (equal opened-size size))
+        (holds (equal (list (list opened-size)) (layout-notes-of frame :open)))
+        (holds (equal '(:before :open :top-level)
+                      (remove :display (mapcar #'first (reverse (layout-prepared-notes frame))))))))
+    (layout-disown frame)))
+
+;;; The panes while a frame is initialized
+
+(defvar *layout-asking* nil
+  "A function that the initialization of a LAYOUT-ASKING-FRAME calls with the frame and :AFTER or
+:AROUND.")
+
+(defvar *layout-panes-made* 0)
+
+(define-application-frame layout-asking-frame ()
+  ((size :initform 10 :accessor layout-asking-size))
+  (:menu-bar nil)
+  (:pointer-documentation nil)
+  (:panes (shown (progn
+                   (incf *layout-panes-made*)
+                   (make-pane 'application-pane :width (layout-asking-size *application-frame*)
+                                                :height 20))))
+  (:layouts (default shown)))
+
+(defmethod initialize-instance :after ((frame layout-asking-frame) &key)
+  (setf (layout-asking-size frame) 70)
+  (funcall *layout-asking* frame :after))
+
+(defmethod initialize-instance :around ((frame layout-asking-frame) &key)
+  (call-next-method)
+  (funcall *layout-asking* frame :around))
+
+(defmethod read-frame-command ((frame layout-asking-frame) &key stream)
+  (declare (ignore stream))
+  (frame-exit frame))
+
+(defun layout-ask-for-pane (frame way)
+  (ecase way
+    (:get-frame-pane (get-frame-pane frame 'shown))
+    (:find-pane-named (find-pane-named frame 'shown))
+    (:frame-panes (climi::find-pane-of-type (frame-panes frame) 'application-pane))))
+
+(define-condition layout-initialization-error (error) ())
+
+(defproperty layout.make.panes-are-found-while-the-frame-is-initialized
+    ((ways (list (gen-member :get-frame-pane :find-pane-named :frame-panes) :max-length 3))
+     (place (gen-member :after :around))
+     (managed (gen-boolean))
+     (failing (gen-boolean))
+     (runs (gen-boolean)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (let* ((manager (layout-null-manager))
+         (climi::*default-frame-manager* manager)
+         (*layout-panes-made* 0)
+         (found '())
+         (asked nil)
+         (*layout-asking* (lambda (frame here)
+                            (when (eq here place)
+                              (setf asked frame)
+                              (dolist (way ways)
+                                (push (layout-ask-for-pane frame way) found))
+                              (when failing
+                                (error 'layout-initialization-error)))))
+         (frame (handler-case (apply #'make-application-frame 'layout-asking-frame
+                                     (and managed (list :frame-manager manager)))
+                  (layout-initialization-error () nil))))
+    (holds (= (length ways) (length found)))
+    (holds (every (lambda (pane) (and pane (eq pane (first found)))) found))
+    (holds (eq failing (null frame)))
+    (when failing
+      (holds (null (frame-manager asked)))
+      (holds (not (member asked (frame-manager-frames manager)))))
+    (when frame
+      (let ((adopted (or managed (and ways t))))
+        (holds (eq (if adopted :disabled :disowned) (frame-state frame)))
+        (holds (= (if adopted 1 0) *layout-panes-made*))
+        (when adopted
+          (let ((pane (find-pane-named frame 'shown)))
+            (holds (= 70 (round (first (layout-sizes pane)))))
+            (when found
+              (holds (eq pane (first found)))))))
+      (when runs
+        (run-frame-top-level frame)
+        (holds (eq (if managed :disabled :disowned) (frame-state frame)))
+        (holds (= 1 *layout-panes-made*)))
+      (layout-disown frame))))
