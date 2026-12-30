@@ -861,6 +861,14 @@ SVG, and raster images are output-only backends.
 - **Editing a field in an `:accept-values` pane no longer disturbs a half-typed command.** (own)
   Previously, pressing Return in the field also applied to the interactor and ended its line, while
   part of the old text—as long as the half-typed command—remained in the field.
+- **`text-field-view` gives a text field to every type,** as in Franz, such as `integer`, `pathname`,
+  or `(member :red :blue)`. (F)
+  - Before: Only strings had a text field; other types had another gadget or an input line.
+  - Now: The text is read when the user leaves the field, presses Return or OK, or opens another field.
+    Until then `accept` returns the old value. A string field still updates its value after each key. A
+    value whose text cannot be read back, or takes several lines, has an input line.
+  - Do: If you do not want a text field, pass the view of the gadget you want, such as
+    `+option-pane-view+`.
 - **Gadget views accept any option for their underlying gadget,** as in Franz, such as
   `(radio-box-view :columns 2)`. (F)
   - Before: Any option unknown to the abstract gadget class signaled an error.
