@@ -407,6 +407,7 @@ interface management system."
                                            (:file "text")
                                            (:file "pixels")
                                            (:file "copies")
+                                           (:file "scenes")
                                            (:file "planted")
                                            (:file "regressions"))))))
   :perform (test-op (operation component)

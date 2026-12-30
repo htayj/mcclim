@@ -197,6 +197,14 @@ SVG, and raster images are output-only backends.
 
 ## Commands and dialogs
 
+- **The command loop displays the panes each time around.** (F)
+  - Before: it did so only after a command or an abort. When `read-frame-command` returned `nil`, panes with
+    `:display-time :command-loop` kept their old contents.
+  - Now: it displays them in every case. A frame can wait in its `read-frame-command` with a `:timeout`, return
+    `nil`, and show what is new. Return on an empty line also displays the panes. A key or a motion of the
+    pointer does not.
+  - Do: if your `read-frame-command` often returns `nil`, give panes that are slow to display
+    `:incremental-redisplay t`.
 - **Canceling `accepting-values` invokes the `abort` restart.** (G)
   - Before: `accepting-values` returned to its caller.
   - Now: The command that opened the dialog is aborted, and code after `accepting-values` does not
@@ -212,6 +220,21 @@ SVG, and raster images are output-only backends.
     default it waits for a click on an object of that type.
   - Do: To run a command immediately, supply the arguments in the item, as in
     `:command (com-save "name")`, or make them keyword arguments.
+- **Keys go to the line being typed first, and menu items work while an argument is typed.** (F, own)
+  - Before: An accelerator ran its command from anywhere in the line and discarded the typed text,
+    even when the key was a letter of the word. A menu item chosen while an argument was typed did
+    nothing.
+  - Now: On an empty line, everything still runs immediately. Once the line has text:
+
+    | Input | While the command name is typed | While an argument is typed |
+    |---|---|---|
+    | Menu item or button | runs immediately, text is lost | runs after the line, text stays |
+    | Key that types a character or is an input editor command | goes to the editor | goes to the editor |
+    | Any other key, such as F5 | same as a menu item | same as a menu item |
+
+    Control-J is an input editor key: it inserts a newline.
+  - Do: For a command that must be available in the middle of a line, choose a key that the input
+    editor does not use.
 - **A click can invoke a different presentation translator.** (G, F)
   - Before: The innermost input context took precedence, and the identity translator had priority
     100.
@@ -1084,6 +1107,9 @@ SVG, and raster images are output-only backends.
 
 ## SDL2
 
+- **A click arrives after the pointer has jumped back into a window with a button held.**
+  Previously, the next press was lost if the button was released without another motion, as
+  `xdotool` and remote desktops can do. The pane now hears one motion at the new position.
 - `pointer-button-state` of an event now includes all held buttons, matching CLX; previously, it
   held only one.
 - A character pressed with Super or Hyper now produces key press and release events rather than text
@@ -1277,6 +1303,11 @@ All symbols are in `CLIM` unless another package is named.
   passing a character signaled an error. (F)
 - **Lines thinner than one device unit** are drawn one device unit wide, and their output records
   now match that width so redisplay leaves nothing behind. (F)
+- **A recorded line in the unit `:point` keeps its thickness in points.**
+  - Before: Its thickness became pixels of the window that recorded it, so a line of 6 points from a
+    window of 96 dots per inch was 8 units thick in PostScript and PDF.
+  - Now: It is 6 units thick there, and the line style of the record still has the unit `:point`.
+  - Do: Nothing, unless your program reads the thickness of recorded lines as pixels.
 - **`outlining` draws only its outline.**
   - Before: Any area inside `outlining`, `raising`, `lowering`, or `bordering` not filled by its
     child pane was drawn black or with the background given to `outlining`.
@@ -1383,7 +1414,7 @@ All symbols are in `CLIM` unless another package is named.
   - Before: A command from a timer, `execute-command-in-frame`, or `execute-frame-command`
     interrupted the input line and discarded the typed text.
   - Now: Such commands wait until the line has been read or becomes empty again (so a clock pauses
-    while a line is half typed). User actions via menus, buttons, or keys still act as before.
+    while a line is half typed). Part 1 describes what menus, buttons, and keys do.
 - **A method on `read-frame-command` may specify `&key` alone,** without `stream`; previously, it
   failed to load. (F)
 - **Package `CLIM-SILICA` (nickname `SILICA`):** exports 49 names for ported code, such as

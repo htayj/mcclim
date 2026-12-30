@@ -592,12 +592,15 @@ room, and on the screen. It is not higher than the place that it has there."
 ;;; its own that FRAME waits for.
 (defun choose-menu-bar-item (item frame)
   (when (or (null *top-level-frame*) (eq frame *top-level-frame*))
-    (throw-object-ptype item 'menu-item
-                        :input-context
-                        (remove-if (lambda (context)
-                                     (presentation-subtypep
-                                      'menu-item (input-context-type context)))
-                                   *input-context*))))
+    (flet ((menu-context-p (context)
+             (presentation-subtypep 'menu-item (input-context-type context))))
+      (throw-object-ptype item 'menu-item
+                          :input-context (remove-if #'menu-context-p *input-context*))
+      (when (and (notany #'menu-context-p *input-context*)
+                 (typing-argument-p frame))
+        (let ((command (extract-menu-item-command item nil)))
+          (when (and command (command-enabled (command-name command) frame))
+            (queue-command-after-line frame command)))))))
 
 ;;; Menu creation from command tables
 (defun make-menu-button-from-menu-item (item client &optional default-text-style)

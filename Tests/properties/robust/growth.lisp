@@ -99,6 +99,20 @@
                                           :region (make-rectangle* x y (+ x width)
                                                                    (+ y height)))))))
         (:scroll (growth-scroll scrolled (first arguments)))
+        (:below
+         (with-bounding-rectangle* (x1 y1 x2 y2) (sheet-region scrolled)
+           (setf (sheet-region scrolled)
+                 (make-rectangle* x1 y1 x2 (+ y2 (first arguments))))))
+        (:view
+         (let ((viewport (pane-viewport scrolled)))
+           (resize-sheet viewport (bounding-rectangle-width viewport) (first arguments))))
+        (:board
+         (destructuring-bind (x y width height) arguments
+           (move-and-resize-sheet board x y width height)))
+        (:deferred
+         (climi::with-deferred-repaints ()
+           (dolist (operation arguments)
+             (growth-perform session operation))))
         (:late-expose
          (destructuring-bind (y height amount) arguments
            (let* ((window (growth-session-window session))
@@ -129,6 +143,22 @@
 (define-generator gen-growth-distance () #'realp
   (gen-member -400 -150 -30 -7 -1 0.5 1 7 30 150 400))
 
+(define-generator gen-growth-length () #'realp
+  (gen-member 40 60 100 100.7 119.3 150 200 260))
+
+(define-generator gen-growth-place () #'realp
+  (gen-member 0 0 -20 10.4 30.7))
+
+(define-generator gen-growth-beside-the-view () (constantly t)
+  (frequency
+   (3 (tuple :grow 0 0 (gen-growth-amount) (gen-growth-amount)))
+   (2 (tuple :below (gen-growth-amount)))
+   (2 (tuple :scroll (gen-growth-distance)))
+   (1 (tuple :view (gen-growth-length)))
+   ;; The board may leave the window, but not cover the pane beside it.
+   (2 (tuple :board (gen-growth-place) (gen-growth-place)
+             (gen-member 40 60 100 100.7 119.3 150) (gen-growth-length)))))
+
 (define-generator gen-growth-operation () (constantly t)
   (frequency
    (8 (tuple :grow (gen-growth-amount) (gen-growth-amount)
@@ -142,6 +172,8 @@
              (gen-growth-distance)))
    (1 (tuple :expose (gen-integer-in 0 250) (gen-integer-in 0 180)
              (gen-integer-in 1 150) (gen-integer-in 1 150)))
+   (6 (gen-growth-beside-the-view))
+   (2 (tuple :deferred (gen-growth-beside-the-view) (gen-growth-beside-the-view)))
    (1 (tuple :toggle))
    (1 (tuple :adopt (gen-integer-in 1 60) (gen-integer-in 0 60)))
    (1 (tuple :child))))
@@ -190,6 +222,45 @@
      (operations (list (gen-growth-operation) :min-length 1 :max-length 12)))
     (:suite :mcclim.properties.repaint :cost :heavy)
   (growth-run kind operations))
+
+(defproperty repaint.growth-out-of-sight-is-not-painted
+    ((place (tuple (gen-member 0 0 -7 -20.25 10.4) (gen-member 0 0 -7 -20.25 10.4)))
+     (board (tuple (gen-member 0 5 -20 10.4) (gen-member 0 5 -20 10.4) (gen-growth-length)
+                   (gen-growth-length)))
+     (wider (gen-member 0 10 40 40 -30.5)) (higher (gen-member 0 10 40 40 -30.5))
+     (right (gen-growth-amount)) (bottom (gen-growth-amount)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  "What the board does not show of the grown pane needs no paint, to the last pixel. Before it
+grows, the pane is WIDER and HIGHER than the board."
+  (growth-call-with-pane
+   :plain
+   (lambda (session)
+     (growth-perform session (cons :board board))
+     (setf (sheet-transformation (growth-session-pane session))
+           (make-translation-transformation (first place) (second place)))
+     (growth-perform session (list :resize (+ (third board) wider) (+ (fourth board) higher)))
+     (robust-repaint-differences (growth-session-window session))
+     (let* ((pane (growth-session-pane session))
+            (old (sheet-region pane))
+            (new (with-bounding-rectangle* (x1 y1 x2 y2) old
+                   (make-rectangle* x1 y1 (+ x2 right) (+ y2 bottom))))
+            (native (sheet-native-transformation pane)))
+       (flet ((pixels (transformation region outwards)
+                (with-bounding-rectangle* (x1 y1 x2 y2) (transform-region transformation region)
+                  (if outwards
+                      (make-rectangle* (floor x1) (floor y1) (ceiling x2) (ceiling y2))
+                      (make-rectangle* (ceiling x1) (ceiling y1) (floor x2) (floor y2))))))
+         (let* ((parent (growth-session-board session))
+                (shown (pixels (sheet-native-transformation parent) (sheet-region parent) t))
+                (seen (region-difference
+                       (region-intersection
+                        shown (climi::rounded-bounding-rectangle (transform-region native new)))
+                       (pixels native old nil)))
+                (growth (climi::sheet-growth pane old new)))
+           (classify (if (region-equal seen +nowhere+) :out-of-sight :in-sight))
+           (holds growth "the whole pane is painted")
+           (holds (eq (region-equal seen +nowhere+) (region-equal growth +nowhere+))
+                  "~S is painted where ~S is seen" growth seen)))))))
 
 (defproperty repaint.rotated-pane-equals-repaint
     ((kind (gen-member :plain :bordered :cornered)))
@@ -639,6 +710,53 @@ and near zero rounding decides whether they meet."
     (:suite :mcclim.properties.repaint :function climi::sheet-growth)
   (lambda (sheet old new)
     (and (call-original sheet old new) +nowhere+)))
+
+(define-planted-defect repaint.growth-partly-in-sight-is-not-painted
+    (:suite :mcclim.properties.repaint :function climi::growth-out-of-sight-p)
+  (lambda (parent grown &rest shown)
+    (or (apply #'call-original parent grown shown)
+        (multiple-value-bind (left top right bottom) (climi::pixels-around* parent)
+          (with-bounding-rectangle* (x1 y1 x2 y2) grown
+            (or (< x1 left) (< y1 top) (< right x2) (< bottom y2)))))))
+
+(define-planted-defect repaint.the-last-pixel-of-the-parent-is-not-seen
+    (:suite :mcclim.properties.repaint :function climi::pixels-around*)
+  (lambda (sheet)
+    (climi::whole-pixels* (transform-region (sheet-native-transformation sheet)
+                                            (sheet-region sheet)))))
+
+(define-planted-defect repaint.growth-out-of-sight-is-painted
+    (:suite :mcclim.properties.repaint :function climi::growth-out-of-sight-p)
+  (constantly nil))
+
+(define-regression repaint.grown-pane-equals-repaint.unseen-then-scrolled
+  repaint.grown-pane-equals-repaint
+  :plain ((:lines 30) (:scroll -400) (:below 60) (:scroll 400)))
+
+(define-regression repaint.grown-pane-equals-repaint.unseen-then-a-larger-view
+  repaint.grown-pane-equals-repaint
+  :plain ((:board 0 0 40 40) (:grow 0 0 60 60) (:board 0 0 200 200) (:view 100.7) (:below 60)
+          (:view 150)))
+
+(define-regression repaint.grown-pane-equals-repaint.unseen-while-deferred
+  repaint.grown-pane-equals-repaint
+  :plain ((:lines 30) (:scroll -400) (:deferred (:below 60) (:scroll 400))
+          (:board 0 0 40 40) (:deferred (:grow 0 0 60 60) (:board 0 0 200 200))))
+
+(define-regression repaint.grown-pane-equals-repaint.partly-out-of-sight
+  repaint.grown-pane-equals-repaint
+  :plain ((:board 0 0 100.7 100.7) (:grow 0 0 60 60)))
+
+(define-regression repaint.grown-pane-equals-repaint.edge-within-a-pixel
+  repaint.grown-pane-equals-repaint
+  :plain ((:board 10.4 10.4 60 60) (:transform :move) (:resize 30 40) (:grow 0 0 60 60)
+          (:board 0 0 200 200)))
+
+(define-regression repaint.growth-out-of-sight-is-not-painted.below
+  repaint.growth-out-of-sight-is-not-painted (0 0) (0 0 60 60) 0 0 0 60)
+
+(define-regression repaint.growth-out-of-sight-is-not-painted.last-pixel
+  repaint.growth-out-of-sight-is-not-painted (0 0) (0 0 100.7 60) -0.7 10 7 0)
 
 (define-planted-defect repaint.growth-misses-the-old-edge
     (:suite :mcclim.properties.repaint :function climi::sheet-growth)

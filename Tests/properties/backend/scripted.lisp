@@ -39,4 +39,4 @@
   :lacks '(:fonts :x-windows :iconify :iconify-events :geometry-is-final
            :cursors :text-input
            :pixels :read-pixels :copy-area :copy-functions :move-pixels :buffering
-           :external-clipboard :connection-loss :pages :event-loop-thread))
+           :external-clipboard :connection-loss :files :pages :event-loop-thread))
