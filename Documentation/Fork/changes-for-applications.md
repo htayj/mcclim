@@ -411,6 +411,14 @@ and raster images are for output.
   another size. Do: remove options that you repeat inside for this reason; a repeated translation or
   scaling now counts twice. If a body needs the plain options in spite of those around it, set them
   inside. What such a body sets on the medium is undone at its end, as with `:record t`.
+- **You can draw on the medium that `sheet-medium` returns for a recording stream.** (S, F) It goes to
+  the window at once with the options of this medium, and is not recorded, so a repaint wipes it.
+  Before, this was an error. What the stream has recorded until then is painted first. Each process
+  gets a medium with options of its own if it asks for it itself. In Franz a stream has one medium;
+  here a medium that you keep does not see the options that are set on the stream inside of a body
+  that has its own medium: `:record t` or `:record nil`, `with-new-output-record`, a cell, or a
+  clipping region. Do: set the options on the medium. When the window is closed, drawing signals
+  `sheet-is-not-grafted`. `medium-sheet` of this medium is the stream; it was `nil`, and `graft` too.
 - **A repaint does not take over the drawing options of the program.** A `handle-repaint` method of
   your own for a recording stream starts with the default ink and line style, the text style of the
   stream, no transformation, and the region of the repaint as its clipping region. Nothing it draws

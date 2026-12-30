@@ -224,16 +224,20 @@ options around BODY."
 ;;; We don't use ALLOCATE-MEDIUM, because we are not interested in the medium
 ;;; specialized by the backend. This faux medium is used only for recording.
 ;;; Some queries are an exceptions handled by the stream. -- jd 2024-11-13
+;;; What a program draws on it goes to the window, see kept-medium.lisp.
+(defclass recording-context-medium (basic-medium)
+  ((stream :initarg :stream :reader medium-sheet)))
+
 (defgeneric make-context-medium (stream)
   (:method (stream)
-    (make-instance 'basic-medium :port (port stream) :stream stream)))
+    (make-instance 'recording-context-medium :port (port stream) :stream stream)))
 
 (defgeneric context-medium-class (stream)
   (:documentation "The class of the medium that our own methods of MAKE-CONTEXT-MEDIUM make. A
 medium of any other class belongs to a program and is not copied.")
   (:method (stream)
     (declare (ignore stream))
-    (find-class 'basic-medium)))
+    (find-class 'recording-context-medium)))
 
 (defmethod slot-unbound ((class standard-class)
                          (self tls-record-context)
@@ -1275,18 +1279,20 @@ is still drawing. If that one ends meanwhile, it leaves the plain options to thi
       (let ((*unrecorded-streams* (cons stream *unrecorded-streams*)))
         (call-next-method))))
 
-(defun copy-with-window-options (continuation stream)
-  (let ((options (window-options stream stream))
-        ;; What an unrecorded body has set belongs to the program and comes back.
-        (*streams-with-window-options*
+(defun call-with-options-in-window (function stream options)
+  (let ((*streams-with-window-options*
+          ;; What an unrecorded body has set belongs to the program and comes back.
           (if (member stream *unrecorded-streams*)
               (cons stream *streams-with-window-options*)
               *streams-with-window-options*)))
-    (flet ((copy ()
-             (with-recording-context (stream :record nil :draw t)
-               (funcall continuation))))
-      (declare (dynamic-extent #'copy))
-      (call-with-window-options #'copy stream options))))
+    (call-with-window-options function stream options)))
+
+(defun copy-with-window-options (continuation stream)
+  (flet ((copy ()
+           (with-recording-context (stream :record nil :draw t)
+             (funcall continuation))))
+    (declare (dynamic-extent #'copy))
+    (call-with-options-in-window #'copy stream (window-options stream stream))))
 
 (defun copy-in-plain-window-p (stream window-medium)
   "Whether neither the options of STREAM nor those of its window matter for a copy."
