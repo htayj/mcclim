@@ -1082,6 +1082,11 @@ All are in `CLIM` unless a package is named.
   rules are our own: a timer that is stopped runs nothing more, also no command that waits already;
   the end of the frame stops its timers; at most one command of a timer waits at a time; and a
   disabled command is left out while the timer goes on.
+- **A command that arrives while the user types a line waits** until the line has been read or is
+  empty again, if it comes from a timer or if another process sent it with `execute-command-in-frame`
+  or `execute-frame-command`. (F) Before, it ended the line, and the typed text was lost. What the
+  user does with a menu, a button or a key acts as before. So a clock stands still while a line is
+  begun and not finished.
 - **A method on `read-frame-command` may have `&key` alone,** without `stream`. (F) It did not load.
 - **Package `CLIM-SILICA`,** nickname `SILICA`: 49 names for ported code, such as
   `silica:standard-sheet`, `silica:pane-contents` and `silica:viewport-contents-extent`. (G, F)
