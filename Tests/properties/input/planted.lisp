@@ -388,6 +388,37 @@
                        (climi::stream-close-text-output-record stream)))
                    stream width)))
 
+(define-planted-defect input.messages-name-no-key
+    (:suite :mcclim.properties.input :function climi::key-in-words)
+  (lambda (gesture)
+    (declare (ignore gesture))
+    nil))
+
+(define-planted-defect input.messages-are-the-same-for-every-program
+    (:suite :mcclim.properties.input
+     :function climi::frame-manager-display-input-editor-error)
+  (lambda (frame-manager frame stream condition)
+    (declare (ignore frame-manager frame))
+    (with-input-editor-typeout (stream :erase t)
+      (princ condition stream))))
+
+(define-planted-defect input.completion-matches-only-the-same-case
+    (:suite :mcclim.properties.input :function climi::match-prefix)
+  (lambda (text choice)
+    (alexandria:starts-with-subseq text choice :test #'char=)))
+
+(define-planted-defect input.completion-drops-the-other-chunks
+    (:suite :mcclim.properties.input :function climi::match-compound)
+  (lambda (text choice match-chunk)
+    (let ((chunks (call-original text choice match-chunk)))
+      (subseq chunks 0 (min (length chunks) (length (completion-chunks text)))))))
+
+(define-planted-defect input.messages-leave-the-margin-out-twice
+    (:suite :mcclim.properties.input :function climi::typeout-width)
+  (lambda (stream)
+    (max 1 (- (call-original stream)
+              (bounding-rectangle-min-x (stream-page-region stream))))))
+
 (define-planted-defect input.clock-moves-in-steps
     (:suite :mcclim.properties.input :function climi::clock-time)
   (lambda ()
@@ -397,3 +428,8 @@
     (:suite :mcclim.properties.input :function climi::clock-time)
   (lambda ()
     (round (* (rational (coerce (/ (call-original) (expt 10 9)) 'single-float)) (expt 10 9)))))
+
+(define-planted-defect input.messages-take-a-description-as-it-is
+    (:suite :mcclim.properties.input :function climi::type-in-words)
+  (lambda (type)
+    (describe-presentation-type type nil 1)))

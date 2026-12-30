@@ -480,3 +480,35 @@ b" 1)
 (define-regression input.editor.a-message-fits-the-pane.long-word
     input.editor.a-message-fits-the-pane
   (4 40 4) 160)
+
+(define-regression input.editor.a-program-can-word-its-errors.one-word
+    input.editor.a-program-can-word-its-errors
+  "a")
+
+(define-regression input.editor.a-message-names-the-key-that-leaves.control
+    input.editor.a-message-names-the-key-that-leaves
+  (:input-leave "Control-X"))
+
+(define-regression input.completion.matchers-agree-with-their-models.more-chunks-than-the-choice
+    input.completion.matchers-agree-with-their-models
+  (#\a #\Space #\b) () nil nil)
+
+(define-regression input.completion.matchers-agree-with-their-models.other-case
+    input.completion.matchers-agree-with-their-models
+  (#\a #\Space #\b) (#\a #\- #\a) t t)
+
+(define-regression input.editor.a-message-uses-the-width-beside-a-margin.forty
+    input.editor.a-message-uses-the-width-beside-a-margin
+  (5 2 3 2 8 4 7 9 6 2 5) 200 40)
+
+(define-regression input.completion.matchers-agree-with-their-models.empty
+    input.completion.matchers-agree-with-their-models
+  () () nil nil)
+
+(define-regression input.editor.any-description-of-a-type-fits-into-the-message.lines
+    input.editor.any-description-of-a-type-fits-into-the-message
+  (:lines "a thing of two lines") "x")
+
+(define-regression input.editor.any-description-of-a-type-fits-into-the-message.failure
+    input.editor.any-description-of-a-type-fits-into-the-message
+  (:failure "of the type") "x")
