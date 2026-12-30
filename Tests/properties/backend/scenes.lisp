@@ -5,18 +5,19 @@
 
 (defun backend-scene-image (draw)
   "What DRAW draws on the medium of a white pixmap, as an image without transparent pixels."
-  (let* ((*backend-picture-width* +canvas-size+)
-         (*backend-picture-height* +canvas-size+)
-         (picture (call-with-backend-drawing-medium
-                   (lambda (medium)
-                     (backend-picture-after-drawing
-                      medium (lambda (medium)
-                               (backend-draw-rectangles medium '())
-                               (funcall draw medium))))))
-         (pixels (make-array (array-dimensions picture) :element-type '(unsigned-byte 32))))
-    (dotimes (index (array-total-size picture))
-      (setf (row-major-aref pixels index)
-            (logior #xff000000 (row-major-aref picture index))))
+  (let ((*backend-picture-width* +canvas-size+)
+        (*backend-picture-height* +canvas-size+)
+        (pixels (make-array (list +canvas-size+ +canvas-size+)
+                            :element-type '(unsigned-byte 32))))
+    (call-with-backend-drawing-medium
+     (lambda (medium)
+       (let ((picture (backend-picture-after-drawing
+                       medium (lambda (medium)
+                                (backend-draw-rectangles medium '())
+                                (funcall draw medium)))))
+         (dotimes (index (array-total-size picture))
+           (setf (row-major-aref pixels index)
+                 (logior #xff000000 (row-major-aref picture index)))))))
     (make-instance 'clime:image-pattern :array pixels)))
 
 (define-backend-property backend.scene.has-the-pixels-of-the-model
@@ -64,7 +65,7 @@
   (ecase (first (backend-subject-server-path *backend-subject*))
     (:ps '("%!PS" "%%EOF"))
     (:pdf '("%PDF" "%%EOF"))
-    (:svg '("<?xml" "</svg>"))))
+    (:svg '("<svg" "</svg>"))))
 
 (define-backend-property backend.files.every-scene-is-written
     ((scene (gen-scene)))
