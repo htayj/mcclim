@@ -1333,3 +1333,63 @@ when the dialog or one of them is displayed again, and a pane beside them keeps 
                    (climi::av-change-query (first (queries)) :lisp-object)
                    (is (equal places (gadget-places pane names))
                        "~S: ~S became ~S" name places (gadget-places pane names))))))))
+
+(defun values-of-question (function view &rest accept-args)
+  "What ACCEPT of an integer returned in the last pass of a dialog, after each call that FUNCTION
+makes to the function that it gets. That one gives the field a text."
+  (let ((returned '()) (noted '()))
+    (with-ledger-frame (frame 'ledger-dialog-table-frame)
+      (let ((fiveam:*test-dribble* (make-broadcast-stream)))
+        (call-in-dialog
+         (lambda (dialog)
+           (funcall function
+                    (lambda (text)
+                      (climi::av-apply-stream (make-instance 'typed-text :text text)
+                                              (climi::find-av-query "Number" dialog))
+                      (climi::accept-values-resynchronize dialog)
+                      (push returned noted))))
+         (find-pane-named frame 'pane)
+         (lambda (stream)
+           (setf returned (subseq (multiple-value-list
+                                   (apply #'accept 'integer :stream stream :prompt "Number"
+                                                            :view view accept-args))
+                                  0 2))))))
+    (reverse noted)))
+
+(test ledger.accepting-values.value-beside-a-wrong-text
+  "While a field has a text that is not of its type, ACCEPT returns the last right value, or the
+default, and no type. The program that computes with the value does not get the text."
+  (dolist (view (list climi::+textual-dialog-view+ '(climi::text-field-view)))
+    (flet ((after (texts &rest args)
+             (apply #'values-of-question (lambda (type-text) (mapc type-text texts)) view args)))
+      (is (equal '((5 integer) (5 nil) (5 nil) (6 integer) (6 nil))
+                 (after '("5" "x" "5 y" "6" "z") :default 1))
+          "~S: ~S" view (after '("5" "x" "5 y" "6" "z") :default 1))
+      (is (equal '((1 nil) (1 nil)) (after '("x" "y") :default 1))
+          "~S: ~S" view (after '("x" "y") :default 1))
+      (is (equal '((nil nil) (7 integer) (7 nil)) (after '("x" "7" "x")))
+          "~S: ~S" view (after '("x" "7" "x"))))))
+
+(test ledger.accepting-values.wrong-text-when-the-type-changes
+  "The last right value is not returned if the question has another type now."
+  (with-ledger-frame (frame 'ledger-dialog-table-frame)
+    (let ((returned nil)
+          (type 'integer)
+          (fiveam:*test-dribble* (make-broadcast-stream)))
+      (call-in-dialog
+       (lambda (dialog)
+         (flet ((type-text (text)
+                  (climi::av-apply-stream (make-instance 'typed-text :text text)
+                                          (climi::find-av-query "Question" dialog))
+                  (climi::accept-values-resynchronize dialog)))
+           (type-text "50")
+           (is (eql 50 returned))
+           (setf type '(integer 0 10))
+           (climi::accept-values-resynchronize dialog)
+           (is (eql 3 returned) "~S" returned)
+           (type-text "4")
+           (type-text "x")
+           (is (eql 4 returned) "~S" returned)))
+       (find-pane-named frame 'pane)
+       (lambda (stream)
+         (setf returned (accept type :stream stream :prompt "Question" :default 3)))))))
