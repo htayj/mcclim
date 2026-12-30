@@ -452,6 +452,104 @@
                              collect ink)))
           (holds (equalp wanted drawn) "The lines are ~S and not ~S" drawn wanted))))))
 
+;;; Each body that is recorded has a medium of its own.
+
+(defun medium-slots (medium)
+  (loop for slot in (c2mop:class-slots (class-of medium))
+        for name = (c2mop:slot-definition-name slot)
+        collect (cons name (if (slot-boundp medium name) (slot-value medium name) :unbound))))
+
+(defun medium-made-anew (stream outer)
+  "A new medium of STREAM that gets the options of OUTER one by one."
+  (let ((medium (climi::make-context-medium stream)))
+    (setf (climi::graphics-state medium) outer)
+    (setf (climi::followed-text-style medium) (or (climi::followed-text-style outer)
+                                                  (climi::stream-own-text-style stream))
+          (climi::text-style-bindings medium) (climi::text-style-bindings outer))
+    medium))
+
+(defun gen-body-steps ()
+  "What a program does before and in bodies that are recorded one in the other."
+  (generator (list (or (tuple (gen-member :body) (gen-boolean))
+                       (tuple (gen-member :pane-foreground :frame-foreground :medium-foreground
+                                          :medium-background :ink)
+                              (gen-color-ink))
+                       (tuple (gen-member :pane-style :bound-style :default-style) (gen-color-style))
+                       (tuple (gen-member :unrecorded) (gen-member t))
+                       (tuple (gen-member :move :clip :thickness) (gen-integer-in 1 9)))
+                   :min-length 1 :max-length 8)))
+
+(defun call-with-body-steps (steps frame stream)
+  (when steps
+    (destructuring-bind ((operation value) . more) steps
+      (flet ((go-on () (call-with-body-steps more frame stream)))
+        (ecase operation
+          (:body
+           (let ((outer (sheet-medium stream)))
+             (with-output-recording-options (stream :record t :draw value)
+               (let* ((medium (sheet-medium stream)) (found (medium-slots medium)))
+                 (holds (not (eq medium outer)) "The body has the medium around it")
+                 (loop for (name . wanted) in (medium-slots (medium-made-anew stream outer))
+                       for slot = (cdr (assoc name found))
+                       do (holds (equalp slot wanted) "~S is ~S and not ~S" name slot wanted)))
+               (go-on))))
+          (:pane-foreground (setf (pane-foreground stream) value) (go-on))
+          (:frame-foreground (setf (frame-foreground frame) value) (go-on))
+          (:medium-foreground (when value (setf (medium-foreground stream) value)) (go-on))
+          (:medium-background (when value (setf (medium-background stream) value)) (go-on))
+          (:ink (with-drawing-options (stream :ink (or value +red+)) (go-on)))
+          (:pane-style (setf (pane-text-style stream) (and value (parse-text-style value))) (go-on))
+          (:default-style
+           (when value
+             (setf (medium-default-text-style stream)
+                   (merge-text-styles (parse-text-style value) *default-text-style*)))
+           (go-on))
+          (:unrecorded (with-output-recording-options (stream :record nil :draw value) (go-on)))
+          (:bound-style (with-text-style (stream (parse-text-style value)) (go-on)))
+          (:move (with-translation (stream value value) (go-on)))
+          (:clip (with-drawing-options (stream :clipping-region (make-rectangle* 0 0 value 9))
+                   (go-on)))
+          (:thickness (with-drawing-options (stream :line-thickness value) (go-on))))))))
+
+(defproperty layout.colors.a-body-has-a-medium-like-a-new-one
+    ((steps (gen-body-steps)))
+    (:suite :mcclim.properties.layout)
+  (with-color-frame (frame '(((application-pane :height 200) nil nil nil)
+                             ((push-button :label "abc") nil nil nil)
+                             ((push-button :label "abc") nil nil nil))
+                        '(nil nil nil))
+    (call-with-body-steps steps frame (color-frame-pane frame 0))))
+
+(defclass own-medium (climi::basic-medium)
+  ((notes :reader own-medium-notes)))
+
+(defmethod initialize-instance :after ((medium own-medium) &key)
+  (setf (slot-value medium 'notes) (list medium)))
+
+(defclass own-medium-pane (application-pane) ())
+
+(defmethod climi::make-context-medium ((pane own-medium-pane))
+  (make-instance 'own-medium :port (port pane) :stream pane))
+
+(defproperty layout.colors.a-medium-of-a-program-is-made-for-each-body
+    ((bodies (list (gen-boolean) :min-length 1 :max-length 5)))
+    (:suite :mcclim.properties.layout)
+  "The bodies are recorded one in the other, some of them are drawn too."
+  (with-color-frame (frame '(((own-medium-pane :height 200) nil nil nil)
+                             ((push-button :label "abc") nil nil nil)
+                             ((push-button :label "abc") nil nil nil))
+                        '(nil nil nil))
+    (let ((stream (color-frame-pane frame 0)))
+      (labels ((run (bodies)
+                 (let ((medium (sheet-medium stream)))
+                   (holds (typep medium 'own-medium))
+                   (holds (eq medium (first (own-medium-notes medium)))
+                          "The medium has the notes of another one"))
+                 (when bodies
+                   (with-output-recording-options (stream :record t :draw (first bodies))
+                     (run (rest bodies))))))
+        (run bodies)))))
+
 ;;; Programs that use the names of the options for something of their own.
 
 (define-application-frame own-accessors-frame ()
