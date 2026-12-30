@@ -757,7 +757,8 @@ write a property or a subject is in `Tests/properties/README.md`.
    each other on `clx-fb`, which has both. The exact pixel properties.
 5. **Pixmaps and copies** (built). Pixmaps, the four copies, BOOLE operations,
    `move-mirror-pixels`.
-6. **Scenes and files.** The comparison with RasterImage; the file properties.
+6. **Scenes and files** (built). Scenes against the model of the drawing properties, on
+   RasterImage too; the file properties.
 7. **Mirrors without input.** The recorder of `distribute-event`; mirror life,
    geometry values, idempotence, the frame manager properties.
 8. **Input.** The adapter of 7.4 for the scripted server and XTest; press, motion,
