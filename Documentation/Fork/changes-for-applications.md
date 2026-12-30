@@ -739,8 +739,9 @@ SVG, and raster images are output-only backends.
 - Prompts are longer because presentation types name their range or choices. Lists print as `a, b`,
   keywords print without the colon, and `nil` prints as `None`. (G)
 - An emptied field keeps its previous value; an emptied string field becomes `""`. (G)
-- A command from `execute-command-in-frame` prompts for missing arguments, and a disabled one runs
-  immediately rather than waiting for the next command. (G)
+- A command sent with `execute-command-in-frame` prompts for missing arguments. If a program sends a
+  command that is disabled in the frame, it is still executed immediately rather than waiting for
+  the next command. (G)
 - Panes with `:display-time :command-loop` are redisplayed even after an aborted command;
   previously, they kept showing the old state until the next command.
 - `destroy-frame` now does nothing for a frame without a frame manager instead of signaling an
@@ -995,8 +996,6 @@ SVG, and raster images are output-only backends.
 - Character width is measured by its advance; previously, it was too small in italic styles.
 - A character without a glyph renders as a question mark with a warning in PDF and PostScript
   instead of signaling an error.
-- Text at the end of a PDF or PostScript page stays on that page even without a trailing newline;
-  previously, it moved to the next page or was lost on the last page.
 - A PostScript document now embeds the `make-device-font-text-style` fonts its text uses;
   previously, they were only referenced by name, causing text to render in another font.
 - **Stream text lines and text output records now use the full font height in PDF, PostScript,
