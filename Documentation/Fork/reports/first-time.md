@@ -463,6 +463,8 @@ All compiled files of McCLIM together grow by 0.5 %. `scripts/test` prints how m
 finds again, 389 of 389 now. It does not fail for a lower number, since the windows only open as
 without the lists then.
 
+How much sooner the first window opens with these entries is not yet measured on a quiet machine.
+
 ### Keywords are checked at the call
 
 SBCL compiles a check of the keywords into the effective method of each combination of classes that
