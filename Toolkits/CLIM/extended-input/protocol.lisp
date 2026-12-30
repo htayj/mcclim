@@ -14,18 +14,18 @@
 ;;; 22.2.1 The Extended Stream Input Protocol
 
 (define-accessor stream-input-buffer (buffer stream))
-(defgeneric stream-pointer-position (stream &key pointer timeout)
+(define-keyword-generic stream-pointer-position (stream &key pointer timeout)
   (:documentation "The position is known at once, so that TIMEOUT has no effect."))
 (defgeneric* (setf stream-pointer-position) (x y stream &key pointer))
-(defgeneric stream-set-pointer-position (stream x y &key pointer))
+(define-keyword-generic stream-set-pointer-position (stream x y &key pointer))
 (defgeneric stream-set-input-focus (stream))
 (defgeneric stream-restore-input-focus (stream old-focus)
   (:documentation "Give the input focus back to OLD-FOCUS, the value of
 STREAM-SET-INPUT-FOCUS for STREAM. NIL leaves the focus where it is."))
-(defgeneric stream-read-gesture
+(define-keyword-generic stream-read-gesture
     (stream &key timeout peek-p input-wait-test
             input-wait-handler pointer-button-press-handler))
-(defgeneric stream-input-wait (stream &key timeout input-wait-test))
+(define-keyword-generic stream-input-wait (stream &key timeout input-wait-test))
 (defgeneric stream-unread-gesture (stream gesture))
 
 (defgeneric numeric-argument (stream)
@@ -56,7 +56,7 @@ returns the two values `gesture' and `type'."))
 ;; tracking-pointer
 ;; dragging-output
 
-(defgeneric drag-output-record
+(define-keyword-generic drag-output-record
     (stream output &key repaint erase feedback finish-on-release multiple-window))
 
 ;;; 24 Input Editing and Completion Facilities
@@ -69,7 +69,7 @@ returns the two values `gesture' and `type'."))
     (:method (stream)
       (cl:interactive-stream-p stream))))
 
-(defgeneric invoke-with-input-editor-typeout
+(define-keyword-generic invoke-with-input-editor-typeout
     (stream continuation &key erase))
 
 (defgeneric stream-scroll-after-motion-commands (stream)

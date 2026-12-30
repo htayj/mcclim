@@ -100,7 +100,7 @@
 ;;; won't actually use them.  Instead, output-record-equal will match two
 ;;; records, and find-child-record-equal will search for the equivalent record.
 
-(defgeneric match-output-records-1 (record &key)
+(define-keyword-generic match-output-records-1 (record &key)
   (:method-combination and :most-specific-last))
 
 (defgeneric output-record-equal (record1 record2)
@@ -1519,7 +1519,9 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
                (ecase (line-style-joint-shape line-style)
                  (:miter
                   ;; FIXME: Remove successive positively proportional segments
-                  (loop with sin-limit = (sin (* 0.5 miter-limit))
+                  ;; A port that draws a corner at the limit may round otherwise.
+                  (loop with sin-limit = (max single-float-epsilon
+                                              (* 0.99 (sin (* 0.5 miter-limit))))
                         and xn and yn
                         for i from initial-index to final-index by 2
                         for xp = initial-xp then x
@@ -1964,10 +1966,11 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
      toward-x toward-y
      transform-glyphs)
   (let* ((text-style (graphics-state-text-style graphic))
-         (transformation (draw-text-transformation* stream
-                                                    origin-x origin-y
-                                                    toward-x toward-y
-                                                    transform-glyphs)))
+         (transformation (multiple-value-call #'draw-text-transformation* stream
+                           origin-x origin-y
+                           (text-target stream origin-x origin-y toward-x toward-y
+                                        transform-glyphs)
+                           transform-glyphs)))
     (multiple-value-bind (sw sh after below)
         (text-metrics stream string :text-style text-style)
       (case align-x
@@ -2037,6 +2040,12 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
                      (tab-column-width stream (graphics-state-text-style record)))
      distance))
 
+(defun same-target-coordinate-p (coordinate other)
+  "Whether both are the same number, or both are NIL for a text without a target."
+  (if (and coordinate other)
+      (coordinate= coordinate other)
+      (eq coordinate other)))
+
 (defrecord-predicate draw-text-output-record
     (string start end
      x y align-x align-y toward-x toward-y transform-glyphs
@@ -2065,10 +2074,10 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
          (eq (slot-value record 'align-x) align-x))
        (if-supplied (align-y)
          (eq (slot-value record 'align-y) align-y))
-       (if-supplied (toward-x coordinate)
-         (coordinate= (slot-value record 'toward-x) toward-x))
-       (if-supplied (toward-y coordinate)
-         (coordinate= (slot-value record 'toward-y) toward-y))
+       (if-supplied (toward-x (or null coordinate))
+         (same-target-coordinate-p (slot-value record 'toward-x) toward-x))
+       (if-supplied (toward-y (or null coordinate))
+         (same-target-coordinate-p (slot-value record 'toward-y) toward-y))
        (if-supplied (transform-glyphs)
          (eq (slot-value record 'transform-glyphs) transform-glyphs))
        (if-supplied (line-direction)

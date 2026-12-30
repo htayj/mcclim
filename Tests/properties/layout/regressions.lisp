@@ -736,3 +736,23 @@
 (define-regression layout.colors.inactive-pictures-are-faded.pattern
     layout.colors.inactive-pictures-are-faded
   push-button :pattern 40 20 nil)
+
+(define-regression layout.dialog.panes-of-choices.option-pane-with-a-printer
+    layout.dialog.panes-of-choices
+  (completion climi::option-pane-view) ("a" "bcd") t)
+
+(define-regression layout.dialog.panes-of-choices.list-pane-with-a-printer
+    layout.dialog.panes-of-choices
+  (subset-completion climi::list-pane-view) ("a") t)
+
+(define-regression layout.dialog.panes-of-choices.option-pane-of-numbers
+    layout.dialog.panes-of-choices
+  (completion climi::option-pane-view) (1 22 333) nil)
+
+(define-regression layout.dialog.choices-in-rows-and-columns.two-columns
+    layout.dialog.choices-in-rows-and-columns
+  (completion climi::radio-box-view) 5 nil 2 7)
+
+(define-regression layout.dialog.choices-in-rows-and-columns.two-rows
+    layout.dialog.choices-in-rows-and-columns
+  (subset-completion climi::check-box-view) 5 2 nil 0)

@@ -2345,7 +2345,12 @@
    #:set-mirror-ime-region
    #:set-mirror-ime
    #:ime-enabled-p
-   #:ime-composing-p))
+   #:ime-composing-p
+   ;; Rows of a text editor
+   #:gadget-end-of-line-action
+   #:gadget-row-count
+   #:gadget-row-count-changed-callback
+   #:row-count-changed-callback))
 
 ;;; Symbols that must be defined by a backend.
 ;;;

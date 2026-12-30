@@ -67,6 +67,10 @@ if [ "$count" -gt "$allowed" ]; then
   echo "FAIL: warning count grew from $allowed to $count"
   exit 1
 fi
+if grep 'is not a known argument keyword' "$MCCLIM_WARNINGS"; then
+  echo "FAIL: these calls have a keyword that the function does not know"
+  exit 1
+fi
 if [ "$status" -ne 0 ]; then
   echo "FAIL: tests failed (sbcl exit $status)"
   exit 1
