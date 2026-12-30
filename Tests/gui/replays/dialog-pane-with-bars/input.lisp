@@ -31,6 +31,9 @@
                      :output :string)))
 
 (defun expect-as-repainted (picture)
+  ;; Not at a field, which would be highlighted.
+  (move 200 270)
+  (settle)
   (snap picture)
   (let ((count (length (log-lines "REPAINTED")))
         (other (format nil "~A-repainted" picture)))
