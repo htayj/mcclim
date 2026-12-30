@@ -1599,6 +1599,14 @@ If another client destroys the window, no event can be sent to it. SDL then gets
 window that lives only for that. The replay `release-in-a-lost-window` checks it, and also a window that the
 port destroys just before it releases the button.
 
+A press was also lost after the pointer had left the window with a button held and jumped back. SDL 3 notes the
+new place in its handler for `EnterNotify`, then drops the motion there as one that changes nothing, and keeps
+the place outside. Without a further motion, the next press belongs to no window. The port now puts two crossing
+events in front, with the old place and with the new one, before SDL reads the next event. It hides the motion to
+the old place from the program, and the second one if SDL has told that place already. The replay
+`press-after-leaving` checks presses, motions, a slider and `tracking-pointer`. It was not run on SDL 2 itself,
+only on sdl2-compat.
+
 Held keys had no such gap: SDL sends the releases when the keyboard leaves.
 
 If the program reads nothing while the workspace goes away and comes back, the window is visible again when
@@ -1632,6 +1640,6 @@ maximized window. The replay `window-limits` checks it under i3 on both backends
 
 ## Windows with a fraction of a pixel
 
-A window that takes the size of its contents, such as a notice, got a size like 257 x 79.4. CLX made 79 of it
+A window that takes the size of its contents, such as a notice, got a size like 197 x 79.4. CLX made 79 of it
 and SDL2 the next larger number. The report of that size then laid out the panes again. Now the size is rounded
 up first. The replay `size-of-a-notice` checks that a notice is laid out for one size only.

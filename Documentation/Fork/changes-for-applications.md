@@ -197,6 +197,14 @@ SVG, and raster images are output-only backends.
 
 ## Commands and dialogs
 
+- **The command loop displays the panes each time around.** (F)
+  - Before: it did so only after a command or an abort. When `read-frame-command` returned `nil`, panes with
+    `:display-time :command-loop` kept their old contents.
+  - Now: it displays them in every case. A frame can wait in its `read-frame-command` with a `:timeout`, return
+    `nil`, and show what is new. Return on an empty line also displays the panes. A key or a motion of the
+    pointer does not.
+  - Do: if your `read-frame-command` often returns `nil`, give panes that are slow to display
+    `:incremental-redisplay t`.
 - **Canceling `accepting-values` invokes the `abort` restart.** (G)
   - Before: `accepting-values` returned to its caller.
   - Now: The command that opened the dialog is aborted, and code after `accepting-values` does not
@@ -212,6 +220,21 @@ SVG, and raster images are output-only backends.
     default it waits for a click on an object of that type.
   - Do: To run a command immediately, supply the arguments in the item, as in
     `:command (com-save "name")`, or make them keyword arguments.
+- **Keys go to the line being typed first, and menu items work while an argument is typed.** (F, own)
+  - Before: An accelerator ran its command from anywhere in the line and discarded the typed text,
+    even when the key was a letter of the word. A menu item chosen while an argument was typed did
+    nothing.
+  - Now: On an empty line, everything still runs immediately. Once the line has text:
+
+    | Input | While the command name is typed | While an argument is typed |
+    |---|---|---|
+    | Menu item or button | runs immediately, text is lost | runs after the line, text stays |
+    | Key that types a character or is an input editor command | goes to the editor | goes to the editor |
+    | Any other key, such as F5 | same as a menu item | same as a menu item |
+
+    Control-J is an input editor key: it inserts a newline.
+  - Do: For a command that must be available in the middle of a line, choose a key that the input
+    editor does not use.
 - **A click can invoke a different presentation translator.** (G, F)
   - Before: The innermost input context took precedence, and the identity translator had priority
     100.
@@ -865,6 +888,14 @@ SVG, and raster images are output-only backends.
 - **Editing a field in an `:accept-values` pane no longer disturbs a half-typed command.** (own)
   Previously, pressing Return in the field also applied to the interactor and ended its line, while
   part of the old text—as long as the half-typed command—remained in the field.
+- **`text-field-view` gives a text field to every type,** as in Franz, such as `integer`, `pathname`,
+  or `(member :red :blue)`. (F)
+  - Before: Only strings had a text field; other types had another gadget or an input line.
+  - Now: The text is read when the user leaves the field, presses Return or OK, or opens another field.
+    Until then `accept` returns the old value. A string field still updates its value after each key. A
+    value whose text cannot be read back, or takes several lines, has an input line.
+  - Do: If you do not want a text field, pass the view of the gadget you want, such as
+    `+option-pane-view+`.
 - **Gadget views accept any option for their underlying gadget,** as in Franz, such as
   `(radio-box-view :columns 2)`. (F)
   - Before: Any option unknown to the abstract gadget class signaled an error.
@@ -1000,6 +1031,11 @@ SVG, and raster images are output-only backends.
     if its letters should also be scaled. If you define a `medium-draw-text*` method on a stream
     class, handle `nil` for `toward-x` and `toward-y` when text has no target; methods on a medium
     class always receive numbers.
+- **An arrow that is shorter than its two unfilled heads stays inside its `:head-width`.** (own)
+  Previously, half of the line around it lay outside.
+- **`draw-text` and `draw-text*` also accept `:towards-point`, `:towards-x` and `:towards-y`,** the
+  names in older CLIMs, for the same target. (G, F) Previously, they were ignored without an error, and
+  the text was horizontal. Passing both spellings of an argument signals an error.
 - **All lines of rotated text run in the same direction—that of the first line.** (own) Previously,
   each line rounded its own direction, so lines could cross.
 - `filling-output` fills to 80 characters by default and does not split long words. (G)
@@ -1062,6 +1098,9 @@ SVG, and raster images are output-only backends.
 
 ## SDL2
 
+- **A click arrives after the pointer has jumped back into a window with a button held.**
+  Previously, the next press was lost if the button was released without another motion, as
+  `xdotool` and remote desktops can do. The pane now hears one motion at the new position.
 - `pointer-button-state` of an event now includes all held buttons, matching CLX; previously, it
   held only one.
 - A character pressed with Super or Hyper now produces key press and release events rather than text
@@ -1166,6 +1205,8 @@ SVG, and raster images are output-only backends.
 ## Threads
 
 - Frames may be started and ended concurrently in multiple processes.
+- `clim-sys:destroy-process` does nothing if the process has already ended, or ends at that moment.
+  Previously, it signaled an error.
 - A predicate passed to `event-peek` may itself access the queue. If the head changes, the predicate
   may run again.
 - An input history no longer holds its lock while comparing entries or testing what to yank. The
@@ -1253,6 +1294,11 @@ All symbols are in `CLIM` unless another package is named.
   passing a character signaled an error. (F)
 - **Lines thinner than one device unit** are drawn one device unit wide, and their output records
   now match that width so redisplay leaves nothing behind. (F)
+- **A recorded line in the unit `:point` keeps its thickness in points.**
+  - Before: Its thickness became pixels of the window that recorded it, so a line of 6 points from a
+    window of 96 dots per inch was 8 units thick in PostScript and PDF.
+  - Now: It is 6 units thick there, and the line style of the record still has the unit `:point`.
+  - Do: Nothing, unless your program reads the thickness of recorded lines as pixels.
 - **`outlining` draws only its outline.**
   - Before: Any area inside `outlining`, `raising`, `lowering`, or `bordering` not filled by its
     child pane was drawn black or with the background given to `outlining`.
@@ -1359,7 +1405,7 @@ All symbols are in `CLIM` unless another package is named.
   - Before: A command from a timer, `execute-command-in-frame`, or `execute-frame-command`
     interrupted the input line and discarded the typed text.
   - Now: Such commands wait until the line has been read or becomes empty again (so a clock pauses
-    while a line is half typed). User actions via menus, buttons, or keys still act as before.
+    while a line is half typed). Part 1 describes what menus, buttons, and keys do.
 - **A method on `read-frame-command` may specify `&key` alone,** without `stream`; previously, it
   failed to load. (F)
 - **Package `CLIM-SILICA` (nickname `SILICA`):** exports 49 names for ported code, such as

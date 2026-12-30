@@ -337,3 +337,30 @@
      :method (allocate-pixmap (mcclim-render:render-medium-mixin t t)))
   (lambda (medium width height)
     (call-original medium height width)))
+
+(define-planted-defect backend.lines-lie-a-little-lower
+    (:suite :mcclim.properties.backend.raster
+     :method (medium-draw-line* (mcclim-render:render-medium-mixin t t t t)))
+  (lambda (medium x1 y1 x2 y2)
+    (call-original medium x1 (+ y1 6) x2 (+ y2 6))))
+
+(define-planted-defect backend.pixmaps-start-opaque
+    (:suite :mcclim.properties.backend.raster
+     :method (medium-clear-area (mcclim-render:render-medium-mixin t t t t)))
+  (lambda (medium x1 y1 x2 y2)
+    (climi::letf (((medium-background medium) +white+))
+      (call-original medium x1 y1 x2 y2))))
+
+(define-planted-defect backend.a-page-loses-its-output
+    (:suite :mcclim.properties.backend.ps
+     :method (new-page (clim-postscript::postscript-stream)))
+  (lambda (stream)
+    (clear-output-record (stream-output-history stream))
+    (call-original stream)))
+
+(define-planted-defect backend.a-file-has-only-one-page
+    (:suite :mcclim.properties.backend.ps
+     :method (new-page (clim-postscript::postscript-stream)))
+  (lambda (stream)
+    (unless (clim-postscript::postscript-pages stream)
+      (call-original stream))))

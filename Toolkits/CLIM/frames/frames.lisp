@@ -1216,39 +1216,35 @@ Another error stays with the program, but the window that shows errors is gone w
     ((frame application-frame)
      &key command-parser command-unparser partial-command-parser
           (prompt "Command: "))
-  ;; Give each pane a fresh start first time through.
-  (let ((needs-redisplay t))
-    (loop
-      (leave-ended-frame frame)
-      ;; The variables are rebound each time through the loop because the
-      ;; values of frame-standard-input et al. might be changed by a command.
-      ;;
-      ;; We rebind *QUERY-IO* ensuring variable is always a stream,
-      ;; but we use FRAME-QUERY-IO for our own actions and to decide
-      ;; whenever frame has the query IO stream associated with it..
-      (let* ((frame-query-io (frame-query-io frame))
-             (interactorp (typep frame-query-io 'interactor-pane))
-             (*command-parser*
-               (or command-parser
-                   (if interactorp
-                       #'command-line-command-parser
-                       #'menu-command-parser)))
-             (*command-unparser*
-               (or command-unparser
-                   #'command-line-command-unparser))
-             (*partial-command-parser*
-               (or partial-command-parser
-                   (if interactorp
-                       #'command-line-read-remaining-arguments-for-partial-command
-                       #'menu-read-remaining-arguments-for-partial-command))))
-        (invoke-with-frame-streams
-         frame
-         (lambda ()
-           (when needs-redisplay
-             (invoke-at-command-level frame (lambda () (redisplay-frame-panes frame))))
-           (setq needs-redisplay
-                 (default-frame-top-level/process-command
-                  frame frame-query-io :prompt prompt))))))))
+  (loop
+    (leave-ended-frame frame)
+    ;; The variables are rebound each time through the loop because the
+    ;; values of frame-standard-input et al. might be changed by a command.
+    ;;
+    ;; We rebind *QUERY-IO* ensuring variable is always a stream,
+    ;; but we use FRAME-QUERY-IO for our own actions and to decide
+    ;; whenever frame has the query IO stream associated with it..
+    (let* ((frame-query-io (frame-query-io frame))
+           (interactorp (typep frame-query-io 'interactor-pane))
+           (*command-parser*
+             (or command-parser
+                 (if interactorp
+                     #'command-line-command-parser
+                     #'menu-command-parser)))
+           (*command-unparser*
+             (or command-unparser
+                 #'command-line-command-unparser))
+           (*partial-command-parser*
+             (or partial-command-parser
+                 (if interactorp
+                     #'command-line-read-remaining-arguments-for-partial-command
+                     #'menu-read-remaining-arguments-for-partial-command))))
+      (invoke-with-frame-streams
+       frame
+       (lambda ()
+         (invoke-at-command-level frame (lambda () (redisplay-frame-panes frame)))
+         (default-frame-top-level/process-command
+          frame frame-query-io :prompt prompt))))))
 
 (define-condition frame-command-queued (condition)
   ((frame :initarg :frame :reader frame-command-queued-frame))
@@ -1357,6 +1353,11 @@ the user does, such as a click on a button, does not wait.")
     (deliver-command-event sheet frame event
                            `(command :command-table ,(frame-command-table frame)))))
 
+(defun input-context-accepts-p (ptype)
+  (some (lambda (context)
+          (presentation-subtypep ptype (input-context-type context)))
+        *input-context*))
+
 (defun note-command-ready (frame ptype)
   (if-let ((waiting (assoc frame *suspended-command-readers*)))
     (pushnew ptype (cdr waiting) :test #'equal)
@@ -1364,9 +1365,7 @@ the user does, such as a click on a button, does not wait.")
                (or (typed-line-empty-p frame)
                    (queue-peek-if (complement #'waits-for-typed-line-p)
                                   (frame-command-queue frame)))
-               (some (lambda (context)
-                       (presentation-subtypep ptype (input-context-type context)))
-                     *input-context*))
+               (input-context-accepts-p ptype))
       (signal 'frame-command-queued :frame frame))))
 
 (defun note-typed-line-empty (frame)
@@ -1395,6 +1394,18 @@ the user does, such as a click on a button, does not wait.")
                   (process (frame-process frame)))
         (unless (eq process (current-process))
           (wake-command-reader frame reader (list ptype))))))
+
+(defun typing-argument-p (frame)
+  "Whether the user types a line for FRAME that takes no command now, such as an argument."
+  (and *input-editing-stream*
+       (eq frame *input-editing-frame*)
+       (typep frame 'standard-application-frame)
+       (not (input-context-accepts-p `(command :command-table ,(frame-command-table frame))))))
+
+(defun queue-command-after-line (frame command)
+  "Queue COMMAND, which the user gave while TYPING-ARGUMENT-P is true of FRAME."
+  (queue-frame-command frame (expand-partial-command command)
+                       `(command :command-table ,(frame-command-table frame))))
 
 (defgeneric deliver-command (sheet frame command ptype)
   (:method (sheet (frame standard-application-frame) command ptype)
