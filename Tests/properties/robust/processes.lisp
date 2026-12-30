@@ -52,9 +52,8 @@
     ((moment (gen-member :running :just-before-its-end :ended)))
     (:suite :mcclim.properties.threads)
   (let* ((endp nil)
-         (process (clim-sys:make-process
-                   (lambda () (clim-sys:process-wait "test" (lambda () endp)) :returned)
-                   :name "destroyed")))
+         (process (start-own-process
+                   (lambda () (clim-sys:process-wait "test" (lambda () endp))))))
     (flet ((finish ()
              (setf endp t)
              (sb-thread:join-thread process :timeout 10 :default :none)))
@@ -72,8 +71,8 @@
                (:ended (finish)
                 (clim-sys:destroy-process process)
                 (clim-sys:destroy-process process)))
-             (holds (eq (if (eq moment :running) :none :returned)
-                        (sb-thread:join-thread process :timeout 10 :default :none)))
+             (holds (eq (eq moment :running)
+                        (eq :none (sb-thread:join-thread process :timeout 10 :default :none))))
              (holds (not (clim-sys:process-state process))))
         (finish)))))
 
