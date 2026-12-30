@@ -214,6 +214,14 @@ were asked for before, and the window may get them on the way."
     :initform nil
     :initarg :highlited-presentation
     :accessor frame-highlited-presentation)
+   (maker
+    :initform nil
+    :accessor frame-maker
+    :documentation "While the frame is initialized, a function that gives it its panes.")
+   (adopted-early-p
+    :initform nil
+    :accessor frame-adopted-early-p
+    :documentation "Whether its initialization asked for the panes of a frame that nobody adopts.")
    (process
     :writer (setf frame-process)
     :initform nil)
@@ -304,6 +312,19 @@ disowns the frame if the value is :DESTROY.")
     :initarg :disabled-commands
     :initform nil
     :documentation "A list of command names that have been disabled in this frame.")))
+
+;;; A frame is adopted when it has been initialized, because its panes can depend on what the
+;;; methods of the program set. A method that asks for the panes gets them at once.
+(defvar *next-frame-maker* nil
+  "NIL, or a function of the frame that MAKE-APPLICATION-FRAME is about to make.")
+
+(defun take-next-frame-maker (frame)
+  (when-let ((maker (shiftf *next-frame-maker* nil)))
+    (setf (frame-maker frame) maker)))
+
+(defmethod frame-panes :before ((frame standard-application-frame))
+  (when-let ((maker (shiftf (frame-maker frame) nil)))
+    (funcall maker frame)))
 
 (defmethod port ((frame standard-application-frame))
   (if-let ((manager (frame-manager frame)))
@@ -407,7 +428,8 @@ disowns the frame if the value is :DESTROY.")
                 ((null icon)
                  nil)
                 (t
-                 (coerce-to-icon icon))))))
+                 (coerce-to-icon icon)))))
+  (take-next-frame-maker obj))
 
 (defgeneric reinitialize-panes-and-layouts (frame)
   (:method (frame)
@@ -964,6 +986,25 @@ NIL. A window manager puts a dialog over its owner, whatever place the program w
     (unless (frame-ended-p frame)
       (enable-frame frame))))
 
+(defvar *unopened-frame* nil
+  "The frame whose top level is about to run and whose window has not been shown, or NIL.")
+
+(defmethod enable-frame :around ((frame application-frame))
+  (cond ((and (eq frame *unopened-frame*) (eq (frame-state frame) :disabled))
+         (let ((*unopened-frame* nil))
+           (open-frame frame))
+         (frame-state frame))
+        (t
+         (call-next-method))))
+
+(defvar *before-top-level* (constantly nil)
+  "A function of a frame that is called between the :BEFORE methods of RUN-FRAME-TOP-LEVEL and
+its primary method.")
+
+;;; The :BEFORE method for the most general class is the last one.
+(defmethod run-frame-top-level :before ((frame application-frame) &key)
+  (funcall *before-top-level* frame))
+
 (defgeneric frame-stays-open-p (frame)
   (:documentation "Whether the window of FRAME stays when its top level returns.")
   (:method (frame)
@@ -1056,7 +1097,9 @@ Another error stays with the program, but the window that shows errors is gone w
         (original-state (progn
                           (unless (frame-port-alive-p frame)
                             (disown-frame (frame-manager frame) frame))
-                          (frame-state frame)))
+                          (if (frame-adopted-early-p frame)
+                              :disowned
+                              (frame-state frame))))
         (focus-before nil))
     (declare (special *input-context* *input-wait-test* *input-wait-handler*
                       *pointer-button-press-handler*))
@@ -1068,23 +1111,21 @@ Another error stays with the program, but the window that shows errors is gone w
          (unwind-protect
               (until-port-ends (frame)
                 (leave-destroyed-port frame)
-                (when (eq original-state :disowned)
+                (when (eq (frame-state frame) :disowned)
                   (adopt-frame (or (frame-manager frame)
                                    (find-frame-manager :port port))
                                frame))
-                (unless (or (eq (frame-state frame) :enabled)
-                            (eq (frame-state frame) :shrunk))
-                  (open-frame frame))
                 (loop named run-frame-loop
                       with focused = nil
-                      for query-io = (frame-query-io frame)
+                      with opening = nil
                       for *default-frame-manager* = (frame-manager frame)
                       until (frame-ended-p frame)
                       do (block run-frame-iter
                            (handler-bind
                                ((frame-layout-changed
                                   (lambda (condition)
-                                    (when (and (eq (frame-layout-changed-frame condition) frame)
+                                    (when (and (not opening)
+                                               (eq (frame-layout-changed-frame condition) frame)
                                                (eq *top-level-frame* frame))
                                       (setf focused (frame-focused-sheet frame))
                                       (return-from run-frame-iter))))
@@ -1095,14 +1136,35 @@ Another error stays with the program, but the window that shows errors is gone w
                              (invoke-with-top-level-restart
                               frame
                               (lambda ()
-                                (when-let ((sheet (or (shiftf focused nil) query-io)))
-                                  (let ((present (frame-focused-sheet frame)))
-                                    (unless (eq sheet present)
-                                      (let ((before (stream-set-input-focus sheet)))
-                                        (unless present
-                                          (orf focus-before before))))))
-                                (return-from run-frame-loop
-                                  (funcall continuation))))))))
+                                (flet ((take-keyboard ()
+                                         (when-let ((sheet (or (shiftf focused nil)
+                                                               (frame-query-io frame))))
+                                           (let ((present (frame-focused-sheet frame)))
+                                             (unless (eq sheet present)
+                                               (let ((before (stream-set-input-focus sheet)))
+                                                 (unless present
+                                                   (orf focus-before before))))))))
+                                  (let* ((shown (not (eq (frame-state frame) :disabled)))
+                                         (*unopened-frame* (if shown nil frame))
+                                         (present (frame-focused-sheet frame))
+                                         (*before-top-level*
+                                           (lambda (opened)
+                                             (when (and (eq opened frame) (not shown))
+                                               (setf shown t)
+                                               (when (eq (frame-state frame) :disabled)
+                                                 (setf opening t)
+                                                 (unwind-protect (enable-frame frame)
+                                                   (setf opening nil)))
+                                               (setf *unopened-frame* nil)
+                                               (when (frame-ended-p frame)
+                                                 (return-from run-frame-loop))
+                                               (when (member (frame-focused-sheet frame)
+                                                             (list nil present))
+                                                 (take-keyboard))))))
+                                    (when shown
+                                      (take-keyboard))
+                                    (return-from run-frame-loop
+                                      (funcall continuation))))))))))
            (when-let ((port (and focus-before (port focus-before))))
              (when-port-alive (port)
                (stream-set-input-focus focus-before)))
@@ -1571,6 +1633,24 @@ the user does, such as a click on a button, does not wait.")
   (when (eq (frame-state frame) :enabled)
     (bury-sheet (frame-top-level-sheet frame))))
 
+(defun make-adoptable-frame (class frame-manager initargs)
+  "Make a frame. A method that initializes it and asks for its panes has it adopted by FRAME-MANAGER,
+or by the default one."
+  (let ((adopted nil) (made nil))
+    (unwind-protect
+         (let* ((*next-frame-maker*
+                  (lambda (frame)
+                    (adopt-frame (or frame-manager (find-frame-manager)) frame)
+                    (setf adopted frame
+                          (frame-adopted-early-p frame) (null frame-manager))))
+                (frame (apply #'make-instance class initargs)))
+           (when (typep frame 'standard-application-frame)
+             (setf (frame-maker frame) nil))
+           (setf made t)
+           frame)
+      (when (and adopted (not made) (frame-manager adopted))
+        (disown-frame (frame-manager adopted) adopted)))))
+
 (defun make-application-frame (frame-name
                                &rest options
                                &key frame-manager
@@ -1585,9 +1665,11 @@ the user does, such as a click on a button, does not wait.")
   (prepare-classes)
   (with-keywords-removed (options (:frame-manager :enable :state
                                    :save-under :frame-class))
-    (let ((frame (apply #'make-instance frame-class :name frame-name options)))
+    (let ((frame (make-adoptable-frame frame-class frame-manager
+                                       (list* :name frame-name options))))
       (when frame-manager
-        (adopt-frame frame-manager frame)
+        (unless (eq (frame-manager frame) frame-manager)
+          (adopt-frame frame-manager frame))
         (cond ((or enable (eq state :enabled))
                (enable-frame frame))
               ((eq state :shrunk)
