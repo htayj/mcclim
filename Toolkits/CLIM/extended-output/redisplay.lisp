@@ -754,7 +754,7 @@ records inside of another UPDATING-OUTPUT record."
              (let ((kind (alexandria:ensure-gethash (class-of record) kinds
                                                     (replay-kind record stream))))
                (funcall function record kind)
-               (when (and (typep record 'compound-output-record)
+               (when (and (holds-records-p record)
                           (not (updating-body-p record)))
                  (map-over-output-records #'visit record)))))
     (declare (dynamic-extent #'visit))
@@ -945,7 +945,7 @@ known kind."
       place
       (let ((edges '()))
         (labels ((visit (inner)
-                   (cond ((typep inner 'compound-output-record)
+                   (cond ((holds-records-p inner)
                           (map-over-output-records #'visit inner))
                          ((not (invisible-record-p inner))
                           (push (record-place inner) edges)))))
@@ -1050,7 +1050,7 @@ LEFT-OUTLINES, and those of them that are still shown."
                                       old)
                                 (when new
                                   (push (list record outline (record-place record)) shown)))
-                              (when (typep record 'compound-output-record)
+                              (when (holds-records-p record)
                                 (map-over-output-records #'visit record))))
                      (map-over-output-records #'visit unit)))))
     (values old shown)))

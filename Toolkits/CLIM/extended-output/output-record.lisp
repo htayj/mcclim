@@ -339,6 +339,13 @@ the associated sheet can be determined."
       (setf (rectangle-edges* self)
             (values (+ x1 dx) (+ y1 dy) (+ x2 dx) (+ y2 dy))))))
 
+(defun holds-records-p (record)
+  "Whether RECORD can have children that are records of their own. A program may make the class of
+such a record from OUTPUT-RECORD alone."
+  (or (typep record 'compound-output-record)
+      (and (typep record 'output-record)
+           (not (typep record '(or basic-output-record displayed-output-record))))))
+
 (defun moves-its-children-p (record)
   "Whether RECORD, maybe of a class that a program has made from OUTPUT-RECORD alone, moves its
 children just now."
@@ -407,15 +414,20 @@ ancestors along."
   t)
 
 (defmethod note-output-record-lost-sheet ((record output-record) sheet)
-  (declare (ignore record sheet))
+  (unless (typep record 'basic-output-record)
+    (map-over-output-records #'note-output-record-lost-sheet record 0 0 sheet))
   (values))
 
 (defmethod note-output-record-got-sheet ((record output-record) sheet)
-  (declare (ignore record sheet))
+  (unless (typep record 'basic-output-record)
+    (map-over-output-records #'note-output-record-got-sheet record 0 0 sheet))
   (values))
 
 (defmethod output-record-children ((record output-record))
   nil)
+
+(defmethod map-over-output-records-1 (function (record output-record) function-args)
+  (map nil (lambda (child) (apply function child function-args)) (output-record-children record)))
 
 (defmethod add-output-record (child (record basic-output-record))
   (declare (ignore child))
@@ -2624,7 +2636,14 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
                               record)
      nil)
     (gs-line-style-mixin
-     (not (and (slot-exists-p record 'filled) (slot-value record 'filled))))))
+     (not (and (slot-exists-p record 'filled) (slot-value record 'filled))))
+    (output-record
+     (block nil
+       (map-over-output-records (lambda (child)
+                                  (when (strokes-p child)
+                                    (return t)))
+                                record)
+       nil))))
 
 ;;; The place of a line is rounded, a half goes up. With an odd thickness its bounds end on a whole
 ;;; pixel then, and its ink is in the next one.
@@ -2975,7 +2994,10 @@ shape that covers it in part if the center of the pixel is in the clipping regio
       (declare (dynamic-extent #'mapper))
       (map-over-output-records #'mapper record)))
   (:method (function record use-old-records)
-    (declare (ignore function record use-old-records))
+    (when (holds-records-p record)
+      (map-over-output-records (lambda (child)
+                                 (map-over-updating-output function child use-old-records))
+                               record))
     nil))
 
 ;;; This function is different from the above in that it maps over all records
@@ -2993,8 +3015,11 @@ shape that covers it in part if the center of the pixel is in the clipping regio
       (declare (dynamic-extent #'mapper))
       (map-over-output-records #'mapper record)))
   (:method (function record use-old-records)
-    (declare (ignore use-old-records))
-    (funcall function record)))
+    (funcall function record)
+    (when (holds-records-p record)
+      (map-over-output-records (lambda (child)
+                                 (map-over-updating-output* function child use-old-records))
+                               record))))
 
 ;;; Encode an important invariant that updating output record has at most one
 ;;; child.

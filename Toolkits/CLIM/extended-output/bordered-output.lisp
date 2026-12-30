@@ -478,7 +478,9 @@ in it."
                               ,@body)
                              (updating-output-record nil)
                              (compound-output-record
-                              (map nil #'augment (output-record-children record))))))
+                              (map nil #'augment (output-record-children record)))
+                             (output-record
+                              (map-over-output-records #'augment record)))))
                   (map nil #'augment (output-record-children record))))))
   (define-shape :underline ()
     (with-bounding-rectangle* (left top right nil) record
@@ -689,7 +691,7 @@ in it."
   (declare (ignore record stream state))
   (values))
 
-(defmethod highlight-output-record-tree ((record compound-output-record) stream state)
+(defmethod highlight-output-record-tree ((record output-record) stream state)
   (map-over-output-records
    (lambda (record)
      (highlight-output-record-tree record stream state))

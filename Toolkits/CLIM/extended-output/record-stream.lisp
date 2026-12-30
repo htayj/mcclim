@@ -656,7 +656,7 @@ is still drawing. If that one ends meanwhile, it leaves the plain options to thi
 (defun draws-nothing-p (record)
   "Whether RECORD has no place and holds nothing that is drawn, not even at a point."
   (and (null-bounding-rectangle-p record)
-       (if (typep record 'compound-output-record)
+       (if (holds-records-p record)
            (block nil
              (map-over-output-records (lambda (child)
                                         (unless (draws-nothing-p child)
