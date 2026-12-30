@@ -313,3 +313,21 @@
   :xor (:pixmap-to-medium (3 4) (25 20) (8 7) (0 0) nil) (:ellipse 20 15 12 9)
   ((:draw 3 0 0 60 45 :red (0 0) nil) (:draw 3 60 45 60 45 :mixed (0 0) nil))
   ((:draw 3 30 0 90 90 :green (0 0) nil)))
+
+(define-backend-regression backend.scene.has-the-pixels-of-the-model.moved
+  backend.scene.has-the-pixels-of-the-model
+  (:scene ((:draw-rectangle (:rect 8 8 40 30) t (:rgb 1 0 0) (:line-style 1 :butt :miter nil)) (:draw-line (:line 4 60 60 4) (:rgb 0 0 1) (:line-style 5 :round :miter nil))) nil nil)
+  7 -5)
+(define-backend-regression backend.scene.has-the-pixels-of-the-model.clipped
+  backend.scene.has-the-pixels-of-the-model
+  (:scene ((:draw-rectangle (:rect 8 8 40 30) t (:rgb 1 0 0) (:line-style 1 :butt :miter nil)) (:draw-line (:line 4 60 60 4) (:rgb 0 0 1) (:line-style 5 :round :miter nil))) nil (:rect 12 12 30 40))
+  0 0)
+(define-backend-regression backend.pixmap.starts-transparent.pin-1
+  backend.pixmap.starts-transparent
+  4 9)
+(define-backend-regression backend.files.every-scene-is-written.pin-1
+  backend.files.every-scene-is-written
+  (:scene ((:draw-rectangle (:rect 8 8 40 30) t (:rgb 1 0 0) (:line-style 1 :butt :miter nil)) (:draw-line (:line 4 60 60 4) (:rgb 0 0 1) (:line-style 5 :round :miter nil))) nil nil))
+(define-backend-regression backend.files.new-page-begins-a-page.three
+  backend.files.new-page-begins-a-page
+  ((:scene ((:draw-rectangle (:rect 8 8 40 30) t (:rgb 1 0 0) (:line-style 1 :butt :miter nil)) (:draw-line (:line 4 60 60 4) (:rgb 0 0 1) (:line-style 5 :round :miter nil))) nil nil) (:scene ((:draw-rectangle (:rect 8 8 40 30) t (:rgb 1 0 0) (:line-style 1 :butt :miter nil)) (:draw-line (:line 4 60 60 4) (:rgb 0 0 1) (:line-style 5 :round :miter nil))) nil nil) (:scene ((:draw-rectangle (:rect 8 8 40 30) t (:rgb 1 0 0) (:line-style 1 :butt :miter nil)) (:draw-line (:line 4 60 60 4) (:rgb 0 0 1) (:line-style 5 :round :miter nil))) nil nil)))

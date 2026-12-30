@@ -664,7 +664,7 @@ never silent, and a subject may not lack a capability of the first group.
 | Windows | `:mirrors`, `:inner-mirrors`, `:stacking`, `:title`, `:icon`, `:iconify`, `:iconify-events`, `:geometry-is-final` or `:geometry-events` |
 | Input | `:events`, `:pointer`, `:pointer-warp`, `:grab`, `:cursors`, `:keys`, `:text-input` |
 | Pixels | `:pixels`, `:read-pixels`, `:pixmaps`, `:copy-area`, `:copy-functions`, `:move-pixels`, `:buffering` |
-| Other | `:external-clipboard`, `:connection-loss`, `:pages`, `:event-loop-thread`, `:single-process` |
+| Other | `:external-clipboard`, `:connection-loss`, `:files`, `:pages`, `:event-loop-thread`, `:single-process` |
 
 Until proposal 2 of section 6 is in the product, the list of a subject is written in
 the suite. Then the subject's list is `port-capabilities`, and one more property
@@ -728,7 +728,7 @@ it runs no frame loop.
 | Pixels | the exact ones of 7.3; nothing is drawn outside `medium-device-region`; after `medium-finish-output` what was drawn can be read | `:pixels`, `:read-pixels` |
 | Pixmaps | width, height, depth of a new pixmap; `with-output-to-pixmap` starts transparent; the four directions of `medium-copy-area` agree with reading and writing the pixels | `:pixmaps`, `:copy-area` |
 | Scenes | 7.3, against RasterImage | `:pixels`, `:read-pixels` |
-| Files | every scene is written without a condition and the file is not empty; `new-page` gives that number of pages | `:pages` or no `:mirrors` |
+| Files | every scene is written without a condition and the file is not empty; `new-page` gives that number of pages | `:files`, `:pages` |
 | Clipboard | what one sheet publishes another one of the port gets, in each format | `:port` |
 | Frame manager | adopting a frame gives a top-level sheet with a mirror, a menu gives an unmanaged one, disowning removes the mirrors | `:mirrors` |
 | Processes | two processes that draw on two sheets of one mirror lose no pixels; a mirror function called while its window is destroyed by another process does nothing; no backend function waits for the event process while the caller holds a mirror lock or the port lock (a hook as in `robust/lock-order.lisp`) | `:mirrors`, `:event-loop-thread` |
@@ -755,7 +755,7 @@ write a property or a subject is in `Tests/properties/README.md`.
 3. **Text** (built). The text properties on all nine.
 4. **Reading pixels** (built). The two ways of 7.3 in the suite's support, checked against
    each other on `clx-fb`, which has both. The exact pixel properties.
-5. **Pixmaps and copies.** Pixmaps, the four copies, BOOLE operations,
+5. **Pixmaps and copies** (built). Pixmaps, the four copies, BOOLE operations,
    `move-mirror-pixels`.
 6. **Scenes and files.** The comparison with RasterImage; the file properties.
 7. **Mirrors without input.** The recorder of `distribute-event`; mirror life,
