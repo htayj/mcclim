@@ -796,3 +796,34 @@ before this one, which keeps the menus acyclic."
                             (commands-model-item-facts item)))
               (holds (eq found-table (and holder
                                           (commands-model-table holder)))))))))))
+
+(defclass commands-frame-with-disabled ()
+  ((disabled :initarg :disabled :reader climi::disabled-commands)))
+
+(defproperty commands.names.can-be-typed-once
+    ((own (list (tuple (gen-integer-in 0 3) (gen-integer-in 0 3)) :max-length 5))
+     (inherited (list (tuple (gen-integer-in 0 3) (gen-integer-in 0 3)) :max-length 5))
+     (disabled (gen-integer-in 0 4)))
+    (:suite :mcclim.properties.commands :cost :light)
+  "Of two commands with a name, that of the table itself counts, unless it is disabled."
+  (commands-with-package ()
+    (let* ((parent (make-command-table (commands-symbol "PARENT") :inherit-from nil))
+           (child (make-command-table (commands-symbol "CHILD") :inherit-from (list parent)))
+           (*application-frame*
+             (make-instance 'commands-frame-with-disabled
+                            :disabled (and (< disabled 4) (list (commands-command disabled)))))
+           (expected '()))
+      (loop for (table pairs) in (list (list child own) (list parent inherited))
+            do (loop for (name command) in pairs
+                     do (setf (gethash (nth name *commands-texts*)
+                                       (slot-value table 'climi::command-line-names))
+                              (commands-command command))))
+      (climi::map-over-command-table-names
+       (lambda (name command)
+         (unless (member command (climi::disabled-commands *application-frame*))
+           (pushnew (cons name command) expected :key #'car :test #'string=)))
+       child)
+      (classify (if (= (length expected) (length (remove-duplicates (append own inherited)
+                                                                    :key #'first)))
+                    :all-names :some-names))
+      (holds (equal expected (climi::enabled-command-names child))))))

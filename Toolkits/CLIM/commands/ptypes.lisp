@@ -35,7 +35,7 @@
            do (suggest (symbol-name name) table)))
     (if success
         table
-        (simple-parse-error "~A is not the name of a command table" string))))
+        (input-not-of-required-type string type))))
 
 ;;; A type indicating empty input. For example, if one types <space>
 ;;; to get the default value of a keyword argument, and then types
@@ -76,21 +76,27 @@
         (write-string command-line-name stream)
         (prin1 object stream))))
 
+(defun enabled-command-names (command-table)
+  "Pairs of a name and its command, each name once, for the commands that can be typed."
+  (let ((disabled (disabled-commands *application-frame*))
+        (seen (make-hash-table :test #'equal))
+        (names '()))
+    (map-over-command-table-names
+     (lambda (cline-name command-name)
+       (unless (or (member command-name disabled)
+                   (gethash cline-name seen))
+         (setf (gethash cline-name seen) t)
+         (push (cons cline-name command-name) names)))
+     command-table)
+    names))
+
 (define-presentation-method accept
     ((type command-name) stream (view textual-view) &key default default-type)
   (declare (ignore default default-type))
   (flet ((generator (string suggester)
            (declare (ignore string))
-           (let ((possibilities nil))
-             (map-over-command-table-names
-              (lambda (cline-name command-name)
-                (unless (member command-name
-                                (disabled-commands *application-frame*))
-                  (pushnew (cons cline-name command-name) possibilities
-                           :key #'car :test #'string=)))
-              command-table)
-             (loop for (cline-name . command-name) in possibilities
-                   do (funcall suggester cline-name command-name)))))
+           (loop for (cline-name . command-name) in (enabled-command-names command-table)
+                 do (funcall suggester cline-name command-name))))
     ;; KLUDGE: here, we used to bind the frame's command table so that
     ;; a test with COMMAND-ENABLED passed with the command-table being
     ;; accepted from.  Unfortunately, that interfered awfully with
@@ -120,7 +126,7 @@
       (unless success
         (if (emptyp string)
             (empty-input-for-type type)
-            (simple-parse-error "No command named ~S" string)))
+            (input-not-of-required-type string type)))
       (when (input-editing-stream-p stream)
         (throw-object-ptype* object type))
       (values object type))))
