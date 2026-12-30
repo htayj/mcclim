@@ -683,6 +683,10 @@ and raster images are for output.
   reported when the view is made. `:show-value-p` of a slider view counts, and the `:width` of a text
   field view can be `(4 :character)`, or less than 20 characters. (F)
 - **Radio boxes and check boxes take `:rows` and `:columns`.** The buttons fill row after row. (F)
+- **A pane of the type `:accept-values` has a border and a vertical scroll bar,** (G, F) and `:label` and
+  `:scroll-bars` count. They did nothing. A dialog that is higher than its pane can be scrolled, and it
+  pushes no other pane out of the window. Do: give `:scroll-bars nil`, and `:borders nil`, for a pane as
+  it was. `(make-pane 'accept-values-pane)` has neither, as before.
 - **To close the window of `accepting-values` with `:own-window t` is to cancel the dialog.** The call
   returned `nil`, as if that was the answer. (F)
 - A command that fails while its output goes to a file leaves the file as it was. The file was gone
