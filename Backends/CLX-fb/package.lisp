@@ -45,7 +45,7 @@
                 #:clx-port-screen
                 #:clx-graft
                 #:clx-port-window
-                #:clx-mirror
+                #:clx-window-mirror
                 #:window
                 #:mirroring
                 #:class-gensym

@@ -1,6 +1,6 @@
 (in-package #:clim-clx-fb)
 
-(defclass clx-fb-mirror (flushed-image-mirror-mixin clx-mirror)
+(defclass clx-fb-mirror (flushed-image-mirror-mixin clx-window-mirror)
   ((clx-image :initform nil :accessor mirror-clx-image)
    (gcontext  :initform nil :accessor mirror-gcontext)))
 
