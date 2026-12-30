@@ -888,18 +888,35 @@ table row after row. If both are given, the number of columns counts."))
                           radio-box)
   ())
 
+(defun box-choice-buttons (choices indicator-type)
+  "The buttons of a box. A string among CHOICES stands for a button with that label and id."
+  (loop for choice in choices
+        collect (if (stringp choice)
+                    (make-pane 'toggle-button-pane :label choice :id choice :value nil
+                                                   :indicator-type indicator-type)
+                    choice)))
+
+(defun chosen-button (selection choices buttons)
+  "The button that SELECTION, a button or one of the strings among CHOICES, stands for."
+  (if (stringp selection)
+      (or (loop for choice in choices
+                for button in buttons
+                when (equal choice selection)
+                  return button)
+          (error "~S is not one of the choices ~S." selection choices))
+      selection))
+
 (defmethod initialize-instance :after
     ((pane radio-box-pane)
      &key choices current-selection orientation (active t) &allow-other-keys)
   (setf (box-layout-orientation pane) orientation)
-  (setf (gadget-value pane) current-selection)
   ;;; FIXME here we manipulate child gadgets before the sheet is grafted.
-  (dolist (c choices)
-    (when (stringp c)
-      (setf c (make-pane 'toggle-button-pane :label c :value nil)))
-    (setf (gadget-client c) pane)
-    (setf (gadget-value c) (eq c (radio-box-current-selection pane)))
-    (sheet-adopt-child pane c))
+  (let ((buttons (box-choice-buttons choices :one-of)))
+    (setf (gadget-value pane) (chosen-button current-selection choices buttons))
+    (dolist (button buttons)
+      (setf (gadget-client button) pane)
+      (setf (gadget-value button) (eq button (radio-box-current-selection pane)))
+      (sheet-adopt-child pane button)))
   (unless active
     (deactivate-gadget pane)))
 
@@ -925,17 +942,13 @@ table row after row. If both are given, the number of columns counts."))
 (defmethod initialize-instance :after ((pane check-box-pane)
                                        &key choices current-selection orientation (active t) &allow-other-keys)
   (setf (box-layout-orientation pane) orientation)
-  (setf (gadget-value pane) current-selection)
-  (let ((children
-          (mapcar (lambda (c)
-                    (let ((c (if (stringp c)
-                                 (make-pane 'toggle-button-pane :label c :value nil)
-                                 c)))
-                      (setf (gadget-value c) (if (member c current-selection) t nil))
-                      (setf (gadget-client c) pane)
-                      c))
-                  choices)))
-    (mapc (curry #'sheet-adopt-child pane) children))
+  (let ((buttons (box-choice-buttons choices :some-of)))
+    (setf (gadget-value pane)
+          (mapcar (lambda (each) (chosen-button each choices buttons)) current-selection))
+    (dolist (button buttons)
+      (setf (gadget-value button) (and (member button (gadget-value pane)) t))
+      (setf (gadget-client button) pane)
+      (sheet-adopt-child pane button)))
   (unless active
     (deactivate-gadget pane)))
 
