@@ -669,6 +669,38 @@
 (define-regression layout.state.setter-does-it.in-another-process layout.state.setter-does-it
   ((:enabled t) (:shrunk t) (:enabled t) (:shrunk nil) (:disabled t) (:enabled nil)))
 
+(define-regression layout.scroller.wheel-goes-by-whole-pixels.one-step
+  layout.scroller.wheel-goes-by-whole-pixels 0 0 73/48 ((:wheel 10 :rational)))
+
+(define-regression layout.scroller.wheel-goes-by-whole-pixels.first-step-from-a-part
+  layout.scroller.wheel-goes-by-whole-pixels 0 0 4 ((:program 1201) (:wheel 1 :double)))
+
+(define-regression layout.scroller.wheel-goes-by-whole-pixels.end-of-the-pane
+  layout.scroller.wheel-goes-by-whole-pixels 0 3 4 ((:program 4000) (:wheel 10 :single)))
+
+(define-regression layout.scroller.wheel-goes-by-whole-pixels.contents-begin-at-a-part
+  layout.scroller.wheel-goes-by-whole-pixels 3 0 4 ((:wheel 1 :rational) (:wheel -25 :rational)))
+
+(define-regression layout.scroller.wheel-goes-by-whole-pixels.beyond-the-first-place
+  layout.scroller.wheel-goes-by-whole-pixels 1 0 4 ((:bar -1) (:bar 1) (:wheel 0 :rational)))
+
+(define-regression layout.scroller.wheel-goes-by-whole-pixels.program-scrolls
+  layout.scroller.wheel-goes-by-whole-pixels 0 0 73/48
+  ((:program 400) (:wheel 3 :rational) (:program 1200) (:wheel 3 :rational)
+   (:wheel 3 :rational) (:wheel 3 :rational)))
+
+(define-regression layout.scroller.wheel-goes-by-whole-pixels.direction-turns
+  layout.scroller.wheel-goes-by-whole-pixels 0 0 73/48
+  ((:program 1200) (:wheel 3 :rational) (:wheel -3 :rational) (:wheel -3 :rational)))
+
+(define-regression layout.scroller.small-steps-of-the-wheel-go-as-far-as-a-large-one.down
+  layout.scroller.small-steps-of-the-wheel-go-as-far-as-a-large-one
+  1/3 400 (1 1 1 1 1 1 1 1 1 1) nil :double nil)
+
+(define-regression layout.scroller.small-steps-of-the-wheel-go-as-far-as-a-large-one.left
+  layout.scroller.small-steps-of-the-wheel-go-as-far-as-a-large-one
+  1/3 400 (1 1 1 1 1 1 1 1 1 1) t :single t)
+
 (define-regression layout.dialog.buttons-of-choices.drawn layout.dialog.buttons-of-choices
   (completion climi::radio-box-view) ("a" "bcd") t nil nil nil)
 
@@ -686,3 +718,23 @@
 (define-regression layout.colors.inactive-pictures-are-faded.pattern
     layout.colors.inactive-pictures-are-faded
   push-button :pattern 40 20 nil)
+
+(define-regression layout.dialog.panes-of-choices.option-pane-with-a-printer
+    layout.dialog.panes-of-choices
+  (completion climi::option-pane-view) ("a" "bcd") t)
+
+(define-regression layout.dialog.panes-of-choices.list-pane-with-a-printer
+    layout.dialog.panes-of-choices
+  (subset-completion climi::list-pane-view) ("a") t)
+
+(define-regression layout.dialog.panes-of-choices.option-pane-of-numbers
+    layout.dialog.panes-of-choices
+  (completion climi::option-pane-view) (1 22 333) nil)
+
+(define-regression layout.dialog.choices-in-rows-and-columns.two-columns
+    layout.dialog.choices-in-rows-and-columns
+  (completion climi::radio-box-view) 5 nil 2 7)
+
+(define-regression layout.dialog.choices-in-rows-and-columns.two-rows
+    layout.dialog.choices-in-rows-and-columns
+  (subset-completion climi::check-box-view) 5 2 nil 0)

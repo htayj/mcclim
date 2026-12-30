@@ -284,6 +284,10 @@ disowns the frame if the value is :DESTROY.")
    (command-queue
     :initform (make-instance 'concurrent-queue :port nil)
     :reader frame-command-queue)
+   (command-timers
+    :initform '()
+    :accessor frame-command-timers
+    :documentation "The timers that execute a command of this frame and are not stopped.")
    (documentation-state
     :accessor frame-documentation-state
     :initform nil
@@ -1125,7 +1129,7 @@ Another error stays with the program, but the window that shows errors is gone w
                 (format stream "Return to ~A command level" (frame-pretty-name frame)))
       (values nil t))))
 
-(defgeneric default-frame-top-level/process-command (frame stream &key prompt)
+(define-keyword-generic default-frame-top-level/process-command (frame stream &key prompt)
   (:method :around ((frame application-frame) stream  &key prompt)
     (declare (ignore stream prompt))
     (multiple-value-bind (value abortedp)
@@ -1251,11 +1255,18 @@ Another error stays with the program, but the window that shows errors is gone w
   (:documentation "A command is in the queue of the frame, which waits for one but does not
 accept this one as input."))
 
+(defgeneric queued-command (item)
+  (:documentation "The command that ITEM of the command queue of a frame stands for when the frame
+takes it, or NIL if there is none any more.")
+  (:method (item)
+    item))
+
 (defmethod read-frame-command :around
     ((frame application-frame) &key (stream *standard-input*))
   (loop
-    (let ((command (queue-read-no-hang (frame-command-queue frame))))
-      (cond ((null command)
+    (let* ((item (queue-read-no-hang (frame-command-queue frame)))
+           (command (and item (queued-command item))))
+      (cond ((null item)
              (block reading
                (handler-bind ((frame-command-queued
                                 (lambda (condition)
@@ -1263,6 +1274,7 @@ accept this one as input."))
                                     (return-from reading)))))
                  (letf (((frame-reading-command-p frame) t))
                    (return (call-next-method))))))
+            ((null command))
             ((partial-command-p command)
              (letf (((frame-reading-command-p frame) t))
                (return (ensure-complete-command command (frame-command-table frame) stream))))
@@ -1341,6 +1353,18 @@ accept this one as input."))
                              (when (queue-listen (frame-command-queue frame))
                                (dolist (type types) (note-command-ready frame type))))))))
 
+(defun queue-frame-command (frame item ptype)
+  "Queue ITEM, whose command has the type PTYPE, and wake FRAME if it waits for a command."
+  (queue-append (frame-command-queue frame) item)
+  ;; A disabled command does not match, but a frame that waits for a command
+  ;; executes it at once.
+  (if (or (eq frame *application-frame*) (assoc frame *suspended-command-readers*))
+      (note-command-ready frame ptype)
+      (when-let* ((reader (frame-queue-reader frame))
+                  (process (frame-process frame)))
+        (unless (eq process (current-process))
+          (wake-command-reader frame reader (list ptype))))))
+
 (defgeneric deliver-command (sheet frame command ptype)
   (:method (sheet (frame standard-application-frame) command ptype)
     (when (eq frame *application-frame*)
@@ -1353,15 +1377,7 @@ accept this one as input."))
     ;; In both cases executing the command is not immedietely possible, so we
     ;; enqueue the command for EXECUTE-FRAME-COMMAND to pick it up during the
     ;; next iteration. -- jd 2020-12-09
-    (queue-append (frame-command-queue frame) command)
-    ;; A disabled command does not match, but a frame that waits for a command
-    ;; executes it at once.
-    (if (or (eq frame *application-frame*) (assoc frame *suspended-command-readers*))
-        (note-command-ready frame ptype)
-        (when-let* ((reader (frame-queue-reader frame))
-                    (process (frame-process frame)))
-          (unless (eq process (current-process))
-            (wake-command-reader frame reader (list ptype)))))))
+    (queue-frame-command frame command ptype)))
 
 (defmethod execute-frame-command ((frame standard-application-frame) command)
   (check-type command cons)
@@ -1384,14 +1400,6 @@ accept this one as input."))
                                            :sheet sheet
                                            :frame frame
                                            :command command)))))
-
-(defun schedule-command (frame command delay)
-  (let* ((sheet (frame-top-level-sheet frame))
-         (event (make-instance 'execute-command-event
-                               :sheet sheet
-                               :frame frame
-                               :command command)))
-    (schedule-event sheet event delay)))
 
 (defmethod execute-frame-command ((frame application-frame) command)
   (check-type command cons)

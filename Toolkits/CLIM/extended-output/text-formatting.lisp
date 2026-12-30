@@ -21,8 +21,8 @@
               :documentation "Whether the right margin is that of filled lines."))
   (:default-initargs :line-break-strategy t :after-line-break nil))
 
-(defgeneric invoke-with-filling-output (stream continuation fresh-line-fn
-                                        &key fill-width break-characters)
+(define-keyword-generic invoke-with-filling-output (stream continuation fresh-line-fn
+                                                    &key fill-width break-characters)
   (:method ((stream filling-output-mixin) continuation fresh-line-fn
             &key
               (fill-width '(80 :character))
@@ -172,7 +172,7 @@
          (declare (dynamic-extent #',continuation))
          (call-with-filled-output ,stream #',continuation ,@args)))))
 
-(defgeneric invoke-with-indenting-output
+(define-keyword-generic invoke-with-indenting-output
     (stream continuation &key indent move-cursor)
   (:method (stream continuation &key indent (move-cursor t))
     (require-recording-stream stream)

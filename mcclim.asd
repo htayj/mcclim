@@ -212,6 +212,7 @@ interface management system."
                                            (:file "franz-dialog")
                                            (:file "franz-cases")
                                            (:file "franz-suite")
+                                           (:file "timers")
                                            (:file "silica-names"))))))
   :perform (test-op (operation component)
              (uiop:symbol-call '#:clim-tests '#:run-tests)))
@@ -372,6 +373,7 @@ interface management system."
                                            (:file "growth")
                                            (:file "covered")
                                            (:file "text-editor")
+                                           (:file "text-wrap")
                                            (:file "copies")
                                            (:file "command-loop")
                                            (:file "threads")
@@ -387,6 +389,7 @@ interface management system."
                                            (:file "dialogs")
                                            (:file "menus")
                                            (:file "processes")
+                                           (:file "timers")
                                            (:file "keyboard")))
                              (:module "backend"
                               :serial t
