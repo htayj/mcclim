@@ -889,7 +889,7 @@ the UPDATING-OUTPUT records among them if RUNS-P."
      (values ,nx ,ny)))
 
 (defmethod* (setf output-record-position) :around (nx ny (record output-record))
-  (cond ((typep record 'basic-output-record)
+  (cond ((not (of-a-program-p record))
          (moving-in-redisplay (record nx ny)
            (call-next-method)))
         ((eq record *record-that-moves*)
@@ -899,10 +899,10 @@ the UPDATING-OUTPUT records among them if RUNS-P."
            (call-next-method)))))
 
 (defmethod output-record-set-position :around ((record output-record) x y)
-  (if (or (typep record 'basic-output-record) (eq record *record-that-moves*))
-      (call-next-method)
+  (if (and (of-a-program-p record) (not (eq record *record-that-moves*)))
       (moving-own-record (record x y)
-        (call-next-method))))
+        (call-next-method))
+      (call-next-method)))
 
 (defun shown-places (root stream old)
   "The place and the number in the drawing order of each record below ROOT that draws or that is

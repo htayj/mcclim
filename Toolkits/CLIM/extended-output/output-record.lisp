@@ -328,6 +328,12 @@ the associated sheet can be determined."
     (multiple-value-bind (x0 y0) (output-record-origin self)
       (set-output-record-origin self (+ x0 dx) (+ y0 dy)))))
 
+(defgeneric of-a-program-p (record)
+  (:documentation "Whether the class of RECORD is made from the names of the specification alone, and
+not from BASIC-OUTPUT-RECORD. This is asked for each record that moves; TYPEP takes longer.")
+  (:method ((record output-record)) t)
+  (:method ((record basic-output-record)) nil))
+
 ;;; 16.2.1. The Basic Output Record Protocol
 
 (defmethod output-record-position ((record output-record))
@@ -338,13 +344,6 @@ the associated sheet can be determined."
     (with-standard-rectangle* (x1 y1 x2 y2) self
       (setf (rectangle-edges* self)
             (values (+ x1 dx) (+ y1 dy) (+ x2 dx) (+ y2 dy))))))
-
-(defun holds-records-p (record)
-  "Whether RECORD can have children that are records of their own. A program may make the class of
-such a record from OUTPUT-RECORD alone."
-  (or (typep record 'compound-output-record)
-      (and (typep record 'output-record)
-           (not (typep record '(or basic-output-record displayed-output-record))))))
 
 (defun moves-its-children-p (record)
   "Whether RECORD, maybe of a class that a program has made from OUTPUT-RECORD alone, moves its
@@ -431,12 +430,12 @@ extents of its ancestors along."
   t)
 
 (defmethod note-output-record-lost-sheet ((record output-record) sheet)
-  (unless (typep record 'basic-output-record)
+  (when (of-a-program-p record)
     (map-over-output-records #'note-output-record-lost-sheet record 0 0 sheet))
   (values))
 
 (defmethod note-output-record-got-sheet ((record output-record) sheet)
-  (unless (typep record 'basic-output-record)
+  (when (of-a-program-p record)
     (map-over-output-records #'note-output-record-got-sheet record 0 0 sheet))
   (values))
 
@@ -527,6 +526,15 @@ no port for images."
    (height-kept-p :initform nil :accessor output-record-height-kept-p
                   :documentation "Whether a cell may keep a height that was found in this record."))
   (:documentation "Implementation class for output records with children."))
+
+(defgeneric holds-records-p (record)
+  (:documentation "Whether RECORD can have children that are records of their own. A program may make
+the class of such a record from OUTPUT-RECORD alone.")
+  (:method (record) (declare (ignore record)) nil)
+  (:method ((record output-record)) t)
+  (:method ((record displayed-output-record)) nil)
+  (:method ((record basic-output-record)) nil)
+  (:method ((record compound-output-record)) t))
 
 (defmethod* (setf output-record-position)
     :before (nx ny (self compound-output-record))
@@ -642,7 +650,7 @@ sheet it is one rectangle of the mirror: uniting many slanted ones takes too lon
 
 (defmethod add-output-record :before (child (record compound-output-record))
   ;; An error in a method of a program has to come before CHILD is in RECORD.
-  (unless (typep child 'basic-output-record)
+  (when (of-a-program-p child)
     (bounding-rectangle* child))
   (let ((parent (output-record-parent child)))
     (cond (parent
