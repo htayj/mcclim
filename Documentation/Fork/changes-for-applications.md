@@ -474,7 +474,7 @@ SVG, and raster images are output-only backends.
     font. One warning per file names the file and face, and `text-style-mapping-exists-p` returns
     `nil`. This also holds for a font named by its file. A text style keeps its replacement; when
     the file returns, only a style or size not previously used gets its own font.
-  - Do: Call `port-all-font-families` with `:invalidate-cache t` to look again for all styles.
+  - Do: Call `port-all-font-families` with `:invalidate-cache t` to look again for all of them.
 - **Functions passed as spacing options now receive the stream.** (S)
   This applies to `:x-spacing`, `:y-spacing`, and `:multiple-columns-x-spacing` on tables and item
   lists, graph separations, and margins.
@@ -756,9 +756,9 @@ SVG, and raster images are output-only backends.
 - The menu bar does nothing while a dialog in its own window is open. (F)
 - A dialog opened by a button inside another dialog can be exited with OK and Cancel. A click in the
   outer dialog meanwhile is processed after the inner dialog ends. (S, F)
-- `menu-choose` places the pointer on `:default-item`, and a click outside the menu closes it. (own;
-  on Genera the menu stays) A click inside the menu on empty space, a label, a divider, or an
-  inactive item now does nothing instead of closing the menu. (own)
+- `menu-choose` places the pointer on `:default-item`, and a button press outside the menu closes
+  it. (own; on Genera the menu stays) A button press inside the menu on empty space, a label, a
+  divider, or an inactive item now does nothing instead of closing the menu. (own)
 - `hierarchical-menu-choose` keeps a parent menu open while one of its submenus is open, displays
   the submenu beside it, and keeps the title on the first menu; previously, it behaved like
   `menu-choose`. (F)
@@ -1157,8 +1157,8 @@ All symbols are in `CLIM` unless another package is named.
   - Up and down movement keys move by visual rows while preserving the column; start-of-line,
     end-of-line, and kill-to-end-of-line keys operate on logical lines of text.
   - `:row-count-changed-callback` is called with the gadget and the new row count whenever the
-    displayed row count changes (after a keystroke, paste, new value, resize, or text-style change).
-    As with other callbacks, a method on the generic function
+    displayed row count changes (after a keystroke, paste, new value, width change, or text-style
+    change). As with other callbacks, a method on the generic function
     `clim-extensions:row-count-changed-callback` also receives the client and id.
     `(clim-extensions:gadget-row-count gadget)` returns the current row count.
   - A gadget with this callback does not request more space on its own; the program sets the height
@@ -1237,8 +1237,8 @@ All symbols are in `CLIM` unless another package is named.
 - **Failed first display of an inline dialog:** a dialog within a pane whose first display fails now
   leaves no gadgets behind on the pane.
 - **`menu-choose-from-drawer` includes all drawer output,** including a final line without a newline;
-  previously, that line was omitted and excluded from size calculations, which affected
-  `with-room-for-graphics`. (F)
+  previously, that line was omitted and excluded from size calculations, and `with-room-for-graphics`
+  writes in such a line. (F)
 - **The body of `accepting-values` reruns after every field change and command button,** as in the
   specification, so drawings and text follow field values. (S)
   - Before: Only the modified field itself was redisplayed.
