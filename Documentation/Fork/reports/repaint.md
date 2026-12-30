@@ -333,6 +333,20 @@ medians of 20 rounds. Processor time there, with its error, in one comparison on
 The change is the mean over the rounds, the times are medians. So there is no gain in time either;
 the machine was only just quiet, and a change of less than about 15 % can hide in these errors.
 
+**A scroll bar is painted only when it looks different.** Each new line changes the values of the
+scroll bar, but in a long text the thumb seldom moves by a pixel. The bar remembers which picture all
+of it shows; after a repaint of a part with other values it remembers none. Instructions on CLX, in
+millions:
+
+| Action | Before | Now |
+|---|---:|---:|
+| Write 3000 lines, one at a time | 4759 | 1836 |
+| Write 200 lines, one at a time | 337.5 | 300.4 |
+| Add a line to a log and scroll | 3.45 | 2.41 |
+
+`repaint.a-scroll-bar-shows-its-values` paints strips of the bar while its values change, and
+`repaint.a-new-line-paints-the-scroll-bar-once` allows no painting while the thumb stays.
+
 A display function on CLX is shown when it has ended, or at a `finish-output` in it, because its
 whole output is buffered. On SDL2 each of its lines is shown at once. This was so before.
 

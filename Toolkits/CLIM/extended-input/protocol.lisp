@@ -98,3 +98,10 @@ command has moved it.")
   (:method (stream)
     (declare (ignore stream))
     t))
+
+;;; 24.5 Completion
+
+(define-keyword-generic complete-input (stream function &key partial-completers
+                                                             allow-any-input
+                                                             possibility-printer
+                                                             help-displays-possibilities))

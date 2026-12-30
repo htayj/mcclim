@@ -61,6 +61,8 @@ that name is defined with DEFINE-PANE-TYPE.")
      `(make-clim-pointer-documentation-pane :name ',name ,@options))
     ((eq type :command-menu)
      `(make-clim-command-menu-pane :name ',name ,@options))
+    ((eq type :accept-values)
+     `(make-clim-accept-values-pane :name ',name ,@options))
     #+ (or) ;; :LABEL conflicts with :PUSH-BUTTON initarg.
     ((keywordp type)
      `(make-clim-pane ',type :name ',name ,@options))
@@ -126,7 +128,7 @@ and the sizes that it has in this layout. A pane gets its own sizes again in the
 ;;; A frame that is shown when its class is defined again
 
 (defparameter *wrapped-pane-types*
-  '(:application :interactor :pointer-documentation :command-menu)
+  '(:application :interactor :pointer-documentation :command-menu :accept-values)
   "The types of panes that are made with their borders, label and scroll bars.")
 
 (defun changed-pane-options (old new)
