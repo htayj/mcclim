@@ -241,6 +241,18 @@
     drawing.shape.arrow
   (0 1) (-1 0) t t (:head-length 4 :head-width 2 :head-filled nil :line-thickness 1))
 
+(define-regression drawing.shape.arrow.narrow-with-two-heads
+    drawing.shape.arrow
+  (29 23) (8 40) t t (:head-length 14 :head-width 2 :head-filled nil :line-thickness 1))
+
+(define-regression drawing.shape.two-heads-make-a-diamond.narrow
+    drawing.shape.two-heads-make-a-diamond
+  26 14 2 nil)
+
+(define-regression drawing.shape.two-heads-make-a-diamond.wide
+    drawing.shape.two-heads-make-a-diamond
+  26 14 12 nil)
+
 (define-regression drawing.shape.arrow.shorter-than-its-head
     drawing.shape.arrow
   (0 0) (-1 0) nil t (:head-length 8 :head-width 2 :head-filled nil :line-thickness 1))

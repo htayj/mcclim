@@ -342,6 +342,23 @@ what FUNCTION returns."
                               turned-places plain-places))
                 (holds (zerop count) "~D pixels differ" count)))))))))
 
+(defproperty render.towards-is-toward
+    ((target (gen-member '(1 0) '(0 1) '(3 1) '(-2 -1))) (point-p (gen-boolean)))
+    (:suite :mcclim.properties.render)
+  (destructuring-bind (x y) (list (+ 30 (first target)) (+ 30 (second target)))
+    (flet ((image (&rest options)
+             (with-raster-image (stream :width 60 :height 60)
+               (if point-p
+                   (apply #'draw-text stream "ijk" (make-point 30 30) options)
+                   (apply #'draw-text* stream "ijk" 30 30 options)))))
+      (let ((toward (if point-p (list :toward-point (make-point x y)) (list :toward-x x :toward-y y)))
+            (towards (if point-p
+                         (list :towards-point (make-point x y))
+                         (list :towards-x x :towards-y y))))
+        (holds (images-equal (apply #'image toward) (apply #'image towards)))
+        (holds (typep (nth-value 1 (ignore-errors (apply #'image (append toward towards))))
+                      'error))))))
+
 (defun render-document (type function)
   "The lines of a document of TYPE on which FUNCTION draws, without its dates."
   (uiop:with-temporary-file (:pathname file :type (string-downcase type))

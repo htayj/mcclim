@@ -178,6 +178,12 @@
     (declare (ignore medium transform-glyphs))
     (values (or toward-x (1+ x)) (or toward-y y))))
 
+(define-planted-defect render.towards-is-ignored
+    (:suite :mcclim.properties.render :function climi::toward-or-towards)
+  (lambda (toward towards)
+    (declare (ignore towards))
+    toward))
+
 (define-planted-defect render.pieces-of-a-text-stand-one-pixel-off
     (:suite :mcclim.properties.render :function climi::draw-multiline-text)
   (lambda (draw &rest arguments)
