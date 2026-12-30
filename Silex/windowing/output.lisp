@@ -487,15 +487,24 @@ CLIMs, whose programs write TOWARDS."
               (cond ((not headed)
                      (draw-line* sheet q 0 p 0))
                     ((and to-head from-head (< start (* 2 head-length)))
-                     (let ((half-width (* width/2 (/ start (* 2 head-length)))))
+                     ;; Both heads make a diamond. Its edge is a band inside of it, one unit wide.
+                     (let* ((middle (/ start 2))
+                            (half-width (* middle (/ width/2 head-length)))
+                            (hole (- middle (/ (sin slope))))
+                            (half-hole (* hole (/ width/2 head-length))))
                        (draw-polygon* sheet
-                                      (list end 0
-                                            (/ start 2) half-width
-                                            start 0
-                                            (/ start 2) (- half-width))
-                                      :filled head-filled
-                                      :line-thickness 0
-                                      :line-joint-shape :bevel)))
+                                      (append (list end 0
+                                                    middle half-width
+                                                    start 0
+                                                    middle (- half-width))
+                                              (when (and (not head-filled) (plusp hole))
+                                                (list end 0
+                                                      (- middle hole) 0
+                                                      middle (- half-hole)
+                                                      (+ middle hole) 0
+                                                      middle half-hole
+                                                      (- middle hole) 0)))
+                                      :filled t)))
                     (t
                      (when to-head
                        (draw-head end 1)
