@@ -27,7 +27,7 @@
                                           :end-of-line-action :wrap*
                                           :row-count-changed-callback 'note-rows))
           (rest (make-pane 'label-pane :label "rest")))
-  (:layouts (default (vertically (:width 300 :height 260)
+  (:layouts (default (vertically (:width 300 :min-width 100 :max-width +fill+ :height 260)
                        (setf *scroller* (scrolling (:scroll-bars nil) editor))
                        (+fill+ rest)))))
 
