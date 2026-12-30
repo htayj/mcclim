@@ -506,3 +506,12 @@
   (lambda (function record x y)
     (bounding-rectangle* record)
     (call-original function record x y)))
+
+(define-planted-defect redisplay.a-group-of-a-program-seems-empty
+    (:suite :mcclim.properties.redisplay
+     :method (climi::map-over-output-records-1 (t output-record t)))
+  (constantly nil))
+
+(define-planted-defect redisplay.a-moving-group-listens-to-its-children
+    (:suite :mcclim.properties.redisplay :function climi::moves-its-children-p)
+  (constantly nil))

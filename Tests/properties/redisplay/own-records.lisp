@@ -186,3 +186,214 @@
   (pin-all :shown :placed-by-setter :placed-by-function :moved :moved-by-function :in-a-group-that-moves :in-a-table :in-a-border
            :in-a-graph :highlighted :no-longer-highlighted :highlighted-and-moved :presented
            :deleted :erased :cleared :kept :kept-and-moved :made-again))
+
+;;; A record with children, made from OUTPUT-RECORD and the functions of the specification.
+
+(defclass own-group (output-record)
+  ((parent :initform nil :initarg :parent :accessor output-record-parent)
+   (children :initform '() :accessor own-group-children)
+   (edges :accessor own-group-edges)))
+
+(defmethod initialize-instance :after ((group own-group) &key (x-position 0) (y-position 0))
+  (setf (own-group-edges group) (list x-position y-position x-position y-position)))
+
+(defmethod bounding-rectangle* ((group own-group))
+  (values-list (own-group-edges group)))
+
+(defmethod output-record-position ((group own-group))
+  (values (first (own-group-edges group)) (second (own-group-edges group))))
+
+(climi::defmethod* (setf output-record-position) (new-x new-y (group own-group))
+  (destructuring-bind (x1 y1 x2 y2) (own-group-edges group)
+    (let ((dx (- new-x x1)) (dy (- new-y y1)))
+      (dolist (child (own-group-children group))
+        (multiple-value-bind (x y) (output-record-position child)
+          (setf (output-record-position child) (values (+ x dx) (+ y dy)))))
+      (setf (own-group-edges group) (list new-x new-y (+ x2 dx) (+ y2 dy)))
+      (values new-x new-y))))
+
+(defmethod output-record-children ((group own-group))
+  (reverse (own-group-children group)))
+
+(defmethod output-record-count ((group own-group))
+  (length (own-group-children group)))
+
+(defun fit-own-group (group)
+  (let ((old (own-group-edges group))
+        (children (remove-if (lambda (child)
+                               (with-bounding-rectangle* (x1 y1 x2 y2) child
+                                 (and (= x1 x2) (= y1 y2))))
+                             (own-group-children group))))
+    (setf (own-group-edges group)
+          (if children
+              (list (reduce #'min children :key #'bounding-rectangle-min-x)
+                    (reduce #'min children :key #'bounding-rectangle-min-y)
+                    (reduce #'max children :key #'bounding-rectangle-max-x)
+                    (reduce #'max children :key #'bounding-rectangle-max-y))
+              (list 0 0 0 0)))
+    (when (output-record-parent group)
+      (apply #'recompute-extent-for-changed-child (output-record-parent group) group old))))
+
+(defmethod recompute-extent-for-new-child ((group own-group) child)
+  (declare (ignore child))
+  (fit-own-group group))
+
+(defmethod recompute-extent-for-changed-child ((group own-group) child x1 y1 x2 y2)
+  (declare (ignore child x1 y1 x2 y2))
+  (fit-own-group group))
+
+(defmethod tree-recompute-extent ((group own-group))
+  (fit-own-group group))
+
+(defmethod add-output-record (child (group own-group))
+  (push child (own-group-children group))
+  (setf (output-record-parent child) group)
+  (recompute-extent-for-new-child group child))
+
+(defmethod delete-output-record (child (group own-group) &optional (errorp t))
+  (declare (ignore errorp))
+  (setf (own-group-children group) (remove child (own-group-children group))
+        (output-record-parent child) nil)
+  (fit-own-group group))
+
+(defmethod clear-output-record ((group own-group))
+  (dolist (child (own-group-children group))
+    (setf (output-record-parent child) nil))
+  (setf (own-group-children group) '())
+  (fit-own-group group))
+
+(defmethod map-over-output-records-containing-position
+    (function (group own-group) x y &optional (x-offset 0) (y-offset 0) &rest arguments)
+  (declare (ignore x-offset y-offset))
+  (dolist (child (own-group-children group))
+    (with-bounding-rectangle* (x1 y1 x2 y2) child
+      (when (and (<= x1 x x2) (<= y1 y y2))
+        (apply function child arguments)))))
+
+(defmethod map-over-output-records-overlapping-region
+    (function (group own-group) region &optional (x-offset 0) (y-offset 0) &rest arguments)
+  (declare (ignore x-offset y-offset))
+  (dolist (child (output-record-children group))
+    (when (region-intersects-region-p region child)
+      (apply function child arguments))))
+
+(defmethod replay-output-record ((group own-group) stream
+                                 &optional (region +everywhere+) (x-offset 0) (y-offset 0))
+  (map-over-output-records-overlapping-region
+   (lambda (child) (replay-output-record child stream region x-offset y-offset))
+   group region))
+
+(defun use-a-group (situation class stream)
+  "Do with a group of CLASS on STREAM what SITUATION says."
+  (let ((runs 0))
+    (labels ((shape (stream)
+               (draw-rectangle* stream 10 10 30 20 :ink +red+))
+             (group (&optional (stream stream))
+               (with-new-output-record (stream class) (shape stream)))
+             (child (group)
+               (elt (output-record-children group) 0))
+             (table ()
+               (formatting-table (stream)
+                 (formatting-row (stream)
+                   (formatting-cell (stream) (write-string "a" stream))
+                   (formatting-cell (stream) (group)))))
+             (keep (function &optional (lines (constantly 1)))
+               (redisplay (updating-output (stream)
+                            (incf runs)
+                            (dotimes (index (funcall lines)) (terpri stream))
+                            (funcall function))
+                          stream))
+             (inner (function)
+               (updating-output (stream :unique-id 1 :cache-value 1) (funcall function stream))))
+      (ecase situation
+        (:shown (group))
+        (:text (with-new-output-record (stream class) (format stream "some text~%more")))
+        (:moved (setf (output-record-position (group)) (values 50 40)))
+        (:moved-by-function (output-record-set-position (group) 50 40))
+        (:child-moved (setf (output-record-position (child (group))) (values 70 60)))
+        (:in-a-group-that-moves
+         (setf (output-record-position (with-new-output-record (stream) (group) (shape stream)))
+               (values 60 30)))
+        (:in-its-kind-that-moves
+         (setf (output-record-position (with-new-output-record (stream class) (group)))
+               (values 60 30)))
+        (:in-a-table (table))
+        (:around-a-table (with-new-output-record (stream class) (table)))
+        (:in-a-border (surrounding-output-with-border (stream) (group)))
+        (:in-a-graph
+         (format-graph-from-roots '(1) (lambda (node stream)
+                                         (if (= node 1) (group stream) (princ node stream)))
+                                  (lambda (node) (when (= node 1) '(2 3)))
+                                  :stream stream))
+        (:highlighted (highlight-output-record (group) stream :highlight))
+        (:presented
+         (climi::highlight-output-record-tree
+          (with-output-as-presentation (stream 1 'integer) (group)) stream :highlight))
+        (:around-a-presentation
+         (with-new-output-record (stream class)
+           (with-output-as-presentation (stream 1 'integer) (shape stream))))
+        (:deleted (let ((group (group))) (delete-output-record group (output-record-parent group))))
+        (:child-deleted (let ((group (group))) (delete-output-record (child group) group)))
+        (:erased (erase-output-record (group) stream))
+        (:cleared (group) (window-clear stream))
+        (:emptied (clear-output-record (group)))
+        (:kept (keep (lambda () (inner #'group) (princ runs stream))))
+        (:kept-and-moved (keep (lambda () (inner #'group)) (lambda () runs)))
+        (:around-a-kept-body
+         (keep (lambda ()
+                 (with-new-output-record (stream class) (inner #'shape) (princ runs stream)))
+               (lambda () runs)))))))
+
+(defun what-a-group-shows (situation class)
+  "The picture after SITUATION, the extent of the output, and the drawings found at each point of
+a grid."
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((stream (make-redisplay-stream port '(200 120))))
+      (unwind-protect
+           (let ((found '()))
+             (use-a-group situation class stream)
+             (finish-output stream)
+             (climi::stream-close-text-output-record stream)
+             (dispatch-repaint stream +everywhere+)
+             (loop for x from 5 below 200 by 10
+                   do (loop for y from 5 below 120 by 5
+                            do (let ((count 0))
+                                 (labels ((look (parent)
+                                            (map-over-output-records-containing-position
+                                             (lambda (child)
+                                               (if (typep child 'displayed-output-record)
+                                                   (incf count)
+                                                   (look child)))
+                                             parent x y)))
+                                   (look (stream-output-history stream)))
+                                 (push count found))))
+             (list (redisplay-image stream)
+                   (multiple-value-list (bounding-rectangle* (stream-output-history stream)))
+                   found))
+        (destroy-redisplay-stream stream)))))
+
+(defproperty redisplay.a-group-of-a-program-shows-what-ours-shows
+    ((situation (gen-member :shown :text :moved :moved-by-function :child-moved
+                            :in-a-group-that-moves :in-its-kind-that-moves :in-a-table
+                            :around-a-table :in-a-border :in-a-graph :highlighted :presented
+                            :around-a-presentation :deleted :child-deleted :erased :cleared
+                            :emptied :kept :kept-and-moved :around-a-kept-body)))
+    (:suite :mcclim.properties.redisplay)
+  (classify situation)
+  (destructuring-bind (picture extent found) (what-a-group-shows situation 'own-group)
+    (destructuring-bind (our-picture our-extent our-found)
+        (what-a-group-shows situation 'standard-sequence-output-record)
+      (holds (every #'= our-extent extent) "~S and not ~S" extent our-extent)
+      (holds (zerop (image-diff-count our-picture picture)))
+      (holds (equal our-found found)))))
+
+(macrolet ((pin-all (&rest situations)
+             `(progn
+                ,@(loop with law = 'redisplay.a-group-of-a-program-shows-what-ours-shows
+                        for situation in situations
+                        collect `(define-regression ,(intern (format nil "~A.~A" law situation))
+                                     ,law ,situation)))))
+  (pin-all :shown :text :moved :moved-by-function :child-moved :in-a-group-that-moves
+           :in-its-kind-that-moves :in-a-table :around-a-table :in-a-border :in-a-graph
+           :highlighted :presented :around-a-presentation :deleted :child-deleted :erased :cleared
+           :emptied :kept :kept-and-moved :around-a-kept-body))

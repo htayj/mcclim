@@ -1379,14 +1379,17 @@ is not where a new display would put it. A cell is laid out by its table, whatev
 
 (defmethod* (setf output-record-position) :around
   (nx ny (record displayed-output-record))
-  (with-bounding-rectangle* (x1 y1) record
-    (multiple-value-prog1 (call-next-method)
-      (unless (and (coordinate= x1 nx) (coordinate= y1 ny))
-        (when-let* ((stream (and (slot-exists-p record 'stream)
-                                 (slot-value  record 'stream)))
-                    (parent (output-record-parent record)))
-          (when (stream-redisplaying-p stream)
-            (propagate-to-updating-output parent record :move)))))))
+  ;; Without a parent there is nobody to tell, and the record may have no place yet.
+  (if (null (output-record-parent record))
+      (call-next-method)
+      (with-bounding-rectangle* (x1 y1) record
+        (multiple-value-prog1 (call-next-method)
+          (unless (and (coordinate= x1 nx) (coordinate= y1 ny))
+            (when-let* ((stream (and (slot-exists-p record 'stream)
+                                     (slot-value  record 'stream)))
+                        (parent (output-record-parent record)))
+              (when (stream-redisplaying-p stream)
+                (propagate-to-updating-output parent record :move))))))))
 
 (defun paint-redisplayed-region (stream region)
   "Show what changed in REGION, or leave it to the flush of STREAM that follows."
