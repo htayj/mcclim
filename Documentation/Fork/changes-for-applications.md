@@ -601,45 +601,52 @@ SVG, and raster images are output-only backends.
 
 ## Threads
 
-- **An incremental display holds its pane's output history.** (own) Write to other panes after
-  the display function returns, or always take panes in the same order. A process about to
-  close a cycle of history waits signals `climi::output-history-deadlock` naming the processes
-  and panes. Do not draw while holding an application lock that a display function needs:
-  McCLIM cannot see or break that cycle.
-- **Clearing and replaying take the output history of the pane.** (own) This concerns
-  `medium-clear-area` and `replay` on a stream pane, and `window-erase-viewport`. Another
-  process could leave its transformation or clipping region on the window before.
-  - A `replay-output-record` method that waits for a process which wants to write to the same
-    pane hangs, now also when the program calls `replay` itself. Do: do not wait there.
-- **A repaint of a stream pane starts with plain drawing options.** (own) A `handle-repaint`
-  method no longer finds a transformation, a clipping region, an ink, a line style or a text
-  style that the program left on the medium of the window. They are there again after the
-  repaint. Do: set what the method needs in the method.
-- **Inside `updating-output` or another operation holding an output history**, `finish-output`
-  takes effect when the outermost history lock is released. Previously that request was lost.
-  A deferred `force-output` stays a force unless the same stream also had a `finish-output`.
-  A failed flush keeps its restarts. The other streams are flushed on exit, even by a throw.
-  As with any `unwind-protect`, an error during cleanup can replace an earlier one. (own)
-- **If another flush is active on the pane**, a flush requested from inside any flush or while
-  holding a mirror or history leaves work for the active flush instead of waiting for it.
-  If the owner leaves abnormally, a waiter retries. When another process left work and no
-  waiter remains, the frame's event loop retries `finish-output` if the pane is still grafted.
-  Without a running frame process, pending output waits for the next flush. (own)
-- **A flush does one pass, and then a waiting process does the next.** (own)
-  - Before: a process flushed for the others as long as they asked for more, so a frame whose pane
-    two processes wrote to could stop reading events.
-  - Now: layout and repaint of a pane can run in any process that flushes it, one at a time.
-  - Do: nothing, unless a `handle-repaint` method relies on the variables of one process.
-- **A flush that keeps requesting another flush** stops if there is nothing to do, and signals
-  `climi::endless-stream-finish` if it needs more than 20 consecutive repeats of its own. (own)
-- **One process at a time lays out a frame.** (own)
-  - Before: two processes could do it at once and mix up the sizes.
-  - Now: if another process is at it, `change-space-requirements` returns at once, and the new size
-    comes later.
-  - Do: change the space in the process of the frame, or use an `:after` method on
+- **An incremental display function holds its pane's output history lock.** (own)
+  A process about to close a cycle of history waits signals `climi::output-history-deadlock`, naming
+  the processes and panes. Do: Write to other panes after the display function returns, or always
+  lock panes in the same order. Do not draw while holding an application lock that a display
+  function needs, because McCLIM cannot see or break that cycle.
+- **Clearing and replaying now lock the pane's output history.** (own)
+  This applies to `medium-clear-area` and `replay` on a stream pane, and to `window-erase-viewport`.
+  - Before: Another process could leave its transformation or clipping region on the window.
+  - Now: Those operations hold the pane's output history lock. A `replay-output-record` method that
+    waits for a process wanting to write to the same pane hangs, now even when your program calls
+    `replay` directly.
+  - Do: Do not wait inside `replay-output-record` for a process that writes to the same pane.
+- **Repainting a stream pane starts with plain drawing options.** (own)
+  A `handle-repaint` method no longer inherits a transformation, clipping region, ink, line style,
+  or text style left on the window's medium by the program. The previous medium options are restored
+  after the repaint. Do: Set any drawing options the method needs inside the method.
+- **Flushes requested while holding an output history lock are deferred until release.** (own)
+  - Before: A `finish-output` requested inside `updating-output` or another operation holding an
+    output history lock was lost.
+  - Now: `finish-output` takes effect when the outermost history lock is released. A deferred
+    `force-output` stays a force unless the same stream also had a `finish-output`. A failed flush
+    keeps its restarts, and other streams are flushed on exit, even by a throw. As with any
+    `unwind-protect`, an error during cleanup can replace an earlier one.
+- **Nested or concurrent flushes hand work to the active flush instead of waiting.** (own)
+  If another flush is active on the pane, a flush requested from inside any flush—or while holding a
+  mirror or output history lock—leaves its work for the active flush instead of waiting for it. If
+  the owner exits abnormally, a waiter retries. When another process left work and no waiter
+  remains, the frame's event loop retries `finish-output` if the pane is still grafted; without a
+  running frame process, pending output waits for the next flush.
+- **Each flush performs one pass, then yields to any waiting process.** (own)
+  - Before: One process kept flushing for others as long as they asked for more, so a frame whose
+    pane two processes wrote to could stop reading events.
+  - Now: Layout and repaint of a pane can run in any process that flushes it, one at a time.
+  - Do: Nothing is needed unless a `handle-repaint` method relies on the variables of a specific
+    process.
+- **Self-triggering flushes are bounded.** (own)
+  A flush that keeps requesting another flush stops if there is nothing to do, and signals
+  `climi::endless-stream-finish` if it needs more than 20 consecutive repeats of its own.
+- **Only one process lays out a frame at a time.** (own)
+  - Before: Two processes could lay out a frame at once and mix up the sizes.
+  - Now: If another process is laying out the frame, `change-space-requirements` returns immediately
+    and the new size takes effect later.
+  - Do: Change space requirements in the frame's process, or use an `:after` method on
     `note-sheet-region-changed`.
-- **A command sent to a dialog from another process waits** for the process of the dialog. (own) It
-  ran in the process of the sender before.
+- **A command sent to a dialog from another process now waits for the dialog's own process.** (own)
+  Previously, it ran in the sender's process.
 
 ## Saved images
 
