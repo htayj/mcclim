@@ -660,53 +660,63 @@ SVG, and raster images are output-only backends.
 
 ## Redisplay and output records
 
-- A redisplay paints once, and only around what changed. A `replay-output-record` method of your own
-  for all displayed records makes it paint the whole record.
-- A redisplay does not look inside of a body that neither runs nor moves, so groups of cached bodies in
-  an `updating-output` with a `:cache-value` of its own make it faster. What a program moves, adds or
-  deletes in such a body during the redisplay is still painted. A record in it with a
-  `replay-output-record` method of your own, added by hand between two redisplays, no longer makes the
-  next one paint the whole record. Do: repaint with `dispatch-repaint` when what it draws changes.
-- After a redisplay was left early, the bodies that did not finish run again.
-- `redisplay-frame-panes` calls `redisplay-frame-pane` for a sheet that is no CLIM stream, such as a
-  rack or a scroll bar, only if one of your methods is for it. A trace shows fewer calls.
-- `redisplay` of a record that `updating-output` has not made replays it. (S) It was an error.
-- After `clear-output-record`, output with the same `:unique-id` is made new.
+- Redisplay paints once, repainting only the area around what changed. A custom
+  `replay-output-record` method covering all displayed records causes it to paint the whole record.
+- **Redisplay skips inspecting unchanged, unmoved `updating-output` bodies.**
+  - Before: A record with a custom `replay-output-record` method added manually inside such a body
+    between redisplays caused the next redisplay to paint the whole record.
+  - Now: Redisplay does not look inside a body that neither reruns nor moves, so grouping cached
+    bodies inside an `updating-output` with its own `:cache-value` makes redisplay faster. Changes
+    that your program moves, adds, or deletes inside such a body during redisplay are still painted,
+    while a manually added record with a custom `replay-output-record` method no longer forces a
+    full repaint.
+  - Do: Call `dispatch-repaint` when what such a record draws changes.
+- After a redisplay exits early, bodies that did not finish run again.
+- `redisplay-frame-panes` calls `redisplay-frame-pane` on a sheet that is not a CLIM stream (such as
+  a rack or scroll bar) only if you define a method for it; traces now show fewer calls.
+- Calling `redisplay` on a record not created by `updating-output` now replays it instead of
+  signaling an error. (S)
+- After `clear-output-record`, output with the same `:unique-id` is created fresh.
 - After a layout change, a click beside nested clipped output no longer hits its enclosing record.
-- The body inside one with `:all-new t` is kept if its `:cache-value` is the same, as before. (G; S and
-  F let it run) Do: give it a new `:cache-value`.
-- An `updating-output` body with a line break runs again, also with the same `:cache-value`, if its
-  first line starts at another column than before. Its text moved sideways as a whole.
-  If only the baseline of its line changes, a body that writes nothing but text moves and does not
-  run. A body runs again if it draws, sets the cursor or the baseline, holds a presentation, a
-  table or another body, or if its lines would not all move by the same distance.
-- An `updating-output` body runs again, also with the same `:cache-value`, if a body inside of it has
-  been redisplayed by itself and ends somewhere else since. Before, its next redisplay kept the text
-  behind the inner body where it was, or moved a new second line sideways. A body around a table does
-  not run again for a body inside a cell.
-- A line break in `updating-output` or in a presentation passes all that is on the line, also a border,
-  graphics or larger text. It passed one line of text, and the next line was drawn over the rest.
-- After `indenting-output`, text goes on where it was, also if it ended exactly at the indentation. It
-  went back to the margin and was drawn over the line.
-- A pane shows its output before the frame waits, also without `finish-output`. Use
-  `with-output-buffered` to hold it back.
-- A repaint has been sent to the window system, not yet shown, when it returns. `finish-output` waits
-  until it is shown.
-- What a display function draws without recording stays on an incremental pane until that place is
-  painted. (G)
-- **A part of a table that you redisplay by itself moves what is around it.** `redisplay` of an
-  `updating-output` record inside a cell, or between a row and its cells, lays out every table and
-  item list around it and paints the cells and borders that move. New text could cover the next
-  cell, new cells of a row in a border landed at 0, 0, and old borders stayed on the screen. (own)
-- **A kept part with a line break or a tab in a table cell** runs again only if it starts at another
-  place in its cell. It ran at each redisplay, and by chance it could be kept when it had to run; then
-  its second line was at a wrong column. (own)
-- **A row, column or cell in a border stays where it was written.** With one line of text in the
-  border it came after the next row, column or cell that had none. The same held for a border with
-  `:move-cursor nil`, which came before text and borders written earlier on its line. (own)
-- **A border around an empty part stands at the cursor**, also on the first display: around
-  `updating-output`, a presentation, a table or a string in which nothing is written. Outside of
-  tables it was drawn in the upper left corner of the pane. (F)
+- An inner `updating-output` body inside one with `:all-new t` is kept if its `:cache-value` is
+  unchanged, as before. (G; S and F rerun it) Do: Give it a new `:cache-value`.
+- **Cached `updating-output` bodies rerun when line-break or baseline changes cannot be shifted
+  cleanly.**
+  - Before: A body with a line break whose first line started at a different column shifted its text
+    sideways as a whole.
+  - Now: A body with a line break reruns—even with the same `:cache-value`—if its first line starts
+    at a different column. If only the line's baseline changes, a text-only body moves without
+    rerunning; a body reruns if it draws, sets the cursor or baseline, holds a presentation, table,
+    or another body, or if its lines would not all move by the same distance.
+- An `updating-output` body reruns—even with the same `:cache-value`—if an inner body was
+  redisplayed on its own and now ends at a different position. Previously, the next redisplay left
+  text after the inner body where it was or shifted a new second line sideways. A body around a
+  table does not rerun for a body inside a cell.
+- A line break inside `updating-output` or a presentation advances past everything on the line,
+  including borders, graphics, and larger text. Previously, it advanced past only one line of text,
+  and the next line was drawn over the rest.
+- After `indenting-output`, text continues from where it left off, even if it ended right at the
+  indentation. Previously, it returned to the margin and drew over the line.
+- A pane shows its output before the frame waits, even without `finish-output`. Do: Use
+  `with-output-buffered` to hold output back.
+- When a repaint returns, it has been sent to the window system, not yet shown. `finish-output`
+  waits until it is shown.
+- Unrecorded drawing from a display function stays on an incremental pane until that area is
+  repainted. (G)
+- **Redisplaying part of a table on its own now reflows surrounding tables and item lists.** (own)
+  Calling `redisplay` on an `updating-output` record inside a cell, or between a row and its cells,
+  lays out every enclosing table and item list and paints moved cells and borders. Previously, new
+  text could cover the next cell, new cells of a bordered row landed at `0, 0`, and old borders
+  stayed on screen.
+- **A cached body with a line break or tab in a table cell reruns only if its starting position in
+  the cell changes.** (own) Previously, it ran on every redisplay, and by chance could be kept when
+  it needed to run, placing its second line at the wrong column.
+- **A bordered row, column, or cell stays in its written order.** (own) Previously, a bordered item
+  with one line of text came after the next unbordered row, column, or cell; likewise, a border with
+  `:move-cursor nil` came before text and borders written earlier on its line.
+- **A border around empty output stands at the cursor, even on the first display.** (F) This applies
+  to empty `updating-output`, presentations, tables, and strings; outside tables, it was previously
+  drawn in the upper-left corner of the pane.
 
 ## Commands and dialogs
 
