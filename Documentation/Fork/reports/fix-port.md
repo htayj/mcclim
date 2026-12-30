@@ -1320,7 +1320,10 @@ of the frame follow.
 ### Differences
 
 - Menus and dialogs take the colours of the frame that calls them. In Franz they do not.
-- A pane does not take colours from the panes around it, only from its frame.
+- A pane does not take colours or a text style from the panes around it, only from its frame. In Franz it
+  does. Measured on Genera, where an application pane in a `vertically` or `spacing` with a foreground and
+  a background is drawn in the usual colours, and one with options of its own in those. For buttons it is
+  only known that the options of the box are not stored in them.
 
 ### Edges
 
@@ -1595,6 +1598,10 @@ goes on as before. A pane does not always get this release, as on CLX.
 The question whether anybody can see the window is a precaution. In the replay the port got no word that the
 pointer left a visible window with a button held, so the replay also passes without the question.
 
+If another client destroys the window, no event can be sent to it. SDL then gets the release through a hidden
+window that lives only for that. The replay `release-in-a-lost-window` checks it, and also a window that the
+port destroys just before it releases the button.
+
 A press was also lost after the pointer had left the window with a button held and jumped back. SDL 3 notes the
 new place in its handler for `EnterNotify`, then drops the motion there as one that changes nothing, and keeps
 the place outside. Without a further motion, the next press belongs to no window. The port now puts two crossing
@@ -1633,3 +1640,9 @@ scroll bars and the highlighting.
 SDL2 gives a full-screen window no new size and says nothing of it. The panes then got the layout of the size
 that the program had asked for. The SDL2 port now reports the size that the window has, as it did for a
 maximized window. The replay `window-limits` checks it under i3 on both backends.
+
+## Windows with a fraction of a pixel
+
+A window that takes the size of its contents, such as a notice, got a size like 197 x 79.4. CLX made 79 of it
+and SDL2 the next larger number. The report of that size then laid out the panes again. Now the size is rounded
+up first. The replay `size-of-a-notice` checks that a notice is laid out for one size only.

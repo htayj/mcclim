@@ -64,6 +64,9 @@ SVG, and raster images are output-only backends.
 - **Presentation methods now use Genera's names.** (G)
   The internal functions with `%` in their names have been removed. Do: Use
   `define-presentation-method`, or `present-method` and the like.
+- **The argument for the type in a presentation method can have any name,** such as
+  `(object (ptype my-type) stream view &key)`. (F) Previously, any name other than `type` signaled an
+  error.
 - **SBCL no longer warns about unknown keywords in calls to CLIM generic functions,** such as
   `(compose-space pane :widht 10)`. (own)
   - Before: SBCL emitted a compile-time warning and signaled an error at run time.
@@ -293,6 +296,14 @@ SVG, and raster images are output-only backends.
     nothing on a stream pane (on CLX as well).
   - Now: The pane scrolls to show those messages while keeping the cursor line visible. `beep` now
     works on stream panes, and SDL2 beeps under X11.
+- **`accelerator-gesture` is signalled only for accelerators.** (S, F)
+  - Before: The input editor also signalled it for the Return that ends the input, for the blanks and
+    commas between arguments, for the completion keys, and for a value already in the input. A program
+    with its own handler took a finished line for a shortcut and lost the value.
+  - Now: It is signalled only for gestures in `*accelerator-gestures*`. If your program puts Return
+    there, Return is still signalled.
+  - Do: Remove any test for Return from your handler. If your handler waited for the end of the input,
+    use the return of `accept` instead.
 - **Messages about invalid input use plain words.** (own)
   - Before: A message named the Lisp type, such as `Input |12X| is not of required type INTEGER.`, or
     only said `Completion for "gren" failed.` It always ended with `issue a gesture :ABORT.`
@@ -361,6 +372,24 @@ SVG, and raster images are output-only backends.
 
 ## Panes, layout and gadgets
 
+- **A frame's window opens after the `:before` methods of `run-frame-top-level`.** (G)
+  - Before: The window was open and painted before these methods ran, so a display function could
+    meet slots that they had not set yet.
+  - Now: The window opens once, in its final size, between the `:before` methods and the primary
+    method, also if the program defines the primary method. In a `:before` method the frame is
+    `:disabled`, and its panes exist and are laid out. A pane with a `:compute` size has no output
+    there yet; if the frame has one, its places and those of its neighbors are not final. A frame
+    that is already enabled stays as it is.
+  - Do: Call `enable-frame` in the `:before` method if the window must be open there. It then opens
+    in its final size, and what its display functions read must be set before the call.
+- **The panes of a frame can be found while it is initialized.** (G)
+  - Before: In an `:after` or `:around` method of `initialize-instance`, `get-frame-pane` and
+    `find-pane-named` signaled an error and `frame-panes` returned `nil`.
+  - Now: The first such question in a frame that `make-application-frame` makes creates its panes.
+    Without `:frame-manager`, the default frame manager adopts the frame then; its state is
+    `:disabled` instead of `:disowned`, and it is disowned when its top level returns, as before.
+  - Do: Set what the pane options read before the first question. Pass `:frame-manager` if the frame
+    belongs to another one than the default.
 - **Stream panes with only `:width` or `:height` treat that size as a minimum.** (G)
   - Before: The pane grew and shrank with the window.
   - Now: `:width` or `:height` sets both the preferred and minimum size, and the pane grows in a
@@ -396,6 +425,13 @@ SVG, and raster images are output-only backends.
 - **A display function can run before the window opens on a pane with `:compute`.** (G, F)
   Do: Initialize the data it needs in `initialize-instance` rather than in a method on
   `note-frame-enabled`.
+- **A string as the `:current-selection` of a radio box or check box selects the button with that
+  label.** (F)
+  - Before: No button was on, and `gadget-value` of the box returned the string.
+  - Now: The button is on, and `gadget-value` returns the button, as after a press. A string that is
+    not among the `:choices` signals an error.
+  - Do: If you compare the value of the box with a string, compare the `gadget-id` or
+    `gadget-label` of the button instead.
 - **Invalid frame adoption and sheet parenting now signal errors.** (G, F)
   Calling `adopt-frame` on a frame that already has a frame manager, calling `enable-frame` on a
   disowned frame, or calling `sheet-adopt-child` a second time with the same parent now signals an
@@ -884,6 +920,10 @@ SVG, and raster images are output-only backends.
   becomes "Cmd Show". (S, G)
 - An error in a display function now offers a restart that returns to the command loop. (G, F)
 - Input histories and the kill ring retain 40 elements. (G)
+- **A window that chooses its own size has whole pixels.** (own)
+  A frame without `:width` and `:height`, a notice, or a menu whose contents need 77.6 pixels opens
+  78 pixels high and is laid out once. Previously, the window system rounded the size, and the panes
+  were laid out again.
 - **`notify-user` centers over its window and supports keyboard exits and shorthand exit boxes.**
   (own; S for the window)
   - Before: `notify-user` opened in the corner of the screen, and an exit box given only as a name
@@ -903,6 +943,12 @@ SVG, and raster images are output-only backends.
 - **Editing a field in an `:accept-values` pane no longer disturbs a half-typed command.** (own)
   Previously, pressing Return in the field also applied to the interactor and ended its line, while
   part of the old text—as long as the half-typed command—remained in the field.
+- **`accept` in a dialog no longer returns text that is not of the type.** (F)
+  - Before: While a field held a wrong text, such as `12x` for an integer, `accept` returned that
+    string.
+  - Now: It returns the last value of the field that was right, or the default. The text stays in the
+    field in red, and the dialog cannot end with it.
+  - Do: To see that the text is wrong, look at the second value, the type. It is `nil` then, as before.
 - **`text-field-view` gives a text field to every type,** as in Franz, such as `integer`, `pathname`,
   or `(member :red :blue)`. (F)
   - Before: Only strings had a text field; other types had another gadget or an input line.
@@ -941,6 +987,8 @@ SVG, and raster images are output-only backends.
   changed button, and its buttons have the value true or false. (own)
 - Pressing a radio-box button that is already on invokes no callback on the box, because the box does
   not change. (F)
+- The strings among the `:choices` of a radio box now become round radio buttons instead of square
+  check buttons, and each string is the `gadget-id` of its button. (F)
 - Changing a slider's minimum or maximum updates the display immediately. (own)
 - A slider without `:value` starts at `0`, or at whichever end of its range is nearer to `0`;
   previously, its value was `nil` and drawing the slider signaled an error. (own; Genera and Franz
@@ -952,6 +1000,8 @@ SVG, and raster images are output-only backends.
 - A label of `nil` means no label, and a tab page with title `nil` has no title; previously, both
   showed `NIL`. (F)
 - The default button of a dialog has a heavy border. (S)
+- A submenu that a program disables while it is open closes when the pointer returns to the menu's
+  heading; previously, it stayed open with its item highlighted.
 - If a frame has a `:background`, the edges and scroll bars of its panes use shades of it.
 - A text field keeps newlines in its value and displays them as spaces. (G, F)
 - A text field shows its input cursor only when it has keyboard focus. Previously, every field
@@ -965,6 +1015,10 @@ SVG, and raster images are output-only backends.
   to the next step, so content that stays in view is copied rather than redrawn. If a program has
   scrolled the pane to a fractional pixel, the first wheel step ends that. `scroll-extent` still
   scrolls where you specify. (own)
+- A scroll bar moves a pane by whole pixels, even if the contents begin at a fractional pixel, so
+  scrolling one line or page back undoes one line or page. Moving the bar of one direction no longer
+  changes the position in the other direction; previously, a pane with only one bar jumped back to its
+  beginning there. (own)
 - The head of an unfilled arrow now has the size given by `:head-length` and `:head-width`;
   previously, it grew with the line thickness. (S, F) Do: Pass larger values if you want the old
   size with thick lines.

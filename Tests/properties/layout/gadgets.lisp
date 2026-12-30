@@ -216,7 +216,7 @@ A stream pane rounds the edges of its output, but other panes and programs do no
   (gen-member 4 19/5 1/3 73/48))
 
 (defproperty layout.scroller.wheel-goes-by-whole-pixels
-    ((above (gen-integer-in 0 5)) (quarters (gen-integer-in 0 3)) (lines (gen-wheel-lines))
+    ((above (gen-integer-in -3 5)) (quarters (gen-integer-in 0 3)) (lines (gen-wheel-lines))
      (operations (list (frequency
                         (6 (tuple :wheel (gen-integer-in -25 25)
                                   (gen-member :rational :single :double)))
@@ -270,6 +270,39 @@ something else scrolls the pane."
              (large (place-after (list (reduce #'+ tenths)))))
          (holds (equal small large) "~S by small steps and ~S by one" small large))))
    0 1500 1500 lines))
+
+(defproperty layout.scroller.a-step-back-of-a-bar-undoes-a-step
+    ((bars (gen-member :both :vertical :horizontal)) (sideways (gen-boolean))
+     (corner (tuple (gen-integer-in -9 9) (gen-integer-in -9 9)))
+     (start (tuple (gen-integer-in 0 2000) (gen-integer-in 0 2000)))
+     (spacing (gen-member 0 1/2 3/4)) (pages (gen-boolean)) (steps (gen-integer-in 1 4)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  "The pane keeps its part of a pixel, stays within its ends and does not move the other way."
+  (let ((sideways (if (eq bars :both) sideways (eq bars :horizontal))))
+    (layout-with-wrapped (frame :application :width 200 :height 200 :scroll-bars bars
+                                             :vertical-spacing spacing)
+      (layout-frame frame 240 240)
+      (let* ((pane (layout-wrapped-pane frame 'clim-stream-pane))
+             (scroller (climi::pane-scroller pane))
+             (bar (slot-value scroller (if sideways 'climi::hscrollbar 'climi::vscrollbar)))
+             (callback (if pages #'climi::scroll-page-callback #'climi::scroll-line-callback)))
+        (destructuring-bind (left top) (mapcar (lambda (quarters) (/ quarters 4)) corner)
+          (setf (sheet-region pane) (make-rectangle* left top (+ left 3000) (+ top 3000)))
+          (scroll-extent pane (+ left (/ (first start) 4)) (+ top (/ (second start) 4)))
+          (flet ((place ()
+                   (destructuring-bind (x y) (wheel-scrolled-place pane)
+                     (if sideways (list x y) (list y x)))))
+            (destructuring-bind (first other) (place)
+              (flet ((check-place ()
+                       (destructuring-bind (now other-now) (place)
+                         (holds (integerp (- now first)) "From ~S to ~S" first now)
+                         (holds (<= (if sideways left top) now) "At ~S, before the first" now)
+                         (holds (= other other-now) "The other way from ~S to ~S"
+                                other other-now))))
+                (loop repeat steps do (funcall callback bar -1) (check-place))
+                (loop repeat steps do (funcall callback bar 1) (check-place))
+                (holds (= first (first (place))) "From ~S back to ~S"
+                       first (first (place)))))))))))
 
 (defproperty layout.gadget.wheel-turns-pages-by-whole-steps
     ((distances (gen-wheel-distances)))
@@ -379,6 +412,44 @@ something else scrolls the pane."
                 (holds (eq button (radio-box-current-selection box)))
                 (holds (equal (list button) (check-box-current-selection box))))
             (holds (equal (list button) (remove nil buttons :key #'gadget-value)))))))))
+
+(defproperty layout.gadget.box-starts-with-the-named-buttons
+    ((type (gen-member :radio-box :check-box)) (count (gen-integer-in 1 5))
+     (indices (list (gen-natural) :max-length 3)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  "A string among the choices is a button with that label and id, and a string selects its button."
+  (classify type)
+  (let* ((radiop (eq type :radio-box))
+         (choices (loop for i below count collect (format nil "choice ~D" i)))
+         (names (remove-duplicates (loop for index in (if radiop (alexandria:ensure-list (first indices))
+                                                          indices)
+                                         collect (copy-seq (nth (mod index count) choices)))
+                                   :test #'equal)))
+    (layout-with-wrapped (frame type :choices choices
+                                     :current-selection (if radiop (first names) names))
+      (layout-frame frame 300 300)
+      (let* ((box (layout-wrapped-pane frame (if radiop 'radio-box 'check-box)))
+             (buttons (if radiop (radio-box-selections box) (check-box-selections box)))
+             (selection (alexandria:ensure-list (gadget-value box))))
+        (holds (equal choices (mapcar #'gadget-label buttons)))
+        (holds (equal choices (mapcar #'gadget-id buttons)))
+        (dolist (button buttons)
+          (holds (eq (if radiop :one-of :some-of) (climi::gadget-indicator-type button))))
+        (holds (same-set-p selection (remove nil buttons :key #'gadget-value)))
+        (holds (null (set-exclusive-or names (mapcar #'gadget-label selection) :test #'equal)))))))
+
+(defproperty layout.gadget.box-refuses-an-unknown-name
+    ((type (gen-member :radio-box :check-box)) (count (gen-integer-in 0 3)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  "The value of a box is made of its buttons, so a string that is no choice is an error."
+  (let ((choices (loop for i below count collect (format nil "choice ~D" i))))
+    (holds (handler-case
+               (layout-with-wrapped (frame type :choices choices
+                                                :current-selection (if (eq type :radio-box)
+                                                                       "another"
+                                                                       '("another")))
+                 (progn frame nil))
+             (error () t)))))
 
 ;;; Ranges
 

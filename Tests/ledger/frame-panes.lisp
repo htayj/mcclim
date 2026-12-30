@@ -14,6 +14,20 @@
     (is (not (null (find-pane-named frame 'plain))))
     (is (sheet-ancestor-p (find-pane-named frame 'plain) (frame-panes frame)))))
 
+(define-application-frame fractional-frame () ()
+  (:menu-bar nil)
+  (:panes (main :application :scroll-bars nil :borders nil :display-function nil
+                             :width 200.25 :height 79.4))
+  (:layouts (default main)))
+
+(test ledger.window-of-its-own-size-has-whole-pixels
+  "The panes of a window may ask for a fraction of a pixel, which no window system can give."
+  (with-ledger-frame (frame 'fractional-frame)
+    (multiple-value-bind (width height)
+        (bounding-rectangle-size (frame-top-level-sheet frame))
+      (is (= 201 width))
+      (is (= 80 height)))))
+
 (define-application-frame viewport-frame ()
   ()
   (:menu-bar nil)

@@ -251,13 +251,13 @@ a condition to use its own words.")
                (stream-read-next-real-gesture editing-stream)
                ;; Now rescan the buffer.
                (return-from rescan))
-             (handle-accelerator-gesture (c)
+             (handle-editor-gesture (c)
                ;; We do not return, so the handler declines the signal.
                ;; Note that the delimiter ends only the current rescan
                ;; context, while the activator finishes the whole line.
                (unless (eql editing-stream *input-editing-stream*)
-                 (return-from handle-accelerator-gesture))
-               (let ((gesture (accelerator-gesture-event c)))
+                 (return-from handle-editor-gesture))
+               (let ((gesture (editor-gesture-event c)))
                  (when (activation-gesture-p gesture)
                    (unless (stream-rescanning-p editing-stream)
                      (setf (stream-activator editing-stream) gesture)
@@ -271,7 +271,7 @@ a condition to use its own words.")
           ;; -- jd 2025-12-11
           (handler-bind* ((rescan-condition #'handle-rescan-condition)
                           (abort-gesture #'handle-abort-gesture)
-                          (accelerator-gesture #'handle-accelerator-gesture)
+                          (editor-gesture #'handle-editor-gesture)
                           (parse-error #'handle-parse-error))
             ;; KLUDGE CLIM II doesn't have an operator to close the
             ;; typeout. Provide an appropriate protocol. -- jd 2025-12-23
@@ -328,7 +328,7 @@ a condition to use its own words.")
     (stream continuation input-sensitizer initial-contents class)
   (declare (ignore stream continuation input-sensitizer initial-contents class))
   (with-activation-gestures (*standard-activation-gestures*)
-    (with-accelerator-gestures (*activation-gestures*)
+    (with-editor-gestures (*activation-gestures*)
       (call-next-method))))
 
 (defmethod input-editor-format ((stream t) format-string &rest format-args)

@@ -715,6 +715,9 @@
 (define-regression layout.scroller.wheel-goes-by-whole-pixels.beyond-the-first-place
   layout.scroller.wheel-goes-by-whole-pixels 1 0 4 ((:bar -1) (:bar 1) (:wheel 0 :rational)))
 
+(define-regression layout.scroller.wheel-goes-by-whole-pixels.before-the-contents
+  layout.scroller.wheel-goes-by-whole-pixels -1 0 4 ((:wheel 1 :rational)))
+
 (define-regression layout.scroller.wheel-goes-by-whole-pixels.program-scrolls
   layout.scroller.wheel-goes-by-whole-pixels 0 0 73/48
   ((:program 400) (:wheel 3 :rational) (:program 1200) (:wheel 3 :rational)
@@ -731,6 +734,21 @@
 (define-regression layout.scroller.small-steps-of-the-wheel-go-as-far-as-a-large-one.left
   layout.scroller.small-steps-of-the-wheel-go-as-far-as-a-large-one
   1/3 400 (1 1 1 1 1 1 1 1 1 1) t :single t)
+
+(define-regression layout.scroller.a-step-back-of-a-bar-undoes-a-step.contents-begin-at-a-part
+  layout.scroller.a-step-back-of-a-bar-undoes-a-step :both nil (0 -1) (0 1) 0 nil 1)
+
+(define-regression layout.scroller.a-step-back-of-a-bar-undoes-a-step.sideways
+  layout.scroller.a-step-back-of-a-bar-undoes-a-step :both t (-1 0) (1 0) 0 nil 1)
+
+(define-regression layout.scroller.a-step-back-of-a-bar-undoes-a-step.height-of-a-line
+  layout.scroller.a-step-back-of-a-bar-undoes-a-step :both nil (0 0) (0 20) 1/2 nil 1)
+
+(define-regression layout.scroller.a-step-back-of-a-bar-undoes-a-step.pages
+  layout.scroller.a-step-back-of-a-bar-undoes-a-step :both nil (0 -1) (0 1) 0 t 2)
+
+(define-regression layout.scroller.a-step-back-of-a-bar-undoes-a-step.no-other-bar
+  layout.scroller.a-step-back-of-a-bar-undoes-a-step :vertical nil (0 0) (400 400) 0 nil 1)
 
 (define-regression layout.dialog.buttons-of-choices.drawn layout.dialog.buttons-of-choices
   (completion climi::radio-box-view) ("a" "bcd") t nil nil nil)
@@ -769,3 +787,32 @@
 (define-regression layout.dialog.choices-in-rows-and-columns.two-rows
     layout.dialog.choices-in-rows-and-columns
   (subset-completion climi::check-box-view) 5 2 nil 0)
+
+(define-regression layout.gadget.box-starts-with-the-named-buttons.radio-box
+  layout.gadget.box-starts-with-the-named-buttons :radio-box 3 (1))
+
+(define-regression layout.gadget.box-starts-with-the-named-buttons.check-box
+  layout.gadget.box-starts-with-the-named-buttons :check-box 3 (0 2))
+
+(define-regression layout.gadget.box-refuses-an-unknown-name.radio-box
+  layout.gadget.box-refuses-an-unknown-name :radio-box 2)
+
+(define-regression layout.run.window-opens-after-the-before-methods.pin-1
+    layout.run.window-opens-after-the-before-methods
+  layout-own-top-level-frame :disabled given :nothing)
+
+(define-regression layout.run.window-opens-after-the-before-methods.pin-2
+    layout.run.window-opens-after-the-before-methods
+  layout-prepared-frame :disowned computed :enable)
+
+(define-regression layout.make.panes-are-found-while-the-frame-is-initialized.pin-1
+    layout.make.panes-are-found-while-the-frame-is-initialized
+  (:get-frame-pane) :around nil nil t)
+
+(define-regression layout.make.panes-are-found-while-the-frame-is-initialized.pin-2
+    layout.make.panes-are-found-while-the-frame-is-initialized
+  (:frame-panes) :after t t nil)
+
+(define-regression layout.make.panes-are-found-while-the-frame-is-initialized.pin-3
+    layout.make.panes-are-found-while-the-frame-is-initialized
+  () :after t nil nil)

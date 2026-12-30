@@ -925,20 +925,21 @@ b a" 5 (nil t nil t t) t)
   (input-call-with-editor
    (lambda (editor)
      (flet ((answers ()
-              (loop repeat 2 collect (climi::accelerator-character-p editor character))))
+              (loop repeat 2 collect (climi::signalled-character-p editor character))))
        (climi::delete-gesture-name 'input-test-gesture)
-       ;; Outside of this the input editor has accelerators of its own, a newline for one.
-       (climi::with-accelerator-gestures ('(input-test-gesture) :override t)
-         (unwind-protect
-              (progn
-                (holds (equal '(nil nil) (answers)))
-                (climi::add-gesture-name 'input-test-gesture :keyboard (list character))
-                (holds (equal '(t t) (answers)))
-                (climi::with-accelerator-gestures (nil :override t)
-                  (holds (equal '(nil nil) (answers))))
-                (holds (equal '(t t) (answers))))
-           (climi::delete-gesture-name 'input-test-gesture))
-         (holds (equal '(nil nil) (answers))))))))
+       ;; Outside of this the input editor has gestures of its own, a newline for one.
+       (climi::without-gesture-conditions (t)
+         (climi::with-accelerator-gestures ('(input-test-gesture) :override t)
+          (unwind-protect
+               (progn
+                 (holds (equal '(nil nil) (answers)))
+                 (climi::add-gesture-name 'input-test-gesture :keyboard (list character))
+                 (holds (equal '(t t) (answers)))
+                 (climi::with-accelerator-gestures (nil :override t)
+                   (holds (equal '(nil nil) (answers))))
+                 (holds (equal '(t t) (answers))))
+            (climi::delete-gesture-name 'input-test-gesture))
+          (holds (equal '(nil nil) (answers)))))))))
 
 (define-regression input.editor.keeps-no-old-answer-about-accelerators.pin
     input.editor.keeps-no-old-answer-about-accelerators
@@ -951,7 +952,7 @@ b a" 5 (nil t nil t t) t)
       (values record (if (climi::shown-chunks stream) (max 0 (- index 2)) index)))))
 
 (define-planted-defect input.editor.never-asks-again-about-a-character
-    (:suite :mcclim.properties.input :function climi::accelerator-character-p)
+    (:suite :mcclim.properties.input :function climi::signalled-character-p)
   (let ((answers (make-hash-table)))
     (lambda (stream character)
       (alexandria:ensure-gethash character answers (call-original stream character)))))
@@ -1179,27 +1180,33 @@ b a" 5 (nil t nil t t) t)
               (holds (string= (input-editor-text editor) expected)))
      (classify (if (every #'equal words (rest words)) :all-equal :different)))))
 
+(defun input-call-with-selection (value function)
+  "Call FUNCTION while each request for a selection returns VALUE."
+  (let ((request (fdefinition 'clime:request-selection)))
+    (unwind-protect
+         (progn
+           (setf (fdefinition 'clime:request-selection) (constantly value))
+           (funcall function))
+      (setf (fdefinition 'clime:request-selection) request))))
+
 (defproperty input.editor.yank-prefers-a-foreign-clipboard
     ((foreign (gen-boolean)))
     (:suite :mcclim.properties.input)
   (input-call-with-editor
    (lambda (editor)
      (input-kill-entries editor 2)
-     (let* ((climi::*killring-uses-clipboard* t)
-            (clipboard (if foreign "foreign" "1"))
-            (request (fdefinition 'clime:request-selection)))
-       (unwind-protect
-            (progn
-              (setf (fdefinition 'clime:request-selection)
-                    (constantly clipboard))
-              (input-send-command editor :yank)
-              (holds (string= (input-editor-text editor) clipboard))
-              (input-send-command editor :yank-next)
-              (holds (string= (input-editor-text editor) (if foreign "1" "0")))
-              (input-send-text editor "x")
-              (input-send-command editor :yank)
-              (holds (string= (input-editor-text editor) (if foreign "1xforeign" "0x0"))))
-         (setf (fdefinition 'clime:request-selection) request))))))
+     (let ((climi::*killring-uses-clipboard* t)
+           (clipboard (if foreign "foreign" "1")))
+       (input-call-with-selection
+        clipboard
+        (lambda ()
+          (input-send-command editor :yank)
+          (holds (string= (input-editor-text editor) clipboard))
+          (input-send-command editor :yank-next)
+          (holds (string= (input-editor-text editor) (if foreign "1" "0")))
+          (input-send-text editor "x")
+          (input-send-command editor :yank)
+          (holds (string= (input-editor-text editor) (if foreign "1xforeign" "0x0")))))))))
 
 ;;; The case of words
 
@@ -1712,6 +1719,64 @@ and right edge."
                          (funcall function (make-instance 'standard-encapsulating-stream
                                                           :stream pane))))
                 (input-accept-lines lines (lambda (pane function) (funcall function pane))))))
+
+;;; Accelerators
+
+(defun input-with-shortcuts (type text accelerators &key shortcuts-leave contents)
+  "What ACCEPT returns for TEXT in a program that handles ACCELERATOR-GESTURE, and the events
+that it is told of. If SHORTCUTS-LEAVE, it leaves the input, as the listener of Franz does."
+  (let ((events '())
+        (object nil))
+    (with-raster-image (pane :width 500 :height 200)
+      (input-type-text pane text)
+      (setf object
+            (block keystroke
+              (handler-bind ((accelerator-gesture
+                               (lambda (condition)
+                                 (push (accelerator-gesture-event condition) events)
+                                 (when shortcuts-leave
+                                   (return-from keystroke :shortcut)))))
+                (let ((*accelerator-gestures* accelerators))
+                  (if contents
+                      (with-input-editing (pane :initial-contents contents)
+                        (accept type :stream pane :prompt nil))
+                      (accept type :stream pane :prompt nil)))))))
+    (values object events)))
+
+(defparameter *input-finished-lines*
+  '((form "(+ 1 2)" (+ 1 2))
+    (string "two words" "two words")
+    (integer "12" 12)
+    ((sequence integer) "1,2" (1 2))
+    ((sequence-enumerated integer string) "1,a" (1 "a"))
+    ((completion ("red wine" "blue")) "red wine" "red wine"))
+  "Lists of a type, a text and its value.")
+
+(defproperty input.editor.the-end-of-the-input-is-no-shortcut
+    ((index (gen-integer-in 0 5)) (accelerator (gen-member nil '(#\x :control) '(:f5))))
+    (:suite :mcclim.properties.input)
+  (destructuring-bind (type text value) (nth index *input-finished-lines*)
+    (multiple-value-bind (object events)
+        (input-with-shortcuts type text (and accelerator (list accelerator))
+                              :shortcuts-leave t)
+      (holds (equalp value (if (listp value) (coerce object 'list) object)))
+      (holds (null events)))))
+
+(defproperty input.editor.a-value-in-the-input-is-no-shortcut ((number (gen-integer-in 0 99)))
+    (:suite :mcclim.properties.input)
+  (multiple-value-bind (object events)
+      (input-with-shortcuts 'integer "" '() :shortcuts-leave t
+                                            :contents (list number 'integer))
+    (holds (eql number object))
+    (holds (null events))))
+
+(defproperty input.editor.an-accelerator-is-signalled-even-if-it-ends-the-input
+    ((index (gen-integer-in 0 5)))
+    (:suite :mcclim.properties.input)
+  (destructuring-bind (type text value) (nth index *input-finished-lines*)
+    (declare (ignore value))
+    (holds (eq :shortcut (input-with-shortcuts type text '(:newline) :shortcuts-leave t)))
+    (holds (nth-value 1 (input-with-shortcuts type text '(:newline))))))
 
 ;;; The matchers are fast. Their models cut both texts into chunks and compare them.
 

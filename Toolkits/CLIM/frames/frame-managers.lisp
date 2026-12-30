@@ -250,7 +250,8 @@ has PALETTE, unless that is NIL."
   (setf (frame-panes frame) nil)
   (setf (frame-panes-for-layout frame) nil)
   (setf (%frame-manager frame) nil)
-  (setf (slot-value frame 'state) :disowned)
+  (setf (slot-value frame 'state) :disowned
+        (frame-adopted-early-p frame) nil)
   (when (frame-top-level-sheet frame)
     (wake-ended-frame frame))
   frame)
@@ -563,7 +564,7 @@ UNDO and show LAYOUT with the panes that the frame has then, in a window of the 
               (unless top
                 (multiple-value-setq (left top)
                   (sheet-pointer-position graft (port-pointer port))))
-              (move-and-resize-sheet t-l-s left top ws hs))))))))
+              (move-and-resize-sheet t-l-s left top (ceiling ws) (ceiling hs)))))))))
 
 (defmethod disown-frame
     ((fm standard-frame-manager) (frame menu-frame))

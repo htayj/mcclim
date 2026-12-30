@@ -75,7 +75,8 @@
 ;;; then depending on the purpose they should use these conditions.
 ;;;
 ;;; For example "possibilities gestures" should be added to the set of
-;;; accelerators gestures and "completion gestures" to the set of aborts.
+;;; editor gestures and "completion gestures" to the set of aborts. The
+;;; accelerator gestures are left to programs, which handle their condition.
 
 (macrolet ((define-standard-gesture (base-name gesture-names)
              (let ((gestures-var (symbol-concat '* base-name 's*))
@@ -90,6 +91,8 @@
   (define-standard-gesture abort-gesture         (:abort))
   (define-standard-gesture asynchronous-abort-gesture (:asynchronous-abort))
   (define-standard-gesture accelerator-gesture   ())
+  ;; What an input editor and ACCEPT watch for themselves, such as the activation gestures.
+  (define-standard-gesture editor-gesture        ())
   ;; 24.2
   (define-standard-gesture activation-gesture    ())
   (define-standard-gesture delimiter-gesture     ())
@@ -109,6 +112,14 @@
                      :initarg :numeric-argument
                      :initform 1)))
 
+(define-condition editor-gesture (condition)
+  ((event :reader editor-gesture-event :initarg :event))
+  (:documentation "The input editor has read one of *EDITOR-GESTURES* or a value that is in its
+buffer. It is no accelerator, so a program that handles ACCELERATOR-GESTURE does not see it."))
+
+(defun signal-editor-gesture (event)
+  (signal 'editor-gesture :event event))
+
 (defvar *standard-activation-gestures* '(:newline))
 
 (defmacro with-dynamic-gestures ((variable gestures &key override) &body body)
@@ -123,6 +134,17 @@
 (defmacro with-accelerator-gestures ((gestures &key override) &body body)
   `(with-dynamic-gestures (*accelerator-gestures* ,gestures :override ,override)
      ,@body))
+
+(defmacro with-editor-gestures ((gestures &key override) &body body)
+  `(with-dynamic-gestures (*editor-gestures* ,gestures :override ,override)
+     ,@body))
+
+(defmacro without-gesture-conditions ((condition) &body body)
+  "If CONDITION is true, BODY reads gestures without a signal for accelerators or the editor."
+  (once-only (condition)
+    `(with-accelerator-gestures (nil :override ,condition)
+       (with-editor-gestures (nil :override ,condition)
+         ,@body))))
 
 (defmacro with-activation-gestures ((gestures &key override) &body body)
   `(with-dynamic-gestures (*activation-gestures* ,gestures :override ,override)
