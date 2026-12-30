@@ -197,98 +197,122 @@ SVG, and raster images are output-only backends.
 
 ## Commands and dialogs
 
-- **Cancel in `accepting-values` invokes the `abort` restart.** (G)
+- **Canceling `accepting-values` invokes the `abort` restart.** (G)
   - Before: `accepting-values` returned to its caller.
-  - Now: the command that opened the dialog is left. The code after `accepting-values` does not run.
-  - Do: put `accepting-values` into `with-simple-restart` with `abort` if you need to go on.
-- **A menu item and an accelerator ask for every required argument.** (S, G, F)
-  - Before: a required argument with a `:default` was not asked for. A command whose required
-    arguments all have one ran at once.
-  - Now: a dialog asks for it, with the default filled in. Keyword arguments keep their defaults
-    unless you change them. A typed command takes the defaults as before.
-  - A frame without an interactor does not ask yet: it takes the defaults, and for an argument
-    without one it waits for a click on an object of that type.
-  - Do: to run at once, give the arguments in the item, as in `:command (com-save "name")`, or make
-    them keyword arguments.
-- **A click can run another translator.** (G, F)
-  - Before: the innermost input context came first, and the identity translator had the priority 100.
-  - Now: the smallest presentation under the pointer comes first, then the highest priority, then the
-    inner context, then the translator that was defined first. The identity translator has the
-    priority 0.
-  - Do: check the `:priority` of your translators. One with a priority above 0 now wins over the
-    identity.
-- **More translators run.** (G) A translator with `:gesture t` applies to each pointer button. One
-  whose gesture is a pointer motion or a button release runs at all; it never did.
-- **An error in a translator or in a drag is signaled.** (G, F) It was printed and forgotten. Do:
-  handle it in the translator.
-- **`find-pane-named` signals an error if there is no such pane.** (G) Do: give `nil` as the third
-  argument to get `nil`. Callbacks that run while the panes are made meet this.
-- **`accept-from-string` refuses more.** (G)
-  - Before: `1 x` was read as 1 for an `integer`.
-  - Now: text after the object is a `parse-error`.
-  - Do: cut the text yourself, or handle `parse-error`. Empty text now takes the `:default`, also
-    before a delimiter; it was an error. So does an argument of a command that is read from a string.
-- **Names with blanks can be given in quotation marks.** (S, F)
-  - Before: `"sub dir"` was read as `"sub` by types that complete, such as `pathname` and `member`.
-  - Now: the word ends at the closing mark, typed and in a string. `present` with `:acceptably`
-    writes pathnames with a delimiter in marks.
-  - A quotation mark in such a word is written twice, and two are read as one. `present` of a string
-    with `:acceptably` no longer writes backslashes. (own) Do: use `prin1` if Lisp has to read it.
-- **A choice with blanks is read from a string without quotation marks.** (G, own)
-  - Before: with the choices `red wine` and `water`, `red wine 3` was a `parse-error` in a command
-    from a string, and `red 3` gave `red wine`.
-  - Now: the longest choice counts, and each of its words may be abbreviated. `red 3` is an error, as
-    when it is typed. Do: write all the words of the choice.
-- **Text that nothing reads is an error.** (G)
-  - Before: `Number 3 x` ran the command with 3, and the rest of the typed line was dropped without a
-    word. So `Last red wine` ran with `red` if that was a choice too.
-  - Now: the error names the rest, the line stays, and the cursor stands at the rest. This holds for
-    commands and for a single `accept` on a window; a field of a dialog turns red. Blanks at the end
-    are fine. A delimiter that the program declared still ends the value.
-  - One blank behind the comma of a list may be typed now, as it may stand in a string: `red, blue`.
-  - Do: accept what may follow with another argument, or give `accept` a delimiter.
-    `accept-from-string` still leaves the rest and returns its position.
-- **The message about a wrong input is visible in a full pane, and there is a beep.** (F) So are the
-  possibilities, the help and what a program writes in `with-input-editor-typeout`: the pane scrolls to
-  them, but the line with the cursor stays visible. They were below the visible part. SDL2 beeps under X11.
-  `beep` did nothing before for a stream pane, on CLX too.
-- **Messages in `with-input-editor-typeout` fit the visible width and break between words.** (own) In a
-  narrow pane the last letters of each line were hidden, and words were split. Only a word that is longer
-  than a line is still split. Do: give `with-end-of-line-action` in the body if lines shall not break.
-- **The record of a line with a sharp corner is not larger than what is drawn.** (own) It could reach far
-  beyond the corner, and the scroll bars and the highlighting with it.
-- **A typed blank does not finish a choice or a command name if a longer one begins with it.** (own)
-  With `red` and `red wine`, `red wine` can be typed now. The next prompt comes when the next
-  characters show that `red` was meant; Return, Tab and a click finish as before. Blanks behind `red`
-  at the end of the input no longer make it `red wine`, and a blank behind a blank completes nothing.
-  The words may be abbreviated: with the commands `Set` and `Setup Foo`, `set foo` is `Setup Foo`, typed
-  and in a string. A string that fits several choices is an error, also at the end of the input.
-  Do: give `:partial-completers '(#\Space)` to `complete-input` or `completing-from-suggestions` in
-  your own types if their choices have blanks. Without it a blank still ends the choice.
-- **`accept` on a string stream stops at the end of the line** and leaves the newline or the delimiter
-  in the stream. (G) Do: read that character before you read on with other functions.
-- **Types of what is presented without a type.** (G) Lists and vectors have the type `expression`, not
-  `sequence`; keywords have the type `symbol`. Translators from `sequence` no longer apply to them.
-  Do: give `present` the type.
-- **`(or float integer)` reads `2` as 2.0.** (G) Do: put `integer` first.
-- **`find-keystroke-item` and `find-menu-item` signal `command-not-present`** if there is no such item.
-  (G) It was `command-not-accessible`. Do: handle the new one, or `command-table-error` for both.
-- **`menu-choose-from-drawer` hides its menu** when it returns. (G) Do: `:leave-menu-visible t`.
-- **`frame-exit` and `destroy-frame` end the frame in its own process.** (own) Before, a call from
-  another process did nothing, or took the window away while the loop went on. Now
-  `destroy-frame` returns first, and the frame goes when its top level has ended.
-- **`*error-output*` in a command is `frame-error-output`.** (G, F)
-  - Before: warnings and other output to `*error-output*` went to the terminal.
-  - Now: they go to the window, to `frame-standard-output` by default. A pane that is displayed again after each command loses them at once.
-    The message of the debugger still goes to the terminal.
-  - Do: for the old way, define a method of `frame-error-output` that returns the stream of the
+  - Now: The command that opened the dialog is aborted, and code after `accepting-values` does not
+    run.
+  - Do: Wrap `accepting-values` in `with-simple-restart` for `abort` if you need execution to
+    continue.
+- **Menu items and accelerators prompt for every required argument.** (S, G, F)
+  - Before: A required argument with a `:default` was not prompted for, so a command whose required
+    arguments all had defaults ran immediately.
+  - Now: A dialog prompts for every required argument, with defaults filled in. Keyword arguments
+    keep their defaults unless you change them. Typed commands still use defaults as before. A frame
+    without an interactor does not prompt yet: it uses defaults, and for any argument without a
+    default it waits for a click on an object of that type.
+  - Do: To run a command immediately, supply the arguments in the item, as in
+    `:command (com-save "name")`, or make them keyword arguments.
+- **A click can invoke a different presentation translator.** (G, F)
+  - Before: The innermost input context took precedence, and the identity translator had priority
+    100.
+  - Now: Precedence is determined first by the smallest presentation under the pointer, then by the
+    highest priority, then by the innermost input context, and finally by the translator defined
+    first. The identity translator now has priority 0.
+  - Do: Check the `:priority` of your translators; any translator with a priority above 0 now wins
+    over the identity translator.
+- **Additional presentation translators now run.** (G)
+  A translator with `:gesture t` applies to every pointer button. Translators whose gesture is a
+  pointer motion or a button release now run, whereas they never ran before.
+- **Errors in a translator or during a drag are now signaled.** (G, F)
+  Previously, they were printed and ignored. Do: Handle errors inside the translator.
+- **`find-pane-named` signals an error if no pane has that name.** (G)
+  Callbacks that run while panes are being created meet this. Do: Pass `nil` as the third argument
+  to get `nil` instead.
+- **`accept-from-string` rejects trailing text.** (G)
+  - Before: `1 x` was read as `1` for type `integer`, and empty text was an error.
+  - Now: Trailing text after the object signals `parse-error`. Empty text now takes the `:default`,
+    even before a delimiter; the same applies to a command argument read from a string.
+  - Do: Trim any trailing text yourself, or handle `parse-error`.
+- **Names containing spaces can be quoted.** (S, F)
+  - Before: `"sub dir"` was read as `"sub` by completing types such as `pathname` and `member`.
+  - Now: Quoted text runs until the closing quotation mark, both when typed and when read from a
+    string. Calling `present` with `:acceptably` quotes pathnames that contain a delimiter. A
+    quotation mark inside a quoted word is written twice, and two quotation marks are read as one.
+    Calling `present` on a string with `:acceptably` no longer writes backslashes. (own)
+  - Do: Use `prin1` if Lisp needs to read the output.
+- **Multi-word choices are read from a string without quotation marks.** (G, own)
+  - Before: With the choices `red wine` and `water`, `red wine 3` signaled `parse-error` in a
+    command read from a string, while `red 3` yielded `red wine`.
+  - Now: The longest matching choice wins, and each of its words may be abbreviated. `red 3` is now
+    an error, matching typed input.
+  - Do: Write all words of the choice.
+- **Unread trailing input now signals an error.** (G)
+  - Before: `Number 3 x` ran the command with `3` and silently discarded the rest of the typed line.
+    Likewise, `Last red wine` ran with `red` if `red` was also a choice.
+  - Now: The error names the unread remainder, the input line stays intact, and the cursor moves to
+    the remainder. This applies to commands and to a single `accept` on a window; a dialog field
+    turns red. Trailing spaces are allowed, and a delimiter declared by the program still ends the
+    value. One space after a list comma may now be typed, as in a string (`red, blue`).
+    `accept-from-string` still leaves unread trailing text and returns its position.
+  - Do: Accept any trailing input with another argument, or supply a delimiter to `accept`.
+- **Invalid-input messages and typeout stay visible in a full pane, and a beep sounds.** (F)
+  - Before: Error messages, completion possibilities, help, and output written in
+    `with-input-editor-typeout` appeared below the visible area of a full pane, and `beep` did
+    nothing on a stream pane (on CLX as well).
+  - Now: The pane scrolls to show those messages while keeping the cursor line visible. `beep` now
+    works on stream panes, and SDL2 beeps under X11.
+- **Messages in `with-input-editor-typeout` fit the visible width and wrap between words.** (own)
+  Previously, in a narrow pane, the end of each line was hidden and words were split. Now lines wrap
+  between words, splitting only words wider than a line. Do: Use `with-end-of-line-action` inside
+  the body if lines should not wrap.
+- **The output record of a line with a sharp corner no longer extends past what is drawn.** (own)
+  Previously, its bounding box could reach far beyond the corner, expanding scroll bars and
+  highlighting with it.
+- **Typing a space no longer finishes a choice or command name when a longer one starts with it.** (own)
+  - Before: Typing a space ended the choice or command name, and trailing spaces after `red` at the
+    end of input made it `red wine`.
+  - Now: With `red` and `red wine`, users can type `red wine`. The next prompt appears once
+    subsequent characters show that `red` was meant; Return, Tab, and pointer clicks finish
+    completion as before. Trailing spaces after `red` at the end of input no longer make it
+    `red wine`, and a space after another space completes nothing. Words may be abbreviated: with
+    commands `Set` and `Setup Foo`, `set foo` resolves to `Setup Foo`, both when typed and when read
+    from a string. A string matching several choices is an error, even at the end of input.
+  - Do: In your own presentation types whose choices contain spaces, pass
+    `:partial-completers '(#\Space)` to `complete-input` or `completing-from-suggestions`. Without
+    it, a space still ends the choice.
+- **`accept` on a string stream stops at the end of the line.** (G)
+  It leaves the newline or delimiter in the stream. Do: Read that character before continuing with
+  other input functions.
+- **Default presentation types changed for objects presented without an explicit type.** (G)
+  Lists and vectors now have type `expression` instead of `sequence`, and keywords have type
+  `symbol`. Translators from `sequence` no longer apply to them. Do: Pass the presentation type
+  explicitly to `present`.
+- **`(or float integer)` reads `2` as `2.0`.** (G)
+  Do: Put `integer` first.
+- **`find-keystroke-item` and `find-menu-item` signal `command-not-present` for missing items.** (G)
+  Previously, they signaled `command-not-accessible`. Do: Handle `command-not-present`, or handle
+  `command-table-error` to cover both.
+- **`menu-choose-from-drawer` hides its menu when it returns.** (G)
+  Do: Pass `:leave-menu-visible t` to keep the menu visible.
+- **`frame-exit` and `destroy-frame` terminate the frame in its own process.** (own)
+  Previously, calling them from another process either did nothing or removed the window while the
+  command loop kept running. Now `destroy-frame` returns immediately, and the frame ends once its
+  top level has exited.
+- **`*error-output*` inside a command is bound to `frame-error-output`.** (G, F)
+  - Before: Warnings and other output to `*error-output*` went to the terminal.
+  - Now: They go to the window—specifically to `frame-standard-output` by default. A pane that
+    redisplays after each command clears them immediately. Debugger output still goes to the
     terminal.
-- **A command goes on after it has changed the layout of another frame.** It was abandoned there.
-- **A second call of `run-frame-top-level`** while the frame runs returns `nil` at once. (own)
-- **`run-frame-top-level` runs a frame that is enabled already.** (G, F)
-  - Before: it returned at once and the window stayed.
-  - Now: it runs the command loop, and closes the window when that ends.
-  - Do: if you only want to show a window, call `enable-frame` and not `run-frame-top-level`.
+  - Do: To restore the old behavior, define a method on `frame-error-output` that returns the
+    terminal stream.
+- **A command continues after changing another frame's layout.**
+  Previously, the command was abandoned at that point.
+- **A second call to `run-frame-top-level` while the frame is already running returns `nil`
+  immediately.** (own)
+- **`run-frame-top-level` runs a frame that is already enabled.** (G, F)
+  - Before: It returned immediately and left the window open.
+  - Now: It runs the command loop and closes the window when the loop ends.
+  - Do: Call `enable-frame` instead of `run-frame-top-level` if you only want to show a window.
 
 ## Panes, layout and gadgets
 
