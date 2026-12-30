@@ -326,7 +326,7 @@ all that the window shows, also after a repaint."
     robust.raster.a-recorded-line-in-points-keeps-its-unit 6 96 72 nil)
 
 (define-regression robust.raster.a-recorded-line-in-points-keeps-its-unit.coarse
-    robust.raster.a-recorded-line-in-points-keeps-its-unit 12 36 144 '(200 1))
+    robust.raster.a-recorded-line-in-points-keeps-its-unit 12 36 144 (200 1))
 
 (define-regression robust.raster.a-line-in-points-is-recorded-as-it-is-drawn.level
     robust.raster.a-line-in-points-is-recorded-as-it-is-drawn 6 144 nil nil)
