@@ -79,6 +79,10 @@ offered to and the input context at that time."))
 (defun unread-pointer-event-p (gesture)
   (typep gesture '(or pointer-motion-event pointer-button-release-event)))
 
+;;; The input editor marks text with these events, so it gets those that it has a command for.
+(defvar *editor-event-p* (constantly nil)
+  "Whether the input editor that reads has a command for a motion or a release.")
+
 (defun awaited-pointer-event-p (gesture)
   (and *pointer-button-press-handler*
        (gesture-type-awaited-p (event-type gesture))))
@@ -88,7 +92,8 @@ offered to and the input context at that time."))
 (defun skip-unread-pointer-events (stream)
   (loop for gesture = (stream-gesture-available-p stream)
         while (and (unread-pointer-event-p gesture)
-                   (not (awaited-pointer-event-p gesture)))
+                   (not (awaited-pointer-event-p gesture))
+                   (not (funcall *editor-event-p* gesture)))
         do (queue-read-no-hang (stream-input-buffer stream))
         finally (return gesture)))
 
@@ -134,13 +139,15 @@ offered to and the input context at that time."))
              ;; In spite of its name the handler also gets motions and releases,
              ;; but only when a translator waits for them.
              (when (and pointer-button-press-handler
-                        (typep raw-gesture '(or pointer-button-press-event
-                                             pointer-scroll-event
-                                             pointer-motion-event
-                                             pointer-button-release-event))
+                        (or (typep raw-gesture '(or pointer-button-press-event
+                                                 pointer-scroll-event))
+                            (and (unread-pointer-event-p raw-gesture)
+                                 (awaited-pointer-event-p raw-gesture)))
                         (not (offered-while-peeking-p stream raw-gesture)))
-               (funcall pointer-button-press-handler stream raw-gesture))
-             (unless (unread-pointer-event-p raw-gesture)
+               (let ((*editor-event-p* (constantly nil)))
+                 (funcall pointer-button-press-handler stream raw-gesture)))
+             (when (or (not (unread-pointer-event-p raw-gesture))
+                       (funcall *editor-event-p* raw-gesture))
                (when-let ((gesture (stream-process-gesture stream raw-gesture t)))
                  (return-from stream-read-gesture gesture)))))
       (with-timeout-decay-loop (timeout timeout)
