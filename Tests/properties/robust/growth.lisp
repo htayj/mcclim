@@ -1305,3 +1305,108 @@ and a thickness."
   (lambda (sheet region)
     (reduce #'region-union
             (mapcar (lambda (part) (call-original sheet part)) (region-set-regions region)))))
+
+;;; Whether a program paints a pane itself is kept until a method or a class changes
+
+(defclass own-painting-mixin () ())
+
+(defmethod handle-repaint ((pane own-painting-mixin) region)
+  (declare (ignore region))
+  (call-next-method))
+
+(defclass asked-pane (climi::clim-stream-pane) ())
+
+(defvar *asked-pane* nil)
+
+(defparameter *asked-methods*
+  '((handle-repaint (asked-pane) ())
+    (handle-repaint (asked-pane) (:after))
+    (handle-repaint ((eql *asked-pane*)) ())
+    (repaint-sheet (asked-pane) (:before))
+    (repaint-sheet ((eql *asked-pane*)) (:around))
+    (handle-repaint (climi::clim-stream-pane) (:after))))
+
+(defun asked-method (number)
+  "The generic function of a method of *ASKED-METHODS*, and the method if it is defined."
+  (destructuring-bind (name (specializer) qualifiers) (nth number *asked-methods*)
+    (let ((function (fdefinition name)))
+      (values function
+              (find-method function qualifiers
+                           (list (if (consp specializer)
+                                     (c2mop:intern-eql-specializer *asked-pane*)
+                                     (find-class specializer))
+                                 (find-class t))
+                           nil)))))
+
+(defun remove-asked-method (number)
+  (multiple-value-bind (function method) (asked-method number)
+    (when method
+      (remove-method function method))))
+
+(defun evaluate-quietly (form)
+  (let ((sb-ext:*evaluator-mode* :interpret))
+    (handler-bind ((warning #'muffle-warning))
+      (eval form))))
+
+(defun perform-asked-step (kind number)
+  (ecase kind
+    (:define
+     (destructuring-bind (name (specializer) qualifiers) (nth number *asked-methods*)
+       (evaluate-quietly
+        `(defmethod ,name ,@qualifiers ((pane ,specializer) region)
+           (declare (ignorable region))
+           ,(if (member (first qualifiers) '(:before :after)) nil '(call-next-method))))))
+    (:remove (remove-asked-method number))
+    (:class
+     (evaluate-quietly
+      `(defclass asked-pane ,(if (evenp number)
+                                 '(climi::clim-stream-pane)
+                                 '(own-painting-mixin climi::clim-stream-pane))
+         ())))))
+
+(defun asked-lists ()
+  (list (c2mop:generic-function-methods #'handle-repaint)
+        (c2mop:generic-function-methods #'repaint-sheet)
+        (c2mop:class-precedence-list (find-class 'asked-pane))))
+
+(defproperty repaint.kept-answer-about-painting-is-the-fresh-one
+    ((steps (list (frequency (4 (tuple :define (gen-integer-in 0 5)))
+                             (2 (tuple :remove (gen-integer-in 0 5)))
+                             (1 (tuple :class (gen-integer-in 0 1))))
+                  :min-length 1 :max-length 10)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  "A program defines, defines again and removes methods for a class or for one pane, and defines
+the class again. SBCL never changes a list of methods or classes that somebody holds."
+  (let ((*asked-pane* (make-instance 'asked-pane)))
+    (unwind-protect
+         (loop for (kind number) in steps
+               for lists = (asked-lists)
+               for copies = (mapcar #'copy-list lists)
+               do (climi::painted-by-stream-methods-p *asked-pane*)
+                  (perform-asked-step kind number)
+                  (classify kind)
+                  (loop for old in lists
+                        for copy in copies
+                        do (holds (equal old copy) "a list of ~D was changed" (length old)))
+                  (let ((fresh (and (climi::drawn-by-stream-methods-p *asked-pane*
+                                                                      #'handle-repaint)
+                                    (climi::drawn-by-stream-methods-p *asked-pane*
+                                                                      #'repaint-sheet))))
+                    (classify (if fresh :painted-by-us :painted-by-the-program))
+                    (holds (eq fresh (climi::painted-by-stream-methods-p *asked-pane*)))))
+      (dotimes (number (length *asked-methods*))
+        (remove-asked-method number))
+      (perform-asked-step :class 0))))
+
+(define-regression repaint.kept-answer-about-painting-is-the-fresh-one.class-and-pane
+  repaint.kept-answer-about-painting-is-the-fresh-one
+  ((:define 0) (:define 0) (:remove 0) (:define 2) (:remove 2) (:define 4) (:remove 4)))
+
+(define-regression repaint.kept-answer-about-painting-is-the-fresh-one.other-superclass
+  repaint.kept-answer-about-painting-is-the-fresh-one ((:class 1) (:class 0) (:class 1)))
+
+(define-planted-defect repaint.the-first-answer-about-painting-is-kept
+    (:suite :mcclim.properties.repaint :function climi::painted-by-stream-methods-p)
+  (lambda (pane)
+    (let ((kept (slot-value pane 'climi::kept-painting)))
+      (if kept (first kept) (call-original pane)))))
