@@ -520,8 +520,9 @@ input-editing-stream. Bound when executing a command.")
          ;; possibly setting up the activation-gesture slot.
          (loop with gesture and type
                do (setf (values gesture type)
-                        (apply #'stream-read-gesture
-                               (encapsulating-stream-stream stream) rest-args))
+                        (climi::apply-with-keywords stream-read-gesture
+                            ((encapsulating-stream-stream stream))
+                          rest-args))
                when (null gesture)
                  do (return-from stream-read-gesture (values gesture type))
                when (stream-process-gesture stream gesture type)

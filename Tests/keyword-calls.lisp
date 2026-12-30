@@ -88,6 +88,26 @@
                                                 (list (find-class 'enlarged))))
     (assert (eq :program-error (outcome call)))))
 
+(defclass silent-frame () ()
+  (:documentation "A frame that is its own frame manager, and does not open windows."))
+
+(defmethod frame-manager ((frame silent-frame)) frame)
+
+(defmethod climi::frame-manager-notify-user ((manager silent-frame) message &key frame title)
+  (list message (eq manager frame) title))
+
+(defmethod climi::frame-manager-menu-choose ((manager silent-frame) items &key label x-position)
+  (list items label x-position))
+
+(defun check-keywords-that-are-passed-on ()
+  "Functions of McCLIM that take any keyword and hand it to the one that knows it."
+  (check-outcome '("x" t "y") '(notify-user (make-instance 'silent-frame) "x" :title "y"))
+  (check-outcome :program-error '(notify-user (make-instance 'silent-frame) "x" :titel "y"))
+  (check-outcome '((1) "y" 2) '(let ((*application-frame* (make-instance 'silent-frame)))
+                                (menu-choose '(1) :label "y" :x-position 2)))
+  (check-outcome :program-error '(let ((*application-frame* (make-instance 'silent-frame)))
+                                  (menu-choose '(1) :lable "y"))))
+
 (defun check-replaced-function ()
   "An ordinary function takes the place of a generic one, with a keyword that that did not have."
   (let ((call (compile-call '(weigh (make-instance 'measured) :scale 2))))
@@ -229,6 +249,7 @@
   (check-notes-of-calls)
   (check-wrong-keywords)
   (check-keywords-of-programs)
+  (check-keywords-that-are-passed-on)
   (check-replaced-function)
   (check-all-keyword-generics)
   (format t "~&PASS: calls with keywords, McCLIM compiled ~:[without~;with~] strict keywords~%"

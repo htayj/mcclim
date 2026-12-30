@@ -470,6 +470,11 @@ functions demanded an error for an unknown keyword also where a method takes all
 have no such call; the replay `screen-size` has.
 [What a program can notice](../changes-for-applications.md) has the calls that are not checked.
 
+`menu-choose`, `notify-user` and `display-command-menu` take any keyword and pass it on with `apply`.
+A wrong one was no error any more in the ordinary build, and a test of the ledger found this as soon
+as `scripts/test` tested that build. These functions pass keywords on with `apply-with-keywords`,
+which checks them first.
+
 ### Would one compiled file help?
 
 We recorded the ordered file names from ASDF and replayed them with `load`,
