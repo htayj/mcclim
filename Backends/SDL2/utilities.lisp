@@ -217,6 +217,7 @@
 ;;; twice. The X server gives both the same time. SDL2 hides that time, but passes on every X
 ;;; event just before the event that it makes of it.
 (defconstant +sdl-syswmevent+ #x201)
+(defconstant +sdl-mousemotion+ #x400)
 (defconstant +sdl-mousebuttondown+ #x401)
 (defconstant +sdl-mousebuttonup+ #x402)
 (defconstant +x11-button-press+ 4)
@@ -325,6 +326,60 @@ release and a press with the same time."
           (sdl2:push-user-event :clim-release-buttons-in
                                 (list (cffi:mem-ref x11-event :unsigned-long 32) nil))))))
 
+;;; When the pointer comes back to a window with a button held, SDL2 notes the new place too early and
+;;; then drops the motion to it as one that changes nothing. It goes on with the old place outside, and
+;;; the next press belongs to no window. An event of a grab is only a motion for SDL2. The first of the
+;;; two repeats the old place, so that the second one is a change. The program does not get to know of
+;;; the first one, nor of the second one if SDL2 has told it the new place already.
+(defconstant +x11-enter-notify+ 7)
+(defconstant +x11-notify-grab+ 1)
+(defconstant +old-place+ 1)
+(defconstant +new-place+ 2)
+
+(defvar *x11-place* nil
+  "+OLD-PLACE+ or +NEW-PLACE+ if the last X event was one of PUT-BACK-X11-MOTION.")
+(defvar *last-motion* nil
+  "The window and the place of the last motion that the port got.")
+
+(defun put-back-x11-motion (x11-event place x y)
+  "Let SDL2 read next that the pointer is at X and Y in the window of the crossing event X11-EVENT.
+PLACE stands for the inner window, which SDL2 does not look at."
+  (cffi:with-foreign-object (event :uint8 192)
+    (dotimes (index 192)
+      (setf (cffi:mem-aref event :uint8 index) (cffi:mem-aref x11-event :uint8 index)))
+    (setf (cffi:mem-ref event :int) +x11-leave-notify+
+          (cffi:mem-ref event :unsigned-long 48) place
+          (cffi:mem-ref event :int 64) x
+          (cffi:mem-ref event :int 68) y
+          (cffi:mem-ref event :int 80) +x11-notify-grab+)
+    (call-x11 "XPutBackEvent" (cffi:mem-ref x11-event :pointer 24) event)))
+
+(defun hidden-motion-p (window-id x y)
+  (let ((motion (list window-id x y)))
+    (or (eql *x11-place* +old-place+)
+        (and (eql *x11-place* +new-place+)
+             (equal motion *last-motion*))
+        (progn (setf *last-motion* motion)
+               nil))))
+
+(defun note-x11-return (x11-event)
+  (setf *x11-place* (when (= +x11-leave-notify+ (cffi:mem-ref x11-event :int))
+                      (find (cffi:mem-ref x11-event :unsigned-long 48)
+                            (list +old-place+ +new-place+))))
+  (when (= +x11-enter-notify+ (cffi:mem-ref x11-event :int))
+    (cffi:with-foreign-objects ((old-x :int) (old-y :int))
+      (let ((held (cffi:foreign-funcall "SDL_GetMouseState" :pointer old-x :pointer old-y :uint32))
+            (focus (cffi:foreign-funcall "SDL_GetMouseFocus" :pointer)))
+        (when (and (plusp held)
+                   (not (cffi:null-pointer-p focus))
+                   (eql (cffi:mem-ref x11-event :unsigned-long 32)
+                        (alx:when-let ((window (nth-value 1 (find-x11-window focus))))
+                          (cffi:pointer-address window))))
+          (put-back-x11-motion x11-event +new-place+ (cffi:mem-ref x11-event :int 64)
+                               (cffi:mem-ref x11-event :int 68))
+          (put-back-x11-motion x11-event +old-place+
+                               (cffi:mem-ref old-x :int) (cffi:mem-ref old-y :int)))))))
+
 (defun repeated-button-event-p (type window-id button)
   (when (and *x11-button-time* (plusp *x11-button-time*))
     (let ((event (list *x11-button-time* window-id button)))
@@ -342,12 +397,16 @@ release and a press with the same time."
                 (let ((x11-event (cffi:inc-pointer message 8)))
                   (note-x11-key-event x11-event)
                   (note-x11-hiding-event x11-event)
+                  (note-x11-return x11-event)
                   (setf *x11-button-time* (x11-button-time x11-event)))))
             nil)
            ((= type +sdl-keydown+)
             (when *x11-held-press-p*
               (alx:appendf *held-presses* (list (cffi:mem-ref event :int 16))))
             t)
+           ((= type +sdl-mousemotion+)
+            (not (hidden-motion-p (cffi:mem-ref event :uint32 8)
+                                  (cffi:mem-ref event :int 20) (cffi:mem-ref event :int 24))))
            ((or (= type +sdl-mousebuttondown+) (= type +sdl-mousebuttonup+))
             (not (repeated-button-event-p type (cffi:mem-ref event :uint32 8)
                                           (cffi:mem-ref event :uint8 16))))
@@ -356,6 +415,8 @@ release and a press with the same time."
 (defun drop-repeated-button-events ()
   (setf *x11-button-time* nil
         *last-button-events* '()
+        *x11-place* nil
+        *last-motion* nil
         *x11-focus-came-p* nil
         *x11-held-keys* '()
         *x11-held-press-p* nil

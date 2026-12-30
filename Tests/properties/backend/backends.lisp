@@ -7,33 +7,33 @@
   :lacks '(:text-widths :fonts :inner-mirrors :x-windows :stacking :title :icon :iconify :iconify-events :geometry-events
            :events :pointer :pointer-warp :grab :cursors :keys :text-input
            :pixels :read-pixels :copy-area :copy-functions :move-pixels :buffering
-           :external-clipboard :connection-loss :pages :event-loop-thread))
+           :external-clipboard :connection-loss :files :pages :event-loop-thread))
 
 ;;; Backends with windows
 
 (define-backend-subject :clx
   :server-path '(:clx-ttf)
   :display t
-  :lacks '(:inner-mirrors :geometry-is-final :text-input :pages))
+  :lacks '(:inner-mirrors :geometry-is-final :text-input :files :pages))
 
 (define-backend-subject :clx-fb
   :server-path '(:clx-fb)
   :display t
-  :lacks '(:inner-mirrors :geometry-is-final :text-input :buffering :pages))
+  :lacks '(:inner-mirrors :geometry-is-final :text-input :buffering :files :pages))
 
 (define-backend-subject :sdl2
   :server-path '(:sdl2)
   :systems '("mcclim-sdl2")
   :display t
   :lacks '(:inner-mirrors :geometry-is-final :iconify-events :buffering
-           :pages :single-process))
+           :files :pages :single-process))
 
 ;;; Backends that write a picture or a file. Their port is of use only inside the
 ;;; output to a drawing stream.
 
 (defparameter *backend-lacks-of-files*
   (set-difference *backend-capabilities*
-                  (append '(:text-widths :fonts) *backend-common-capabilities*)))
+                  (append '(:text-widths :fonts :files) *backend-common-capabilities*)))
 
 (defun backend-call-with-medium-of-stream (function stream)
   "Call FUNCTION with the medium that draws on STREAM. While STREAM records, it has another."
@@ -46,9 +46,9 @@
                     (climb:with-output-to-drawing-stream
                         (stream :raster :pattern :width 40 :height 30)
                       (funcall function (port stream))))
-  :lacks (set-difference *backend-lacks-of-files*
-                         '(:pixels :read-pixels :pixmaps :copy-area :copy-functions
-                           :move-pixels)))
+  :lacks (cons :files (set-difference *backend-lacks-of-files*
+                                      '(:pixels :read-pixels :pixmaps :copy-area
+                                        :copy-functions :move-pixels))))
 
 (define-backend-subject :ps
   :server-path (list :ps :stream (make-broadcast-stream)
