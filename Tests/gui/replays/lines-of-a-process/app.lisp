@@ -24,10 +24,10 @@
       (finish-output out)
       (stop "REPAINTED ~D" line))
     (gui-log:note "ALL LINES")
-    (execute-frame-command frame '(com-end-of-lines))))
-
-(define-lines-of-a-process-command (com-end-of-lines) ()
-  (frame-exit *application-frame*))
+    (let ((sheet (frame-top-level-sheet frame)))
+      (queue-event sheet (make-instance 'climi::lambda-event
+                                        :sheet sheet
+                                        :thunk (lambda () (frame-exit frame)))))))
 
 (defun read-events (frame)
   (clim-sys:make-process (lambda () (write-lines frame)) :name "Writer of the lines")
