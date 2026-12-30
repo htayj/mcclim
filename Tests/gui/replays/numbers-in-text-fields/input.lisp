@@ -42,6 +42,9 @@
   (expect-last "VALUES" "VALUES 78 1 1")
   (replace-text '("x"))
   (click-field "First")
+  ;; The program does not get the wrong text.
+  (when (search "x" (first (last (log-lines "VALUES"))))
+    (error "ACCEPT has returned the wrong text: ~A" (first (last (log-lines "VALUES")))))
   (key "End")
   (key "9")
   (key "Return")

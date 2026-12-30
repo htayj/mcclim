@@ -172,6 +172,8 @@ that waits meanwhile, such as the one that reads the next command of the frame."
    (query-default-ptype :accessor query-default-ptype :initarg :query-default-ptype)
    (query-current-value :accessor query-current-value :initarg :query-current-value)
    (query-current-ptype :accessor query-current-ptype :initarg :query-current-ptype)
+   (last-right-value :accessor query-last-right-value
+                     :documentation "The last value that the user gave that was of the type.")
    ;; Flags
    (replacep :accessor query-replace-p :initform t)
    (invalidp :accessor query-invalid-p :initform nil)
@@ -201,7 +203,20 @@ that waits meanwhile, such as the one that reads the next command of the frame."
         (query-invalid-p query) (null ptype)
         (query-condition query) nil
         (query-unread-text query) nil
-        (query-changed-p query) t))
+        (query-changed-p query) t)
+  (when ptype
+    (setf (query-last-right-value query) value)))
+
+;;; The field keeps what is not of the type, so that the user can mend it.
+(defun av-query-value (query)
+  "The value of QUERY for the program: the last one that was right if the present one is not."
+  (cond ((or (query-current-ptype query) (null (query-current-value query)))
+         (query-current-value query))
+        ((and (slot-boundp query 'last-right-value)
+              (presentation-typep (query-last-right-value query) (query-ptype query)))
+         (query-last-right-value query))
+        (t
+         (query-default-value query))))
 
 ;;; Text that could not be parsed is kept without a type.
 (defun av-query-refused-text-p (query)
@@ -216,6 +231,7 @@ that waits meanwhile, such as the one that reads the next command of the frame."
         (let ((value (accept-all-of-string ptype string)))
           (setf (query-current-value query) value
                 (query-current-ptype query) ptype
+                (query-last-right-value query) value
                 (query-invalid-p query) (null ptype)
                 (query-changed-p query) t))
       (error ()
@@ -370,7 +386,7 @@ that waits meanwhile, such as the one that reads the next command of the frame."
             (apply #'query-for-accept stream query args)))))
     (let ((changed-p (query-changed-p query)))
       (setf (query-changed-p query) nil)
-      (values (query-current-value query)
+      (values (av-query-value query)
               (query-current-ptype query)
               changed-p))))
 
