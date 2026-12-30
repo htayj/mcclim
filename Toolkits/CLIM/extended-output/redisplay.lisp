@@ -701,7 +701,7 @@ because every record that is drawn sets its own."
                     (class (and (typep specializer 'class) (class-name specializer)))
                     (qualifiers (method-qualifiers method)))
                (cond ((equal qualifiers '(:after))
-                      (eq class 'basic-output-record))
+                      (eq class 'output-record))
                      ((equal qualifiers '(:around))
                       (if container-p
                           (eq class 'gs-ink-mixin)

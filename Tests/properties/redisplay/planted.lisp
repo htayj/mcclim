@@ -480,3 +480,20 @@
 (define-planted-defect redisplay.bodies-around-do-not-hear-of-another-ending
     (:suite :mcclim.properties.redisplay :function climi::run-bodies-around-again)
   (constantly nil))
+
+(define-planted-defect redisplay.no-parent-hears-of-a-moved-record-of-a-program
+    (:suite :mcclim.properties.redisplay :function climi::call-moving-own-record)
+  (lambda (function record x y)
+    (declare (ignore x y))
+    (let ((climi::*record-that-moves* record))
+      (funcall function))))
+
+(define-planted-defect redisplay.a-record-of-a-program-keeps-no-highlight
+    (:suite :mcclim.properties.redisplay :method (climi::set-property (t t t)))
+  (lambda (object indicator value)
+    (declare (ignore object indicator))
+    value))
+
+(define-planted-defect redisplay.a-record-of-a-program-is-taken-for-a-region
+    (:suite :mcclim.properties.redisplay :function climi::region-or-its-rectangle)
+  #'identity)

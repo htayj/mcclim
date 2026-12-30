@@ -478,9 +478,17 @@ no port for images."
                         &key &allow-other-keys)
   (apply #'draw-design medium (output-record-design-record design) drawing-options))
 
-(defmethod draw-design (medium (self output-record) &rest drawing-options)
+;;; Our own records are rectangles too, and have to come before those.
+
+(defun draw-output-record (medium record drawing-options)
   (with-drawing-options* (medium drawing-options)
-    (replay-output-record self medium +everywhere+)))
+    (replay-output-record record medium +everywhere+)))
+
+(defmethod draw-design (medium (self basic-output-record) &rest drawing-options)
+  (draw-output-record medium self drawing-options))
+
+(defmethod draw-design (medium (self output-record) &rest drawing-options)
+  (draw-output-record medium self drawing-options))
 
 
 ;;; 16.2 Output Records: COMPOUND-OUTPUT-RECORD
