@@ -739,6 +739,9 @@ sheet it is one rectangle of the mirror: uniting many slanted ones takes too lon
 (defmethod recompute-extent-for-changed-child
     ((record compound-output-record) changed-child
      old-min-x old-min-y old-max-x old-max-y)
+  ;; A group of a program tells of each of its children that moves, also when RECORD moves them all.
+  (when (moves-its-children-p record)
+    (return-from recompute-extent-for-changed-child record))
   (with-bounding-rectangle* (ox1 oy1 ox2 oy2) record
     (with-bounding-rectangle* (cx1 cy1 cx2 cy2) changed-child
       ;; If record is currently empty, use the child's bbox directly. Else..

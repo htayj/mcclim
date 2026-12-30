@@ -159,7 +159,8 @@
 (defmethod recompute-extent-for-changed-child
     ((record bordered-output-record) child x1 y1 x2 y2)
   (declare (ignore child x1 y1 x2 y2))
-  (renew-border-and-extents record))
+  (unless (moves-its-children-p record)
+    (renew-border-and-extents record)))
 
 (defun renew-border-and-extents (record)
   "Draw the border RECORD again and tell the records around it if its extent changes."
