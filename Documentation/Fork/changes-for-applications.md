@@ -966,6 +966,10 @@ SVG, and raster images are output-only backends.
   to the next step, so content that stays in view is copied rather than redrawn. If a program has
   scrolled the pane to a fractional pixel, the first wheel step ends that. `scroll-extent` still
   scrolls where you specify. (own)
+- A scroll bar moves a pane by whole pixels, even if the contents begin at a fractional pixel, so
+  scrolling one line or page back undoes one line or page. Moving the bar of one direction no longer
+  changes the position in the other direction; previously, a pane with only one bar jumped back to its
+  beginning there. (own)
 - The head of an unfilled arrow now has the size given by `:head-length` and `:head-width`;
   previously, it grew with the line thickness. (S, F) Do: Pass larger values if you want the old
   size with thick lines.

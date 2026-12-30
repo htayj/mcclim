@@ -382,6 +382,26 @@
     (declare (ignore rest))
     (values (call-original place 0 distance first last) 0)))
 
+(define-planted-defect layout.bar-takes-the-part-of-a-pixel-from-the-origin
+    (:suite :mcclim.properties.layout :function climi::viewport-child-place)
+  (lambda (child)
+    (transform-position (sheet-transformation child) 0 0)))
+
+(define-planted-defect layout.bar-steps-by-parts-of-a-pixel
+    (:suite :mcclim.properties.layout :function climi::scroll-by-bar)
+  (lambda (bar direction distance)
+    (setf (gadget-value bar :invoke-callback t)
+          (alexandria:clamp (- (gadget-value bar) (* direction distance))
+                            (gadget-min-value bar) (gadget-max-value bar)))))
+
+(define-planted-defect layout.vertical-bar-forgets-the-other-direction
+    (:suite :mcclim.properties.layout :function climi::scroller-pane/vertical-drag-callback)
+  (lambda (pane value)
+    (call-original pane value)
+    (let ((child (climi::pane-contents pane)))
+      (climi::move-viewport-child
+       child 0 (nth-value 1 (climi::viewport-child-place child))))))
+
 (define-planted-defect layout.wheel-over-a-pane-ends-within-a-pixel
     (:suite :mcclim.properties.layout :function climi::wheel-place)
   (lambda (place rest distance first last)
