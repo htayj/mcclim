@@ -468,9 +468,19 @@ not return, nobody gets the pixmap, and it is deallocated."
     (medium-draw-bezigon* coord-seq closed filled)
     (medium-draw-rectangle* x1 y1 x2 y2 filled)
     (medium-draw-rectangles* coord-seq filled)
-    (medium-draw-ellipse* cx cy rdx1 rdy1 rdx2 rdy2 eta1 eta2 filled)
-    (medium-draw-text* string x y start end align-x align-y toward-x toward-y
-                       transform-glyphs)))
+    (medium-draw-ellipse* cx cy rdx1 rdy1 rdx2 rdy2 eta1 eta2 filled)))
+
+;;; A record keeps a text without a target as it is, so that the text is level too when the
+;;; record is replayed in other coordinates. The methods of the backends get a target always.
+(defmethod medium-draw-text* :around ((medium basic-medium) string x y start end align-x align-y
+                                      toward-x toward-y transform-glyphs)
+  (unless (eq (medium-ink medium) +transparent-ink+)
+    (if (and toward-x toward-y)
+        (call-next-method)
+        (multiple-value-bind (toward-x toward-y)
+            (text-target medium x y toward-x toward-y transform-glyphs)
+          (call-next-method medium string x y start end align-x align-y toward-x toward-y
+                            transform-glyphs)))))
 
 ;;; A sheet is passed on as it is: its primary method calls again with its medium, which can be
 ;;; the medium of the other argument. Both positions are transformed then.
@@ -549,10 +559,8 @@ not return, nobody gets the pixmap, and it is deallocated."
 
 (defmethod medium-draw-string* ((medium medium) string x y start end align-x align-y
                                 toward-x toward-y transform-glyphs)
-  (multiple-value-bind (toward-x toward-y)
-      (text-target medium x y toward-x toward-y transform-glyphs)
-    (medium-draw-text* medium string x y start end align-x align-y
-                       toward-x toward-y transform-glyphs)))
+  (medium-draw-text* medium string x y start end align-x align-y
+                     toward-x toward-y transform-glyphs))
 
 (defmethod medium-draw-character* ((medium medium) character x y align-x align-y
                                    toward-x toward-y transform-glyphs)
@@ -850,8 +858,10 @@ cursor motion of the whole line."
                (call-next-method medium string x y start end align-x align-y toward-x toward-y
                                  transform-glyphs)))
         (declare (dynamic-extent #'draw))
-        (draw-multiline-text #'draw medium string x y start end align-x align-y
-                             toward-x toward-y transform-glyphs))))
+        (multiple-value-bind (toward-x toward-y)
+            (text-target medium x y toward-x toward-y transform-glyphs)
+          (draw-multiline-text #'draw medium string x y start end align-x align-y
+                               toward-x toward-y transform-glyphs)))))
 
 (defun draw-multiline-text (draw medium string x y start end align-x align-y
                             toward-x toward-y transform-glyphs)
