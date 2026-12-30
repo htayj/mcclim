@@ -64,6 +64,9 @@ SVG, and raster images are output-only backends.
 - **Presentation methods now use Genera's names.** (G)
   The internal functions with `%` in their names have been removed. Do: Use
   `define-presentation-method`, or `present-method` and the like.
+- **The argument for the type in a presentation method can have any name,** such as
+  `(object (ptype my-type) stream view &key)`. (F) Previously, any name other than `type` signaled an
+  error.
 - **SBCL no longer warns about unknown keywords in calls to CLIM generic functions,** such as
   `(compose-space pane :widht 10)`. (own)
   - Before: SBCL emitted a compile-time warning and signaled an error at run time.
@@ -360,6 +363,13 @@ SVG, and raster images are output-only backends.
 - **A display function can run before the window opens on a pane with `:compute`.** (G, F)
   Do: Initialize the data it needs in `initialize-instance` rather than in a method on
   `note-frame-enabled`.
+- **A string as the `:current-selection` of a radio box or check box selects the button with that
+  label.** (F)
+  - Before: No button was on, and `gadget-value` of the box returned the string.
+  - Now: The button is on, and `gadget-value` returns the button, as after a press. A string that is
+    not among the `:choices` signals an error.
+  - Do: If you compare the value of the box with a string, compare the `gadget-id` or
+    `gadget-label` of the button instead.
 - **Invalid frame adoption and sheet parenting now signal errors.** (G, F)
   Calling `adopt-frame` on a frame that already has a frame manager, calling `enable-frame` on a
   disowned frame, or calling `sheet-adopt-child` a second time with the same parent now signals an
@@ -861,6 +871,8 @@ SVG, and raster images are output-only backends.
   changed button, and its buttons have the value true or false. (own)
 - Pressing a radio-box button that is already on invokes no callback on the box, because the box does
   not change. (F)
+- The strings among the `:choices` of a radio box now become round radio buttons instead of square
+  check buttons, and each string is the `gadget-id` of its button. (F)
 - Changing a slider's minimum or maximum updates the display immediately. (own)
 - A slider without `:value` starts at `0`, or at whichever end of its range is nearer to `0`;
   previously, its value was `nil` and drawing the slider signaled an error. (own; Genera and Franz
@@ -872,6 +884,8 @@ SVG, and raster images are output-only backends.
 - A label of `nil` means no label, and a tab page with title `nil` has no title; previously, both
   showed `NIL`. (F)
 - The default button of a dialog has a heavy border. (S)
+- A submenu that a program disables while it is open closes when the pointer returns to the menu's
+  heading; previously, it stayed open with its item highlighted.
 - If a frame has a `:background`, the edges and scroll bars of its panes use shades of it.
 - A text field keeps newlines in its value and displays them as spaces. (G, F)
 - A text field shows its input cursor only when it has keyboard focus. Previously, every field
