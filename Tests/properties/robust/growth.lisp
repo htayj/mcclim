@@ -556,6 +556,8 @@ and near zero rounding decides whether they meet."
                 (draw-circle* pane 60 60 15 :ink +blue+)))
          (if grouped (with-new-output-record (pane) (put-all)) (put-all)))
        (finish-output pane)
+       (loop for event = (event-read-no-hang sheet)
+             while event do (handle-event (event-sheet event) event))
        (robust-repaint-differences window)
        (robust-check-differences
         window
