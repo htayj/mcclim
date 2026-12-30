@@ -103,7 +103,16 @@ that waits meanwhile, such as the one that reads the next command of the frame."
 (defmacro outside-of-accept (() &body body)
   `(call-outside-of-accept (lambda () ,@body)))
 
+(defun read-unread-texts (av)
+  "Give the queries of AV the texts of their fields. Return the queries that had one."
+  (let ((queries (remove nil (coerce (queries av) 'list) :key #'query-unread-text)))
+    (outside-of-accept ()
+      (dolist (query queries queries)
+        (let ((text (query-unread-text query)))
+          (av-apply-input query text (lambda () (av-accept-from-text text query))))))))
+
 (defmethod accept-values-resynchronize ((stream accept-values-mixin))
+  (read-unread-texts stream)
   (when-let ((query (selected-query stream)))
     (when (av-query-executed-p query)
       (av-accept-query query)))
@@ -159,6 +168,8 @@ that waits meanwhile, such as the one that reads the next command of the frame."
    (invalidp :accessor query-invalid-p :initform nil)
    (condition :accessor query-condition :initform nil
               :documentation "The error that refused the text of the user, or NIL.")
+   (unread-text :accessor query-unread-text :initform nil
+                :documentation "What the user has typed in a text field since its text was read.")
    (changedp :accessor query-changed-p :initform nil))
   (:default-initargs
    :query-identifier    (alexandria:required-argument :query-identifier)
@@ -180,6 +191,7 @@ that waits meanwhile, such as the one that reads the next command of the frame."
         (query-replace-p query) nil
         (query-invalid-p query) (null ptype)
         (query-condition query) nil
+        (query-unread-text query) nil
         (query-changed-p query) t))
 
 ;;; Text that could not be parsed is kept without a type.
@@ -430,6 +442,7 @@ dialog says what is wrong with the first of them, and that field gets the keyboa
                                             (enter-query query))))))
 
 (defun av-verify (av)
+  (read-unread-texts av)
   (let ((query-info '()))
     (domap (query (queries av))
       (unless (av-query-ok-p query)
@@ -446,6 +459,8 @@ dialog says what is wrong with the first of them, and that field gets the keyboa
   (accept-values-resynchronize av))
 
 (defun av-cancel (av)
+  (domap (query (queries av))
+    (setf (query-unread-text query) nil))
   (domap (query (queries av))
     (av-delete-query query)))
 
@@ -633,7 +648,7 @@ program that is given while QUERY is edited leaves CALL-WITH-AV-FOCUS before its
            (old-query (selected-query av)))
       (setf (selected-query av) query)
       (setf (av-query-executed-p query) t)
-      (accept-values-redisplay-queries av query old-query)
+      (apply #'accept-values-redisplay-queries av query old-query (read-unread-texts av))
       (let ((returnedp nil))
         (unwind-protect
              (multiple-value-prog1
@@ -684,6 +699,12 @@ program that is given while QUERY is edited leaves CALL-WITH-AV-FOCUS before its
         (with-av-focus-manager (query av-accept-query t nil)
           (av-update-query query new-value new-ptype)
           (push query *av-updated-queries*)))))
+
+(defun av-read-field (query)
+  "Read the text of the field of QUERY, which the user has left or finished."
+  (when (query-unread-text query)
+    (with-av-focus-manager (query av-accept-query t nil)
+      (read-unread-texts (query-stream query)))))
 
 (defun av-execute-action (stream continuation resynchronizep)
   (with-av-focus-manager (stream av-accept-query t resynchronizep)

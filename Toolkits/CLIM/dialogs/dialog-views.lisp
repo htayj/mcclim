@@ -435,17 +435,84 @@ records are made at once, as the gadget asks for them when no dialog is displaye
       (setf (stream-cursor-position stream)
             (values right (- bottom (stream-line-height stream)))))))
 
-(define-dialog-accept-methods (string text-field-view :gadget-default "")
+(defun output-text-field (stream view &rest initargs)
   (let* ((width (getf (view-gadget-initargs view) :width))
-         (columns (and width (getf (view-gadget-initargs view) :ncolumns 1)))
-         (callback (%standard-value-changed-callback present-p))
-         (gadget (apply #'make-gadget-pane-from-view view stream
-                        :width (or width 200)
-                        :value default
-                        :value-changed-callback callback
-                        (and columns (list :ncolumns columns)))))
-    (output-bordered-gadget stream gadget)))
+         (columns (and width (getf (view-gadget-initargs view) :ncolumns 1))))
+    (output-bordered-gadget
+     stream
+     (apply #'make-gadget-pane-from-view view stream
+            :width (or width 200)
+            (append initargs (and columns (list :ncolumns columns)))))))
 
+(define-dialog-accept-methods (string text-field-view :gadget-default "")
+  (output-text-field stream view
+                     :value default
+                     :value-changed-callback (%standard-value-changed-callback present-p)))
+
+(defun query-text-line (query)
+  "What a text field shows for QUERY, or NIL if its value has no text on one line that can be read."
+  (let ((value (query-current-value query))
+        (type (query-current-ptype query)))
+    (cond (type
+           (multiple-value-bind (text acceptable-p)
+               (try-present-acceptably-to-string value type +textual-view+)
+             (and acceptable-p
+                  (not (find #\Newline text))
+                  text)))
+          ((stringp value) value)
+          (t ""))))
+
+(defun output-field-of-query (query type stream view text displayed)
+  "Display TEXT in a field that QUERY reads when the user leaves or finishes it. Call DISPLAYED if
+the field is made and not kept."
+  (flet ((read-field (gadget)
+           (declare (ignore gadget))
+           (av-read-field query)))
+    (updating-output (stream :unique-id :dialog-gadget
+                             :cache-value (list type view)
+                             :cache-test #'equal)
+      (funcall displayed)
+      (output-text-field stream view
+                         :value text
+                         :value-changed-callback (lambda (gadget new-text)
+                                                   (declare (ignore gadget))
+                                                   (setf (query-unread-text query) new-text))
+                         :activate-callback #'read-field
+                         :focus-out-callback #'read-field))))
+
+;;; Unlike the text of a string, the text of another type is no value after each key.
+(define-default-presentation-method accept-present-default
+    (type stream (view text-field-view) default default-supplied-p
+     present-p query-identifier &rest args)
+  (let ((text (and (typep present-p 'accept-values-query) (query-text-line present-p)))
+        (redisplayed-p nil))
+    (cond (text
+           (let ((record (output-field-of-query present-p type stream view text
+                                                (lambda () (setf redisplayed-p t)))))
+             (unless (or redisplayed-p (query-unread-text present-p))
+               (let ((gadget (gadget (find-child-output-record record nil
+                                                               'gadget-output-record))))
+                 (unless (equal text (gadget-value gadget))
+                   (setf (gadget-value gadget :invoke-callback nil) text))))))
+          (t
+           (apply-presentation-generic-function accept-present-default
+                                                type stream +textual-dialog-view+
+                                                default default-supplied-p
+                                                present-p query-identifier args)))))
+
+(define-default-presentation-method accept
+    (type stream (view text-field-view) &key default query-identifier &allow-other-keys)
+  (if (typep stream 'accept-values-mixin)
+      (let ((gadget (query-text-gadget (find-av-query query-identifier stream))))
+        (if gadget
+            (when (gadget-active-p gadget)
+              (activate-callback gadget (gadget-client gadget) (gadget-id gadget)))
+            (funcall-presentation-generic-function accept type stream +textual-dialog-view+
+                                                   :default default
+                                                   :query-identifier query-identifier)))
+      (accepting-values (stream)
+        (accept type :stream stream :view view :default default
+                     :query-identifier query-identifier :prompt nil))))
 
 (define-dialog-accept-methods (string text-editor-view :gadget-default "")
   (let* ((callback (%standard-value-changed-callback present-p))
