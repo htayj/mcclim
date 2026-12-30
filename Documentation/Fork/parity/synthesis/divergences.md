@@ -29,6 +29,11 @@ notes for applications are in `../../reports/missing-names.md`.
   scroll bars of a scroller only the source of Franz was read, which stores too. On Genera
   `window-label` is always NIL and its setter changes nothing; here it shows the label of a pane made
   with `:label` or the title of a window, and does nothing for a pane that has neither.
+- **A medium that a program keeps does not see every option of its stream.** In Franz a stream has one
+  medium for all processes, that of the window. Here `sheet-medium` of a stream that records returns
+  one for each process, and a body with a medium of its own (`:record t` or `:record nil`,
+  `with-new-output-record`, a cell, a clipping region) does not change the one from outside. What is
+  drawn on it goes to the window with its own options, as in Franz. Only the source of Franz was read.
 - **`(setf frame-state)` does it.** It calls `enable-frame`, `disable-frame`, `shrink-frame` or
   `disown-frame`. In the source of Franz it changes a slot, and the window stays as it was.
 - **`(setf sheet-pointer-cursor)` of a sheet in no window keeps the cursor.** Genera signals an
