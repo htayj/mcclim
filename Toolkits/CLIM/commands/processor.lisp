@@ -34,7 +34,7 @@
 (defun command-input-finished-p (stream)
   (if (input-editing-stream-p stream)
       (stream-activated-p stream)
-      (let ((gesture (read-gesture :stream stream :peek-p t)))
+      (let ((gesture (waiting-gesture stream)))
         (or (null gesture) (activation-gesture-p gesture)))))
 
 (defun complete-command-from-string (command stream)

@@ -17,6 +17,16 @@
         (:out (holds (= *drawing-background* (pixel image x y)) "at pixel (~D ~D)" x y))
         (:edge)))))
 
+(defun drawing-dashes-begin-elsewhere-p (shape filled line-style)
+  "Whether SHAPE is a dashed outline whose region has fewer points. A polygon as a region has none
+within an edge, so its dashes begin at another corner."
+  (and (eq (first shape) :polygon)
+       (not filled)
+       (fifth line-style)
+       (let ((region (realize shape)))
+         (not (and (polygonp region)
+                   (= (length (polygon-points region)) (length (rest shape))))))))
+
 (defproperty drawing.design.region-equals-drawing-function
     ((operation (frequency
                  (2 (tuple :draw-rectangle (gen-canvas-rectangle) (gen-boolean) (gen-ink)
@@ -40,6 +50,8 @@
           (if (= 3 (length (cddr operation)))
               (cddr operation)
               (cons nil (cddr operation)))
+        (when (drawing-dashes-begin-elsewhere-p shape filled line-style)
+          (discard))
         (let ((design (drawing-design-image (realize shape)
                                             :filled filled :ink (realize ink)
                                             :line-style (realize line-style))))

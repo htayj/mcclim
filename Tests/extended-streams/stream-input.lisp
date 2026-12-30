@@ -195,3 +195,54 @@
 
 (test read-line.in-accept-from-string
   (is (equal "some words" (accept-from-string 'line-of-text "some words"))))
+
+;;; Peeking
+
+(defun dead-acute ()
+  (make-instance 'key-press-event :sheet nil :key-name :dead-acute :key-character nil
+                                  :modifier-state 0))
+
+(defun peeked-streams ()
+  (list (make-instance 'standard-input-stream) (make-instance 'standard-extended-input-stream)))
+
+(test stream-read-gesture.peek-keeps-the-gesture
+  "Peeking returns what the next reading returns, any number of times."
+  (dolist (stream (peeked-streams))
+    (type-into stream "ab")
+    (loop for character across "ab"
+          do (is (eql character (stream-read-gesture stream :peek-p t)))
+             (is (eql character (stream-read-gesture stream :peek-p t :timeout 0)))
+             (is (eql character (stream-read-gesture stream :timeout 0))))
+    (is (equal '(nil :timeout)
+               (multiple-value-list (stream-read-gesture stream :peek-p t :timeout 0))))))
+
+(test stream-read-gesture.peek-composes-once
+  "Peeking at a composed character neither uses up its keys nor composes it again."
+  (let ((stream (make-instance 'standard-extended-input-stream))
+        (composed (code-char 233)))
+    (climi::stream-append-gesture stream (dead-acute))
+    (type-into stream "ex")
+    (is (eql composed (stream-read-gesture stream :peek-p t :timeout 0)))
+    (is (eql composed (stream-read-gesture stream :peek-p t :timeout 0)))
+    (is (eql composed (stream-read-gesture stream :timeout 0)))
+    (is (eql #\x (stream-read-gesture stream :timeout 0)))))
+
+(test stream-read-gesture.dead-key-alone
+  "A dead key alone is no gesture yet. It waits for the key that completes it."
+  (let ((stream (make-instance 'standard-extended-input-stream)))
+    (climi::stream-append-gesture stream (dead-acute))
+    (dolist (peek-p '(t nil))
+      (is (equal '(nil :timeout)
+                 (multiple-value-list (stream-read-gesture stream :peek-p peek-p :timeout 0)))))
+    (type-into stream "e")
+    (is (eql (code-char 233) (stream-read-gesture stream :timeout 0)))))
+
+(test peek-char.waits
+  "PEEK-CHAR on a stream of characters waits for one."
+  (when (member :clim-mp *features*)
+    (let* ((stream (make-instance 'standard-input-stream))
+           (process (clim-sys:make-process (lambda () (peek-char nil stream)))))
+      (sleep .1)
+      (is (not (null (clim-sys:process-state process))))
+      (when (clim-sys:process-state process)
+        (clim-sys:destroy-process process)))))
