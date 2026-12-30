@@ -560,39 +560,44 @@ SVG, and raster images are output-only backends.
 
 ## Ports
 
-- **`move-sheet` puts the inside of an open window at the place,** also under a window manager. (own)
-  - Before: on CLX the place was that of the whole window, while the sheet reported that of its inside.
-  - Now: moving a window to the place that it reports changes nothing. `:left` and `:top` of a new frame
-    are still for the whole window with its title.
-  - Do: take out what you subtracted for the title. A program that saves the place of its window opens
-    the frame first and then moves it there. As `:left` and `:top` the saved place would be off by the
-    title each time.
-- **A key goes to the window that has the keyboard, not to another program in the same Lisp.** Before, a
-  program that opened a window and chose the keyboard for one of its panes got the keys, even if the window
-  system had left the keyboard with another program.
-  - Now: `(setf port-keyboard-input-focus)` and `stream-set-input-focus` choose among the windows of the
-    program, with its menus and dialogs. Windows that share an event queue count as one program. The
-    release of a key goes to the pane that got its press.
-  - Do: nothing, if the window manager gives a new window the keyboard. Without a window manager, a new
-    independent frame gets keys only when the user goes to it.
-- **`destroy-port` ends the frames of the port.** (F)
-  - Before: they stayed on the dead port with their frame manager, and a running one waited for ever.
-  - Now: every frame ends `:disowned`, without a frame manager. `run-frame-top-level` returns in the
-    process of the frame, without an error. The frame can run again on another port.
-  - Do: nothing, if you end your frames before the port. Otherwise expect that
-    `run-frame-top-level` returns, and do not use the frame manager of the frame afterwards.
-- **`destroy-port` can take up to two seconds.** (own) It waits that long for a command that does not
-  return, and then takes the windows of its frame away. It does not wait in a command of a frame on
-  this port, or in the event process.
-- **A sheet that is adopted in an open window is painted, and so is the place of one that is disowned.**
-  (own) It happens with the next event of the window. Sheets with a window of their own are left to the window
-  system as before. Do: leave out a `dispatch-repaint` that made up for it; it does no harm.
-- **The frame manager of an ended port takes no frames.** (own) `adopt-frame`, and
-  `make-application-frame` with this `:frame-manager`, signal `climi::port-is-terminated`. Do: ask
-  `find-frame-manager` again, and do not keep a frame manager longer than its port.
-- **`find-port` with an SVG server path that is in use gives the same port.** (own) It made a new one
-  each time. `with-output-to-drawing-stream` has a port of its own for each output, as before. Do:
-  nothing, unless you drew several outputs at once on ports from `find-port`.
+- **`move-sheet` positions the interior of an open window, even under a window manager.** (own)
+  - Before: On CLX, `move-sheet` positioned the outer window frame, while the sheet reported the
+    position of its interior.
+  - Now: Moving a window to its reported position leaves it unchanged. `:left` and `:top` for a new
+    frame still position the outer window including its title bar.
+  - Do: Remove any offset you previously subtracted for the title bar. If your program saves and
+    restores a window's position, open the frame first and then move it; passing the saved
+    coordinates as `:left` and `:top` would shift it by the title bar each time.
+- **Key events go to the window with window-system focus, not to another program in the same Lisp.**
+  - Before: A program that opened a window and set keyboard focus on one of its panes received keys
+    even if the window system had left focus with another program.
+  - Now: `(setf port-keyboard-input-focus)` and `stream-set-input-focus` choose only among the
+    windows of that program (including its menus and dialogs); windows sharing an event queue count
+    as one program. A key release goes to the pane that received its press.
+  - Do: Nothing is needed if the window manager gives new windows keyboard focus. Without a window
+    manager, a new independent frame receives keys only when the user switches to it.
+- **`destroy-port` terminates all frames on the port.** (F)
+  - Before: Frames remained on the dead port with their frame manager, and any running frame waited
+    forever.
+  - Now: Every frame ends in state `:disowned` without a frame manager. `run-frame-top-level`
+    returns without an error in the frame's process, and the frame can run again on another port.
+  - Do: Nothing is needed if you end your frames before destroying the port. Otherwise, expect
+    `run-frame-top-level` to return, and do not use the frame's old frame manager afterward.
+- **`destroy-port` can take up to two seconds.** (own)
+  It waits up to two seconds for a non-returning command before removing the frame's windows. It
+  does not wait when called from a command on a frame of that port or from the event process.
+- **Adopting a sheet into an open window paints it, and disowning one repaints its former area.** (own)
+  This happens on the window's next event, while sheets with their own native windows are still left
+  to the window system. Do: You may omit any `dispatch-repaint` workaround you added for this,
+  though leaving it in does no harm.
+- **A frame manager belonging to a destroyed port no longer accepts frames.** (own)
+  Calling `adopt-frame`, or `make-application-frame` with that `:frame-manager`, signals
+  `climi::port-is-terminated`. Do: Call `find-frame-manager` again, and do not keep a frame manager
+  longer than its port.
+- **`find-port` with an SVG server path already in use returns the existing port.** (own)
+  Previously, it created a new port each time; `with-output-to-drawing-stream` still creates its own
+  port for each output as before. Do: Nothing is needed unless you drew several outputs at once on
+  ports from `find-port`.
 
 ## Threads
 
