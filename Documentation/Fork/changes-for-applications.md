@@ -220,6 +220,21 @@ SVG, and raster images are output-only backends.
     default it waits for a click on an object of that type.
   - Do: To run a command immediately, supply the arguments in the item, as in
     `:command (com-save "name")`, or make them keyword arguments.
+- **Keys go to the line being typed first, and menu items work while an argument is typed.** (F, own)
+  - Before: An accelerator ran its command from anywhere in the line and discarded the typed text,
+    even when the key was a letter of the word. A menu item chosen while an argument was typed did
+    nothing.
+  - Now: On an empty line, everything still runs immediately. Once the line has text:
+
+    | Input | While the command name is typed | While an argument is typed |
+    |---|---|---|
+    | Menu item or button | runs immediately, text is lost | runs after the line, text stays |
+    | Key that types a character or is an input editor command | goes to the editor | goes to the editor |
+    | Any other key, such as F5 | same as a menu item | same as a menu item |
+
+    Control-J is an input editor key: it inserts a newline.
+  - Do: For a command that must be available in the middle of a line, choose a key that the input
+    editor does not use.
 - **A click can invoke a different presentation translator.** (G, F)
   - Before: The innermost input context took precedence, and the identity translator had priority
     100.
@@ -1378,7 +1393,7 @@ All symbols are in `CLIM` unless another package is named.
   - Before: A command from a timer, `execute-command-in-frame`, or `execute-frame-command`
     interrupted the input line and discarded the typed text.
   - Now: Such commands wait until the line has been read or becomes empty again (so a clock pauses
-    while a line is half typed). User actions via menus, buttons, or keys still act as before.
+    while a line is half typed). Part 1 describes what menus, buttons, and keys do.
 - **A method on `read-frame-command` may specify `&key` alone,** without `stream`; previously, it
   failed to load. (F)
 - **Package `CLIM-SILICA` (nickname `SILICA`):** exports 49 names for ported code, such as
