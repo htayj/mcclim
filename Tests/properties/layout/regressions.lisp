@@ -361,6 +361,37 @@
     layout.colors.recorded-output-follows-the-setter
   ((:write nil) (:color #.+red+) (:write nil) (:write #.+green+) (:color #.+blue+)) t)
 
+(define-regression layout.colors.a-body-has-a-medium-like-a-new-one.colors-of-the-program
+    layout.colors.a-body-has-a-medium-like-a-new-one
+  ((:body nil) (:medium-foreground #.+red+) (:medium-background #.+blue+) (:body nil)))
+
+(define-regression layout.colors.a-body-has-a-medium-like-a-new-one.in-an-unrecorded-body
+    layout.colors.a-body-has-a-medium-like-a-new-one
+  ((:unrecorded t) (:default-style (:fix :bold 20)) (:ink #.+red+) (:body nil)))
+
+(define-regression layout.colors.our-recording-media-are-copied.pane
+  layout.colors.our-recording-media-are-copied application-pane)
+
+(define-regression layout.colors.our-recording-media-are-copied.document
+  layout.colors.our-recording-media-are-copied :ps)
+
+(define-regression layout.colors.a-medium-of-a-program-is-made-for-each-body.one-body
+    layout.colors.a-medium-of-a-program-is-made-for-each-body
+  (nil))
+
+(define-regression layout.colors.a-medium-of-a-program-is-made-for-each-body.in-another-one
+    layout.colors.a-medium-of-a-program-is-made-for-each-body
+  (t nil))
+
+(define-regression layout.colors.a-body-has-a-medium-like-a-new-one.setter-in-a-body
+    layout.colors.a-body-has-a-medium-like-a-new-one
+  ((:body nil) (:pane-foreground #.+red+) (:body nil) (:frame-foreground #.+green+) (:body nil)))
+
+(define-regression layout.colors.a-body-has-a-medium-like-a-new-one.bound-style
+    layout.colors.a-body-has-a-medium-like-a-new-one
+  ((:body nil) (:bound-style (:fix :bold 14))
+   (:pane-style (:serif :roman 20)) (:move 3) (:clip 5) (:body t)))
+
 (define-regression layout.colors.panes-without-a-frame-answer.pin
     layout.colors.panes-without-a-frame-answer
   climi::push-button-pane)

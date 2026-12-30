@@ -497,6 +497,16 @@ SVG, and raster images are output-only backends.
     as with `:record t`.
   - Do: Remove drawing options you previously repeated inside the body; a repeated translation or
     scaling now counts twice. If a body needs plain options despite outer ones, set them inside.
+- **Drawing on the medium that `sheet-medium` returns for a recording stream now works.** (S, F)
+  - Before: It signaled an error. `medium-sheet` and `graft` of this medium returned `nil`.
+  - Now: The drawing goes straight to the window with the options of this medium. It is not recorded,
+    so a repaint erases it. Output that the stream has recorded but not yet painted is painted first.
+    `medium-sheet` returns the stream. After the window is closed, drawing signals
+    `sheet-is-not-grafted`. Each process that calls `sheet-medium` gets a medium with its own options.
+    In Franz a stream has a single medium. Here, a medium you keep does not see options set on the
+    stream inside a body that has its own medium: `:record t` or `:record nil`,
+    `with-new-output-record`, a table cell, or a clipping region.
+  - Do: Set the options on the medium you draw on.
 - **Repainting a recording stream or stream pane starts with plain drawing options.** (own)
   - Before: A custom `handle-repaint` method saw any transformation, clipping region, ink, line
     style, or text style left on the window's medium by the program, including across threads.
@@ -549,6 +559,13 @@ SVG, and raster images are output-only backends.
     Genera or Franz—where `copy-area` uses positions as given and ignores the clipping region—copy
     outside `with-translation`, `with-scaling`, and clipping regions, or pass positions in user
     coordinates.
+- **An area copy changes only pixels inside the clipping region and leaves out missing pixels.** (S)
+  - Before: On SDL2, CLX-fb, and in raster images, a copy filled the whole box around a clipping
+    region that is not a rectangle. It signaled an error if the source did not have all the pixels,
+    or if a target pixmap was too small. On CLX, a copy to the medium of a pixmap used the clipping
+    region of the last drawing.
+  - Now: Only pixels inside the target's clipping region change. Pixels that lie outside the source
+    or the target are left out, and all others are copied to their places.
 - **A raster image starts at `0, 0` with the `:width` and `:height` you specify.**
   Previously, output at negative coordinates enlarged the image. Do: Move output at negative
   coordinates, or it is clipped.
