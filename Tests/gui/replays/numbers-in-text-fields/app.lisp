@@ -15,7 +15,10 @@
 
 (defun note-places (dialog)
   (dolist (name '("First" "Second"))
-    (note-place name (climi::query-gadget (climi::find-av-query name dialog))))
+    (let ((gadget (climi::query-gadget (climi::find-av-query name dialog))))
+      (unless (and gadget (sheet-grafted-p gadget))
+        (return-from note-places))
+      (note-place name gadget)))
   (let ((record (climi::query-record (climi::find-av-query "Line" dialog)))
         (pane (climi::encapsulating-stream-stream* dialog)))
     (with-bounding-rectangle* (nil y1 x2 y2) record

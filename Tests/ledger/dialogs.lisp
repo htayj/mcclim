@@ -1189,8 +1189,9 @@ can be used, and the field can be mended or reset."
 
 (test ledger.accepting-values.input-line-where-no-text-field-fits
   "A value that has no text to be read, or a text of several lines, has the plain input line."
-  (loop for (type default) in `((ledger-unreadable :thing)
-                                ((completion (,(format nil "a~%b"))) ,(format nil "a~%b")))
+  (loop with two-lines = (format nil "a~%b")
+        for (type default) in `((ledger-unreadable :thing)
+                                ((completion (,two-lines)) ,two-lines))
         do (call-with-text-fields
             (lambda (dialog query)
               (declare (ignore dialog))

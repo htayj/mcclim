@@ -470,7 +470,7 @@ the field is made and not kept."
            (av-read-field query)))
     (updating-output (stream :unique-id :dialog-gadget
                              :cache-value (list type view)
-                             :cache-test #'equal)
+                             :cache-test #'dialog-gadget-cache-test)
       (funcall displayed)
       (output-text-field stream view
                          :value text
