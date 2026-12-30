@@ -403,6 +403,7 @@ interface management system."
                                            (:file "windows")
                                            (:file "text")
                                            (:file "pixels")
+                                           (:file "copies")
                                            (:file "planted")
                                            (:file "regressions"))))))
   :perform (test-op (operation component)

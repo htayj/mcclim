@@ -122,14 +122,6 @@ rectangle, clipped to the image. The image is locked."
             when (and (< x1 x2) (< y1 y2))
               do (funcall function x1 y1 x2 y2)))))
 
-;;; XXX: this is used for scroll
-(defun %draw-image (target source x y width height to-x to-y)
-  (with-image-locked (target)
-    (let* ((src-image (image-mirror-image source))
-           (dst-image (image-mirror-image target))
-           (region (copy-image src-image x y width height dst-image to-x to-y)))
-      (note-image-region target region))))
-
 (defun %fill-image (mirror x1 y1 x2 y2 ink clip-region)
   (with-image-locked (mirror)
     (when-let ((image (image-mirror-image mirror)))

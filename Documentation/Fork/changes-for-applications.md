@@ -549,6 +549,13 @@ SVG, and raster images are output-only backends.
     Genera or Franz—where `copy-area` uses positions as given and ignores the clipping region—copy
     outside `with-translation`, `with-scaling`, and clipping regions, or pass positions in user
     coordinates.
+- **An area copy changes only pixels inside the clipping region and leaves out missing pixels.** (S)
+  - Before: On SDL2, CLX-fb, and in raster images, a copy filled the whole box around a clipping
+    region that is not a rectangle. It signaled an error if the source did not have all the pixels,
+    or if a target pixmap was too small. On CLX, a copy to the medium of a pixmap used the clipping
+    region of the last drawing.
+  - Now: Only pixels inside the target's clipping region change. Pixels that lie outside the source
+    or the target are left out, and all others are copied to their places.
 - **A raster image starts at `0, 0` with the `:width` and `:height` you specify.**
   Previously, output at negative coordinates enlarged the image. Do: Move output at negative
   coordinates, or it is clipped.

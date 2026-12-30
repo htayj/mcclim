@@ -44,12 +44,6 @@ medium would fill the shape, or NIL. The transformation of the medium is the ide
                      (transform-region (medium-native-transformation medium)
                                        (medium-ink medium))))))
 
-(defun %medium-draw-image (target source x y width height to-x to-y)
-  (%draw-image target source
-               (climi::round-coordinate x) (climi::round-coordinate y)
-               (climi::round-coordinate width) (climi::round-coordinate height)
-               (climi::round-coordinate to-x) (climi::round-coordinate to-y)))
-
 (defun rectangle-contour (medium x1 y1 x2 y2)
   "The outline of the pixels of a rectangle, in the coordinates of the mirrored sheet."
   (let ((transformation (medium-native-transformation medium)))
