@@ -67,6 +67,14 @@
     (:pdf '("%PDF" "%%EOF"))
     (:svg '("<svg" "</svg>"))))
 
+(defun backend-scene-visible-p (scene)
+  "Whether SCENE leaves something on a white canvas. All of it can lie outside of its clip."
+  (let ((image (render-scene scene)))
+    (dotimes (y (image-height image) nil)
+      (dotimes (x (image-width image))
+        (unless (= #xffffffff (pixel image x y))
+          (return-from backend-scene-visible-p t))))))
+
 (define-backend-property backend.files.every-scene-is-written
     ((scene (gen-scene)))
     (:needs (:files) :cost :heavy)
@@ -75,9 +83,11 @@
         (parts (backend-document-parts)))
     (holds (alexandria:starts-with-subseq (first parts) text))
     (holds (alexandria:ends-with-subseq (second parts) text))
-    (holds (> (length text)
-              (length (string-trim '(#\Space #\Newline #\Return)
-                                   (backend-document (constantly nil))))))))
+    (when (backend-scene-visible-p scene)
+      (classify :visible)
+      (holds (> (length text)
+                (length (string-trim '(#\Space #\Newline #\Return)
+                                     (backend-document (constantly nil)))))))))
 
 (defun backend-count-pages (text)
   "The number of pages that the PostScript or PDF file TEXT has."

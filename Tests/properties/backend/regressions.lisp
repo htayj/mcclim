@@ -331,3 +331,7 @@
 (define-backend-regression backend.files.new-page-begins-a-page.three
   backend.files.new-page-begins-a-page
   ((:scene ((:draw-rectangle (:rect 8 8 40 30) t (:rgb 1 0 0) (:line-style 1 :butt :miter nil)) (:draw-line (:line 4 60 60 4) (:rgb 0 0 1) (:line-style 5 :round :miter nil))) nil nil) (:scene ((:draw-rectangle (:rect 8 8 40 30) t (:rgb 1 0 0) (:line-style 1 :butt :miter nil)) (:draw-line (:line 4 60 60 4) (:rgb 0 0 1) (:line-style 5 :round :miter nil))) nil nil) (:scene ((:draw-rectangle (:rect 8 8 40 30) t (:rgb 1 0 0) (:line-style 1 :butt :miter nil)) (:draw-line (:line 4 60 60 4) (:rgb 0 0 1) (:line-style 5 :round :miter nil))) nil nil)))
+
+(define-backend-regression backend.files.every-scene-is-written.all-clipped-away
+  backend.files.every-scene-is-written
+  (:scene ((:draw-polygon (:polygon (0 0) (8 0) (0 8)) nil (:rgb 0 0 0) (:line-style 1 :butt :miter 0))) nil (:rect 0 -1 1 1)))
