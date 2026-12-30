@@ -553,9 +553,10 @@ SVG, and raster images are output-only backends.
 
 ## CLX
 
-- **A held key sends no releases until it comes up.** (own) Before, each repeat was a release and a press.
-  Do: if you counted the releases as key strokes, count the presses.
-- See "Keys have the same names" above.
+- **A held key no longer sends release events until the key is released.** (own)
+  Previously, each key repeat sent both a release and a press. Do: Count key presses instead of
+  releases if you counted releases as keystrokes.
+- See "Keys have the same names on CLX and SDL2" above.
 
 ## Ports
 
