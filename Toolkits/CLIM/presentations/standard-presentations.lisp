@@ -720,7 +720,7 @@
              (unless (eql separator #\Space)
                (note-separator-end stream)))
             ((and (not (eql separator #\Space))
-                  (eql (stream-read-gesture stream :peek-p t) #\Space))
+                  (eql (waiting-gesture stream) #\Space))
              (stream-read-gesture stream))))
     t))
 

@@ -19,6 +19,10 @@
 (defvar *input-wait-handler* nil)
 (defvar *pointer-button-press-handler* nil)
 
+;;; The input context is a cons of a presentation type and a continuation
+;;; to call to return a presentation to that input context.
+(defvar *input-context* nil)
+
 ;;; This variable is a default input buffer for newly created input stream
 ;;; instances which are based on the INPUT-STREAM-KERNEL. This variable is
 ;;; here to allow sharing the input buffer between different streams.
@@ -41,7 +45,10 @@
   (;; The input-buffer representation is CONCURRENT-EVENT-QUEUE (not a vector)
    ;; because it is a suitable implementation to hold gestures. Vector is not
    ;; suitable because it is not clear when it should be emptied.
-   (input-buffer :initarg :input-buffer :accessor stream-input-buffer))
+   (input-buffer :initarg :input-buffer :accessor stream-input-buffer)
+   (peeked-press :initform nil :accessor stream-peeked-press
+                 :documentation "The pointer event that was peeked at last, the handler that it was
+offered to and the input context at that time."))
   (:default-initargs
    :input-buffer (or *input-buffer* (make-instance-for-setup 'concurrent-queue))))
 
@@ -113,16 +120,12 @@
   (values gesture type))
 
 (defmethod stream-read-gesture ((stream input-stream-kernel)
-                                &key timeout peek-p
+                                &key timeout
                                   (input-wait-test *input-wait-test*)
                                   (input-wait-handler *input-wait-handler*)
                                   (pointer-button-press-handler
-                                   *pointer-button-press-handler*))
-  (when peek-p
-    (let* ((*pointer-button-press-handler* pointer-button-press-handler)
-           (gesture (skip-unread-pointer-events stream)))
-      (return-from stream-read-gesture
-        (and (not (unread-pointer-event-p gesture)) gesture))))
+                                   *pointer-button-press-handler*)
+                                &allow-other-keys)
   (let ((*input-wait-test* input-wait-test)
         (*input-wait-handler* input-wait-handler)
         (*pointer-button-press-handler* pointer-button-press-handler)
@@ -134,7 +137,8 @@
                         (typep raw-gesture '(or pointer-button-press-event
                                              pointer-scroll-event
                                              pointer-motion-event
-                                             pointer-button-release-event)))
+                                             pointer-button-release-event))
+                        (not (offered-while-peeking-p stream raw-gesture)))
                (funcall pointer-button-press-handler stream raw-gesture))
              (unless (unread-pointer-event-p raw-gesture)
                (when-let ((gesture (stream-process-gesture stream raw-gesture t)))
@@ -170,6 +174,31 @@
                  ;; Invalid reason for no input.
                  (error "STREAM-INPUT-WAIT: Game over (~s)." reason)))))))))
 
+;;; A handler looks at all enclosing input contexts. So it gets a pointer event again only if there is
+;;; another context since the event was peeked at.
+(defun offered-while-peeking-p (stream event)
+  (destructuring-bind (&optional peeked handler context) (stream-peeked-press stream)
+    (when (eq event peeked)
+      (setf (stream-peeked-press stream) nil)
+      (and (eq handler *pointer-button-press-handler*)
+           (tailp *input-context* context)))))
+
+(defmethod stream-read-gesture :around
+    ((stream input-stream-kernel)
+     &rest args
+     &key peek-p (pointer-button-press-handler *pointer-button-press-handler*)
+     &allow-other-keys)
+  (if (not peek-p)
+      (call-next-method)
+      (multiple-value-bind (gesture reason)
+          (apply #'call-next-method stream :peek-p nil args)
+        (when gesture
+          (stream-unread-gesture stream gesture)
+          (when (typep gesture 'pointer-event)
+            (setf (stream-peeked-press stream)
+                  (list gesture pointer-button-press-handler *input-context*))))
+        (values gesture reason))))
+
 (defmethod stream-unread-gesture ((stream input-stream-kernel) gesture)
   (check-type gesture input-gesture-object)
   (queue-prepend (stream-input-buffer stream) gesture)
@@ -190,6 +219,12 @@
                        :input-wait-test input-wait-test
                        :input-wait-handler input-wait-handler
                        :pointer-button-press-handler pointer-button-press-handler))
+
+(defun waiting-gesture (stream)
+  "The next gesture of STREAM, which stays there, or NIL if there is none yet or never will be. A click
+is not handled."
+  (handler-case (read-gesture :stream stream :peek-p t :timeout 0 :pointer-button-press-handler nil)
+    (sheet-is-mute-for-input () nil)))
 
 (defun unread-gesture (gesture &key (stream *standard-input*))
   (stream-unread-gesture stream gesture))
@@ -332,7 +367,8 @@ keys read."))
                  (setf last-deadie-gesture gesture
                        last-state state)
                  (merging-dead-keys (gesture state)
-                   (return gesture)))))))
+                   (unless (hash-table-p gesture)
+                     (return gesture))))))))
 
 (defmethod stream-unread-gesture :around ((stream dead-key-merging-mixin) gesture)
   (if (typep gesture '(or keyboard-event character))
