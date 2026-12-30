@@ -164,3 +164,37 @@
                                                     (incf handled)))))
       (is (equal '(pointer-motion-event) found))
       (is (= 1 handled)))))
+
+(defun queue-key (pane name &optional character)
+  (queue-event pane (make-instance 'key-press-event :sheet pane :modifier-state 0
+                                                    :key-name name :key-character character)))
+
+(defun read-with-pointer (pane &rest events)
+  "What ACCEPT reads after \"alpha\", EVENTS, a paste at the start and the return key, and the
+primary selection then."
+  (loop for character across "alpha"
+        do (queue-key pane (intern (string (char-upcase character)) :keyword) character))
+  (loop for (class . arguments) in events
+        do (apply #'queue-pointer pane class arguments))
+  (queue-key pane :left)
+  (queue-pointer pane 'pointer-button-press-event 0 5 :button +pointer-middle-button+)
+  (queue-key pane :return #\Return)
+  (list (join-own-process (start-own-process
+                           (lambda () (accept 'string :stream pane :prompt nil)))
+                          :timeout 20 :default :still-waiting)
+        (clime:request-selection pane :primary 'string)))
+
+(test ledger.input-line.drag
+  "A drag in the input line marks text from the press to the release, wherever that is. One that
+began with something else marks nothing."
+  (let* ((left +pointer-left-button+)
+         (drag `((pointer-motion-event 190 5 :button-state ,left)
+                 (pointer-button-release-event 900 900 :button ,left :button-state ,left))))
+    (with-ledger-frame (frame 'motion-frame)
+      (is (equal '("alphaalpha" "alpha")
+                 (apply #'read-with-pointer (find-pane-named frame 'commands)
+                        `(pointer-button-press-event 0 5 :button ,left) drag))))
+    (with-ledger-frame (frame 'motion-frame)
+      (is (equal '("alpha" nil)
+                 (apply #'read-with-pointer (find-pane-named frame 'commands)
+                        `(pointer-motion-event 0 5 :button-state ,left) (rest drag)))))))
