@@ -1595,6 +1595,10 @@ goes on as before. A pane does not always get this release, as on CLX.
 The question whether anybody can see the window is a precaution. In the replay the port got no word that the
 pointer left a visible window with a button held, so the replay also passes without the question.
 
+If another client destroys the window, no event can be sent to it. SDL then gets the release through a hidden
+window that lives only for that. The replay `release-in-a-lost-window` checks it, and also a window that the
+port destroys just before it releases the button.
+
 Held keys had no such gap: SDL sends the releases when the keyboard leaves.
 
 If the program reads nothing while the workspace goes away and comes back, the window is visible again when
