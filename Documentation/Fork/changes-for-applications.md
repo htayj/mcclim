@@ -1324,6 +1324,8 @@ All symbols are in `CLIM` unless another package is named.
   newline; previously, it moved to the next page, and that of the last page was lost. (F)
 - **`draw-text` and `draw-text*` accept a character** as the specification states; previously,
   passing a character signaled an error. (F)
+- **A character that a TrueType font lacks is always a box.** Previously, one behind the last range
+  of the font, such as an emoji, had the width 0 and could not be seen.
 - **Lines thinner than one device unit** are drawn one device unit wide, and their output records
   now match that width so redisplay leaves nothing behind. (F)
 - **A recorded line in the unit `:point` keeps its thickness in points.**

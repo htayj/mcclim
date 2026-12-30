@@ -551,3 +551,18 @@ what FUNCTION returns."
       (holds (< later *render-text-bytes*))
       (holds (< later (+ first (/ *render-text-bytes* 4)))
              "~D bytes for a string, ~D with more text on the image" (round first) (round later)))))
+
+(5am:def-test render.a-lacking-character-is-a-box (:suite :mcclim.properties.render)
+  (with-raster-image (stream)
+    (dolist (family '(:fix :sans-serif :serif))
+      (let* ((medium (sheet-medium stream))
+             (style (make-text-style family :roman 13))
+             (font (climb:text-style-mapping (climi::medium-font-port medium) style)))
+        (flet ((picture (code)
+                 (mcclim-truetype:glyph-info-pixarray
+                  (mcclim-truetype:font-glyph-info font code :left-to-right))))
+          (dolist (code '(#x1F680 #x10FFFD))
+            (5am:is (equalp (picture #xE123) (picture code)))
+            (5am:is (= (text-size stream (string (code-char #xE123)) :text-style style)
+                       (text-size stream (string (code-char code)) :text-style style))))
+          (5am:is (plusp (text-size stream (string (code-char #x1F680)) :text-style style))))))))
