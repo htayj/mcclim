@@ -727,16 +727,8 @@ is the record of all the input if there is one chunk only, or an edit since it w
   (scroll-frame-output numeric-argument -1))
 
 ;;; Handling selection
-(defmethod ie-select-object ((self standard-input-editing-stream)
-                             (buffer cluffer:buffer)
-                             (event pointer-event)
-                             numeric-argument)
-  (declare (ignore numeric-argument))
-  (let ((edit-cursor (edit-cursor self)))
-    (update-cursor-position edit-cursor self event))
-  (let ((slide (find-slide self :select)))
-    (remf (mark-properties slide) :active)
-    (detach-mark slide)))
+(defmethod move-cursor-to-pointer ((self standard-input-editing-stream) event)
+  (update-cursor-position (edit-cursor self) self event))
 
 (defmethod ie-release-object ((self standard-input-editing-stream)
                               (buffer cluffer:buffer)
@@ -745,19 +737,6 @@ is the record of all the input if there is one chunk only, or an edit since it w
   (declare (ignore numeric-argument))
   (let ((slide (find-slide self :select)))
     (remf (mark-properties slide) :active)))
-
-(defmethod ie-select-region ((self standard-input-editing-stream)
-                             (buffer cluffer:buffer)
-                             (event pointer-event)
-                             numeric-argument)
-  (declare (ignore numeric-argument))
-  (let ((edit-cursor (edit-cursor self)))
-    (update-cursor-position edit-cursor self event))
-  (let ((slide (find-slide self :select)))
-    (unless (and (mark-attached-p slide)
-                 (getf (mark-properties slide) :active))
-      (move-buffer-slide slide (edit-cursor self))
-      (setf (getf (mark-properties slide) :active) t))))
 
 (defmethod note-input-editor-command-executed :after
     ((self standard-input-editing-stream) last)

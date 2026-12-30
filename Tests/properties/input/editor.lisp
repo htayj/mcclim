@@ -1179,27 +1179,33 @@ b a" 5 (nil t nil t t) t)
               (holds (string= (input-editor-text editor) expected)))
      (classify (if (every #'equal words (rest words)) :all-equal :different)))))
 
+(defun input-call-with-selection (value function)
+  "Call FUNCTION while each request for a selection returns VALUE."
+  (let ((request (fdefinition 'clime:request-selection)))
+    (unwind-protect
+         (progn
+           (setf (fdefinition 'clime:request-selection) (constantly value))
+           (funcall function))
+      (setf (fdefinition 'clime:request-selection) request))))
+
 (defproperty input.editor.yank-prefers-a-foreign-clipboard
     ((foreign (gen-boolean)))
     (:suite :mcclim.properties.input)
   (input-call-with-editor
    (lambda (editor)
      (input-kill-entries editor 2)
-     (let* ((climi::*killring-uses-clipboard* t)
-            (clipboard (if foreign "foreign" "1"))
-            (request (fdefinition 'clime:request-selection)))
-       (unwind-protect
-            (progn
-              (setf (fdefinition 'clime:request-selection)
-                    (constantly clipboard))
-              (input-send-command editor :yank)
-              (holds (string= (input-editor-text editor) clipboard))
-              (input-send-command editor :yank-next)
-              (holds (string= (input-editor-text editor) (if foreign "1" "0")))
-              (input-send-text editor "x")
-              (input-send-command editor :yank)
-              (holds (string= (input-editor-text editor) (if foreign "1xforeign" "0x0"))))
-         (setf (fdefinition 'clime:request-selection) request))))))
+     (let ((climi::*killring-uses-clipboard* t)
+           (clipboard (if foreign "foreign" "1")))
+       (input-call-with-selection
+        clipboard
+        (lambda ()
+          (input-send-command editor :yank)
+          (holds (string= (input-editor-text editor) clipboard))
+          (input-send-command editor :yank-next)
+          (holds (string= (input-editor-text editor) (if foreign "1" "0")))
+          (input-send-text editor "x")
+          (input-send-command editor :yank)
+          (holds (string= (input-editor-text editor) (if foreign "1xforeign" "0x0")))))))))
 
 ;;; The case of words
 

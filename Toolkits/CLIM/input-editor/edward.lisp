@@ -455,6 +455,15 @@ row FIRST to before row END, and with the number of the line."
                   (cluffer:item-count line)
                   (position-in-row editor line start end rel-x))))))
 
+(defgeneric move-cursor-to-pointer (editor event)
+  (:documentation "Move the edit cursor of EDITOR to the place where the pointer EVENT happened.")
+  (:method ((editor edward-mixin) event)
+    (multiple-value-bind (line position)
+        (edward-cursor-position-from-coordinates editor
+                                                 (pointer-event-x event)
+                                                 (pointer-event-y event))
+      (smooth-set-position (edit-cursor editor) line position))))
+
 ;;; editor function prototype
 
 ;; (defgeneric edward-move (cursor unit syntax numeric-argument))
@@ -702,11 +711,7 @@ row FIRST to before row END, and with the number of the line."
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
   (declare (ignore numeric-argument))
   (when (typep event 'pointer-event)
-    (multiple-value-bind (line position)
-        (edward-cursor-position-from-coordinates sheet
-                                                 (pointer-event-x event)
-                                                 (pointer-event-y event))
-      (smooth-set-position (edit-cursor sheet) line position)))
+    (move-cursor-to-pointer sheet event))
   (if-let ((string (climb:request-selection sheet :primary 'string)))
     (smooth-insert-input (edit-cursor sheet) string)
     (beep sheet)))
@@ -882,11 +887,7 @@ also receives the character before, or NIL at the start."
 (defmethod ie-select-object
     ((sheet edward-mixin) (buffer cluffer:buffer) (event pointer-event) numeric-argument)
   (declare (ignore numeric-argument))
-  (multiple-value-bind (line position)
-      (edward-cursor-position-from-coordinates sheet
-                                               (pointer-event-x event)
-                                               (pointer-event-y event))
-    (smooth-set-position (edit-cursor sheet) line position))
+  (move-cursor-to-pointer sheet event)
   (let ((slide (find-slide sheet :select (edit-cursor sheet))))
     (remf (mark-properties slide) :active)
     (detach-mark slide)))
@@ -910,11 +911,7 @@ also receives the character before, or NIL at the start."
 (defmethod ie-select-region
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-arg)
   (declare (ignore numeric-arg))
-  (multiple-value-bind (line position)
-      (edward-cursor-position-from-coordinates sheet
-                                               (pointer-event-x event)
-                                               (pointer-event-y event))
-    (smooth-set-position (edit-cursor sheet) line position))
+  (move-cursor-to-pointer sheet event)
   (let ((slide (find-slide sheet :select)))
     (unless (and (mark-attached-p slide)
                  (getf (mark-properties slide) :active))
