@@ -979,27 +979,32 @@ SVG, and raster images are output-only backends.
 
 ## Fonts
 
-- A TrueType font that is named by its family and face can have any size. Sizes other than 8, 10, 12,
-  14, 18, 24, 48 and 72 were an error. `clime:font-face-scalable-p` works for these fonts; it had no
-  method.
-- TrueType files are opened when they are needed, so the first window opens sooner.
-- The width of a character is its advance. In italic styles it was too small before.
-- A character without a glyph is a question mark and a warning in PDF and PostScript, not an error.
-- Text at the end of a page of PDF or PostScript stays on it without a newline. It came on the next page, or
-  was lost on the last one.
-- A PostScript document contains the fonts of `make-device-font-text-style` that its text uses. They were
-  only named before, so the text came out in another font.
-- A line of stream output in PDF and PostScript is as high as its font, as on the screen. Its baseline was
-  below its tallest letter, so "one" stood higher than "One". Such lines now stand lower, by up to the
-  difference between the ascent of the font and the height of their letters. The same holds for a string of several lines
-  that `draw-text*` aligns at its top, center or bottom, and the output records of text are as high as the
-  font. A border around text is larger for that reason, and a line under it (`:shape :underline`) is at
-  the baseline and no longer below it. The same goes for windows that draw with the fonts of the X
-  server (`:clx`) or with `mcclim-fonts/clx-freetype` (`:clx-ff`).
-- With `mcclim-fonts/clx-freetype`, a text style of `make-font-replacement-text-style` takes only those
-  letters from another font that its own font does not have. It took all of them from another one.
-- With `mcclim-fonts/clx-freetype`, a string that takes letters from replacement fonts is as wide as all
-  its pieces. It had the width of the last piece, so the text after it was drawn over it.
+- A TrueType font named by family and face now accepts any size; previously, sizes other than 8, 10,
+  12, 14, 18, 24, 48, and 72 signaled an error. `clime:font-face-scalable-p` now works on these
+  fonts instead of having no method.
+- TrueType font files are opened on demand, so the first window opens sooner.
+- Character width is measured by its advance; previously, it was too small in italic styles.
+- A character without a glyph renders as a question mark with a warning in PDF and PostScript
+  instead of signaling an error.
+- Text at the end of a PDF or PostScript page stays on that page even without a trailing newline;
+  previously, it moved to the next page or was lost on the last page.
+- A PostScript document now embeds the `make-device-font-text-style` fonts its text uses;
+  previously, they were only referenced by name, causing text to render in another font.
+- **Stream text lines and text output records now use the full font height in PDF, PostScript,
+  `:clx`, and `:clx-ff`.**
+  - Before: A line's baseline sat below its tallest letter, so "one" stood higher than "One", and an
+    underline (`:shape :underline`) sat below the baseline.
+  - Now: Lines in PDF and PostScript are as tall as their font, matching screen output, so such
+    lines now sit lower by up to the difference between the font ascent and the height of their
+    letters. The same applies to multi-line strings aligned at top, center, or bottom with `draw-text*`, and to
+    text output records. As a result, borders around text are taller, and `:shape :underline` sits
+    at the baseline rather than below it. The same holds for windows using X server fonts (`:clx`)
+    or `mcclim-fonts/clx-freetype` (`:clx-ff`).
+- With `mcclim-fonts/clx-freetype`, a text style from `make-font-replacement-text-style` now pulls
+  only missing glyphs from replacement fonts instead of taking all glyphs from another font.
+- With `mcclim-fonts/clx-freetype`, a string using replacement fonts now has the combined width of
+  all its pieces; previously, it had only the width of the last piece, causing following text to
+  draw over it.
 
 ## SDL2
 
