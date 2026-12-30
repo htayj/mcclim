@@ -672,6 +672,147 @@ and near zero rounding decides whether they meet."
 (define-regression repaint.a-record-that-fails-is-not-added.pin
   repaint.a-record-that-fails-is-not-added)
 
+;;; A pane that is scrolled to its end stands on whole pixels, but its place is a sum of floats: the
+;;; height of what is above it and the place that is scrolled to. An edge in the middle of a pixel
+;;; has to be rounded the same way after each step, as the pixels are copied.
+
+(defun head-beside-no-center (millionths)
+  "The height of MILLIONTHS of a pixel, or the half pixel if it ends less than a thousandth before one.
+There the renderer rounds the edge of a clip of several rectangles, as scrolling leaves them, to
+another row than that of a single one, and the row at the top of the pane is not repainted."
+  (multiple-value-bind (whole part) (floor millionths 1000000)
+    (/ (if (<= 499000 part 500000) (+ (* whole 1000000) 500000) millionths) 1f6)))
+
+(defun scroll-below-a-head (session head length fraction)
+  "Give the scrolled pane HEAD pixels less at its top and rows down to LENGTH, whose edges are at
+FRACTION of a pixel, and scroll to its end."
+  (let* ((pane (find-pane-named (growth-session-frame session) 'scrolled))
+         (scroller (sheet-parent (pane-viewport pane))))
+    (move-sheet scroller 200 head)
+    (allocate-space scroller 100 (- 200 head))
+    (with-output-recording-options (pane :record t :draw nil)
+      (loop for y from (max 0 (- length 400)) below (- length 10) by 7
+            do (draw-rectangle* pane 5 (+ y fraction) 30 (+ y 3) :ink +red+)
+               (draw-rectangle* pane 40 (+ y fraction) 60 (+ y 4 fraction) :filled nil)
+               (draw-circle* pane 70 (+ y 3) (+ 2 fraction)))
+      (draw-rectangle* pane 0 (1- length) 90 length))
+    (change-space-requirements pane :width 90 :height length :resize-frame nil)
+    (growth-scroll pane length)
+    (finish-output pane)
+    (robust-repaint-differences (growth-session-window session))
+    pane))
+
+(defproperty repaint.edges-keep-their-pixels-when-scrolled
+    ((millionths (frequency (1 (gen-member 0 19498344 20500000 7333333 10500010))
+                            (2 (gen-integer-in 0 40000000))))
+     (length (frequency (4 (gen-integer-in 200 600)) (1 (gen-member 1000 10000 65700 100000))))
+     (fraction (gen-member 0 1/4 1/3 1/2 0.5 2/3))
+     (distances (list (gen-integer-in -40 13) :min-length 1 :max-length 5)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  (growth-call-with-pane
+   :plain
+   (lambda (session)
+     (let ((pane (scroll-below-a-head session (head-beside-no-center millionths) length fraction)))
+       (flet ((place ()
+                (nth-value 1 (transform-position (sheet-native-transformation pane) 0 0))))
+         (dolist (distance distances)
+           (let ((before (place)))
+             (growth-perform session (list :scroll distance))
+             (growth-check session)
+             (when (<= (nth-value 1 (bounding-rectangle-position (pane-viewport-region pane))) 0)
+               (classify :at-the-top)
+               (return))
+             (holds (integerp (- (rational (place)) (rational before)))
+                    "from ~S to ~S" before (place)))))))))
+
+(defproperty repaint.many-steps-leave-no-error
+    ((millionths (gen-integer-in 0 40000000))
+     (whole (gen-integer-in -100000 100000))
+     (part (gen-member 0 1/4 1/3 1/2 2/3))
+     (steps (list (gen-integer-in -100 100) :min-length 1 :max-length 40))
+     (kind (gen-member :scaling :flip :quarter :rotation)))
+    (:suite :mcclim.properties.repaint)
+  (let ((parent (make-instance 'climi::bboard-pane))
+        (child (make-instance 'climi::bboard-pane))
+        (head (/ millionths 1f6))
+        (asked (+ whole part)))
+    (sheet-adopt-child parent child)
+    (move-sheet child 0 (float asked 1f0))
+    (flet ((place ()
+             (nth-value 1 (transform-position
+                           (climi::native-transformation-of-child
+                            (make-translation-transformation 0 head)
+                            (sheet-transformation child))
+                           0 0))))
+      (let ((first (place)) (way 0))
+        (loop repeat 25
+              do (dolist (step steps)
+                   (incf way step)
+                   (move-sheet child 0 (float (+ asked way) 1f0))
+                   (holds (= way (- (rational (place)) (rational first)))
+                          "~D pixels from ~S to ~S" way first (place))))
+        (holds (< (abs (- (rational (place)) (rational head) asked way)) 1/20))))
+    (let ((native (make-translation-transformation 0 head))
+          (transformation (growth-transformation kind)))
+      (holds (transformation-equal (compose-transformations native transformation)
+                                   (climi::native-transformation-of-child native transformation))))))
+
+(defproperty repaint.the-wheel-keeps-its-rests-at-any-place
+    ((millionths (frequency (1 (gen-integer-in 0 40000000))
+                            (2 (gen-member 20000010 19999990 7000100 32999950))))
+     (length (gen-integer-in 300 600))
+     (fraction (gen-member 0 1/4 1/3 0.3))
+     (way (gen-member -13 -13.5 -20.5))
+     (pixels (gen-member 1/3 2/5 3/4 5/4))
+     (steps (gen-integer-in 3 12)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  (growth-call-with-pane
+   :plain
+   (lambda (session)
+     (let ((pane (scroll-below-a-head session (head-beside-no-center millionths) length fraction)))
+       (growth-perform session (list :scroll way))
+       (flet ((place ()
+                (nth-value 1 (bounding-rectangle-position (pane-viewport-region pane)))))
+         (let ((climi::*mouse-scroll-distance* (/ pixels (climi::scroll-quantum pane)))
+               (from (place)))
+           (loop repeat steps do (climi::scroll-sheet pane 0 -1))
+           (holds (< (abs (- from (place) (* steps pixels))) 101/100)
+                  "~D times ~S pixels from ~S to ~S" steps pixels from (place))
+           (growth-check session)))))))
+
+(define-regression repaint.edges-keep-their-pixels-when-scrolled.menu-bar
+  repaint.edges-keep-their-pixels-when-scrolled 19498344 293 1/2 (-13 -13 -13))
+
+(define-regression repaint.edges-keep-their-pixels-when-scrolled.float-edges
+  repaint.edges-keep-their-pixels-when-scrolled 36889796 225 0.5 (-3 -19 -23))
+
+(define-regression repaint.edges-keep-their-pixels-when-scrolled.place-only
+  repaint.edges-keep-their-pixels-when-scrolled 23120228 267 0.5 (-27 -33 -19))
+
+(define-regression repaint.edges-keep-their-pixels-when-scrolled.half
+  repaint.edges-keep-their-pixels-when-scrolled 20500000 330 0 (-13 -100 7))
+
+(define-regression repaint.edges-keep-their-pixels-when-scrolled.far
+  repaint.edges-keep-their-pixels-when-scrolled 19498344 65700 1/2 (-13 -100 7))
+
+(define-regression repaint.edges-keep-their-pixels-when-scrolled.quarter
+  repaint.edges-keep-their-pixels-when-scrolled 82843 214 1/4 (-1))
+
+(define-regression repaint.edges-keep-their-pixels-when-scrolled.no-step
+  repaint.edges-keep-their-pixels-when-scrolled 9903 1000 0 (1))
+
+(define-regression repaint.many-steps-leave-no-error.menu-bar
+  repaint.many-steps-leave-no-error 19498344 -131 0 (-13 40 -100 27) :rotation)
+
+(define-regression repaint.many-steps-leave-no-error.far-third
+  repaint.many-steps-leave-no-error 7333333 -65530 1/3 (-1 3 -40) :scaling)
+
+(define-regression repaint.the-wheel-keeps-its-rests-at-any-place.below-a-whole-pixel
+  repaint.the-wheel-keeps-its-rests-at-any-place 20000010 330 0 -13.5 1/3 7)
+
+(define-regression repaint.the-wheel-keeps-its-rests-at-any-place.above-a-whole-pixel
+  repaint.the-wheel-keeps-its-rests-at-any-place 7000100 330 0 -13.5 2/5 7)
+
 (define-regression repaint.grown-pane-equals-repaint.late-exposure
   repaint.grown-pane-equals-repaint
   :plain ((:lines 40) (:scroll -100) (:late-expose 50 40 30)))
@@ -683,6 +824,18 @@ and near zero rounding decides whether they meet."
     (:suite :mcclim.properties.repaint :function climi::map-over-records-that-may-fail)
   (lambda (function record)
     (map-over-output-records function record)))
+
+(define-planted-defect repaint.a-step-keeps-the-noise-of-its-places
+    (:suite :mcclim.properties.repaint :function climi::whole-step)
+  (lambda (from to) (- to from)))
+
+(define-planted-defect repaint.the-wheel-takes-the-noise-for-a-step
+    (:suite :mcclim.properties.repaint :function climi::no-step-p)
+  #'=)
+
+(define-planted-defect repaint.places-are-added-as-single-floats
+    (:suite :mcclim.properties.repaint :function climi::exact-sum)
+  (lambda (a b) (float (+ a b) 1f0)))
 
 (define-planted-defect repaint.old-exposures-are-trusted
     (:suite :mcclim.properties.repaint
