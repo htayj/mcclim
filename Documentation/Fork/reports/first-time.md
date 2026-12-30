@@ -432,9 +432,36 @@ The lists were not made with the window in the last two rows. On SDL2 nearly eve
 has a garbage collection of 190 to 380 ms, with and without the lists. It is due then because loading
 has filled the memory. The lists do not change that.
 
-What is left are constructors, and checks of keywords. SBCL puts a new label into the key of such a
-check, so no other Lisp can find it. The systems `mcclim/light-clx` and `mcclim/light-sdl2` load no
-list for CLX; the one for SDL2 comes with its backend.
+What was left were constructors, and functions with keywords; the next section has the latter. The
+systems `mcclim/light-clx` and `mcclim/light-sdl2` load no list for CLX; the one for SDL2 comes with
+its backend.
+
+#### Functions with keywords are kept too
+
+SBCL puts a symbol without a package into the key of such a function, so no other Lisp could find
+it. It is always the same symbol, from the expansion of `multiple-value-bind`. In our files
+`:ignored` stands for it, and loading puts the symbol of the running SBCL in its place. If an SBCL
+has no such symbol, or another one, the code is not found and compiled as before.
+
+The lists name the classes of the arguments of a call and no longer the methods. SBCL finds the
+methods while it compiles the file, so a method that we add or remove needs no new list. ASDF compiles
+the file again when a file before it changes. Where the classes do not tell, as with a method for one
+object, a list names the methods as before. A key describes the code completely, so an old entry is
+never used for something else: it is only useless. The lists have no paths. A compiled file names its
+source, as every file that SBCL compiles.
+
+| | CLX before | CLX now | SDL2 before | SDL2 now |
+|---|---:|---:|---:|---:|
+| Pieces of code that the windows of `keep-dispatch-code` need and the list lacks | | 1 of 428 | | 1 of 437 |
+| Effective methods in the compiled file | 89 | 127 | 93 | 130 |
+| Compiled file, kB | 147 | 185 | 148 | 183 |
+| Compiling it, s | 3.5 | 4.6 | 2.9 | 3.9 |
+| Loading it, ms | 1.5 | 1.1 | 1.0 | 1.1 |
+| Memory after loading, kB | 317 | 441 | 281 | 413 |
+
+All compiled files of McCLIM together grow by 0.5 %. `scripts/test` prints how many entries this SBCL
+finds again, 389 of 389 now. It does not fail for a lower number, since the windows only open as
+without the lists then.
 
 ### Keywords are checked at the call
 
