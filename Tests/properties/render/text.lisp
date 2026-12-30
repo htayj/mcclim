@@ -225,7 +225,8 @@ place. Both are in the units of the letters."
 
 (defun render-text-as-pieces-p (text pieces style motion align-x align-y glyphs-turn)
   "Whether TEXT is drawn as what the function PIECES returns for a stream: pieces with their
-distances from the start of the text."
+distances from the start of the text. The place of a piece can have another last digit than in the
+whole text. That can change a gray of slanted letters by one, and nothing else."
   ;; Between two pixels the rounding errors of a rotation would decide.
   (let ((start-x 421/7) (start-y 211/7))
     (flet ((image (function)
@@ -233,17 +234,19 @@ distances from the start of the text."
                (with-drawing-options (stream :transformation (getf *render-motions* motion)
                                              :text-style (apply #'make-text-style style))
                  (funcall function stream)))))
-      (images-equal
-       (image (lambda (stream)
-                (draw-text* stream text start-x start-y :align-x align-x :align-y align-y
-                                                        :transform-glyphs glyphs-turn)))
-       (image (lambda (stream)
-                (let ((steps (render-text-steps stream start-x start-y glyphs-turn)))
-                  (multiple-value-bind (x y)
-                      (render-aligned-start stream steps text start-x start-y align-x align-y)
-                    (loop for (piece dx dy) in (funcall pieces stream)
-                          do (render-draw-piece stream steps piece x y dx dy
-                                                glyphs-turn))))))))))
+      (zerop
+       (image-diff-count
+        (image (lambda (stream)
+                 (draw-text* stream text start-x start-y :align-x align-x :align-y align-y
+                                                         :transform-glyphs glyphs-turn)))
+        (image (lambda (stream)
+                 (let ((steps (render-text-steps stream start-x start-y glyphs-turn)))
+                   (multiple-value-bind (x y)
+                       (render-aligned-start stream steps text start-x start-y align-x align-y)
+                     (loop for (piece dx dy) in (funcall pieces stream)
+                           do (render-draw-piece stream steps piece x y dx dy
+                                                 glyphs-turn))))))
+        :tolerance (if (and glyphs-turn (eq motion :turned)) 1 0))))))
 
 (defproperty render.text-with-tabs-is-its-pieces-at-the-stops
     ((pieces (list (gen-member "" "W" "j," "AV") :min-length 2 :max-length 4))

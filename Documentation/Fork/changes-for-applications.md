@@ -793,6 +793,10 @@ and raster images are for output.
     moved by a part of a pixel.
   - Now: only the place is transformed. With `:toward-x` and `:toward-y` text runs exactly toward the
     transformed target.
+    This also holds for `draw-text` in an output record that is replayed in other coordinates, or used as
+    a design: text without a target is level there too, and a target is transformed with the record.
+  - Do, if you have a method on `medium-draw-text*` for a class of streams: its arguments `toward-x` and
+    `toward-y` are `nil` for text without a target. Methods for a class of mediums always get numbers.
   - Do, if text shall be slanted: give a target, or `:transform-glyphs t` if its letters shall also be
     scaled.
 - **All lines of a turned text run in the same direction,** that of the first one. (own) Before, each line
